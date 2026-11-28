@@ -15,6 +15,44 @@
 		if (box) box.innerHTML = value;
 	});
 
+	// Paste HTML as it is, inline styles and tables included, instead of
+	// letting the browser rewrite it. HTML source pasted as text, such as a
+	// signature copied from a generator, is pasted as HTML too. The server
+	// decides what stays; this only strips what must never run here.
+	function paste(e: ClipboardEvent) {
+		const data = e.clipboardData;
+		if (!data || !box) return;
+		let src = data.getData('text/html');
+		if (!src) {
+			const text = data.getData('text/plain').trim();
+			if (/^<([a-z][a-z0-9]*)\b[^>]*>[\s\S]*<\/\1\s*>$/i.test(text) || /^<(img|br|hr)\b[^>]*>$/i.test(text)) src = text;
+		}
+		if (!src) return;
+		const doc = new DOMParser().parseFromString(src, 'text/html');
+		doc.body.querySelectorAll('script, style, meta, link, iframe, object, embed, form, base').forEach((n) => n.remove());
+		for (const el of doc.body.querySelectorAll('*')) {
+			for (const a of [...el.attributes]) {
+				if (/^on/i.test(a.name) || (/^(href|src)$/i.test(a.name) && /^\s*(javascript|vbscript|data):/i.test(a.value))) el.removeAttribute(a.name);
+			}
+		}
+		const sel = getSelection();
+		if (!sel || !sel.rangeCount || !box.contains(sel.anchorNode)) return;
+		e.preventDefault();
+		const range = sel.getRangeAt(0);
+		range.deleteContents();
+		const frag = document.createDocumentFragment();
+		while (doc.body.firstChild) frag.appendChild(document.adoptNode(doc.body.firstChild));
+		const last = frag.lastChild;
+		range.insertNode(frag);
+		if (last) {
+			range.setStartAfter(last);
+			range.collapse(true);
+			sel.removeAllRanges();
+			sel.addRange(range);
+		}
+		html = box.innerHTML;
+	}
+
 	function fmt(cmd: string) {
 		box?.focus();
 		if (cmd === 'createLink') {
@@ -41,6 +79,7 @@
 		aria-label={label}
 		tabindex="0"
 		oninput={() => (html = box?.innerHTML ?? '')}
+		onpaste={paste}
 	></div>
 	<input type="hidden" {name} value={html} />
 </div>
