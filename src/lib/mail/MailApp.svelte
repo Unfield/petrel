@@ -57,7 +57,7 @@
 			}
 			store.loadAccounts();
 			store.loadList();
-			if (location.hash === '#calendar') store.showCalendar();
+			store.fromURL(new URL(location.href));
 			// New mail and changes from other devices arrive here.
 			events = new EventSource('/api/mail/events');
 			events.addEventListener('change', async () => {
@@ -73,13 +73,24 @@
 				}, 400);
 			});
 		}
+		// Back and forward show what their address asks for.
+		const onPop = () => store.fromURL(new URL(location.href));
+		addEventListener('popstate', onPop);
 		return () => {
+			removeEventListener('popstate', onPop);
 			mq.removeEventListener('change', onMq);
 			dq.removeEventListener('change', onDq);
 			events?.close();
 		};
 	});
 	let liveTimer: ReturnType<typeof setTimeout>;
+
+	const title = $derived(store.view === 'calendar' ? t('cal.title') : store.folderName());
+	// Each change of view, folder or open message gets its own address.
+	$effect(() => {
+		store.href();
+		if (hasAccounts) store.syncURL();
+	});
 
 	// A desktop notification, while Petrel is in the background, for the
 	// newest unread message when the inbox is open.
@@ -205,6 +216,8 @@
 		}
 	}
 </script>
+
+<svelte:head><title>{title ? `${title} · Petrel` : 'Petrel'}</title></svelte:head>
 
 <svelte:window onkeydown={keydown} onclick={clicked} bind:innerWidth={width} />
 

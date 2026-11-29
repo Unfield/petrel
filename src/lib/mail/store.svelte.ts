@@ -1,5 +1,5 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-import { t, type MessageKey } from '@ternkit/tern';
+import { goto, t, type MessageKey } from '@ternkit/tern';
 import type { Account, CalEvent, CalendarInfo, Compose, Identity, Item, Message, Prefs, Summary, Toast } from './types';
 import { display, escapeHTML, quoteHeader, signatureBlock } from './util';
 
@@ -89,6 +89,11 @@ export class MailStore {
 
 	#seq = 0;
 	#listToken = 0;
+	/** The address last navigated to, and how the next change reaches history. */
+	#url = '';
+	#push = false;
+	/** A message the address asks to open once the list has loaded. */
+	#pendingOpen: string | null = null;
 	#toastTimer: ReturnType<typeof setTimeout> | undefined;
 
 	constructor(prefs: Prefs, accountsCount: number) {
@@ -205,14 +210,24 @@ export class MailStore {
 			this.messages = more ? [...this.messages, ...res.messages.filter((m) => !this.messages.some((x) => x.id === m.id))] : res.messages;
 			this.total = res.total;
 			this.errors = res.errors;
+			if (!more && this.#pendingOpen) {
+				const id = this.#pendingOpen;
+				this.#pendingOpen = null;
+				if (this.item(id)) this.open(id, false);
+				else this.syncURL(); // gone: the address drops it
+			}
 		} catch (e) {
-			if (token === this.#listToken) this.errors = [(e as Error).message];
+			if (token === this.#listToken) {
+				this.errors = [(e as Error).message];
+				this.#pendingOpen = null;
+			}
 		} finally {
 			if (token === this.#listToken) this.loading = false;
 		}
 	}
 
 	go(folder: string, account: 'all' | number = this.account) {
+		this.#push = true;
 		this.view = 'mail';
 		this.folder = folder;
 		this.account = account;
@@ -224,6 +239,62 @@ export class MailStore {
 		this.loadList();
 	}
 
+	// ─── Address ───────────────────────────────────────────
+	// Every view has its own address: /mail?folder=…&account=…&open=…, or
+	// /mail?view=calendar. Going somewhere adds a history entry, so back,
+	// forward and reload return to it; smaller changes, such as the next
+	// message after archiving one, replace the entry.
+
+	/** The address of what's shown. */
+	href(): string {
+		const p = new URLSearchParams();
+		if (this.view === 'calendar') p.set('view', 'calendar');
+		else {
+			if (this.folder !== 'inbox') p.set('folder', this.folder);
+			if (this.account !== 'all') p.set('account', String(this.account));
+			if (this.openId) p.set('open', this.openId);
+		}
+		const q = p.toString();
+		return '/mail' + (q ? '?' + q : '');
+	}
+
+	/** Brings the address up to date with what's shown. */
+	syncURL() {
+		const href = this.href();
+		if (this.#pendingOpen) return; // the address waits for the list
+		const push = this.#push;
+		this.#push = false;
+		if (href === this.#url) return;
+		this.#url = href;
+		if (location.pathname + location.search + location.hash === href) return;
+		void goto(href, { replaceState: !push, noScroll: true, keepFocus: true });
+	}
+
+	/** Shows what an address asks for: on load, and on back and forward. */
+	fromURL(url: URL) {
+		const q = url.searchParams;
+		if (q.get('view') === 'calendar' || url.hash === '#calendar') {
+			if (this.view !== 'calendar') this.showCalendar();
+		} else {
+			const folder = q.get('folder') || 'inbox';
+			const a = q.get('account');
+			const account = a && /^\d+$/.test(a) ? Number(a) : 'all';
+			const open = q.get('open');
+			if (this.view !== 'mail' || folder !== this.folder || account !== this.account) {
+				this.go(folder, account);
+				this.#pendingOpen = open;
+			} else if (open !== this.openId) {
+				if (!open) this.close();
+				else if (this.item(open)) this.open(open);
+				else this.#pendingOpen = open;
+			}
+		}
+		this.#push = false;
+		this.#url = this.href();
+		// An address that asks for a message still loading keeps asking.
+		if (this.#pendingOpen) this.#url = url.pathname + url.search;
+	}
+
 	// ─── Opening ───────────────────────────────────────────
 
 	item(id: string | null): Item | null {
@@ -231,7 +302,9 @@ export class MailStore {
 		return this.items.find((i) => i.id === id) ?? (this.opened?.id === id ? this.opened : null);
 	}
 
-	open(id: string) {
+	/** Opens a conversation. Opening one from the list adds a history entry;
+	 * switching from one to the next replaces it. */
+	open(id: string, push = !this.openId) {
 		const it = this.item(id);
 		if (!it) return;
 		// A draft opens in the compose window, to finish writing it.
@@ -239,6 +312,7 @@ export class MailStore {
 			this.editDraft(it.latest);
 			return;
 		}
+		this.#push ||= push;
 		this.openId = this.cursorId = id;
 		this.opened = it;
 		const unseen = it.msgs.filter((m) => !m.seen);
@@ -256,10 +330,10 @@ export class MailStore {
 	hiddenCalendars = new SvelteSet<string>(typeof localStorage === 'undefined' ? [] : JSON.parse(localStorage.getItem('petrel-hidden-calendars') || '[]'));
 
 	showCalendar() {
+		this.#push = true;
 		this.view = 'calendar';
 		this.openId = null;
 		this.ui.drawer = false;
-		if (typeof history !== 'undefined') history.replaceState(history.state, '', '/mail#calendar');
 	}
 
 	toggleCalendar(id: string) {
@@ -360,7 +434,10 @@ export class MailStore {
 		}
 	}
 
-	close() {
+	/** Closes the open conversation; a close the reader asked for adds a
+	 * history entry, one that follows from another action replaces it. */
+	close(push = true) {
+		if (this.openId) this.#push ||= push;
 		this.openId = null;
 		this.opened = null;
 	}
@@ -499,8 +576,8 @@ export class MailStore {
 		this.messages = this.messages.filter((m) => !ids.includes(m.id));
 		this.checked.clear();
 		if (this.openId && itemIds.includes(this.openId)) {
-			if (next && this.prefs.layout !== 'off') this.open(next);
-			else this.close();
+			if (next && this.prefs.layout !== 'off') this.open(next, false);
+			else this.close(false);
 		}
 		const done = this.#act(ids, action, mailbox, extra);
 		done.then(() => this.refreshSoon()).catch((e) => {
@@ -720,8 +797,8 @@ export class MailStore {
 	setPref<K extends keyof Prefs>(k: K, v: Prefs[K]) {
 		if (k === 'threads' && this.openId) {
 			const it = this.item(this.openId);
-			this.close();
-			if (it) queueMicrotask(() => this.open(v ? it.latest.threadId : it.latest.id));
+			this.close(false);
+			if (it) queueMicrotask(() => this.open(v ? it.latest.threadId : it.latest.id, false));
 		}
 		this.prefs = { ...this.prefs, [k]: v };
 		this.savePrefs();

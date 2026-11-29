@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Every view in the mail app has its own address: each folder, mailbox, open conversation and the calendar. Back and forward move between them, and reloading the page stays where you were. Before, leaving the calendar kept `#calendar` in the address, so reloading or going back opened the calendar again. The browser tab shows the folder's name or Calendar.
 - Signatures keep their simple inline styles (colours, fonts, spacing, borders) and table layout, so a signature with a logo beside the text arrives as designed. Pasting HTML into the signature field, including HTML source copied as text, keeps it as it is. Scripts, event handlers, `javascript:` links and `url()` in styles are still removed.
 - An empty folder's "All done" message was squeezed into 30 pixels, with its icon and text on top of each other, and the Empty trash and Empty spam buttons grew into large circles.
 - With messages selected, the last actions in the selection bar (Snooze, clear selection) were cut off in a narrow list.

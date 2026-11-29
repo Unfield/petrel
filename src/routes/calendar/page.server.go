@@ -10,5 +10,5 @@ import (
 var Access = kit.SignedIn
 
 func Load(ctx *kit.Ctx) (struct{}, error) {
-	return struct{}{}, kit.Redirect(http.StatusSeeOther, "/mail#calendar")
+	return struct{}{}, kit.Redirect(http.StatusSeeOther, "/mail?view=calendar")
 }
