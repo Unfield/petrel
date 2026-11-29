@@ -13,7 +13,9 @@
 <p class="lead">{t('acc.security.lead')}</p>
 
 <div class="sections">
-	{#if data.direct}
+	{#if data.keel}
+		<p class="muted">{t('acc.security.keelNote')}</p>
+	{:else if data.direct}
 		<p class="muted">{t('acc.security.directNote')}</p>
 	{:else}
 	<Card>

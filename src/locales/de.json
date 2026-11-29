@@ -327,6 +327,7 @@
 		"connect": "Verbinden fehlgeschlagen: {error}",
 		"notConnected": "Dieses Postfach ist nicht verbunden.",
 		"useMailbox": "Melde dich mit deinem E-Mail-Konto an.",
+		"useKeel": "Melde dich mit deinem keel-Konto an.",
 		"prefs": "Die Einstellungen sind zu groß oder kein JSON.",
 		"labelName": "Gib dem Label einen Namen.",
 		"future": "Wähle einen Zeitpunkt in der Zukunft.",
@@ -406,7 +407,8 @@
 		"security": {
 			"title": "Sicherheit",
 			"lead": "Wie du dich anmeldest und wo du angemeldet bist.",
-			"directNote": "Du meldest dich mit dem Passwort deines Postfachs an, also änderst du es bei deinem Mail-Anbieter. Unten siehst du die Geräte, die bei Petrel angemeldet sind."
+			"directNote": "Du meldest dich mit dem Passwort deines Postfachs an, also änderst du es bei deinem Mail-Anbieter. Unten siehst du die Geräte, die bei Petrel angemeldet sind.",
+			"keelNote": "Du meldest dich mit deinem keel-Konto an, also stellst du Passwort, Passkeys und Zwei-Faktor-Anmeldung in keel ein. Unten siehst du die Geräte, die bei Petrel angemeldet sind."
 		},
 		"team": {
 			"title": "Team",
@@ -425,6 +427,9 @@
 			"none": "Noch keine Postfächer. Verbinde unten eines.",
 			"directNote": "Dieses Petrel liest das Postfach, mit dem du dich angemeldet hast. Sein Passwort wird verschlüsselt aufbewahrt, nur bis du dich abmeldest.",
 			"directOnly": "Dieses Petrel liest das Postfach, mit dem du dich angemeldet hast.",
+			"keelNote": "Das sind die Postfächer, die deinem keel-Konto gehören. Postfächer legst du in keel an oder entfernst sie dort; Petrel folgt innerhalb von 15 Minuten. Petrel speichert kein Passwort, nur deine keel-Anmeldung, verschlüsselt.",
+			"keelOnly": "Postfächer kommen hier aus deinem keel-Konto.",
+			"keelManaged": "Dieses Postfach kommt aus keel. Entferne es dort.",
 			"connectTitle": "Postfach verbinden",
 			"connectWith": "Mit {provider} verbinden",
 			"orAny": "Oder jedes andere Postfach mit Adresse und Passwort:",
@@ -462,6 +467,10 @@
 		"login": {
 			"title": "Anmelden",
 			"directTitle": "Bei deinen E-Mails anmelden",
+			"keelTitle": "Bei deinen E-Mails anmelden",
+			"keelBody": "Mit deinem keel-Konto: Du siehst alle Postfächer, die ihm gehören.",
+			"keelButton": "Mit keel anmelden",
+			"keelFailed": "Die Anmeldung mit keel hat nicht geklappt. Versuche es noch einmal.",
 			"directBody": "Mit deiner E-Mail-Adresse und ihrem Passwort.",
 			"email": "E-Mail-Adresse",
 			"password": "Passwort",

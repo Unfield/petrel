@@ -96,6 +96,8 @@ func readPrefs(ctx *kit.Ctx, userID int64) Prefs {
 
 func Load(ctx *kit.Ctx) (Page, error) {
 	u := accounts.Current(ctx)
+	// Mailboxes added or removed in keel show up here.
+	app.Current.Mail.SyncKeelSoon(ctx, u.ID)
 	list, err := app.Current.Mail.List(ctx, u.ID)
 	if err != nil {
 		return Page{}, err

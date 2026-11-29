@@ -18,7 +18,9 @@ type Page struct {
 	Activity   []accounts.AuditEntry     `json:"activity"`
 	// Direct: signing in is the mailbox’s password, so passkeys, two-step
 	// and linked accounts don’t apply.
+	// So it is with keel the only way in: keel's account has them.
 	Direct bool `json:"direct"`
+	Keel   bool `json:"keel"`
 }
 
 func Load(ctx *kit.Ctx) (Page, error) {
@@ -27,7 +29,8 @@ func Load(ctx *kit.Ctx) (Page, error) {
 	if err != nil {
 		return Page{}, err
 	}
-	p := Page{User: *u, Providers: app.Current.Providers, Direct: app.Current.Direct()}
+	p := Page{User: *u, Providers: app.Current.Providers,
+		Direct: app.Current.Direct() || app.Current.KeelOnly(), Keel: app.Current.KeelOnly()}
 	if p.Setup, err = acc.PendingTwoStepSetup(ctx); err != nil {
 		return Page{}, err
 	}

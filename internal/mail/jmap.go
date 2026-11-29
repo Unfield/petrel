@@ -34,9 +34,24 @@ type jmapSession struct {
 	UploadURL       string                     `json:"uploadUrl"`
 	EventSourceURL  string                     `json:"eventSourceUrl"`
 	PrimaryAccounts map[string]string          `json:"primaryAccounts"`
+	Accounts        map[string]jmapAccount     `json:"accounts"`
 	Capabilities    map[string]json.RawMessage `json:"capabilities"`
 	Username        string                     `json:"username"`
 	account         string
+}
+
+type jmapAccount struct {
+	Name                string                     `json:"name"`
+	IsPersonal          bool                       `json:"isPersonal"`
+	IsReadOnly          bool                       `json:"isReadOnly"`
+	AccountCapabilities map[string]json.RawMessage `json:"accountCapabilities"`
+}
+
+// JMAPAccount is a mail account a JMAP login reaches.
+type JMAPAccount struct {
+	ID string
+	// Name is the account's name, the mailbox's address on keel-mail.
+	Name string
 }
 
 const (
@@ -99,6 +114,13 @@ func (p *jmapProvider) getSession(ctx context.Context) (*jmapSession, error) {
 		return nil, fmt.Errorf("mail: JMAP session: %w", err)
 	}
 	s.account = s.PrimaryAccounts[capMail]
+	if p.s.AccountID != "" {
+		if _, ok := s.Accounts[p.s.AccountID]; !ok {
+			// The login no longer reaches this mailbox.
+			return nil, ErrAuth
+		}
+		s.account = p.s.AccountID
+	}
 	if s.account == "" || s.APIURL == "" {
 		return nil, errors.New("mail: this JMAP server offers no mail account")
 	}
@@ -113,6 +135,25 @@ func (p *jmapProvider) getSession(ctx context.Context) (*jmapSession, error) {
 	}
 	p.session = &s
 	return p.session, nil
+}
+
+// JMAPAccounts lists the mail accounts of a JMAP login, by name: every
+// mailbox a keel sign-in reaches.
+func JMAPAccounts(ctx context.Context, s Settings, c Credentials, o Options) ([]JMAPAccount, error) {
+	s.AccountID = ""
+	p := newJMAP(s, c, o)
+	sess, err := p.getSession(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []JMAPAccount
+	for id, a := range sess.Accounts {
+		if _, ok := a.AccountCapabilities[capMail]; ok {
+			out = append(out, JMAPAccount{ID: id, Name: a.Name})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out, nil
 }
 
 type invocation [3]any
@@ -890,9 +931,23 @@ func (p *jmapProvider) Watch(ctx context.Context, changed func()) error {
 		if err == nil && res.StatusCode == http.StatusOK {
 			backoff = 5 * time.Second
 			sc := bufio.NewScanner(res.Body)
+			sc.Buffer(make([]byte, 64<<10), 1<<20)
+			// Events end with a blank line; their fields come in any order.
+			event, data := "", ""
 			for sc.Scan() {
-				if strings.HasPrefix(sc.Text(), "event: state") || strings.HasPrefix(sc.Text(), "event:state") {
-					changed()
+				line := sc.Text()
+				switch {
+				case strings.HasPrefix(line, "event:"):
+					event = strings.TrimSpace(strings.TrimPrefix(line, "event:"))
+				case strings.HasPrefix(line, "data:"):
+					data += strings.TrimPrefix(line, "data:")
+				case line == "":
+					// One login can reach several accounts (keel's): only
+					// changes to this provider's account count.
+					if event == "state" && stateChangeFor(data, s.account) {
+						changed()
+					}
+					event, data = "", ""
 				}
 			}
 			res.Body.Close()
@@ -909,6 +964,19 @@ func (p *jmapProvider) Watch(ctx context.Context, changed func()) error {
 		backoff = min(backoff*2, 5*time.Minute)
 	}
 	return nil
+}
+
+// stateChangeFor says whether a StateChange (RFC 8620 7.1) touches the
+// account. One that can't be read counts, to be safe.
+func stateChangeFor(data, account string) bool {
+	var sc struct {
+		Changed map[string]json.RawMessage `json:"changed"`
+	}
+	if err := json.Unmarshal([]byte(strings.TrimSpace(data)), &sc); err != nil || sc.Changed == nil {
+		return true
+	}
+	_, ok := sc.Changed[account]
+	return ok
 }
 
 func (p *jmapProvider) State(ctx context.Context) (string, error) {

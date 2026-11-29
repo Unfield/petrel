@@ -96,7 +96,9 @@
 		{/if}
 	</Card>
 
-	{#if data.direct}
+	{#if data.keel}
+		<p class="muted">{t('acc.mb.keelNote')}</p>
+	{:else if data.direct}
 		<p class="muted">{t('acc.mb.directNote')}</p>
 	{:else}
 	<Card title={t('acc.mb.connectTitle')} level={2}>

@@ -43,6 +43,7 @@ type MailAccounts struct {
 	Hub *realtime.Hub[Change]
 
 	oauth map[string]*MailProvider
+	keel  *Keel
 
 	mu        sync.Mutex
 	providers map[int64]*cached
@@ -203,7 +204,13 @@ func (m *MailAccounts) Provider(ctx context.Context, userID, id int64) (mail.Pro
 	}
 	opts := m.opts
 	opts.Flags = pop3Flags{db: m.db, account: id}
-	if s.creds.OAuth != nil {
+	if isKeel(s.creds) {
+		// keel's mailboxes share the user's grant.
+		if err := m.keelCreds(ctx, userID, &s.creds); err != nil {
+			return nil, nil, err
+		}
+		opts.Refresh = m.keelRefresher(userID)
+	} else if s.creds.OAuth != nil {
 		creds := s.creds
 		opts.Refresh = m.refresher(id, m.oauth, &creds)
 	}
@@ -360,7 +367,12 @@ func (m *MailAccounts) DeleteUser(ctx context.Context, userID int64) error {
 			return err
 		}
 	}
-	for _, table := range []string{"uploads", "contacts", "user_prefs", "snoozes", "identities", "mail_rules", "pgp_keys", "pgp_public"} {
+	if m.keel != nil {
+		if g, _, err := m.loadGrant(ctx, userID); err == nil {
+			_ = m.keel.revoke(ctx, g.RefreshToken)
+		}
+	}
+	for _, table := range []string{"oauth_grants", "uploads", "contacts", "user_prefs", "snoozes", "identities", "mail_rules", "pgp_keys", "pgp_public"} {
 		if _, err := m.db.ExecContext(ctx, `DELETE FROM `+table+` WHERE user_id = ?`, userID); err != nil {
 			return err
 		}

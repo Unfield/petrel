@@ -11,7 +11,18 @@
 
 <svelte:head><title>{t('acc.login.title')} · Petrel</title></svelte:head>
 
-{#if data.direct}
+{#if data.keel}
+	<!-- keel is the only way in: one sign-in for all of the account's mailboxes. -->
+	<div class="direct">
+		<h1>{t('acc.login.keelTitle')}</h1>
+		<p>{t('acc.login.keelBody')}</p>
+		{#if data.error}<Alert tone="danger" live>{t('acc.login.keelFailed')}</Alert>{/if}
+		<!-- A full page load: the sign-in leaves for keel and comes back. -->
+		<div data-tern-reload>
+			<Button href="/auth/keel/login?next={encodeURIComponent(data.next)}">{t('acc.login.keelButton')}</Button>
+		</div>
+	</div>
+{:else if data.direct}
 	<!-- Direct mode: the mailbox's own address and password. -->
 	<form
 		class="direct"

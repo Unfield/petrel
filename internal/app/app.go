@@ -31,6 +31,9 @@ type App struct {
 	// Providers are OAuth's providers, for the sign-in page's buttons.
 	Providers []Provider
 	Mail      *MailAccounts
+	// Keel is sign-in with keel, when PETREL_KEEL_ISSUER is set: one
+	// sign-in for all of a user's mailboxes on keel-mail.
+	Keel *Keel
 
 	// Teams shows teams: inviting people, roles, switching. Off unless
 	// PETREL_TEAMS=true; everyone still has a team of their own.
@@ -90,6 +93,14 @@ func Open(logger *slog.Logger) (*App, error) {
 	if a.direct, err = loadDirect(); err != nil {
 		return nil, err
 	}
+	if a.direct == nil {
+		if a.Keel, err = loadKeel(); err != nil {
+			return nil, err
+		}
+		a.Mail.keel = a.Keel
+	} else if os.Getenv("PETREL_KEEL_ISSUER") != "" {
+		logger.Info("sign-in with keel is off in direct mode (PETREL_AUTH_MODE=direct)")
+	}
 	// Snoozed mail wakes on time; unsent uploads go after a day.
 	if err := q.Schedule("wake-snoozed", "@every 1m", a.Mail.Wake); err != nil {
 		return nil, err
@@ -129,25 +140,31 @@ func sender(logger *slog.Logger, q *jobs.Queue) func(context.Context, accounts.E
 
 func (a *App) setUpOAuth() error {
 	var providers []*oauth.Provider
-	if id := os.Getenv("GITHUB_CLIENT_ID"); id != "" {
-		providers = append(providers, oauth.GitHub(id, os.Getenv("GITHUB_CLIENT_SECRET")))
-		a.Providers = append(a.Providers, Provider{Name: "github", Label: "GitHub"})
+	if a.Keel != nil {
+		providers = append(providers, a.Keel.signInProvider())
+		a.Providers = append(a.Providers, Provider{Name: KeelProvider, Label: "keel"})
 	}
-	if id := os.Getenv("GOOGLE_CLIENT_ID"); id != "" {
-		providers = append(providers, oauth.Google(id, os.Getenv("GOOGLE_CLIENT_SECRET")))
-		a.Providers = append(a.Providers, Provider{Name: "google", Label: "Google"})
+	if !a.KeelOnly() {
+		if id := os.Getenv("GITHUB_CLIENT_ID"); id != "" {
+			providers = append(providers, oauth.GitHub(id, os.Getenv("GITHUB_CLIENT_SECRET")))
+			a.Providers = append(a.Providers, Provider{Name: "github", Label: "GitHub"})
+		}
+		if id := os.Getenv("GOOGLE_CLIENT_ID"); id != "" {
+			providers = append(providers, oauth.Google(id, os.Getenv("GOOGLE_CLIENT_SECRET")))
+			a.Providers = append(a.Providers, Provider{Name: "google", Label: "Google"})
+		}
 	}
 	if len(providers) == 0 {
 		return nil
 	}
 	secret := os.Getenv("OAUTH_SECRET")
 	if len(secret) < 32 {
-		return fmt.Errorf("app: set OAUTH_SECRET to at least 32 random characters to sign in with GitHub or Google")
+		return fmt.Errorf("app: set OAUTH_SECRET to at least 32 random characters to sign in with keel, GitHub or Google")
 	}
 	a.OAuth = oauth.New(oauth.Options{
 		Secret:    secret,
 		Providers: providers,
-		Accounts:  a.Accounts,
+		OnLogin:   a.onLogin,
 		URL:       os.Getenv("BASE_URL"),
 	})
 	return nil

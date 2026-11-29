@@ -8,10 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Sign-in with keel: one sign-in with a keel account connects every mailbox it owns, and you switch between them without signing in again. Mailboxes added or removed in keel follow within 15 minutes. Petrel keeps no mailbox password, only the keel sign-in, encrypted, once per user. With `PETREL_KEEL_ONLY=true`, keel is the only way to sign in. See the README.
 - `PETREL_EXTRA_PORTS` allows more ports on public addresses, for servers outside the usual ports, such as a calendar server on 8443.
 
 ### Fixed
 
+- Two requests on one mailbox at the same moment could both renew its OAuth token (Gmail, Outlook).
+- With a JMAP login that reaches several accounts, a change in one of them reloaded all of them.
 - Every view in the mail app has its own address: each folder, mailbox, open conversation and the calendar. Back and forward move between them, and reloading the page stays where you were. Before, leaving the calendar kept `#calendar` in the address, so reloading or going back opened the calendar again. The browser tab shows the folder's name or Calendar.
 - Signatures keep their simple inline styles (colours, fonts, spacing, borders) and table layout, so a signature with a logo beside the text arrives as designed. Pasting HTML into the signature field, including HTML source copied as text, keeps it as it is. Scripts, event handlers, `javascript:` links and `url()` in styles are still removed.
 - An empty folder's "All done" message was squeezed into 30 pixels, with its icon and text on top of each other, and the Empty trash and Empty spam buttons grew into large circles.

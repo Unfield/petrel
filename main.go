@@ -46,6 +46,7 @@ func newServer(logger *slog.Logger) (*kit.App, error) {
 	}
 	plugins := []kit.Plugin{
 		migrate.Plugin(a.DB, migrations.FS),
+		a.StartPlugin(),
 		a.Jobs,
 		a.Accounts,
 		health.New(health.Check("database", a.DB.PingContext)),

@@ -19,8 +19,8 @@ type Page struct {
 }
 
 func Load(ctx *kit.Ctx) (Page, error) {
-	if app.Current.Direct() {
-		return Page{}, kit.Redirect(http.StatusSeeOther, "/login") // people sign in with their mailbox
+	if app.Current.Direct() || app.Current.KeelOnly() {
+		return Page{}, kit.Redirect(http.StatusSeeOther, "/login") // people sign in with their mailbox or keel
 	}
 	if accounts.Current(ctx) != nil {
 		return Page{}, kit.Redirect(http.StatusSeeOther, app.SafeNext(ctx.URL().Query().Get("next")))
@@ -36,6 +36,9 @@ type Account struct {
 
 var Actions = kit.Actions{
 	"default": kit.FormAction(func(ctx *kit.Ctx, in Account) (struct{}, error) {
+		if app.Current.Direct() || app.Current.KeelOnly() {
+			return struct{}{}, kit.NotFound()
+		}
 		acc := app.Current.Accounts
 		if _, err := acc.SignUp(ctx, in.Email, in.Name, in.Password); err != nil {
 			return struct{}{}, accounts.FormError(ctx, err)

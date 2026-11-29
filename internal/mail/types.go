@@ -10,6 +10,8 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"reflect"
+	"sync"
 	"time"
 )
 
@@ -50,6 +52,9 @@ type Settings struct {
 	// JMAPURL is the JMAP session resource, such as
 	// https://example.com/.well-known/jmap.
 	JMAPURL string `json:"jmapUrl,omitempty"`
+	// AccountID picks one of the JMAP session's accounts, for a login that
+	// reaches several mailboxes (keel's). Empty means the primary account.
+	AccountID string `json:"accountId,omitempty"`
 	// Sieve is the ManageSieve server for filters, when it isn't the
 	// incoming server's host on port 4190.
 	Sieve *Server `json:"sieve,omitempty"`
@@ -273,12 +278,20 @@ type Options struct {
 	TLS *tls.Config
 }
 
+// tokenLocks guard OAuth tokens, by the token's address.
+var tokenLocks [64]sync.Mutex
+
 // token returns a current OAuth access token, renewing it first if it
 // expires within a minute.
 func token(ctx context.Context, c *Credentials, o Options) (string, error) {
 	if c.OAuth == nil {
 		return "", nil
 	}
+	// Requests on one connection run at once; the token they share is read
+	// and renewed under a lock.
+	l := &tokenLocks[reflect.ValueOf(c.OAuth).Pointer()>>4%uintptr(len(tokenLocks))]
+	l.Lock()
+	defer l.Unlock()
 	if time.Until(c.OAuth.Expiry) < time.Minute && o.Refresh != nil {
 		if err := o.Refresh(ctx, c.OAuth); err != nil {
 			return "", ErrAuth

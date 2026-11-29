@@ -84,6 +84,7 @@ Petrel reads its settings from the environment, and `tern dev` also from a `.env
 | `PETREL_ALLOW_PRIVATE_HOSTS` | `true` lets mailboxes on private addresses and any port connect, for local test servers. Never set it on a public instance |
 | `PETREL_EXTRA_PORTS` | more ports Petrel may connect to on public addresses, separated by commas, such as `8443` for a calendar server there. Mail ports, 80, 443 and 4190 are always allowed |
 | `PETREL_AUTH_MODE`, `PETREL_DIRECT_SERVERS` | sign in with the mailbox itself: see [Direct sign-in](#direct-sign-in) |
+| `PETREL_KEEL_ISSUER`, `PETREL_KEEL_CLIENT_ID`, `PETREL_KEEL_CLIENT_SECRET`, `PETREL_KEEL_JMAP_URL`, `PETREL_KEEL_CALDAV_URL`, `PETREL_KEEL_ONLY` | sign in with keel, with every mailbox of the account: see [Sign-in with keel](#sign-in-with-keel) |
 | `PETREL_TEAMS` | `true` shows teams: invitations, roles and a Team page. Off by default; everyone has a team of their own either way |
 | `PETREL_CA_FILE` | a PEM file of extra certificate authorities to trust for mail servers, such as a company's own CA or a local test server's self-signed certificate |
 | `APP_NAME` | the name shown by authenticator apps and passkey prompts |
@@ -175,6 +176,21 @@ Set `PETREL_AUTH_MODE=direct` and list your servers in `PETREL_DIRECT_SERVERS` (
 ```
 
 People then sign in with their email address and its password. Petrel keeps the password, encrypted, only until they sign out.
+
+### Sign-in with keel
+
+[keel](https://keel.run) hosts mailboxes and is an OpenID Connect provider. One sign-in with a keel account connects every mailbox the account owns, and switching between them needs no new sign-in. Petrel keeps no mailbox password, only the keel sign-in (its tokens, encrypted), once per user.
+
+| Variable | |
+|---|---|
+| `PETREL_KEEL_ISSUER` | keel's API, `https://api.keel.run` |
+| `PETREL_KEEL_CLIENT_ID`, `PETREL_KEEL_CLIENT_SECRET` | the client configured in keel, with the redirect URL `<BASE_URL>/auth/keel/callback` |
+| `PETREL_KEEL_JMAP_URL` | keel-mail's JMAP session, `https://jmap.<mail domain>/.well-known/jmap` |
+| `PETREL_KEEL_CALDAV_URL` | keel-mail's calendars, `https://dav.<mail domain>/dav/cal/` (optional). Petrel names the mailbox in a `Keel-Account` header |
+| `PETREL_KEEL_ONLY` | `true`: keel is the only way to sign in. Passwords, passkeys, sign-up, GitHub and Google are off, and mailboxes come from keel alone. Users from before are signed out at start |
+| `OAUTH_SECRET` | at least 32 random characters, as for GitHub and Google |
+
+It works in accounts mode (`PETREL_AUTH_MODE` unset or `accounts`); in direct mode it is off. Users are found by their keel ID, never by address. Mailboxes added or removed in keel show up within 15 minutes while in use. Signing out on the last device ends the keel sign-in.
 
 ### OpenPGP
 

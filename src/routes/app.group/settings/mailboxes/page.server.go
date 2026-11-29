@@ -11,19 +11,22 @@ import (
 )
 
 type Page struct {
-	Accounts     []app.MailAccount  `json:"accounts"`
-	AllowPrivate bool               `json:"allowPrivate"`
-	Direct       bool               `json:"direct"`
-	OAuth        []app.MailProvider `json:"oauth"`
-	Connected    string             `json:"connected"`
-	Error        string             `json:"error"`
+	Accounts     []app.MailAccount `json:"accounts"`
+	AllowPrivate bool              `json:"allowPrivate"`
+	Direct       bool              `json:"direct"`
+	// Keel: the mailboxes come from keel, which adds and removes them.
+	Keel      bool               `json:"keel"`
+	OAuth     []app.MailProvider `json:"oauth"`
+	Connected string             `json:"connected"`
+	Error     string             `json:"error"`
 }
 
 func Load(ctx *kit.Ctx) (Page, error) {
+	app.Current.Mail.SyncKeelSoon(ctx, app.UserID(ctx))
 	list, err := app.Current.Mail.List(ctx, app.UserID(ctx))
 	q := ctx.URL().Query()
-	return Page{Accounts: list, AllowPrivate: app.Current.Mail.AllowPrivate(), Direct: app.Current.Direct(),
-		OAuth: app.Current.OAuthProviders(), Connected: q.Get("connected"), Error: q.Get("error")}, err
+	return Page{Accounts: list, AllowPrivate: app.Current.Mail.AllowPrivate(), Direct: app.Current.Direct() || app.Current.KeelOnly(),
+		Keel: app.Current.KeelOnly(), OAuth: app.Current.OAuthProviders(), Connected: q.Get("connected"), Error: q.Get("error")}, err
 }
 
 type Connect struct {
@@ -54,6 +57,9 @@ var Actions = kit.Actions{
 	"connect": kit.FormAction(func(ctx *kit.Ctx, in Connect) (Done, error) {
 		if app.Current.Direct() {
 			return Done{}, kit.FormError(ctx.T("acc.mb.directOnly"))
+		}
+		if app.Current.KeelOnly() {
+			return Done{}, kit.FormError(ctx.T("acc.mb.keelOnly"))
 		}
 		if err := app.LimitConnect(ctx); err != nil {
 			return Done{}, err
@@ -91,6 +97,9 @@ var Actions = kit.Actions{
 		return Done{Done: "connected", Email: in.Email}, nil
 	}),
 	"remove": kit.FormAction(func(ctx *kit.Ctx, in Remove) (Done, error) {
+		if app.Current.Mail.Managed(ctx, app.UserID(ctx), in.ID) {
+			return Done{}, kit.FormError(ctx.T("acc.mb.keelManaged"))
+		}
 		if err := app.Current.Mail.Delete(ctx, app.UserID(ctx), in.ID); err != nil {
 			return Done{}, kit.Error(http.StatusNotFound, ctx.T("e.notConnected"))
 		}

@@ -18,6 +18,9 @@ type Page struct {
 }
 
 func Load(ctx *kit.Ctx) (Page, error) {
+	if app.Current.KeelOnly() {
+		return Page{}, kit.Redirect(http.StatusSeeOther, "/login") // no passwords here
+	}
 	return Page{Token: ctx.URL().Query().Get("token")}, nil
 }
 
@@ -29,6 +32,9 @@ type NewPassword struct {
 
 var Actions = kit.Actions{
 	"default": kit.FormAction(func(ctx *kit.Ctx, in NewPassword) (struct{}, error) {
+		if app.Current.KeelOnly() {
+			return struct{}{}, kit.NotFound()
+		}
 		_, err := app.Current.Accounts.ResetPassword(ctx, in.Token, in.Password)
 		if errors.Is(err, accounts.ErrTwoStepRequired) {
 			return struct{}{}, kit.Redirect(http.StatusSeeOther, "/login/code?next=/mail")

@@ -22,7 +22,9 @@ type Credentials struct {
 }
 
 type Page struct {
-	Direct    bool           `json:"direct"`
+	Direct bool `json:"direct"`
+	// Keel: keel is the only way to sign in.
+	Keel      bool           `json:"keel"`
 	Next      string         `json:"next"`
 	Error     string         `json:"error"`
 	Providers []app.Provider `json:"providers"`
@@ -35,7 +37,7 @@ func Load(ctx *kit.Ctx) (Page, error) {
 		return Page{}, kit.Redirect(http.StatusSeeOther, next)
 	}
 	// error is what sign-in with GitHub or Google sends back when it fails.
-	return Page{Direct: app.Current.Direct(), Next: next, Error: q.Get("error"), Providers: app.Current.Providers}, nil
+	return Page{Direct: app.Current.Direct(), Keel: app.Current.KeelOnly(), Next: next, Error: q.Get("error"), Providers: app.Current.Providers}, nil
 }
 
 type Mailbox struct {
@@ -58,6 +60,9 @@ var Actions = kit.Actions{
 	"default": kit.FormAction(func(ctx *kit.Ctx, in Credentials) (struct{}, error) {
 		if app.Current.Direct() {
 			return struct{}{}, kit.FormError(ctx.T("e.useMailbox"))
+		}
+		if app.Current.KeelOnly() {
+			return struct{}{}, kit.FormError(ctx.T("e.useKeel"))
 		}
 		next := app.SafeNext(in.Next)
 		_, err := app.Current.Accounts.SignIn(ctx, in.Email, in.Password, in.Remember)

@@ -13,7 +13,9 @@ type Page struct {
 	User accounts.User `json:"user"`
 	// Direct: the user signs in with their mailbox, so its address and
 	// password are the mail provider’s to change.
+	// So it is when keel is the only way to sign in: keel's account.
 	Direct bool `json:"direct"`
+	Keel   bool `json:"keel"`
 	Teams  bool `json:"teams"`
 }
 
@@ -22,7 +24,7 @@ func Load(ctx *kit.Ctx) (Page, error) {
 	if err != nil {
 		return Page{}, err
 	}
-	return Page{User: *u, Direct: app.Current.Direct(), Teams: app.Current.Teams}, nil
+	return Page{User: *u, Direct: app.Current.Direct() || app.Current.KeelOnly(), Keel: app.Current.KeelOnly(), Teams: app.Current.Teams}, nil
 }
 
 type Name struct {
@@ -59,12 +61,18 @@ var Actions = kit.Actions{
 		return do(ctx, "name", func() error { return app.Current.Accounts.SetName(ctx, in.Name) })
 	}),
 	"email": kit.FormAction(func(ctx *kit.Ctx, in Email) (Done, error) {
+		if app.Current.Direct() || app.Current.KeelOnly() {
+			return Done{}, kit.NotFound()
+		}
 		return do(ctx, "email", func() error { return app.Current.Accounts.RequestEmailChange(ctx, in.Email) })
 	}),
 	"verify": func(ctx *kit.Ctx) (any, error) {
 		return do(ctx, "verify", func() error { return app.Current.Accounts.SendVerification(ctx) })
 	},
 	"password": kit.FormAction(func(ctx *kit.Ctx, in Password) (Done, error) {
+		if app.Current.Direct() || app.Current.KeelOnly() {
+			return Done{}, kit.NotFound()
+		}
 		return do(ctx, "password", func() error { return app.Current.Accounts.ChangePassword(ctx, in.Current, in.Password) })
 	}),
 	// delete deletes the account, and the teams only this user is in, with

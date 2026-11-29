@@ -327,6 +327,7 @@
 		"connect": "Couldn’t connect: {error}",
 		"notConnected": "That mailbox isn’t connected.",
 		"useMailbox": "Sign in with your email account.",
+		"useKeel": "Sign in with your keel account.",
 		"prefs": "Settings are too large or not JSON.",
 		"labelName": "Name the label.",
 		"future": "Pick a time in the future.",
@@ -406,7 +407,8 @@
 		"security": {
 			"title": "Security",
 			"lead": "How you sign in, and where you’re signed in.",
-			"directNote": "You sign in with your mailbox’s password, so change it with your mail provider. Below are the devices signed in to Petrel."
+			"directNote": "You sign in with your mailbox’s password, so change it with your mail provider. Below are the devices signed in to Petrel.",
+			"keelNote": "You sign in with your keel account, so its password, passkeys and two-step sign-in are set in keel. Below are the devices signed in to Petrel."
 		},
 		"team": {
 			"title": "Team",
@@ -425,6 +427,9 @@
 			"none": "No mailboxes yet. Connect one below.",
 			"directNote": "This Petrel reads the mailbox you signed in with. Its password is kept, encrypted, only until you sign out.",
 			"directOnly": "This Petrel reads the mailbox you signed in with.",
+			"keelNote": "These are the mailboxes your keel account owns. Add or remove mailboxes in keel; Petrel follows within 15 minutes. Petrel keeps no password, only your keel sign-in, encrypted.",
+			"keelOnly": "Mailboxes come from your keel account here.",
+			"keelManaged": "This mailbox comes from keel. Remove it there.",
 			"connectTitle": "Connect a mailbox",
 			"connectWith": "Connect {provider}",
 			"orAny": "Or any other mailbox with its address and password:",
@@ -462,6 +467,10 @@
 		"login": {
 			"title": "Sign in",
 			"directTitle": "Sign in to your mail",
+			"keelTitle": "Sign in to your mail",
+			"keelBody": "With your keel account: you see every mailbox it owns.",
+			"keelButton": "Sign in with keel",
+			"keelFailed": "Signing in with keel didn’t work. Try again.",
 			"directBody": "Use your email address and its password.",
 			"email": "Email address",
 			"password": "Password",

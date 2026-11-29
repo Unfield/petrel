@@ -15,9 +15,10 @@ type Home struct {
 
 // Load shows the product page, except on a direct-sign-in installation:
 // that's someone's own mail server, so / opens the inbox or the sign-in.
+// The same goes when keel is the only way to sign in.
 func Load(ctx *kit.Ctx) (Home, error) {
 	u := accounts.Current(ctx)
-	if app.Current.Direct() {
+	if app.Current.Direct() || app.Current.KeelOnly() {
 		if u != nil {
 			return Home{}, kit.Redirect(http.StatusSeeOther, "/mail")
 		}
