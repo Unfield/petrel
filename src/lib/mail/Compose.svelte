@@ -305,7 +305,7 @@
 			{#if field === f && options.length}
 				<div class="ac-list" role="listbox">
 					{#each options as o, i (o.email)}
-						<button class:on={i === active} role="option" aria-selected={i === active} onmousedown={(e) => (e.preventDefault(), choose(o))}>
+						<button class:on={i === active} role="option" aria-selected={i === active} onpointerenter={() => (active = i)} onmousedown={(e) => (e.preventDefault(), choose(o))}>
 							<b>{o.name || o.email}</b>{#if o.name}<span>{o.email}</span>{/if}
 						</button>
 					{/each}

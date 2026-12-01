@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Address suggestions in Compose have space between them, and only one is highlighted: the one under the pointer or picked with the arrow keys.
 - The focus ring of the signature field goes round the whole field, toolbar included, and follows its rounded corners.
 - Two requests on one mailbox at the same moment could both renew its OAuth token (Gmail, Outlook).
 - With a JMAP login that reaches several accounts, a change in one of them reloaded all of them.

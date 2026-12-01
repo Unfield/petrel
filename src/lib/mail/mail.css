@@ -534,10 +534,10 @@
 .compose { position: relative; }
 .ac { position: relative; flex: 1; min-width: 0; display: flex; }
 .ac input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font: inherit; font-size: 14.5px; color: var(--text); }
-.ac-list { position: absolute; top: calc(100% + 8px); inset-inline-start: -8px; z-index: 5; min-width: 280px; max-width: 420px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow), 0 16px 40px rgb(0 0 0/.16); padding: 5px; }
+.ac-list { position: absolute; top: calc(100% + 8px); inset-inline-start: -8px; z-index: 5; min-width: 280px; max-width: 420px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow), 0 16px 40px rgb(0 0 0/.16); padding: 5px; display: grid; gap: 2px; }
 .ac-list button { display: grid; width: 100%; text-align: start; border: 0; background: none; color: var(--text); padding: 7px 10px; border-radius: 8px; cursor: pointer; font-size: 13.5px; }
 .ac-list button span { color: var(--text-3); font-size: 12px; }
-.ac-list button.on, .ac-list button:hover { background: var(--accent-soft); }
+.ac-list button.on { background: var(--accent-soft); }
 .c-files { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 10px; max-height: 140px; overflow-y: auto; flex: none; }
 .c-file { position: relative; overflow: hidden; display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 10px; padding: 5px 4px 5px 6px; max-width: 240px; background: var(--surface); }
 .c-file.error { border-color: var(--danger); }
