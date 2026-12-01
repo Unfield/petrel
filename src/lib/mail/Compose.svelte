@@ -45,6 +45,7 @@
 	// Drafts a few seconds after typing stops.
 	function changed() {
 		dirty = true;
+		hasSig = !!body?.querySelector('[data-signature]');
 		clearTimeout(editTimer);
 		editTimer = setTimeout(() => update({ html: html() }), 400);
 		clearTimeout(saveTimer);
@@ -130,6 +131,87 @@
 			body.insertBefore(tmp.firstChild!, before);
 		}
 		update({ identityId, accountId: next.accountId, ...(next.accountId !== c.accountId ? { draftId: undefined } : {}), html: html() });
+		changed();
+	}
+
+	// ─── Formatting ────────────────────────────────────────
+
+	let fmtOpen = $state(false);
+	let fmtBtn = $state<HTMLButtonElement>();
+	let fmtPop = $state<HTMLDivElement>();
+	// The menu sits in the top layer, so the compose window doesn't clip it,
+	// above its button and inside the viewport.
+	$effect(() => {
+		if (!fmtOpen || !fmtPop || !fmtBtn) return;
+		const pop = fmtPop, btn = fmtBtn;
+		pop.showPopover?.();
+		const place = () => {
+			const b = btn.getBoundingClientRect();
+			pop.style.maxHeight = `${Math.max(160, b.top - 16)}px`;
+			const w = pop.offsetWidth, h = pop.offsetHeight;
+			pop.style.left = `${Math.round(Math.max(8, Math.min(b.left, innerWidth - w - 8)))}px`;
+			pop.style.top = `${Math.round(Math.max(8, b.top - h - 8))}px`;
+		};
+		place();
+		addEventListener('resize', place);
+		return () => {
+			removeEventListener('resize', place);
+			if (pop.isConnected) pop.hidePopover?.();
+		};
+	});
+	$effect(() => {
+		const close = () => (fmtOpen = false);
+		window.addEventListener('petrel:closemenus', close);
+		return () => window.removeEventListener('petrel:closemenus', close);
+	});
+	const FONTS = [
+		{ key: 'sans', css: 'Arial, Helvetica, sans-serif' },
+		{ key: 'serif', css: 'Georgia, "Times New Roman", serif' },
+		{ key: 'mono', css: '"Courier New", Courier, monospace' }
+	] as const;
+	// execCommand's sizes: 2 is small, 3 medium, 5 x-large.
+	const SIZES = [
+		{ key: 'small', v: '2' },
+		{ key: 'normal', v: '3' },
+		{ key: 'large', v: '5' }
+	] as const;
+	const COLORS = ['#d92d20', '#e8590c', '#f08c00', '#2f9e44', '#1971c2', '#7048e8', '#c2255c', '#868e96'];
+	const MARKS = ['#ffec99', '#b2f2bb', '#a5d8ff', '#fcc2d7'];
+
+	/** Formats the selection with inline styles, which mail clients keep. */
+	function style(cmd: string, value: string) {
+		body?.focus();
+		document.execCommand('styleWithCSS', false, 'true');
+		document.execCommand(cmd, false, value);
+		document.execCommand('styleWithCSS', false, 'false');
+		changed();
+	}
+
+	// ─── Signature ─────────────────────────────────────────
+
+	const identity = $derived(store.identities.find((i) => i.id === c.identityId));
+	let hasSig = $state(false);
+	const checkSig = () => (hasSig = !!body?.querySelector('[data-signature]'));
+	$effect(() => {
+		void c.identityId;
+		checkSig();
+	});
+
+	/** Adds the sender's signature, above a quoted message, or takes it out. */
+	function toggleSignature() {
+		if (!body) return;
+		const old = body.querySelector('[data-signature]');
+		if (old) {
+			if (old.previousSibling?.nodeName === 'BR') old.previousSibling.remove();
+			old.remove();
+		} else if (identity?.signature) {
+			const tmp = document.createElement('div');
+			tmp.innerHTML = signatureBlock(identity.signature);
+			const before = body.querySelector(':scope > blockquote');
+			body.insertBefore(document.createElement('br'), before);
+			body.insertBefore(tmp.firstChild!, before);
+		}
+		checkSig();
 		changed();
 	}
 
@@ -266,6 +348,11 @@
 	}
 
 	function keydown(e: KeyboardEvent) {
+		if (e.key === 'Escape' && fmtOpen) {
+			e.stopPropagation();
+			fmtOpen = false;
+			return;
+		}
 		if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
 			e.preventDefault();
 			send();
@@ -390,8 +477,49 @@
 		<button class="btn primary" onclick={send} title="{mod}+Enter">{t('m.c.send')}</button>
 		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => fmt('bold')} title={t('m.c.bold')}><Icon name="bold" size={17} /></button>
 		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => fmt('italic')} title={t('m.c.italic')}><Icon name="italic" size={17} /></button>
-		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => fmt('insertUnorderedList')} title={t('m.c.list')}><Icon name="list" size={17} /></button>
 		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => fmt('createLink')} title={t('m.c.link')}><Icon name="link" size={17} /></button>
+		<div class="pop-wrap">
+			<button class="tb" bind:this={fmtBtn} class:on={fmtOpen} onmousedown={(e) => e.preventDefault()} onclick={() => (fmtOpen = !fmtOpen)} title={t('m.c.format')} aria-expanded={fmtOpen}><Icon name="textFormat" size={17} /></button>
+			{#if fmtOpen}
+				<div class="pop fmt" bind:this={fmtPop} popover="manual" role="menu" tabindex="-1" onmousedown={(e) => e.preventDefault()}>
+					<div class="pop-title">{t('m.c.font')}</div>
+					{#each FONTS as f (f.key)}
+						<button role="menuitem" class="fmt-font" style:font-family={f.css} onclick={() => style('fontName', f.css)}>{t(`m.c.fonts.${f.key}`)}</button>
+					{/each}
+					<div class="pop-title">{t('m.c.size')}</div>
+					<div class="fmt-row">
+						{#each SIZES as z (z.key)}
+							<button role="menuitem" onclick={() => style('fontSize', z.v)}>{t(`m.c.sizes.${z.key}`)}</button>
+						{/each}
+					</div>
+					<div class="pop-title">{t('m.c.color')}</div>
+					<div class="fmt-colors">
+						{#each COLORS as col (col)}
+							<button role="menuitem" class="fmt-color" style:--c={col} onclick={() => style('foreColor', col)} title={col} aria-label="{t('m.c.color')} {col}"></button>
+						{/each}
+					</div>
+					<div class="pop-title">{t('m.c.highlight')}</div>
+					<div class="fmt-colors">
+						{#each MARKS as col (col)}
+							<button role="menuitem" class="fmt-color hl" style:--c={col} onclick={() => style('hiliteColor', col)} title={col} aria-label="{t('m.c.highlight')} {col}"></button>
+						{/each}
+					</div>
+					<div class="fmt-row icons">
+						<button role="menuitem" onclick={() => fmt('underline')} title={t('m.c.underline')}><u>U</u></button>
+						<button role="menuitem" onclick={() => fmt('strikeThrough')} title={t('m.c.strike')}><s>S</s></button>
+						<button role="menuitem" onclick={() => fmt('insertUnorderedList')} title={t('m.c.list')}><Icon name="list" size={16} /></button>
+						<button role="menuitem" onclick={() => fmt('insertOrderedList')} title={t('m.c.numbered')}>1.</button>
+						<button role="menuitem" onclick={() => fmt('justifyLeft')} title={t('m.c.alignLeft')}>⇤</button>
+						<button role="menuitem" onclick={() => fmt('justifyCenter')} title={t('m.c.alignCenter')}>↔</button>
+						<button role="menuitem" onclick={() => fmt('justifyRight')} title={t('m.c.alignRight')}>⇥</button>
+					</div>
+					<button role="menuitem" class="fmt-clear" onclick={() => fmt('removeFormat')}>{t('m.c.clearFormat')}</button>
+				</div>
+			{/if}
+		</div>
+		{#if identity?.signature}
+			<button class="tb" class:on={hasSig} aria-pressed={hasSig} onmousedown={(e) => e.preventDefault()} onclick={toggleSignature} title={hasSig ? t('m.c.sigRemove') : t('m.c.sigAdd')}><Icon name="signature" size={17} /></button>
+		{/if}
 		<button class="tb" onclick={() => fileInput?.click()} title={t('m.c.attach')}><Icon name="clip" size={17} /></button>
 		{#if store.pgp.keys.length}
 			<span class="tb-sep"></span>

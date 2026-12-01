@@ -173,7 +173,31 @@
 			"attach": "Attach files",
 			"ccBcc": "Cc/Bcc",
 			"attachDrop": "Drop files to attach",
-			"uploading": "Uploading…"
+			"uploading": "Uploading…",
+			"format": "Formatting",
+			"font": "Font",
+			"fonts": {
+				"sans": "Sans serif",
+				"serif": "Serif",
+				"mono": "Fixed width"
+			},
+			"size": "Size",
+			"sizes": {
+				"small": "Small",
+				"normal": "Normal",
+				"large": "Large"
+			},
+			"color": "Text colour",
+			"highlight": "Highlight",
+			"underline": "Underline",
+			"strike": "Strikethrough",
+			"numbered": "Numbered list",
+			"alignLeft": "Align left",
+			"alignCenter": "Centre",
+			"alignRight": "Align right",
+			"clearFormat": "Clear formatting",
+			"sigAdd": "Add signature",
+			"sigRemove": "Remove signature"
 		},
 		"s": {
 			"title": "Settings",

@@ -173,7 +173,31 @@
 			"attach": "Dateien anhängen",
 			"ccBcc": "Cc/Bcc",
 			"attachDrop": "Dateien zum Anhängen ablegen",
-			"uploading": "Wird hochgeladen…"
+			"uploading": "Wird hochgeladen…",
+			"format": "Formatierung",
+			"font": "Schrift",
+			"fonts": {
+				"sans": "Ohne Serifen",
+				"serif": "Serifen",
+				"mono": "Feste Breite"
+			},
+			"size": "Größe",
+			"sizes": {
+				"small": "Klein",
+				"normal": "Normal",
+				"large": "Groß"
+			},
+			"color": "Textfarbe",
+			"highlight": "Markieren",
+			"underline": "Unterstrichen",
+			"strike": "Durchgestrichen",
+			"numbered": "Nummerierte Liste",
+			"alignLeft": "Linksbündig",
+			"alignCenter": "Zentriert",
+			"alignRight": "Rechtsbündig",
+			"clearFormat": "Formatierung entfernen",
+			"sigAdd": "Signatur einfügen",
+			"sigRemove": "Signatur entfernen"
 		},
 		"s": {
 			"title": "Einstellungen",

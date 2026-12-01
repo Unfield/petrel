@@ -58,6 +58,8 @@ export const ICONS: Record<string, string> = {
   ban: '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/>',
+  textFormat: '<path d="M5 17l5-12 5 12"/><path d="M6.8 13h6.4"/><path d="M4 21h16"/>',
+  signature: '<path d="M3 17c2.5-6 4.5-9 6-9s-1.5 9 0 9 3-6 4.5-6-0.5 4 1 4 2-2 3.5-2"/><path d="M3 21h18"/>',
   lock: '<rect x="5" y="10.5" width="14" height="10" rx="2"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
   seal: '<path d="M12 3l2.2 1.6 2.7-.2.8 2.6 2.2 1.6-.9 2.6.9 2.6-2.2 1.6-.8 2.6-2.7-.2L12 21l-2.2-1.6-2.7.2-.8-2.6L4.1 15.4l.9-2.6-.9-2.6 2.2-1.6.8-2.6 2.7.2z"/><path d="M9 12l2 2 4-4"/>',
   calendar: '<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',

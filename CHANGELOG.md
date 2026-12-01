@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Compose has a formatting menu: font, size, text colour, highlight, underline, strikethrough, lists, alignment and clearing the formatting. Formatting is written as inline styles, which other mail apps keep. Bulleted lists moved into this menu.
+- A signature button in Compose adds the sender's signature, or takes it out again.
 - Sign-in with keel: one sign-in with a keel account connects every mailbox it owns, and you switch between them without signing in again. Mailboxes added or removed in keel follow within 15 minutes. Petrel keeps no mailbox password, only the keel sign-in, encrypted, once per user. With `PETREL_KEEL_ONLY=true`, keel is the only way to sign in. See the README.
 - `PETREL_EXTRA_PORTS` allows more ports on public addresses, for servers outside the usual ports, such as a calendar server on 8443.
 
