@@ -3,6 +3,7 @@ package mail
 import (
 	"bytes"
 	"crypto/sha1"
+	"encoding/base64"
 	"encoding/hex"
 	"fmt"
 	"github.com/emersion/go-message/textproto"
@@ -213,19 +214,44 @@ func build(m Outgoing, hostname string) ([]byte, string, error) {
 	return buf.Bytes(), id, nil
 }
 
-// writeContent writes a message's text, HTML and attachments under h.
+// writeContent writes a message's text, HTML and attachments under h:
+// multipart/mixed around the attachments, multipart/related around the
+// images the HTML shows, and multipart/alternative for text and HTML.
 func writeContent(buf *bytes.Buffer, h gomail.Header, m Outgoing) error {
-	var mw *gomail.Writer
-	var w *gomail.InlineWriter
+	var files, inline []File
+	for _, f := range m.Attachments {
+		if f.CID != "" && m.HTML != "" {
+			inline = append(inline, f)
+		} else {
+			files = append(files, f)
+		}
+	}
+	var parent *message.Writer
+	open := func(hdr message.Header) (*message.Writer, error) {
+		if parent == nil {
+			return message.CreateWriter(buf, hdr)
+		}
+		return parent.CreatePart(hdr)
+	}
+	hdr := h.Header
+	var mixed, related *message.Writer
 	var err error
-	if len(m.Attachments) > 0 {
-		if mw, err = gomail.CreateWriter(buf, h); err != nil {
+	if len(files) > 0 {
+		hdr.SetContentType("multipart/mixed", nil)
+		if mixed, err = open(hdr); err != nil {
 			return err
 		}
-		w, err = mw.CreateInline()
-	} else {
-		w, err = gomail.CreateInlineWriter(buf, h)
+		parent, hdr = mixed, message.Header{}
 	}
+	if len(inline) > 0 {
+		hdr.SetContentType("multipart/related", map[string]string{"type": "multipart/alternative"})
+		if related, err = open(hdr); err != nil {
+			return err
+		}
+		parent, hdr = related, message.Header{}
+	}
+	hdr.SetContentType("multipart/alternative", nil)
+	alt, err := open(hdr)
 	if err != nil {
 		return err
 	}
@@ -233,11 +259,11 @@ func writeContent(buf *bytes.Buffer, h gomail.Header, m Outgoing) error {
 	if text == "" {
 		text = preview("", m.HTML, 1<<20)
 	}
-	if err := writePart(w, "text/plain", text); err != nil {
+	if err := writePart(alt, "text/plain", text); err != nil {
 		return err
 	}
 	if m.HTML != "" {
-		if err := writePart(w, "text/html", m.HTML); err != nil {
+		if err := writePart(alt, "text/html", m.HTML); err != nil {
 			return err
 		}
 	}
@@ -246,21 +272,29 @@ func writeContent(buf *bytes.Buffer, h gomail.Header, m Outgoing) error {
 		ph.SetContentType("text/calendar", map[string]string{"charset": "utf-8", "method": m.CalendarMethod})
 		// iCalendar folds its lines short: sent as it is, as calendars expect.
 		ph.Set("Content-Transfer-Encoding", "8bit")
-		pw, err := w.CreatePart(ph)
-		if err != nil {
-			return err
-		}
-		if _, err := pw.Write(m.Calendar); err != nil {
-			return err
-		}
-		if err := pw.Close(); err != nil {
+		if err := writeBody(alt, ph.Header, m.Calendar); err != nil {
 			return err
 		}
 	}
-	if err := w.Close(); err != nil {
+	if err := alt.Close(); err != nil {
 		return err
 	}
-	for _, f := range m.Attachments {
+	for _, f := range inline {
+		var ih message.Header
+		ih.SetContentType(f.Type, nil)
+		ih.Set("Content-Transfer-Encoding", "base64")
+		ih.Set("Content-ID", "<"+f.CID+">")
+		ih.SetContentDisposition("inline", map[string]string{"filename": f.Name})
+		if err := writeBody(related, ih, f.Data); err != nil {
+			return err
+		}
+	}
+	if related != nil {
+		if err := related.Close(); err != nil {
+			return err
+		}
+	}
+	for _, f := range files {
 		var ah gomail.AttachmentHeader
 		typ := f.Type
 		if typ == "" {
@@ -268,35 +302,65 @@ func writeContent(buf *bytes.Buffer, h gomail.Header, m Outgoing) error {
 		}
 		ah.SetContentType(typ, nil)
 		ah.SetFilename(f.Name)
-		aw, err := mw.CreateAttachment(ah)
-		if err != nil {
-			return err
-		}
-		if _, err := aw.Write(f.Data); err != nil {
-			return err
-		}
-		if err := aw.Close(); err != nil {
+		ah.Set("Content-Transfer-Encoding", "base64")
+		if err := writeBody(mixed, ah.Header, f.Data); err != nil {
 			return err
 		}
 	}
-	if mw != nil {
-		return mw.Close()
+	if mixed != nil {
+		return mixed.Close()
 	}
 	return nil
 }
 
-func writePart(w *gomail.InlineWriter, typ, body string) error {
-	var ph gomail.InlineHeader
+func writePart(w *message.Writer, typ, body string) error {
+	var ph message.Header
 	ph.SetContentType(typ, map[string]string{"charset": "utf-8"})
 	ph.Set("Content-Transfer-Encoding", "quoted-printable")
-	pw, err := w.CreatePart(ph)
+	return writeBody(w, ph, []byte(body))
+}
+
+func writeBody(w *message.Writer, hdr message.Header, body []byte) error {
+	pw, err := w.CreatePart(hdr)
 	if err != nil {
 		return err
 	}
-	if _, err := io.WriteString(pw, body); err != nil {
+	if _, err := pw.Write(body); err != nil {
 		return err
 	}
 	return pw.Close()
+}
+
+var reDataImage = regexp.MustCompile(`(?i)\bsrc\s*=\s*(["'])data:(image/(?:png|jpe?g|gif|webp));base64,([A-Za-z0-9+/=\s]+)(["'])`)
+
+// InlineImages moves the images embedded in htmlBody as data: URIs, such as a
+// signature's logo, into images of their own that the HTML refers to by
+// cid:, because Gmail and Outlook don't show data: images.
+func InlineImages(htmlBody, from string) (string, []File) {
+	domain := domainOf(from)
+	var files []File
+	seen := map[string]string{}
+	out := reDataImage.ReplaceAllStringFunc(htmlBody, func(src string) string {
+		g := reDataImage.FindStringSubmatch(src)
+		if g[1] != g[4] {
+			return src
+		}
+		data, err := base64.StdEncoding.DecodeString(strings.Join(strings.Fields(g[3]), ""))
+		if err != nil || len(data) == 0 {
+			return src
+		}
+		sum := sha1.Sum(data)
+		key := hex.EncodeToString(sum[:8])
+		cid, ok := seen[key]
+		if !ok {
+			cid = "img-" + key + "@" + domain
+			seen[key] = cid
+			ext := strings.TrimPrefix(strings.ToLower(g[2]), "image/")
+			files = append(files, File{Name: "image-" + key + "." + ext, Type: strings.ToLower(g[2]), Data: data, CID: cid})
+		}
+		return "src=" + g[1] + "cid:" + cid + g[1]
+	})
+	return out, files
 }
 
 func toMail(list []Address) []*gomail.Address {

@@ -26,7 +26,7 @@ type Identity struct {
 	Default   bool   `json:"default"`
 }
 
-const maxSignature = 20000
+const maxSignature = 256 << 10 // room for an embedded logo
 
 // Identities returns the user's identities, defaults first, making the
 // default of each mailbox that has none yet.

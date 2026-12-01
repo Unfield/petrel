@@ -217,6 +217,9 @@ type File struct {
 	Name string
 	Type string
 	Data []byte
+	// CID, if set, makes the file an image shown in the HTML, which refers
+	// to it as cid:CID, instead of an attachment.
+	CID string
 }
 
 // Provider reads and changes one mail account.

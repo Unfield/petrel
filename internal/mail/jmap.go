@@ -744,7 +744,11 @@ func (p *jmapProvider) email(ctx context.Context, m Outgoing, drafts string) (ma
 		if err != nil {
 			return nil, err
 		}
-		atts = append(atts, map[string]any{"blobId": blob, "type": f.Type, "name": f.Name, "disposition": "attachment"})
+		part := map[string]any{"blobId": blob, "type": f.Type, "name": f.Name, "disposition": "attachment"}
+		if f.CID != "" && m.HTML != "" {
+			part["disposition"], part["cid"] = "inline", f.CID
+		}
+		atts = append(atts, part)
 	}
 	if len(atts) > 0 {
 		email["attachments"] = atts

@@ -44,3 +44,15 @@ func TestCleanFragmentDropsDangerous(t *testing.T) {
 		t.Errorf("safe color next to a url() was dropped:\n%s", out)
 	}
 }
+
+func TestCleanFragmentKeepsEmbeddedImages(t *testing.T) {
+	in := `<img src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==" width="44">` +
+		`<img src="data:text/html;base64,PHNjcmlwdD5hbGVydCgxKTwvc2NyaXB0Pg==">`
+	out := CleanFragment(in)
+	if !strings.Contains(out, `src="data:image/png;base64,`) {
+		t.Errorf("embedded image dropped: %s", out)
+	}
+	if strings.Contains(out, "text/html") {
+		t.Errorf("non-image data: URI kept: %s", out)
+	}
+}

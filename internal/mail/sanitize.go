@@ -140,6 +140,8 @@ func fragmentPolicy() *bluemonday.Policy {
 		p.AllowStyles("border-collapse").Matching(reCollaps).Globally()
 		p.AllowStyles("display").Matching(reDisplay).Globally()
 		p.AllowURLSchemes("http", "https", "mailto", "tel")
+		// Signatures copied from other mail apps embed their logos.
+		p.AllowDataURIImages()
 		fragment = p
 	})
 	return fragment

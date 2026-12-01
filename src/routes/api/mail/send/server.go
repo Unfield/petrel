@@ -8,6 +8,7 @@ import (
 	"github.com/Unfield/Tern/kit"
 
 	"petrel/internal/app"
+	"petrel/internal/mail"
 )
 
 var Access = kit.SignedIn
@@ -25,6 +26,10 @@ func POST(ctx *kit.Ctx, in app.Draft) (Out, error) {
 	if len(m.To)+len(m.Cc)+len(m.Bcc) == 0 {
 		return Out{}, kit.Error(http.StatusBadRequest, ctx.T("e.noRecipient"))
 	}
+	// Embedded images, such as a signature's logo, go as images of their own.
+	var inline []mail.File
+	m.HTML, inline = mail.InlineImages(m.HTML, m.From.Email)
+	m.Attachments = append(m.Attachments, inline...)
 	if err := p.Send(ctx, m); err != nil {
 		return Out{}, app.MailError(ctx, err)
 	}
