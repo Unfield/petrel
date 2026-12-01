@@ -117,7 +117,10 @@
 		font-weight: 400;
 		font-size: 0.95rem;
 	}
-	.edit:focus-visible {
-		box-shadow: inset 0 0 0 2px var(--tern-ring);
+	/* The ring goes round the whole field, toolbar included, like Tern's
+	   inputs; an inset ring on the text area alone missed the corners. */
+	.sig:has(.edit:focus-visible) {
+		border-color: var(--tern-accent);
+		box-shadow: 0 0 0 3px color-mix(in oklch, var(--tern-ring) 30%, transparent);
 	}
 </style>

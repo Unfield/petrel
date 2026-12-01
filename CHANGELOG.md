@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The focus ring of the signature field goes round the whole field, toolbar included, and follows its rounded corners.
 - Two requests on one mailbox at the same moment could both renew its OAuth token (Gmail, Outlook).
 - With a JMAP login that reaches several accounts, a change in one of them reloaded all of them.
 - Every view in the mail app has its own address: each folder, mailbox, open conversation and the calendar. Back and forward move between them, and reloading the page stays where you were. Before, leaving the calendar kept `#calendar` in the address, so reloading or going back opened the calendar again. The browser tab shows the folder's name or Calendar.
