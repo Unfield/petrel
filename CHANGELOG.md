@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Signatures longer than 20,000 characters weren't saved, and no message said why. HTML pasted from a browser often is that long, with an embedded logo almost always. The limit now applies after cleaning and is 256 KB, and a signature over it shows an error under the field. Pasting into the signature field also kept no embedded images.
 - Images embedded in a signature, such as a logo in a signature copied from another mail app, were removed when saving it and showed as a broken image. They're kept now, and sent as images inside the message (`cid:`), which Gmail and Outlook show; they don't show `data:` images.
 - Address suggestions in Compose have space between them, and only one is highlighted: the one under the pointer or picked with the arrow keys.
 - The focus ring of the signature field goes round the whole field, toolbar included, and follows its rounded corners.

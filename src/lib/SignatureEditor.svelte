@@ -32,7 +32,10 @@
 		doc.body.querySelectorAll('script, style, meta, link, iframe, object, embed, form, base').forEach((n) => n.remove());
 		for (const el of doc.body.querySelectorAll('*')) {
 			for (const a of [...el.attributes]) {
-				if (/^on/i.test(a.name) || (/^(href|src)$/i.test(a.name) && /^\s*(javascript|vbscript|data):/i.test(a.value))) el.removeAttribute(a.name);
+				const url = /^(href|src)$/i.test(a.name) && /^\s*(javascript|vbscript|data):/i.test(a.value);
+				// Embedded images stay: signatures copied from other mail apps carry their logos so.
+				const image = el.tagName === 'IMG' && a.name.toLowerCase() === 'src' && /^data:image\/(png|jpe?g|gif|webp);base64,/i.test(a.value);
+				if (/^on/i.test(a.name) || (url && !image)) el.removeAttribute(a.name);
 			}
 		}
 		const sel = getSelection();

@@ -363,7 +363,7 @@
 		"identityEmail": "Gib die Adresse ein, mit der du senden willst.",
 		"identityDefault": "Die eigene Adresse eines Postfachs kann nicht entfernt werden.",
 		"identityAccount": "Dieser Absender gehört zu einem anderen Postfach.",
-		"signatureLong": "Die Signatur ist zu lang.",
+		"signatureLong": "Die Signatur ist zu lang: höchstens 256 KB. Verkleinere eingebettete Bilder oder verlinke sie.",
 		"tooManyRules": "Das sind mehr Filter, als Petrel speichert (200).",
 		"rule": "Prüfe den Filter „{name}“: Jeder braucht eine Bedingung und eine Aktion, vollständig ausgefüllt.",
 		"vacationDates": "Prüfe die Daten: Der letzte Tag kann nicht vor dem ersten liegen.",

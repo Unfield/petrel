@@ -83,10 +83,12 @@ func (m *MailAccounts) SaveIdentity(ctx context.Context, userID int64, in Identi
 			return nil, kit.FieldError("replyTo", tr(ctx, "e.addresses", map[string]any{"field": "Reply-To"}))
 		}
 	}
+	// Measured once cleaned: HTML pasted from a browser carries much that
+	// the cleaning drops.
+	in.Signature = pmail.CleanFragment(in.Signature)
 	if len(in.Signature) > maxSignature {
 		return nil, kit.FieldError("signature", tr(ctx, "e.signatureLong"))
 	}
-	in.Signature = pmail.CleanFragment(in.Signature)
 	if in.ID == 0 {
 		res, err := m.db.ExecContext(ctx, `INSERT INTO identities (user_id, account_id, name, email, reply_to, signature, is_default, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)`,
 			userID, in.AccountID, in.Name, in.Email, in.ReplyTo, in.Signature, time.Now().UnixMilli())

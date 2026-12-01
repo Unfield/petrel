@@ -363,7 +363,7 @@
 		"identityEmail": "Enter the email address to send as.",
 		"identityDefault": "A mailbox’s own address can’t be removed.",
 		"identityAccount": "That sender belongs to another mailbox.",
-		"signatureLong": "The signature is too long.",
+		"signatureLong": "The signature is too long: 256 KB at most. Make embedded images smaller, or link to them.",
 		"tooManyRules": "That’s more filters than Petrel keeps (200).",
 		"rule": "Check the filter “{name}”: each needs a condition and an action, all filled in.",
 		"vacationDates": "Check the dates: the last day can’t be before the first.",

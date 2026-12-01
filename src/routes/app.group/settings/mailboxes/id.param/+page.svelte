@@ -51,6 +51,7 @@
 			<span class="flabel">{t('acc.box.signature')}</span>
 			<SignatureEditor name="signature" value={i.signature} label={t('acc.box.signature')} />
 		</div>
+		{#if editing === i.id && f?.errors?.signature}<span class="err">{f.errors.signature}</span>{/if}
 		{#if editing === i.id && f?.message && !f.done}<Alert tone="danger" live>{f.message}</Alert>{/if}
 		{#if editing === i.id && f?.done === 'saved'}<Alert tone="success" live>{t('acc.settings.saved')}</Alert>{/if}
 		<div class="row">
