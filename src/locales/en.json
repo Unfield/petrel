@@ -233,7 +233,12 @@
 			"notify": "Desktop notifications",
 			"notifySub": "Show new mail while Petrel is in the background",
 			"notifyNone": "This browser can’t show notifications.",
-			"notifyBlocked": "The browser blocks notifications for Petrel. Allow them in its site settings."
+			"notifyBlocked": "The browser blocks notifications for Petrel. Allow them in its site settings.",
+			"push": "Push notifications on this device",
+			"pushSub": "New mail in your inbox, even while Petrel is closed",
+			"pushInstall": "On iPhone and iPad, add Petrel to the home screen first: Share, then “Add to Home Screen”. Open it from there to turn this on.",
+			"pushNone": "This browser can’t get push notifications here.",
+			"pushFailed": "Couldn’t turn on push notifications: {x}"
 		},
 		"p": {
 			"placeholder": "Type a command…",

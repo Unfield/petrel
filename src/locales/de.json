@@ -233,7 +233,12 @@
 			"notify": "Desktop-Benachrichtigungen",
 			"notifySub": "Neue Mails zeigen, während Petrel im Hintergrund ist",
 			"notifyNone": "Dieser Browser kann keine Benachrichtigungen zeigen.",
-			"notifyBlocked": "Der Browser blockiert Benachrichtigungen für Petrel. Erlaube sie in den Website-Einstellungen."
+			"notifyBlocked": "Der Browser blockiert Benachrichtigungen für Petrel. Erlaube sie in den Website-Einstellungen.",
+			"push": "Push-Benachrichtigungen auf diesem Gerät",
+			"pushSub": "Neue Mails im Posteingang, auch wenn Petrel geschlossen ist",
+			"pushInstall": "Auf iPhone und iPad füge Petrel zuerst zum Home-Bildschirm hinzu: Teilen, dann „Zum Home-Bildschirm“. Öffne es von dort, um das einzuschalten.",
+			"pushNone": "Dieser Browser kann hier keine Push-Benachrichtigungen empfangen.",
+			"pushFailed": "Push-Benachrichtigungen ließen sich nicht einschalten: {x}"
 		},
 		"p": {
 			"placeholder": "Befehl eingeben…",

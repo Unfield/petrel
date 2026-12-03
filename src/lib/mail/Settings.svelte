@@ -3,6 +3,7 @@
 	import Icon from './Icon.svelte';
 	import { DEFAULT_PREFS, type MailStore } from './store.svelte';
 	import type { Prefs } from './types';
+	import { disablePush, enablePush } from '$lib/push';
 
 	let { store, dark }: { store: MailStore; dark: boolean } = $props();
 
@@ -26,6 +27,25 @@
 		if (ok) set('notify', true);
 		else store.notify(t('m.s.notifyBlocked'), undefined, true);
 	}
+
+	// Push reaches this device while Petrel is closed: the server watches
+	// the mail and the service worker shows it.
+	let pushBusy = $state(false);
+	async function togglePush() {
+		if (pushBusy) return;
+		pushBusy = true;
+		try {
+			store.push = store.push === 'on' ? await disablePush() : await enablePush();
+			if (store.push === 'blocked') store.notify(t('m.s.notifyBlocked'), undefined, true);
+		} catch (e) {
+			store.notify(t('m.s.pushFailed', { x: (e as Error).message }), undefined, true);
+		} finally {
+			pushBusy = false;
+		}
+	}
+	const pushHint = $derived(
+		store.push === 'install' ? t('m.s.pushInstall') : store.push === 'unsupported' ? t('m.s.pushNone') : store.push === 'blocked' ? t('m.s.notifyBlocked') : t('m.s.pushSub')
+	);
 </script>
 
 {#snippet seg(k: 'mode' | 'density', opts: [string, string, string?][])}
@@ -98,6 +118,19 @@
 			<button class="switch-row" onclick={toggleNotify} role="switch" aria-checked={store.prefs.notify}>
 				<div><div class="s-label" style="margin:0">{t('m.s.notify')}</div><div class="s-hint">{t('m.s.notifySub')}</div></div>
 				<span class="switch" class:on={store.prefs.notify}></span>
+			</button>
+		</div>
+
+		<div class="s-row">
+			<button
+				class="switch-row"
+				onclick={togglePush}
+				role="switch"
+				aria-checked={store.push === 'on'}
+				disabled={pushBusy || (store.push !== 'on' && store.push !== 'off')}
+			>
+				<div><div class="s-label" style="margin:0">{t('m.s.push')}</div><div class="s-hint">{pushHint}</div></div>
+				<span class="switch" class:on={store.push === 'on'}></span>
 			</button>
 		</div>
 

@@ -2,6 +2,7 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
 import type { Account, CalEvent, CalendarInfo, Compose, Identity, Item, Message, Prefs, Summary, Toast } from './types';
 import { display, escapeHTML, quoteHeader, signatureBlock } from './util';
+import type { PushState } from '$lib/push';
 
 export const DEFAULT_PREFS: Prefs = {
 	mode: 'system',
@@ -213,7 +214,8 @@ export class MailStore {
 			if (!more && this.#pendingOpen) {
 				const id = this.#pendingOpen;
 				this.#pendingOpen = null;
-				if (this.item(id)) this.open(id, false);
+				const it = this.itemFor(id);
+				if (it) this.open(it.id, false);
 				else this.syncURL(); // gone: the address drops it
 			}
 		} catch (e) {
@@ -285,7 +287,7 @@ export class MailStore {
 				this.#pendingOpen = open;
 			} else if (open !== this.openId) {
 				if (!open) this.close();
-				else if (this.item(open)) this.open(open);
+				else if (this.itemFor(open)) this.open(this.itemFor(open)!.id);
 				else this.#pendingOpen = open;
 			}
 		}
@@ -300,6 +302,12 @@ export class MailStore {
 	item(id: string | null): Item | null {
 		if (!id) return null;
 		return this.items.find((i) => i.id === id) ?? (this.opened?.id === id ? this.opened : null);
+	}
+
+	/** The conversation with this ID, or with a message of this ID: a
+	 * notification of new mail names the message. */
+	itemFor(id: string): Item | null {
+		return this.item(id) ?? this.items.find((i) => i.msgs.some((m) => m.id === id)) ?? null;
 	}
 
 	/** Opens a conversation. Opening one from the list adds a history entry;
@@ -325,6 +333,8 @@ export class MailStore {
 
 	/** Mail, or the calendar. */
 	view = $state<'mail' | 'calendar'>('mail');
+	/** Push notifications on this device (Settings). */
+	push = $state<PushState>('unsupported');
 	calendars = $state<CalendarInfo[]>([]);
 	/** Calendars the user switched off, kept on this device. */
 	hiddenCalendars = new SvelteSet<string>(typeof localStorage === 'undefined' ? [] : JSON.parse(localStorage.getItem('petrel-hidden-calendars') || '[]'));

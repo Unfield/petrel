@@ -648,6 +648,8 @@ func (startPlugin) Name() string { return "petrel-start" }
 
 func (p startPlugin) Setup(s *kit.Setup) error {
 	s.OnStart(p.a.RetireOthers)
+	s.OnStart(p.a.Push.Start)
+	s.OnShutdown(p.a.Push.Stop)
 	return nil
 }
 

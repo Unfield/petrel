@@ -31,6 +31,8 @@ type App struct {
 	// Providers are OAuth's providers, for the sign-in page's buttons.
 	Providers []Provider
 	Mail      *MailAccounts
+	// Push sends notifications of new mail to devices that asked.
+	Push *Push
 	// Keel is sign-in with keel, when PETREL_KEEL_ISSUER is set: one
 	// sign-in for all of a user's mailboxes on keel-mail.
 	Keel *Keel
@@ -90,6 +92,7 @@ func Open(logger *slog.Logger) (*App, error) {
 	pmail.AllowPorts(ports...)
 	a := &App{DB: db, Accounts: acc, Jobs: q, Mail: NewMailAccounts(db, logger, allowPrivate), oauth: mailProviders(), Teams: os.Getenv("PETREL_TEAMS") == "true"}
 	a.Mail.oauth = a.oauth
+	a.Push = NewPush(db, a.Mail, logger)
 	if a.direct, err = loadDirect(); err != nil {
 		return nil, err
 	}

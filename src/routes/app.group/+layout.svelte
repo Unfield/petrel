@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { signOutDevice } from '$lib/push';
 	import { t } from '@ternkit/tern';
 	import { Avatar, Button, Sidebar } from '@ternkit/tern/ui';
 	import Logo from '$lib/Logo.svelte';
@@ -53,7 +54,7 @@
 		</div>
 		<div class="actions">
 			<LanguageSwitch />
-			<form method="POST" action="/logout"><Button type="submit" variant="ghost" size="sm">{t('nav.signOut')}</Button></form>
+			<form method="POST" action="/logout" onsubmit={signOutDevice}><Button type="submit" variant="ghost" size="sm">{t('nav.signOut')}</Button></form>
 		</div>
 	{/snippet}
 	<main id="main" class="content">

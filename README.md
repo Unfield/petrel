@@ -86,8 +86,21 @@ Petrel reads its settings from the environment, and `tern dev` also from a `.env
 | `PETREL_AUTH_MODE`, `PETREL_DIRECT_SERVERS` | sign in with the mailbox itself: see [Direct sign-in](#direct-sign-in) |
 | `PETREL_KEEL_ISSUER`, `PETREL_KEEL_CLIENT_ID`, `PETREL_KEEL_CLIENT_SECRET`, `PETREL_KEEL_JMAP_URL`, `PETREL_KEEL_CALDAV_URL`, `PETREL_KEEL_ONLY` | sign in with keel, with every mailbox of the account: see [Sign-in with keel](#sign-in-with-keel) |
 | `PETREL_TEAMS` | `true` shows teams: invitations, roles and a Team page. Off by default; everyone has a team of their own either way |
+| `PETREL_PUSH_CONTACT` | who push services may contact about this instance's notifications, a `mailto:` or `https:` URL. Defaults to `BASE_URL` |
 | `PETREL_CA_FILE` | a PEM file of extra certificate authorities to trust for mail servers, such as a company's own CA or a local test server's self-signed certificate |
 | `APP_NAME` | the name shown by authenticator apps and passkey prompts |
+
+## Push notifications
+
+Petrel is a web app you can install: Chrome and Edge offer it in the address bar or menu; on iPhone and iPad, Share, then “Add to Home Screen”. Settings has a switch for push notifications on each device.
+
+While a device has them on, the server watches its user's mailboxes the way an open tab does, and sends each new unread inbox message to the browser's push service with Web Push: sender, subject and the start of the text, encrypted for that device. Several at once become one notification that counts them. Nothing is set up for this: Petrel makes its VAPID keys on first start and keeps them in the database, the private key encrypted.
+
+- Notifications need HTTPS, and the service worker, which only a production build (`tern build`) registers.
+- On iOS and iPadOS they need 16.4 or later and Petrel opened from the home screen.
+- Petrel sends only to the push services of Chrome, Firefox, Safari and Edge, so a subscription can't make it call other addresses.
+- Each instance watches on its own: with several replicas, a device may get a notification twice.
+- Watching keeps a connection to each mailbox open while a device of its user has notifications on.
 
 ## How it works
 
@@ -151,7 +164,7 @@ docs/                design notes
 - **OpenPGP:** encrypt and sign as PGP/MIME; read PGP/MIME and inline PGP and check signatures; keys from Web Key Directories, Autocrypt and attachments. See [OpenPGP](#openpgp)
 - **Calendar:** day, week, month and agenda views of your provider's CalDAV calendars, signed in like your mail; create, change and delete events, repeating ones included. Invitations in mail show as cards: answer yes, maybe or no, and Petrel replies to the organizer and adds the event
 - **Contacts:** an address book with vCard import and export, beside the people learned from your mail
-- **Desktop notifications** for new mail while Petrel is in the background
+- **An installable app** with **push notifications** of new mail, even while Petrel is closed. See [Push notifications](#push-notifications)
 - **Yours:**
   - light, dark and system mode; four themes; accent colors; three densities; three layouts
   - English and German, plus a mirrored right-to-left layout

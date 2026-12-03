@@ -1,0 +1,436 @@
+package app
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"net/http"
+	"net/url"
+	"os"
+	"strings"
+	"sync"
+	"time"
+
+	webpush "github.com/SherClockHolmes/webpush-go"
+	"github.com/Unfield/Tern/sealed"
+)
+
+// Push tells devices about new mail with Web Push, so a phone hears of it
+// while Petrel isn't open. While a user has a device subscribed, Push
+// watches their mailboxes the way an open tab does, and sends a
+// notification for each new unread message in an inbox.
+type Push struct {
+	db     *sql.DB
+	mail   *MailAccounts
+	logger *slog.Logger
+	client *http.Client
+
+	// Public is the VAPID public key the browser subscribes with.
+	Public  string
+	private string
+	// subscriber is the contact push services see: BASE_URL, or a mailto.
+	subscriber string
+
+	mu    sync.Mutex
+	users map[int64]context.CancelFunc
+}
+
+// ErrPushEndpoint is a subscription to a URL that isn't a known push
+// service: Petrel only sends to those, so a subscription can't make it
+// call anywhere else.
+var ErrPushEndpoint = errors.New("push: not a known push service")
+
+// pushHosts are the push services of Chrome, Edge, Firefox and Safari. A
+// host matches if it is one of these or ends with one starting with a dot.
+var pushHosts = []string{
+	"fcm.googleapis.com", "android.googleapis.com",
+	"updates.push.services.mozilla.com", ".push.services.mozilla.com",
+	"web.push.apple.com", ".push.apple.com",
+	".notify.windows.com",
+}
+
+func pushHostAllowed(endpoint string) bool {
+	u, err := url.Parse(endpoint)
+	if err != nil || u.Scheme != "https" || u.Port() != "" || u.User != nil {
+		return false
+	}
+	h := strings.ToLower(u.Hostname())
+	for _, a := range pushHosts {
+		if h == strings.TrimPrefix(a, ".") || (strings.HasPrefix(a, ".") && strings.HasSuffix(h, a)) {
+			return true
+		}
+	}
+	return false
+}
+
+// NewPush makes the notifier. Its keys load at start, after the
+// migrations (Start).
+func NewPush(db *sql.DB, mail *MailAccounts, logger *slog.Logger) *Push {
+	p := &Push{db: db, mail: mail, logger: logger, users: map[int64]context.CancelFunc{},
+		client: &http.Client{Timeout: 15 * time.Second}}
+	p.subscriber = os.Getenv("PETREL_PUSH_CONTACT")
+	if p.subscriber == "" {
+		p.subscriber = os.Getenv("BASE_URL")
+	}
+	if p.subscriber == "" {
+		p.subscriber = "mailto:postmaster@localhost"
+	}
+	return p
+}
+
+// loadKeys reads the VAPID key pair, making it on first start.
+func (p *Push) loadKeys(ctx context.Context) error {
+	var priv sealed.String
+	err := p.db.QueryRowContext(ctx, `SELECT public_key, private_key FROM push_keys WHERE id = 1`).Scan(&p.Public, &priv)
+	if errors.Is(err, sql.ErrNoRows) {
+		private, public, err := webpush.GenerateVAPIDKeys()
+		if err != nil {
+			return err
+		}
+		if _, err := p.db.ExecContext(ctx, `INSERT INTO push_keys (id, public_key, private_key) VALUES (1, ?, ?)`, public, sealed.String(private)); err != nil {
+			return err
+		}
+		p.Public, p.private = public, private
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	p.private = string(priv)
+	return nil
+}
+
+// PushSubscription is what the browser's PushManager hands out.
+type PushSubscription struct {
+	Endpoint string `json:"endpoint"`
+	Keys     struct {
+		P256dh string `json:"p256dh"`
+		Auth   string `json:"auth"`
+	} `json:"keys"`
+}
+
+// Subscribe keeps a device's subscription and starts watching the user's
+// mail for it.
+func (p *Push) Subscribe(ctx context.Context, userID int64, s PushSubscription, lang string) error {
+	if !pushHostAllowed(s.Endpoint) || len(s.Endpoint) > 2000 {
+		return ErrPushEndpoint
+	}
+	if s.Keys.P256dh == "" || s.Keys.Auth == "" || len(s.Keys.P256dh) > 200 || len(s.Keys.Auth) > 100 {
+		return errors.New("push: the subscription has no keys")
+	}
+	if lang != "de" {
+		lang = "en"
+	}
+	_, err := p.db.ExecContext(ctx, `INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, lang, created_at) VALUES (?, ?, ?, ?, ?, ?)
+		ON CONFLICT (endpoint) DO UPDATE SET user_id = excluded.user_id, p256dh = excluded.p256dh, auth = excluded.auth, lang = excluded.lang`,
+		userID, s.Endpoint, s.Keys.P256dh, s.Keys.Auth, lang, time.Now().UnixMilli())
+	if err != nil {
+		return err
+	}
+	p.watch(userID)
+	return nil
+}
+
+// Unsubscribe forgets a device. With no device left, the watching stops.
+func (p *Push) Unsubscribe(ctx context.Context, userID int64, endpoint string) error {
+	if _, err := p.db.ExecContext(ctx, `DELETE FROM push_subscriptions WHERE user_id = ? AND endpoint = ?`, userID, endpoint); err != nil {
+		return err
+	}
+	p.stopIfNone(ctx, userID)
+	return nil
+}
+
+func (p *Push) stopIfNone(ctx context.Context, userID int64) {
+	var n int
+	if err := p.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM push_subscriptions WHERE user_id = ?`, userID).Scan(&n); err != nil || n > 0 {
+		return
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if cancel, ok := p.users[userID]; ok {
+		cancel()
+		delete(p.users, userID)
+	}
+}
+
+// Start loads the keys and watches the mail of every user with a
+// subscribed device.
+func (p *Push) Start(ctx context.Context) error {
+	if err := p.loadKeys(ctx); err != nil {
+		return err
+	}
+	rows, err := p.db.QueryContext(ctx, `SELECT DISTINCT user_id FROM push_subscriptions`)
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+	var users []int64
+	for rows.Next() {
+		var id int64
+		if err := rows.Scan(&id); err != nil {
+			return err
+		}
+		users = append(users, id)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, id := range users {
+		p.watch(id)
+	}
+	return nil
+}
+
+// Stop ends all watching, on shutdown.
+func (p *Push) Stop(context.Context) error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	for id, cancel := range p.users {
+		cancel()
+		delete(p.users, id)
+	}
+	return nil
+}
+
+func (p *Push) watch(userID int64) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if _, ok := p.users[userID]; ok {
+		return
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	p.users[userID] = cancel
+	go p.run(ctx, userID)
+}
+
+// resubscribe is how often the watching starts over: it picks up mailboxes
+// added since, and connections that gave up.
+const resubscribe = 20 * time.Minute
+
+func (p *Push) run(ctx context.Context, userID int64) {
+	var known map[string]bool
+	// The last round stays subscribed until the next one is, so the
+	// mail connections it holds aren't closed and opened again.
+	prev := func() {}
+	defer func() { prev() }()
+	for ctx.Err() == nil {
+		// A timer, not a deadline, ends the round: the round's context must
+		// live until the next one has subscribed.
+		round, cancel := context.WithCancel(ctx)
+		next := time.After(resubscribe)
+		changes, err := p.mail.Subscribe(round, userID)
+		prev()
+		prev = cancel
+		if err != nil {
+			p.logger.Warn("push: watching mail failed", "user", userID, "err", err)
+			if !sleep(ctx, time.Minute) {
+				return
+			}
+			continue
+		}
+		if known == nil {
+			known = p.unread(round, userID) // what's there already isn't news
+		} else {
+			known = p.check(round, userID, known) // mail that came between rounds
+		}
+		var debounce <-chan time.Time
+	loop:
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-next:
+				break loop
+			case _, ok := <-changes:
+				if !ok {
+					// The hub let go early: wait a little before the next round.
+					if !sleep(ctx, 10*time.Second) {
+						return
+					}
+					break loop
+				}
+				if debounce == nil {
+					debounce = time.After(2 * time.Second)
+				}
+			case <-debounce:
+				debounce = nil
+				known = p.check(round, userID, known)
+			}
+		}
+	}
+}
+
+func sleep(ctx context.Context, d time.Duration) bool {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return false
+	case <-t.C:
+		return true
+	}
+}
+
+// unread lists the newest unread messages in the user's inboxes.
+func (p *Push) unread(ctx context.Context, userID int64) map[string]bool {
+	known, _ := p.unreadList(ctx, userID)
+	return known
+}
+
+func (p *Push) unreadList(ctx context.Context, userID int64) (map[string]bool, []SummaryView) {
+	res, err := p.mail.Query(ctx, userID, ListQuery{Account: "all", Mailbox: "inbox", Unread: true, Limit: 30})
+	if err != nil {
+		return nil, nil
+	}
+	known := map[string]bool{}
+	for _, m := range res.Messages {
+		known[m.ID] = true
+	}
+	return known, res.Messages
+}
+
+// maxSingle is how many new messages get a notification each; more at once
+// get one that counts them.
+const maxSingle = 3
+
+// check notifies of unread inbox messages that weren't there before, and
+// returns the new list.
+func (p *Push) check(ctx context.Context, userID int64, known map[string]bool) map[string]bool {
+	now, list := p.unreadList(ctx, userID)
+	if now == nil {
+		return known // the server failed: compare with the old list next time
+	}
+	if known == nil {
+		return now // no list to compare with yet: this one is the start
+	}
+	var fresh []SummaryView
+	for _, m := range list {
+		// Old mail moved back into the inbox isn't news.
+		if !known[m.ID] && time.Since(m.Date) < 24*time.Hour {
+			fresh = append(fresh, m)
+		}
+	}
+	if len(fresh) > 0 {
+		p.notify(ctx, userID, fresh)
+	}
+	return now
+}
+
+// PushMessage is a notification's content, which the service worker shows.
+type PushMessage struct {
+	Title string `json:"title"`
+	Body  string `json:"body"`
+	URL   string `json:"url"`
+	Tag   string `json:"tag"`
+}
+
+var pushWords = map[string]map[string]string{
+	"en": {"new": "New mail", "many": "%d new messages", "noSubject": "(no subject)"},
+	"de": {"new": "Neue E-Mail", "many": "%d neue E-Mails", "noSubject": "(kein Betreff)"},
+}
+
+func pushMessages(fresh []SummaryView, lang string) []PushMessage {
+	w := pushWords[lang]
+	if w == nil {
+		w = pushWords["en"]
+	}
+	if len(fresh) > maxSingle {
+		var names []string
+		seen := map[string]bool{}
+		for _, m := range fresh {
+			if n := pushSender(m); !seen[n] && len(names) < 4 {
+				seen[n] = true
+				names = append(names, n)
+			}
+		}
+		return []PushMessage{{Title: fmt.Sprintf(w["many"], len(fresh)), Body: strings.Join(names, ", "), URL: "/mail", Tag: "petrel-new-mail"}}
+	}
+	out := make([]PushMessage, 0, len(fresh))
+	for _, m := range fresh {
+		subject := m.Subject
+		if subject == "" {
+			subject = w["noSubject"]
+		}
+		body := subject
+		if pv := strings.TrimSpace(m.Preview); pv != "" {
+			body += "\n" + pv
+		}
+		if len(body) > 180 {
+			body = strings.ToValidUTF8(body[:180], "") + "…"
+		}
+		out = append(out, PushMessage{Title: pushSender(m), Body: body, URL: "/mail?open=" + url.QueryEscape(m.ID), Tag: "petrel-" + m.ID})
+	}
+	return out
+}
+
+func pushSender(m SummaryView) string {
+	if len(m.From) == 0 {
+		return "?"
+	}
+	if m.From[0].Name != "" {
+		return m.From[0].Name
+	}
+	return m.From[0].Email
+}
+
+type pushTarget struct {
+	id   int64
+	sub  webpush.Subscription
+	lang string
+}
+
+func (p *Push) notify(ctx context.Context, userID int64, fresh []SummaryView) {
+	rows, err := p.db.QueryContext(ctx, `SELECT id, endpoint, p256dh, auth, lang FROM push_subscriptions WHERE user_id = ?`, userID)
+	if err != nil {
+		return
+	}
+	var targets []pushTarget
+	for rows.Next() {
+		var t pushTarget
+		if rows.Scan(&t.id, &t.sub.Endpoint, &t.sub.Keys.P256dh, &t.sub.Keys.Auth, &t.lang) == nil {
+			targets = append(targets, t)
+		}
+	}
+	rows.Close()
+	for _, t := range targets {
+		if !pushHostAllowed(t.sub.Endpoint) {
+			continue
+		}
+		for _, msg := range pushMessages(fresh, t.lang) {
+			body, _ := json.Marshal(msg)
+			if gone := p.send(ctx, t, body); gone {
+				_, _ = p.db.ExecContext(ctx, `DELETE FROM push_subscriptions WHERE id = ?`, t.id)
+				p.stopIfNone(ctx, userID)
+				break
+			}
+		}
+	}
+}
+
+// send delivers one notification. It reports whether the subscription is
+// gone, so it can be forgotten.
+func (p *Push) send(ctx context.Context, t pushTarget, body []byte) bool {
+	res, err := webpush.SendNotificationWithContext(ctx, body, &t.sub, &webpush.Options{
+		HTTPClient:      p.client,
+		Subscriber:      p.subscriber,
+		VAPIDPublicKey:  p.Public,
+		VAPIDPrivateKey: p.private,
+		TTL:             6 * 3600,
+		Urgency:         webpush.UrgencyHigh,
+	})
+	if err != nil {
+		p.logger.Warn("push: sending failed", "subscription", t.id, "err", err)
+		return false
+	}
+	defer res.Body.Close()
+	switch {
+	case res.StatusCode == http.StatusNotFound || res.StatusCode == http.StatusGone:
+		return true
+	case res.StatusCode >= 400:
+		p.logger.Warn("push: the push service refused", "subscription", t.id, "status", res.StatusCode)
+	}
+	return false
+}

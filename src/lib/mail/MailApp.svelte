@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { t } from '@ternkit/tern';
+	import { goto, t } from '@ternkit/tern';
 	import { onMount } from 'svelte';
+	import { pushState, signOutDevice } from '$lib/push';
 	import CalendarView from './CalendarView.svelte';
 	import Compose from './Compose.svelte';
 	import Help from './Help.svelte';
@@ -76,8 +77,17 @@
 		// Back and forward show what their address asks for.
 		const onPop = () => store.fromURL(new URL(location.href));
 		addEventListener('popstate', onPop);
+		// A tapped notification of new mail opens its message here.
+		pushState().then((s) => (store.push = s));
+		const onWorker = async (e: MessageEvent) => {
+			if (e.data?.type !== 'petrel:open' || typeof e.data.url !== 'string' || !e.data.url.startsWith('/mail')) return;
+			await goto(e.data.url, { noScroll: true, keepFocus: true });
+			store.fromURL(new URL(location.href));
+		};
+		navigator.serviceWorker?.addEventListener('message', onWorker);
 		return () => {
 			removeEventListener('popstate', onPop);
+			navigator.serviceWorker?.removeEventListener('message', onWorker);
 			mq.removeEventListener('change', onMq);
 			dq.removeEventListener('change', onDq);
 			events?.close();
@@ -95,7 +105,8 @@
 	// A desktop notification, while Petrel is in the background, for the
 	// newest unread message when the inbox is open.
 	function desktop() {
-		if (!store.prefs.notify || typeof Notification === 'undefined' || Notification.permission !== 'granted' || !document.hidden) return;
+		// With push on, the service worker shows it already.
+		if (store.push === 'on' || !store.prefs.notify || typeof Notification === 'undefined' || Notification.permission !== 'granted' || !document.hidden) return;
 		const m = store.folder === 'inbox' ? store.items.find((i) => !i.latest.seen)?.latest : undefined;
 		const from = m?.from[0];
 		const n = new Notification(m ? (from?.name || from?.email || t('m.t.newMail')) : t('m.t.newMail'), {
@@ -273,7 +284,7 @@
 						<div class="pop-title">{user.name || user.email}<span>{user.email}</span></div>
 						<a role="menuitem" href="/settings"><Icon name="user" size={16} />{t('m.a.account')}</a>
 						<a role="menuitem" href="/settings/mailboxes"><Icon name="inbox" size={16} />{t('m.a.mailboxes')}</a>
-						<form method="POST" action="/logout"><button role="menuitem" type="submit"><Icon name="logout" size={16} />{t('m.a.signOut')}</button></form>
+						<form method="POST" action="/logout" onsubmit={signOutDevice}><button role="menuitem" type="submit"><Icon name="logout" size={16} />{t('m.a.signOut')}</button></form>
 					</div>
 				{/if}
 			</div>

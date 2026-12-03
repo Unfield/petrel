@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Petrel installs as an app: from the browser's menu, or on iPhone and iPad with Share and “Add to Home Screen”. It gets its own icon and window.
+- Push notifications of new mail, even while Petrel is closed: turn them on per device in Settings. Each new unread message in an inbox gets one, sender and subject; several at once get one that counts them. Tapping one opens the message. Signing out turns them off for that device. On iPhone and iPad they need Petrel on the home screen (iOS 16.4 or later).
 - Compose has a formatting menu: font, size, text colour, highlight, underline, strikethrough, lists, alignment and clearing the formatting. Formatting is written as inline styles, which other mail apps keep. Bulleted lists moved into this menu.
 - A signature button in Compose adds the sender's signature, or takes it out again.
 - Sign-in with keel: one sign-in with a keel account connects every mailbox it owns, and you switch between them without signing in again. Mailboxes added or removed in keel follow within 15 minutes. Petrel keeps no mailbox password, only the keel sign-in, encrypted, once per user. With `PETREL_KEEL_ONLY=true`, keel is the only way to sign in. See the README.
