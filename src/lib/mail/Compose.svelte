@@ -53,7 +53,8 @@
 	}
 
 	async function save() {
-		if (!dirty || saving || (!(c.to + c.subject).trim() && !text() && !c.attachments.length)) return;
+		if (!dirty || (!(c.to + c.subject).trim() && !text() && !c.attachments.length)) return;
+		if (saving) return void (saveTimer = setTimeout(save, 1000));
 		if (c.attachments.some((a) => a.progress !== undefined)) return void (saveTimer = setTimeout(save, 2000));
 		saving = true;
 		dirty = false;

@@ -747,20 +747,47 @@ export class MailStore {
 		};
 	}
 
+	// Saves of one compose window run one after another, each replacing the
+	// draft the last one made. Two at once, such as typing's autosave and
+	// closing, both replaced the same old draft and left two new ones; a
+	// save still running when the message was sent left one behind.
+	#saving = new Map<number, Promise<boolean>>();
+	#saved = new Map<number, string>(); // the newest draft of each window, also once closed
+
+	/** The draft a window's next save replaces: only one in its account. */
+	#draftOf(c: Compose): string | undefined {
+		const id = this.#saved.get(c.key) ?? c.draftId;
+		return id?.startsWith(c.accountId + '~') ? id : undefined;
+	}
+
+	/** Waits for a window's saves, and returns its draft. */
+	async #settled(c: Compose): Promise<string | undefined> {
+		await this.#saving.get(c.key);
+		return this.#draftOf(c);
+	}
+
 	/** Saves a draft to the account's Drafts, replacing the last save. */
-	async saveDraft(c: Compose, html: string, text: string): Promise<boolean> {
-		try {
-			const res = await post<{ id: string }>('/api/mail/draft', this.#payload(c, html, text));
-			if (!res.id) return false;
-			this.updateCompose(c.key, { draftId: res.id });
-			return true;
-		} catch {
-			return false;
-		}
+	saveDraft(c: Compose, html: string, text: string): Promise<boolean> {
+		const run = (this.#saving.get(c.key) ?? Promise.resolve(true)).then(async () => {
+			try {
+				const res = await post<{ id: string }>('/api/mail/draft', this.#payload({ ...c, draftId: this.#draftOf(c) }, html, text));
+				if (!res.id) return false;
+				this.#saved.set(c.key, res.id);
+				this.updateCompose(c.key, { draftId: res.id });
+				return true;
+			} catch {
+				return false;
+			}
+		});
+		this.#saving.set(c.key, run);
+		void run.finally(() => this.#saving.get(c.key) === run && this.#saving.delete(c.key));
+		return run;
 	}
 
 	async discardDraft(c: Compose) {
-		if (c.draftId) await this.#act([c.draftId], 'delete').catch(() => {});
+		const id = await this.#settled(c);
+		this.#saved.delete(c.key);
+		if (id) await this.#act([id], 'delete').catch(() => {});
 		this.refreshSoon(800);
 	}
 
@@ -786,19 +813,22 @@ export class MailStore {
 		const timer = setTimeout(async () => {
 			if (cancelled) return;
 			try {
-				await post('/api/mail/send', this.#payload(c, html, text));
+				// Sending deletes the draft: the one the last save made.
+				const draftId = await this.#settled(c);
+				await post('/api/mail/send', this.#payload({ ...c, draftId }, html, text));
+				this.#saved.delete(c.key);
 				this.notify(t('m.t.sent'));
 				if (c.replyTo) this.#patch([c.replyTo], { answered: true });
 				this.refreshSoon(800);
 			} catch (e) {
 				this.notify(t('m.t.error', { x: (e as Error).message }), undefined, true);
-				this.composes = [...this.composes, { ...c, html, min: false }];
+				this.composes = [...this.composes, { ...c, draftId: this.#draftOf(c), html, min: false }];
 			}
 		}, 5000);
 		this.notify(t('m.t.sending'), () => {
 			cancelled = true;
 			clearTimeout(timer);
-			this.composes = [...this.composes, { ...c, html, min: false }];
+			this.composes = [...this.composes, { ...c, draftId: this.#draftOf(c), html, min: false }];
 		});
 	}
 

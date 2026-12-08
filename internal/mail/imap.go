@@ -666,7 +666,7 @@ func (p *imapProvider) Send(ctx context.Context, m Outgoing) error {
 }
 
 func (p *imapProvider) SaveDraft(ctx context.Context, m Outgoing, replace string) (string, error) {
-	raw, _, err := build(m, domainOf(m.From.Email))
+	raw, msgID, err := build(m, domainOf(m.From.Email))
 	if err != nil {
 		return "", err
 	}
@@ -696,6 +696,10 @@ func (p *imapProvider) SaveDraft(ctx context.Context, m Outgoing, replace string
 		}
 		if data != nil && data.UID != 0 {
 			id = encID(drafts, data.UIDValidity, data.UID)
+		} else if msgID != "" {
+			// Without UIDPLUS the server doesn't say where the draft went:
+			// find it by its Message-ID, so the next save can replace it.
+			id = p.findDraft(cl, drafts, msgID)
 		}
 		if replace != "" {
 			if box, _, uid, err := decID(replace); err == nil {
@@ -707,6 +711,23 @@ func (p *imapProvider) SaveDraft(ctx context.Context, m Outgoing, replace string
 		return nil
 	})
 	return id, err
+}
+
+// findDraft finds a message just appended to the Drafts by its Message-ID.
+func (p *imapProvider) findDraft(cl *imapclient.Client, box, msgID string) string {
+	p.selected = "" // select again: a selected mailbox may not show the new message yet
+	if err := p.selectBox(cl, box); err != nil {
+		return ""
+	}
+	data, err := cl.UIDSearch(&imap.SearchCriteria{Header: []imap.SearchCriteriaHeaderField{{Key: "Message-Id", Value: "<" + msgID + ">"}}}, nil).Wait()
+	if err != nil {
+		return ""
+	}
+	uids := data.AllUIDs()
+	if len(uids) == 0 {
+		return ""
+	}
+	return encID(box, p.validity[box], uids[len(uids)-1])
 }
 
 func (p *imapProvider) SetKeywords(ctx context.Context, ids []string, add, remove []string) error {
