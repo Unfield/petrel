@@ -342,6 +342,7 @@
 		"unsupported": "This account’s protocol can’t do that (POP3 has a single inbox).",
 		"blocked": "That server’s address isn’t allowed.",
 		"server": "The mail server: {error}",
+		"throttled": "The mail server refuses logins for a few minutes after too many failed attempts. Try again in a few minutes.",
 		"noFolder": "This account has no {folder} folder.",
 		"addresses": "Check the addresses in “{field}”.",
 		"uploadExpired": "An attachment expired: attach it again.",

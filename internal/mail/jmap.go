@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/url"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -106,6 +107,9 @@ func (p *jmapProvider) getSession(ctx context.Context) (*jmapSession, error) {
 	if res.StatusCode == http.StatusUnauthorized || res.StatusCode == http.StatusForbidden {
 		return nil, ErrAuth
 	}
+	if res.StatusCode == http.StatusTooManyRequests {
+		return nil, ErrThrottled
+	}
 	if res.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("mail: JMAP session: %s", res.Status)
 	}
@@ -180,6 +184,9 @@ func (p *jmapProvider) call(ctx context.Context, using []string, calls ...invoca
 	defer res.Body.Close()
 	if res.StatusCode == http.StatusUnauthorized {
 		return nil, ErrAuth
+	}
+	if res.StatusCode == http.StatusTooManyRequests {
+		return nil, ErrThrottled
 	}
 	if res.StatusCode != http.StatusOK {
 		b, _ := io.ReadAll(limited(res.Body, 4096))
@@ -960,6 +967,10 @@ func (p *jmapProvider) Watch(ctx context.Context, changed func()) error {
 			if res.StatusCode == http.StatusUnauthorized {
 				return ErrAuth
 			}
+			// Throttled: wait at least as long as the server asks.
+			if res.StatusCode == http.StatusTooManyRequests {
+				backoff = max(backoff, retryAfter(res.Header.Get("Retry-After"), time.Minute))
+			}
 		}
 		select {
 		case <-ctx.Done():
@@ -1002,4 +1013,14 @@ func (p *jmapProvider) State(ctx context.Context) (string, error) {
 func (p *jmapProvider) Close() error {
 	p.http.CloseIdleConnections()
 	return nil
+}
+
+// retryAfter reads a Retry-After header in seconds; def when missing or
+// not a number, at most 15 minutes.
+func retryAfter(h string, def time.Duration) time.Duration {
+	n, err := strconv.Atoi(strings.TrimSpace(h))
+	if err != nil || n <= 0 {
+		return def
+	}
+	return min(time.Duration(n)*time.Second, 15*time.Minute)
 }

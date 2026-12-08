@@ -92,6 +92,8 @@ func MailError(ctx context.Context, err error) error {
 		return kit.NotFound()
 	case errors.Is(err, mail.ErrAuth):
 		return kit.Error(http.StatusBadGateway, tr(ctx, "e.auth"))
+	case errors.Is(err, mail.ErrThrottled):
+		return kit.Error(http.StatusServiceUnavailable, tr(ctx, "e.throttled"))
 	case errors.Is(err, mail.ErrUnsupported):
 		return kit.Error(http.StatusBadRequest, tr(ctx, "e.unsupported"))
 	case errors.Is(err, mail.ErrBlocked):

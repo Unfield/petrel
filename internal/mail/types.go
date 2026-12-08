@@ -262,6 +262,10 @@ var (
 	ErrNotFound = errors.New("mail: message not found")
 	// ErrAuth is returned when the server refuses the credentials.
 	ErrAuth = errors.New("mail: the server refused the username or password")
+	// ErrThrottled is returned when the server refuses logins for a while
+	// (HTTP 429, e.g. after too many failed attempts). Retrying at once
+	// only keeps the block alive.
+	ErrThrottled = errors.New("mail: the server refuses logins for a few minutes")
 )
 
 // Options configure providers.

@@ -342,6 +342,7 @@
 		"unsupported": "Das Protokoll dieses Kontos kann das nicht (POP3 hat nur einen Posteingang).",
 		"blocked": "Die Adresse dieses Servers ist nicht erlaubt.",
 		"server": "Der Mailserver meldet: {error}",
+		"throttled": "Der Mailserver nimmt nach zu vielen Fehlversuchen für einige Minuten keine Anmeldungen an. Versuch es in ein paar Minuten noch einmal.",
 		"noFolder": "Dieses Konto hat keinen Ordner „{folder}“.",
 		"addresses": "Prüfe die Adressen in „{field}“.",
 		"uploadExpired": "Ein Anhang ist abgelaufen: Hänge ihn erneut an.",
