@@ -1,0 +1,116 @@
+import Foundation
+
+// The shapes Petrel's mail API sends (internal/app/views.go). Go writes
+// empty lists as null, so lists are optional here and read through `?? []`.
+
+struct Address: Codable, Hashable, Sendable {
+    var name: String?
+    var email: String
+
+    var display: String {
+        if let name, !name.isEmpty { return name }
+        return email
+    }
+}
+
+struct Mailbox: Codable, Hashable, Identifiable, Sendable {
+    let id: String
+    let name: String
+    let role: String
+    let total: Int
+    let unread: Int
+}
+
+struct Account: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    let email: String
+    let displayName: String
+    let color: String?
+    let mailboxes: [Mailbox]?
+    let error: String?
+}
+
+struct Summary: Codable, Hashable, Identifiable, Sendable {
+    let id: String
+    let threadId: String
+    let mailboxId: String
+    let mailboxRole: String
+    let accountId: Int
+    let from: [Address]?
+    let to: [Address]?
+    let subject: String
+    let preview: String
+    let date: Date
+    var seen: Bool
+    var flagged: Bool
+    let hasAttachment: Bool
+
+    var sender: String { from?.first?.display ?? "?" }
+}
+
+struct Attachment: Codable, Hashable, Identifiable, Sendable {
+    let id: String
+    let name: String
+    let type: String
+    let size: Int64
+    let cid: String?
+    let inline: Bool
+    let url: String
+}
+
+struct MessageBody: Codable, Hashable, Sendable {
+    let html: String
+    let plain: Bool
+    let hasRemote: Bool
+}
+
+struct Message: Codable, Hashable, Identifiable, Sendable {
+    let id: String
+    let accountId: Int
+    let from: [Address]?
+    let to: [Address]?
+    let cc: [Address]?
+    let replyTo: [Address]?
+    let subject: String
+    let date: Date
+    let body: MessageBody
+    let attachments: [Attachment]?
+
+    var sender: String { from?.first?.display ?? "?" }
+}
+
+struct ListResult: Codable, Sendable {
+    let messages: [Summary]?
+    let total: Int
+    let errors: [String]?
+}
+
+/// What the list shows: a role across all mailboxes, or one folder.
+enum Folder: Hashable, Sendable {
+    case role(String)
+    case mailbox(account: Int, id: String, name: String)
+
+    static let roles: [(role: String, title: String, icon: String)] = [
+        ("inbox", "Inbox", "tray"),
+        ("starred", "Starred", "star"),
+        ("drafts", "Drafts", "doc"),
+        ("sent", "Sent", "paperplane"),
+        ("archive", "Archive", "archivebox"),
+        ("junk", "Junk", "xmark.bin"),
+        ("trash", "Trash", "trash"),
+    ]
+
+    var title: String {
+        switch self {
+        case .role(let r): Folder.roles.first { $0.role == r }?.title ?? r.capitalized
+        case .mailbox(_, _, let name): name
+        }
+    }
+
+    var query: [URLQueryItem] {
+        switch self {
+        case .role(let r): [.init(name: "account", value: "all"), .init(name: "mailbox", value: r)]
+        case .mailbox(let a, let id, _): [.init(name: "account", value: String(a)), .init(name: "mailbox", value: id)]
+        }
+    }
+}

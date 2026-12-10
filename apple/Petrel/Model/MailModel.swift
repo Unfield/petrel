@@ -1,0 +1,126 @@
+import Foundation
+import Observation
+
+/// The app's state: which server, whether signed in, and the mail shown.
+@MainActor
+@Observable
+final class MailModel {
+    enum Phase { case checking, signedOut, signedIn }
+
+    var phase: Phase = .checking
+    var server: URL? {
+        didSet { UserDefaults.standard.set(server?.absoluteString, forKey: "server") }
+    }
+
+    var accounts: [Account] = []
+    var folder: Folder? = .role("inbox")
+    var messages: [Summary] = []
+    var total = 0
+    var selection: Summary.ID?
+    var loading = false
+    var error: String?
+
+    var api: PetrelAPI? { server.map(PetrelAPI.init) }
+
+    init() {
+        server = UserDefaults.standard.string(forKey: "server").flatMap(URL.init(string:))
+    }
+
+    // MARK: Session
+
+    /// On launch: signed in if the web sign-in's session still holds.
+    func start() async {
+        guard server != nil else { phase = .signedOut; return }
+        await PetrelAPI.adoptWebSession()
+        await reload()
+    }
+
+    /// After the sign-in page reached the mail.
+    func signedIn() async {
+        await PetrelAPI.adoptWebSession()
+        await reload()
+    }
+
+    func signOut() async {
+        await PetrelAPI.forgetSession()
+        accounts = []
+        messages = []
+        selection = nil
+        phase = .signedOut
+    }
+
+    // MARK: Mail
+
+    func reload() async {
+        guard let api else { phase = .signedOut; return }
+        do {
+            accounts = try await api.accounts()
+            phase = .signedIn
+            await loadList()
+        } catch PetrelAPI.Failure.signedOut {
+            phase = .signedOut
+        } catch {
+            self.error = error.localizedDescription
+            if phase == .checking { phase = .signedOut }
+        }
+    }
+
+    func loadList() async {
+        guard let api, let folder else { return }
+        loading = true
+        defer { loading = false }
+        do {
+            let res = try await api.messages(in: folder)
+            guard folder == self.folder else { return } // another folder was picked meanwhile
+            messages = res.messages ?? []
+            total = res.total
+            error = res.errors?.first
+        } catch PetrelAPI.Failure.signedOut {
+            phase = .signedOut
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    func loadMore() async {
+        guard let api, let folder, messages.count < total, !loading else { return }
+        loading = true
+        defer { loading = false }
+        if let res = try? await api.messages(in: folder, offset: messages.count), folder == self.folder {
+            let have = Set(messages.map(\.id))
+            messages += (res.messages ?? []).filter { !have.contains($0.id) }
+        }
+    }
+
+    /// Unread messages in a role across mailboxes, for the sidebar.
+    func unread(role: String) -> Int {
+        accounts.reduce(0) { n, a in n + (a.mailboxes ?? []).filter { $0.role == role }.reduce(0) { $0 + $1.unread } }
+    }
+
+    func markSeen(_ id: Summary.ID, _ seen: Bool = true) {
+        guard let i = messages.firstIndex(where: { $0.id == id }), messages[i].seen != seen else { return }
+        messages[i].seen = seen
+        Task { try? await api?.act([id], seen ? "read" : "unread") }
+    }
+
+    func toggleFlag(_ id: Summary.ID) {
+        guard let i = messages.firstIndex(where: { $0.id == id }) else { return }
+        messages[i].flagged.toggle()
+        let on = messages[i].flagged
+        Task { try? await api?.act([id], on ? "flag" : "unflag") }
+    }
+
+    func archive(_ id: Summary.ID) { remove(id, action: "archive") }
+    func delete(_ id: Summary.ID) { remove(id, action: "trash") }
+
+    private func remove(_ id: Summary.ID, action: String) {
+        if selection == id { selection = nil }
+        messages.removeAll { $0.id == id }
+        Task {
+            do { try await api?.act([id], action) } catch {
+                self.error = error.localizedDescription
+                await loadList()
+            }
+        }
+    }
+}

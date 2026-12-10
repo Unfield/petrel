@@ -1,0 +1,103 @@
+import SwiftUI
+
+/// One message: its header, its body and its attachments.
+struct ReaderView: View {
+    @Environment(MailModel.self) private var model
+    let summary: Summary
+
+    @State private var message: Message?
+    @State private var error: String?
+    @State private var height: CGFloat = 200
+    @State private var remote = false
+    @State private var replying = false
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                Text(summary.subject.isEmpty ? "(no subject)" : summary.subject)
+                    .font(.title2.bold())
+                    .textSelection(.enabled)
+                header
+                Divider()
+                if let message, let server = model.server {
+                    if message.body.hasRemote && !remote {
+                        HStack {
+                            Image(systemName: "photo")
+                            Text("Remote images are hidden.")
+                            Spacer()
+                            Button("Show") { remote = true }
+                        }
+                        .font(.footnote)
+                        .padding(10)
+                        .background(.quaternary, in: .rect(cornerRadius: 8))
+                    }
+                    MessageBodyView(html: message.body.html, server: server, remote: remote, height: $height)
+                        .frame(height: height)
+                    attachments(message)
+                } else if let error {
+                    ContentUnavailableView("Couldn’t open the message", systemImage: "exclamationmark.triangle", description: Text(error))
+                } else {
+                    ProgressView().frame(maxWidth: .infinity)
+                }
+            }
+            .padding()
+        }
+        .toolbar {
+            ToolbarItemGroup {
+                Button("Reply", systemImage: "arrowshape.turn.up.left") { replying = true }
+                    .disabled(message == nil)
+                Button("Archive", systemImage: "archivebox") { model.archive(summary.id) }
+                Button("Trash", systemImage: "trash") { model.delete(summary.id) }
+            }
+        }
+        .sheet(isPresented: $replying) {
+            if let message { ComposeView(replyingTo: message) }
+        }
+        .task {
+            do { message = try await model.api?.message(summary.id) } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    private var header: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Text(String(summary.sender.prefix(1)).uppercased())
+                .font(.headline)
+                .foregroundStyle(.white)
+                .frame(width: 36, height: 36)
+                .background(Color.accentColor.gradient, in: .circle)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(summary.sender).font(.headline)
+                if let email = summary.from?.first?.email {
+                    Text(email).font(.caption).foregroundStyle(.secondary)
+                }
+                if let to = message?.to, !to.isEmpty {
+                    Text("To: " + to.map(\.display).joined(separator: ", "))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+            }
+            Spacer()
+            Text(summary.date, format: .dateTime.day().month().year().hour().minute())
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private func attachments(_ message: Message) -> some View {
+        let files = (message.attachments ?? []).filter { !$0.inline }
+        if !files.isEmpty {
+            VStack(alignment: .leading, spacing: 6) {
+                Text("Attachments").font(.subheadline.bold())
+                ForEach(files) { file in
+                    if let url = model.api?.url(file.url) {
+                        Link(destination: url) {
+                            Label("\(file.name) · \(ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file))", systemImage: "paperclip")
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

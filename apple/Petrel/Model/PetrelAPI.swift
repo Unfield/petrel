@@ -1,0 +1,137 @@
+import Foundation
+import WebKit
+
+/// Talks to a Petrel server's JSON API with the session the web sign-in
+/// made: the sign-in page runs in a web view, and its cookies are copied
+/// to URLSession.
+struct PetrelAPI: Sendable {
+    let server: URL
+
+    enum Failure: LocalizedError {
+        case signedOut
+        case server(String)
+
+        var errorDescription: String? {
+            switch self {
+            case .signedOut: "Signed out"
+            case .server(let msg): msg
+            }
+        }
+    }
+
+    private static let session: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.httpCookieStorage = .shared
+        config.httpCookieAcceptPolicy = .always
+        return URLSession(configuration: config)
+    }()
+
+    private static let decoder: JSONDecoder = {
+        let d = JSONDecoder()
+        d.dateDecodingStrategy = .custom { decoder in
+            let s = try decoder.singleValueContainer().decode(String.self)
+            // Go writes fractional seconds only when there are some.
+            return ISO8601DateFormatter.fractional.date(from: s) ?? ISO8601DateFormatter.plain.date(from: s) ?? .distantPast
+        }
+        return d
+    }()
+
+    // MARK: Requests
+
+    private func request(_ path: String, query: [URLQueryItem] = [], method: String = "GET", body: (any Encodable)? = nil) async throws -> Data {
+        var url = server.appending(path: path)
+        if !query.isEmpty { url.append(queryItems: query) }
+        var req = URLRequest(url: url)
+        req.httpMethod = method
+        req.setValue("application/json", forHTTPHeaderField: "Accept")
+        if let body {
+            req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+            req.httpBody = try JSONEncoder().encode(body)
+        }
+        let (data, res) = try await Self.session.data(for: req)
+        guard let http = res as? HTTPURLResponse else { throw Failure.server("No answer") }
+        if http.statusCode == 401 || http.statusCode == 403 { throw Failure.signedOut }
+        guard (200..<300).contains(http.statusCode) else {
+            struct ErrorBody: Decodable { let message: String?; let error: String? }
+            let msg = (try? JSONDecoder().decode(ErrorBody.self, from: data)).flatMap { $0.message ?? $0.error }
+            throw Failure.server(msg ?? HTTPURLResponse.localizedString(forStatusCode: http.statusCode))
+        }
+        // A page instead of JSON means the session is gone: Petrel sent the sign-in page.
+        if http.value(forHTTPHeaderField: "Content-Type")?.hasPrefix("text/html") == true { throw Failure.signedOut }
+        return data
+    }
+
+    private func get<T: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {
+        try Self.decoder.decode(T.self, from: try await request(path, query: query))
+    }
+
+    // MARK: Mail
+
+    func accounts() async throws -> [Account] {
+        try await get("api/mail/accounts")
+    }
+
+    func messages(in folder: Folder, offset: Int = 0) async throws -> ListResult {
+        try await get("api/mail/messages", query: folder.query + [.init(name: "limit", value: "50"), .init(name: "offset", value: String(offset))])
+    }
+
+    func message(_ id: String) async throws -> Message {
+        try await get("api/mail/message", query: [.init(name: "id", value: id)])
+    }
+
+    func act(_ ids: [String], _ action: String) async throws {
+        struct Body: Encodable { let ids: [String]; let action: String }
+        _ = try await request("api/mail/actions", method: "POST", body: Body(ids: ids, action: action))
+    }
+
+    struct Outgoing: Encodable {
+        var accountId: Int
+        var identityId = 0 // the mailbox's default sender
+        var to: String
+        var cc = ""
+        var bcc = ""
+        var subject: String
+        var html: String
+        var text: String
+        var replyTo = ""
+        var draftId = ""
+        var attachments: [String] = []
+        var encrypt = false
+        var sign = false
+    }
+
+    func send(_ m: Outgoing) async throws {
+        _ = try await request("api/mail/send", method: "POST", body: m)
+    }
+
+    /// An attachment's or inline image's address on the server.
+    func url(_ path: String) -> URL? { URL(string: path, relativeTo: server)?.absoluteURL }
+
+    // MARK: Session
+
+    /// Copies the web sign-in's cookies for this server to URLSession.
+    @MainActor
+    static func adoptWebSession() async {
+        let cookies = await WKWebsiteDataStore.default().httpCookieStore.allCookies()
+        for c in cookies { HTTPCookieStorage.shared.setCookie(c) }
+    }
+
+    /// Forgets the session everywhere: URLSession and the web views.
+    @MainActor
+    static func forgetSession() async {
+        HTTPCookieStorage.shared.removeCookies(since: .distantPast)
+        let store = WKWebsiteDataStore.default()
+        let records = await store.dataRecords(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes())
+        await store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), for: records)
+    }
+}
+
+extension ISO8601DateFormatter {
+    nonisolated(unsafe) static let fractional: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter()
+        f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+        return f
+    }()
+
+    nonisolated(unsafe) static let plain = ISO8601DateFormatter()
+}

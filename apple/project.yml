@@ -1,0 +1,50 @@
+# A proof of concept: Petrel as a native app on iPhone, iPad and Mac.
+# Generate the Xcode project with `xcodegen` (brew install xcodegen).
+name: Petrel
+options:
+  bundleIdPrefix: dev.unfield
+  deploymentTarget:
+    iOS: "18.0"
+    macOS: "15.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+settings:
+  base:
+    DEVELOPMENT_TEAM: VYGZ53L7LH
+    SWIFT_VERSION: "6.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+targets:
+  Petrel:
+    type: application
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - path: Petrel
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.unfield.petrel
+        PRODUCT_NAME: Petrel
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Petrel
+        INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad: UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        TARGETED_DEVICE_FAMILY: "1,2"
+        CODE_SIGN_ENTITLEMENTS: Petrel/Petrel.entitlements
+        ENABLE_HARDENED_RUNTIME[sdk=macosx*]: YES
+        # Info.plist adds what has no INFOPLIST_KEY_: plain HTTP to local test servers.
+        INFOPLIST_FILE: Petrel/Info.plist
+schemes:
+  Petrel:
+    build:
+      targets:
+        Petrel: all
+    run:
+      config: Debug

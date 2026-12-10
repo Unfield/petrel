@@ -1,0 +1,179 @@
+import SwiftUI
+
+/// Folders, the list and the open message: three columns on Mac and iPad,
+/// a stack on iPhone.
+struct MailView: View {
+    @Environment(MailModel.self) private var model
+    @State private var composing = false
+
+    var body: some View {
+        @Bindable var model = model
+        NavigationSplitView {
+            Sidebar()
+                .navigationTitle("Petrel")
+                #if os(macOS)
+                .navigationSplitViewColumnWidth(min: 190, ideal: 220)
+                #endif
+        } content: {
+            MessageList()
+                #if os(macOS)
+                .navigationSplitViewColumnWidth(min: 300, ideal: 360)
+                #endif
+                .toolbar {
+                    ToolbarItem(placement: .primaryAction) {
+                        Button("New Message", systemImage: "square.and.pencil") { composing = true }
+                    }
+                }
+        } detail: {
+            if let id = model.selection, let summary = model.messages.first(where: { $0.id == id }) {
+                ReaderView(summary: summary)
+                    .id(id)
+            } else {
+                ContentUnavailableView("No message selected", systemImage: "envelope")
+            }
+        }
+        .sheet(isPresented: $composing) {
+            ComposeView()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .petrelCompose)) { _ in composing = true }
+        .onChange(of: model.folder) {
+            model.selection = nil
+            model.messages = []
+            Task { await model.loadList() }
+        }
+        .onChange(of: model.selection) { _, id in
+            if let id { model.markSeen(id) }
+        }
+    }
+}
+
+struct Sidebar: View {
+    @Environment(MailModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        List(selection: $model.folder) {
+            Section("Mailboxes") {
+                ForEach(Folder.roles, id: \.role) { r in
+                    Label(r.title, systemImage: r.icon)
+                        .badge(r.role == "inbox" || r.role == "junk" ? model.unread(role: r.role) : 0)
+                        .tag(Folder.role(r.role))
+                }
+            }
+            ForEach(model.accounts) { account in
+                Section(account.email) {
+                    if let error = account.error {
+                        Label(error, systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(.red)
+                            .font(.footnote)
+                    }
+                    ForEach((account.mailboxes ?? []).filter { $0.role.isEmpty }) { box in
+                        Label(box.name, systemImage: "folder")
+                            .badge(box.unread)
+                            .tag(Folder.mailbox(account: account.id, id: box.id, name: box.name))
+                    }
+                }
+            }
+            Section {
+                Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right") {
+                    Task { await model.signOut() }
+                }
+            }
+        }
+        .refreshable { await model.reload() }
+    }
+}
+
+struct MessageList: View {
+    @Environment(MailModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        List(selection: $model.selection) {
+            ForEach(model.messages) { m in
+                MessageRow(message: m)
+                    .tag(m.id)
+                    .swipeActions(edge: .trailing) {
+                        Button("Trash", systemImage: "trash", role: .destructive) { model.delete(m.id) }
+                        Button("Archive", systemImage: "archivebox") { model.archive(m.id) }
+                            .tint(.indigo)
+                    }
+                    .swipeActions(edge: .leading) {
+                        Button(m.seen ? "Unread" : "Read", systemImage: m.seen ? "envelope.badge" : "envelope.open") { model.markSeen(m.id, !m.seen) }
+                            .tint(.accentColor)
+                    }
+                    .contextMenu {
+                        Button(m.seen ? "Mark as Unread" : "Mark as Read") { model.markSeen(m.id, !m.seen) }
+                        Button(m.flagged ? "Unstar" : "Star") { model.toggleFlag(m.id) }
+                        Divider()
+                        Button("Archive") { model.archive(m.id) }
+                        Button("Move to Trash", role: .destructive) { model.delete(m.id) }
+                    }
+                    .onAppear {
+                        if m.id == model.messages.last?.id { Task { await model.loadMore() } }
+                    }
+            }
+        }
+        .listStyle(.plain)
+        .navigationTitle(model.folder?.title ?? "")
+        .refreshable { await model.reload() }
+        .overlay {
+            if model.messages.isEmpty {
+                if model.loading {
+                    ProgressView()
+                } else if let error = model.error {
+                    ContentUnavailableView("Couldn’t load mail", systemImage: "exclamationmark.triangle", description: Text(error))
+                } else {
+                    ContentUnavailableView("No messages", systemImage: "tray")
+                }
+            }
+        }
+    }
+}
+
+struct MessageRow: View {
+    let message: Summary
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 8) {
+            Circle()
+                .fill(message.seen ? Color.clear : Color.accentColor)
+                .frame(width: 8, height: 8)
+                .padding(.top, 6)
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(message.sender)
+                        .fontWeight(message.seen ? .regular : .semibold)
+                        .lineLimit(1)
+                    Spacer()
+                    if message.flagged {
+                        Image(systemName: "star.fill").foregroundStyle(.yellow).font(.caption)
+                    }
+                    if message.hasAttachment {
+                        Image(systemName: "paperclip").foregroundStyle(.secondary).font(.caption)
+                    }
+                    Text(message.date, format: Self.dateStyle(message.date))
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                Text(message.subject.isEmpty ? "(no subject)" : message.subject)
+                    .font(.subheadline)
+                    .fontWeight(message.seen ? .regular : .medium)
+                    .lineLimit(1)
+                Text(message.preview)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    /// Today a time, this year a day and month, before that a date.
+    static func dateStyle(_ date: Date) -> Date.FormatStyle {
+        let cal = Calendar.current
+        if cal.isDateInToday(date) { return .dateTime.hour().minute() }
+        if cal.isDate(date, equalTo: .now, toGranularity: .year) { return .dateTime.day().month(.abbreviated) }
+        return .dateTime.day().month(.abbreviated).year()
+    }
+}
