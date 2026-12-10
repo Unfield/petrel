@@ -27,19 +27,33 @@ struct SignInWebView: PlatformViewRepresentable {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .default()
         let view = WKWebView(frame: .zero, configuration: config)
-        view.navigationDelegate = context.coordinator
+        context.coordinator.watch(view)
         view.load(URLRequest(url: url))
         return view
     }
 
-    final class Coordinator: NSObject, WKNavigationDelegate {
+    /// Watches the page's address: the sign-in form moves on to /mail in
+    /// the page itself, without a load the navigation delegate would see.
+    @MainActor final class Coordinator: NSObject {
         let onSignedIn: () -> Void
         private var done = false
+        private var observation: NSKeyValueObservation?
         init(onSignedIn: @escaping () -> Void) { self.onSignedIn = onSignedIn }
 
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
-            guard !done, let path = webView.url?.path, path == "/mail" || path.hasPrefix("/mail/") else { return }
+        func watch(_ view: WKWebView) {
+            observation = view.observe(\.url, options: [.new]) { [weak self] view, _ in
+                MainActor.assumeIsolated {
+                    let path = view.url?.path ?? ""
+                    guard path == "/mail" || path.hasPrefix("/mail/") else { return }
+                    self?.finish()
+                }
+            }
+        }
+
+        private func finish() {
+            guard !done else { return }
             done = true
+            observation = nil
             onSignedIn()
         }
     }

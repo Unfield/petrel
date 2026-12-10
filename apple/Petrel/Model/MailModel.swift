@@ -100,14 +100,20 @@ final class MailModel {
     func markSeen(_ id: Summary.ID, _ seen: Bool = true) {
         guard let i = messages.firstIndex(where: { $0.id == id }), messages[i].seen != seen else { return }
         messages[i].seen = seen
-        Task { try? await api?.act([id], seen ? "read" : "unread") }
+        Task {
+            try? await api?.act([id], seen ? "read" : "unread")
+            await refreshCounts()
+        }
     }
 
     func toggleFlag(_ id: Summary.ID) {
         guard let i = messages.firstIndex(where: { $0.id == id }) else { return }
         messages[i].flagged.toggle()
         let on = messages[i].flagged
-        Task { try? await api?.act([id], on ? "flag" : "unflag") }
+        Task {
+            try? await api?.act([id], on ? "flag" : "unflag")
+            await refreshCounts()
+        }
     }
 
     func archive(_ id: Summary.ID) { remove(id, action: "archive") }
@@ -121,6 +127,12 @@ final class MailModel {
                 self.error = error.localizedDescription
                 await loadList()
             }
+            await refreshCounts()
         }
+    }
+
+    /// The folders' unread counts, after something changed them.
+    private func refreshCounts() async {
+        if let fresh = try? await api?.accounts() { accounts = fresh }
     }
 }

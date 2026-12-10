@@ -53,8 +53,19 @@ struct ReaderView: View {
         .sheet(isPresented: $replying) {
             if let message { ComposeView(replyingTo: message) }
         }
-        .task {
-            do { message = try await model.api?.message(summary.id) } catch { self.error = error.localizedDescription }
+        .onAppear(perform: load)
+    }
+
+    /// Not a .task: SwiftUI cancels those when the sidebar's counts change
+    /// under the open message on iPhone, and the message would never load.
+    private func load() {
+        guard message == nil, let api = model.api else { return }
+        let id = summary.id
+        Task {
+            do { message = try await api.message(id) } catch {
+                if (error as? URLError)?.code == .cancelled || error is CancellationError { return }
+                self.error = error.localizedDescription
+            }
         }
     }
 

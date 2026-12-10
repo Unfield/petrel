@@ -52,7 +52,7 @@ struct Sidebar: View {
 
     var body: some View {
         @Bindable var model = model
-        List(selection: $model.folder) {
+        List(selection: changes(\.folder, in: model)) {
             Section("Mailboxes") {
                 ForEach(Folder.roles, id: \.role) { r in
                     Label(r.title, systemImage: r.icon)
@@ -61,16 +61,20 @@ struct Sidebar: View {
                 }
             }
             ForEach(model.accounts) { account in
-                Section(account.email) {
-                    if let error = account.error {
-                        Label(error, systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.red)
-                            .font(.footnote)
-                    }
-                    ForEach((account.mailboxes ?? []).filter { $0.role.isEmpty }) { box in
-                        Label(box.name, systemImage: "folder")
-                            .badge(box.unread)
-                            .tag(Folder.mailbox(account: account.id, id: box.id, name: box.name))
+                // Only a mailbox's own folders: the usual ones are above.
+                let own = (account.mailboxes ?? []).filter { $0.role.isEmpty }
+                if !own.isEmpty || account.error != nil {
+                    Section(account.email) {
+                        if let error = account.error {
+                            Label(error, systemImage: "exclamationmark.triangle")
+                                .foregroundStyle(.red)
+                                .font(.footnote)
+                        }
+                        ForEach(own) { box in
+                            Label(box.name, systemImage: "folder")
+                                .badge(box.unread)
+                                .tag(Folder.mailbox(account: account.id, id: box.id, name: box.name))
+                        }
                     }
                 }
             }
@@ -89,7 +93,7 @@ struct MessageList: View {
 
     var body: some View {
         @Bindable var model = model
-        List(selection: $model.selection) {
+        List(selection: changes(\.selection, in: model)) {
             ForEach(model.messages) { m in
                 MessageRow(message: m)
                     .tag(m.id)
@@ -175,5 +179,14 @@ struct MessageRow: View {
         if cal.isDateInToday(date) { return .dateTime.hour().minute() }
         if cal.isDate(date, equalTo: .now, toGranularity: .year) { return .dateTime.day().month(.abbreviated) }
         return .dateTime.day().month(.abbreviated).year()
+    }
+}
+
+extension View {
+    /// A binding to the model that passes on only real changes. A list sets
+    /// its selection again when its rows change (an unread count, say), and
+    /// on iPhone the split view then pushes the open column a second time.
+    @MainActor func changes<T: Equatable>(_ path: ReferenceWritableKeyPath<MailModel, T>, in model: MailModel) -> Binding<T> {
+        Binding(get: { model[keyPath: path] }, set: { if model[keyPath: path] != $0 { model[keyPath: path] = $0 } })
     }
 }
