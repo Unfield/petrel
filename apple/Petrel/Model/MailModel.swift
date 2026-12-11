@@ -28,16 +28,23 @@ final class MailModel {
 
     // MARK: Session
 
-    /// On launch: signed in if the web sign-in's session still holds.
+    /// On launch: signed in if the app's session still holds.
     func start() async {
         guard server != nil else { phase = .signedOut; return }
-        await PetrelAPI.adoptWebSession()
+        await PetrelAPI.shareSession()
         await reload()
     }
 
-    /// After the sign-in page reached the mail.
-    func signedIn() async {
-        await PetrelAPI.adoptWebSession()
+    /// After the sign-in window came back with a one-time code.
+    func signedIn(code: String, verifier: String) async {
+        guard let api else { return }
+        do {
+            try await api.takeHandOff(code: code, verifier: verifier)
+        } catch {
+            self.error = error.localizedDescription
+            return
+        }
+        await PetrelAPI.shareSession()
         await reload()
     }
 

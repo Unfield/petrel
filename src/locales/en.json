@@ -759,5 +759,11 @@
 		"acceptedText": "{name} accepted the invitation to “{title}”.",
 		"tentativeText": "{name} might come to “{title}”.",
 		"declinedText": "{name} declined the invitation to “{title}”."
+	},
+	"native": {
+		"title": "Signed in. Back to the app…",
+		"open": "Open Petrel",
+		"badRequest": "This sign-in didn't come from the Petrel app.",
+		"expired": "The sign-in expired. Try again."
 	}
 }

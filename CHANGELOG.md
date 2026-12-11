@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- A proof of concept of Petrel as a native app for iPhone, iPad and Mac, in `apple/`: sign-in through Petrel's own page, folders, the list with swipe actions, reading and plain-text writing, over Petrel's API. Signing out in the app also ends the session on the server. See `apple/README.md`.
+- A proof of concept of Petrel as a native app for iPhone, iPad and Mac, in `apple/`: sign-in in the system's sign-in window (so sign-in links opened in Safari, an existing keel sign-in and passkeys work), folders, the list with swipe actions, reading and plain-text writing, over Petrel's API. Signing out in the app also ends the session on the server. See `apple/README.md`.
 - Petrel installs as an app: from the browser's menu, or on iPhone and iPad with Share and “Add to Home Screen”. It gets its own icon and window.
 - Push notifications of new mail, even while Petrel is closed: turn them on per device in Settings. Each new unread message in an inbox gets one, sender and subject; several at once get one that counts them. Tapping one opens the message. Signing out turns them off for that device. On iPhone and iPad they need Petrel on the home screen (iOS 16.4 or later).
 - Compose has a formatting menu: font, size, text colour, highlight, underline, strikethrough, lists, alignment and clearing the formatting. Formatting is written as inline styles, which other mail apps keep. Bulleted lists moved into this menu.
@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- In direct mode, signing out on one device signed your mailbox out on your other devices too: every sign-out removed its stored password. It's now removed when you sign out of your last session.
 - When a JMAP server refuses logins for a while (HTTP 429, for example after too many failed attempts), Petrel says so in plain words instead of showing the server's raw answer, and push waits as long as the server asks before it tries again.
 - One message being written no longer leaves two or three drafts behind, and sending it removes its draft. Saves overlapped: closing or sending while an autosave was still running kept both. On IMAP servers without UIDPLUS, every save added a new draft.
 - Signatures longer than 20,000 characters weren't saved, and no message said why. HTML pasted from a browser often is that long, with an embedded logo almost always. The limit now applies after cleaning and is 256 KB, and a signature over it shows an error under the field. Pasting into the signature field also kept no embedded images.

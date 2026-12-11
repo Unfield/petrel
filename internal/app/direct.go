@@ -115,9 +115,15 @@ func (a *App) DirectSignIn(ctx *kit.Ctx, email, password string) error {
 	return a.Mail.Upsert(ctx, u.ID, email, s, c)
 }
 
-// DirectSignOut forgets the mailbox password when a direct user signs out.
-func (a *App) DirectSignOut(ctx context.Context, userID int64) {
+// DirectSignOut forgets the mailbox password when a direct user signs out
+// of their last session.
+func (a *App) DirectSignOut(ctx *kit.Ctx, userID int64) {
 	if !a.Direct() {
+		return
+	}
+	// Signed in elsewhere too (another device, the native app): the
+	// mailbox stays, as keel's sign-in does.
+	if sessions, err := a.Accounts.Sessions(ctx); err == nil && len(sessions) > 1 {
 		return
 	}
 	list, _ := a.Mail.List(ctx, userID)

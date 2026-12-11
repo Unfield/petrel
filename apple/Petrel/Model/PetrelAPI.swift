@@ -1,9 +1,8 @@
 import Foundation
 import WebKit
 
-/// Talks to a Petrel server's JSON API with the session the web sign-in
-/// made: the sign-in page runs in a web view, and its cookies are copied
-/// to URLSession.
+/// Talks to a Petrel server's JSON API with the app's own session, which
+/// the server hands over after sign-in in the system's sign-in window.
 struct PetrelAPI: Sendable {
     let server: URL
 
@@ -109,11 +108,24 @@ struct PetrelAPI: Sendable {
 
     // MARK: Session
 
-    /// Copies the web sign-in's cookies for this server to URLSession.
+    /// Where sign-in starts: Petrel's page that hands a signed-in session
+    /// to the app. Signed out, the server shows its sign-in page first.
+    func signInURL(challenge: String) -> URL {
+        server.appending(path: "native/signed-in").appending(queryItems: [URLQueryItem(name: "challenge", value: challenge)])
+    }
+
+    /// Trades the one-time code from the sign-in window for the app's own
+    /// session; the server sets its cookie.
+    func takeHandOff(code: String, verifier: String) async throws {
+        struct Body: Encodable { let code: String; let verifier: String }
+        _ = try await request("api/native/session", method: "POST", body: Body(code: code, verifier: verifier))
+    }
+
+    /// Gives the message views the app's session, for inline images.
     @MainActor
-    static func adoptWebSession() async {
-        let cookies = await WKWebsiteDataStore.default().httpCookieStore.allCookies()
-        for c in cookies { HTTPCookieStorage.shared.setCookie(c) }
+    static func shareSession() async {
+        let store = WKWebsiteDataStore.default().httpCookieStore
+        for c in HTTPCookieStorage.shared.cookies ?? [] { await store.setCookie(c) }
     }
 
     /// Ends the session on the server, as the web app's sign-out does: in

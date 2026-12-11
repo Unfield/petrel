@@ -1,10 +1,14 @@
+import AuthenticationServices
 import SwiftUI
 
-/// Which Petrel to use, then its own sign-in page.
+/// Which Petrel to use, then its own sign-in page in the system's sign-in
+/// window. That window shares Safari's cookies, so a sign-in link opened in
+/// Safari, a keel session there or a passkey all work (RFC 8252).
 struct SignInView: View {
     @Environment(MailModel.self) private var model
+    @Environment(\.webAuthenticationSession) private var webAuth
     @State private var address = ""
-    @State private var signingIn: URL?
+    @State private var busy = false
 
     var body: some View {
         VStack(spacing: 20) {
@@ -30,7 +34,7 @@ struct SignInView: View {
             Button("Continue", action: go)
                 .buttonStyle(.borderedProminent)
                 .controlSize(.large)
-                .disabled(url == nil)
+                .disabled(url == nil || busy)
             if let error = model.error {
                 Text(error).font(.footnote).foregroundStyle(.red)
             }
@@ -38,26 +42,6 @@ struct SignInView: View {
         }
         .padding()
         .onAppear { address = model.server?.absoluteString ?? "" }
-        .sheet(item: $signingIn) { url in
-            NavigationStack {
-                SignInWebView(url: url.appending(path: "mail")) {
-                    signingIn = nil
-                    Task { await model.signedIn() }
-                }
-                .navigationTitle(url.host() ?? "Petrel")
-                #if os(iOS)
-                .navigationBarTitleDisplayMode(.inline)
-                #endif
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Cancel") { signingIn = nil }
-                    }
-                }
-            }
-            #if os(macOS)
-            .frame(minWidth: 520, minHeight: 640)
-            #endif
-        }
     }
 
     /// The address typed, with https:// unless it says otherwise.
@@ -73,13 +57,24 @@ struct SignInView: View {
     }
 
     private func go() {
-        guard let url else { return }
+        guard let url, !busy else { return }
         model.error = nil
         model.server = url
-        signingIn = url
+        let pkce = PKCE()
+        let start = PetrelAPI(server: url).signInURL(challenge: pkce.challenge)
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                let back = try await webAuth.authenticate(using: start, callbackURLScheme: "petrel", preferredBrowserSession: .shared)
+                let code = URLComponents(url: back, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "code" }?.value
+                guard let code else { model.error = "The server sent no sign-in code."; return }
+                await model.signedIn(code: code, verifier: pkce.verifier)
+            } catch ASWebAuthenticationSessionError.canceledLogin {
+                // closed by the user: nothing to say
+            } catch {
+                model.error = error.localizedDescription
+            }
+        }
     }
-}
-
-extension URL: @retroactive Identifiable {
-    public var id: String { absoluteString }
 }

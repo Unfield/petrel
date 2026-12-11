@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		02F143C1B4484A400077710F /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07156CE9E73B72926FEE8F85 /* SignInView.swift */; };
 		256B53B446FEC248BED24384 /* WebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4F2C9B6C1FF305680E12479 /* WebView.swift */; };
+		35C7B9F670C9DFED258DE583 /* PKCE.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41C3ACBDB711A0C7ACBF389C /* PKCE.swift */; };
 		47C81B3A81B96FA49DC181A8 /* ComposeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A4DB46219062F29D589968F /* ComposeView.swift */; };
 		4ACC5D0DFB2C732104E9F94C /* PetrelAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF54A8A922B0745DC1A8834A /* PetrelAPI.swift */; };
 		5DE0491D64ACAE8535022FCC /* ReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95E290576AADA8C6068ADCF9 /* ReaderView.swift */; };
@@ -23,6 +24,7 @@
 		07156CE9E73B72926FEE8F85 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
 		0FC8F1F862561A7AB05BE70F /* Petrel.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Petrel.entitlements; sourceTree = "<group>"; };
 		2DA1E95C835EF799B5341882 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		41C3ACBDB711A0C7ACBF389C /* PKCE.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PKCE.swift; sourceTree = "<group>"; };
 		45F615C256C394461E7989B6 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
 		7A4DB46219062F29D589968F /* ComposeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeView.swift; sourceTree = "<group>"; };
 		85DA2F167DA7AD5719C8F1A5 /* MailModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MailModel.swift; sourceTree = "<group>"; };
@@ -91,6 +93,7 @@
 				85DA2F167DA7AD5719C8F1A5 /* MailModel.swift */,
 				45F615C256C394461E7989B6 /* Models.swift */,
 				AF54A8A922B0745DC1A8834A /* PetrelAPI.swift */,
+				41C3ACBDB711A0C7ACBF389C /* PKCE.swift */,
 			);
 			path = Model;
 			sourceTree = "<group>";
@@ -178,6 +181,7 @@
 				DD2B9B14C5C4B7A40ACEC3EC /* MailModel.swift in Sources */,
 				B14043052ECCA18887473F78 /* MailView.swift in Sources */,
 				E63A0B38A6862429F8E6EACC /* Models.swift in Sources */,
+				35C7B9F670C9DFED258DE583 /* PKCE.swift in Sources */,
 				4ACC5D0DFB2C732104E9F94C /* PetrelAPI.swift in Sources */,
 				D697AB6E486F31C108660EEE /* PetrelApp.swift in Sources */,
 				5DE0491D64ACAE8535022FCC /* ReaderView.swift in Sources */,

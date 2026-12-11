@@ -130,7 +130,7 @@
 		margin: 0;
 		width: max-content;
 		max-width: 16rem;
-		padding: 0.35rem 0.55rem;
+		padding: 6px 9px;
 		border: 0;
 		border-radius: var(--tern-radius-sm);
 		background: var(--tern-fg);

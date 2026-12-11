@@ -300,7 +300,17 @@ func TestDirectSignIn(t *testing.T) {
 	if page := c.Get("/settings/security"); !strings.Contains(page.Body, "mailbox’s password") || strings.Contains(page.Body, "Passkeys") {
 		t.Errorf("security page in direct mode")
 	}
+	// Signed in on a second device (or the native app): signing out on one
+	// keeps the mailbox for the other, and the last one forgets it.
+	other := c.Browser()
+	if page := other.PostForm("/login?/mailbox", url.Values{"email": {"ada@example.test"}, "password": {"secret"}}); page.Status != 303 {
+		t.Fatalf("second sign-in: %d", page.Status)
+	}
 	c.PostForm("/logout", url.Values{})
+	if n, _ := app.Current.Mail.List(t.Context(), 1); len(n) != 1 {
+		t.Errorf("signing out on one device dropped the mailbox for the other: %+v", n)
+	}
+	other.PostForm("/logout", url.Values{})
 	if n, _ := app.Current.Mail.List(t.Context(), 1); len(n) != 0 {
 		t.Errorf("the mailbox password stayed after signing out: %+v", n)
 	}

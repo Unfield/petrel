@@ -4,7 +4,7 @@ A proof of concept: Petrel as a native SwiftUI app, one target for iOS 18 and ma
 
 ## What it does
 
-- Sign-in: enter the server's address, then sign in on Petrel's own sign-in page, shown in the app. Its session cookie is copied to the app's requests. Passwords, keel, GitHub and Google work. Passkeys need the app's associated domain on the server, which isn't set up yet.
+- Sign-in: enter the server's address, then sign in on Petrel's own sign-in page in the system's sign-in window (ASWebAuthenticationSession, RFC 8252). That window shares Safari's cookies, so a sign-in link opened in Safari, a keel or Petrel session already there, and passkeys all work. Petrel's `/native/signed-in` then sends the window back to `petrel://signed-in` with a one-time code, which the app trades with its PKCE verifier at `/api/native/session` for a session of its own (Tern's `HandOff`/`TakeHandOff`).
 - Folders: inbox, starred, drafts, sent, archive, junk and trash across all mailboxes, then each mailbox's own folders.
 - The list: unread dots, stars, attachments, swipe to archive, trash or mark read, a context menu, pull to refresh, more on scrolling.
 - Reading: the server's cleaned HTML in a web view with scripts off and, until asked, no remote images, like the web reader. Links open in the browser. Attachments open from the server.

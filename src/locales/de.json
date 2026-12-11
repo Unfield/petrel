@@ -1078,5 +1078,11 @@
 		"acceptedText": "{name} hat die Einladung zu „{title}“ angenommen.",
 		"tentativeText": "{name} kommt vielleicht zu „{title}“.",
 		"declinedText": "{name} hat die Einladung zu „{title}“ abgelehnt."
+	},
+	"native": {
+		"title": "Angemeldet. Zurück zur App …",
+		"open": "Petrel öffnen",
+		"badRequest": "Diese Anmeldung kam nicht aus der Petrel-App.",
+		"expired": "Die Anmeldung ist abgelaufen. Versuch es noch einmal."
 	}
 }
