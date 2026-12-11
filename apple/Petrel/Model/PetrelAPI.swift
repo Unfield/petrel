@@ -116,6 +116,17 @@ struct PetrelAPI: Sendable {
         for c in cookies { HTTPCookieStorage.shared.setCookie(c) }
     }
 
+    /// Ends the session on the server, as the web app's sign-out does: in
+    /// direct mode that also forgets the mailbox password.
+    func signOut() async {
+        var req = URLRequest(url: server.appending(path: "logout"))
+        req.httpMethod = "POST"
+        req.setValue("application/x-www-form-urlencoded", forHTTPHeaderField: "Content-Type")
+        req.httpBody = Data()
+        req.timeoutInterval = 5 // signing out must not hang on a server that is gone
+        _ = try? await Self.session.data(for: req)
+    }
+
     /// Forgets the session everywhere: URLSession and the web views.
     @MainActor
     static func forgetSession() async {

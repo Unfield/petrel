@@ -32,22 +32,38 @@ struct SignInWebView: PlatformViewRepresentable {
         return view
     }
 
-    /// Watches the page's address: the sign-in form moves on to /mail in
-    /// the page itself, without a load the navigation delegate would see.
-    @MainActor final class Coordinator: NSObject {
+    /// Waits for the mail page. The sheet starts at /mail, which sends a
+    /// signed-out visitor to the sign-in page, so /mail only counts once it
+    /// has loaded for real, or once the address comes back to it after the
+    /// sign-in page: the form moves on in the page itself, without a load.
+    @MainActor final class Coordinator: NSObject, WKNavigationDelegate {
         let onSignedIn: () -> Void
         private var done = false
+        private var leftMail = false
         private var observation: NSKeyValueObservation?
         init(onSignedIn: @escaping () -> Void) { self.onSignedIn = onSignedIn }
 
         func watch(_ view: WKWebView) {
+            view.navigationDelegate = self
             observation = view.observe(\.url, options: [.new]) { [weak self] view, _ in
                 MainActor.assumeIsolated {
-                    let path = view.url?.path ?? ""
-                    guard path == "/mail" || path.hasPrefix("/mail/") else { return }
-                    self?.finish()
+                    guard let self else { return }
+                    if Self.isMail(view.url) {
+                        if self.leftMail { self.finish() }
+                    } else if view.url != nil {
+                        self.leftMail = true
+                    }
                 }
             }
+        }
+
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            if Self.isMail(webView.url) { finish() }
+        }
+
+        private static func isMail(_ url: URL?) -> Bool {
+            let path = url?.path ?? ""
+            return path == "/mail" || path.hasPrefix("/mail/")
         }
 
         private func finish() {

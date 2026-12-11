@@ -42,6 +42,7 @@ final class MailModel {
     }
 
     func signOut() async {
+        await api?.signOut()
         await PetrelAPI.forgetSession()
         accounts = []
         messages = []
