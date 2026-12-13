@@ -9,7 +9,9 @@ struct ReaderView: View {
     @State private var error: String?
     @State private var height: CGFloat = 200
     @State private var remote = false
-    @State private var replying = false
+    @State private var composing: Composing?
+
+    enum Composing: Identifiable { case reply, forward; var id: Self { self } }
 
     var body: some View {
         ScrollView {
@@ -44,14 +46,16 @@ struct ReaderView: View {
         }
         .toolbar {
             ToolbarItemGroup {
-                Button("Reply", systemImage: "arrowshape.turn.up.left") { replying = true }
+                Button("Reply", systemImage: "arrowshape.turn.up.left") { composing = .reply }
+                    .disabled(message == nil)
+                Button("Forward", systemImage: "arrowshape.turn.up.right") { composing = .forward }
                     .disabled(message == nil)
                 Button("Archive", systemImage: "archivebox") { model.archive(summary.id) }
                 Button("Trash", systemImage: "trash") { model.delete(summary.id) }
             }
         }
-        .sheet(isPresented: $replying) {
-            if let message { ComposeView(replyingTo: message) }
+        .sheet(item: $composing) { kind in
+            if let message { ComposeView(mode: kind == .reply ? .reply(message) : .forward(message)) }
         }
         .onAppear(perform: load)
     }

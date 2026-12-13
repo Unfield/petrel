@@ -8,7 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- A proof of concept of Petrel as a native app for iPhone, iPad and Mac, in `apple/`: sign-in in the system's sign-in window (so sign-in links opened in Safari, an existing keel sign-in and passkeys work), folders, the list with swipe actions, reading and plain-text writing, over Petrel's API. Signing out in the app also ends the session on the server. See `apple/README.md`.
+- A proof of concept of Petrel as a native app for iPhone, iPad and Mac, in `apple/`: sign-in in the system's sign-in window (so sign-in links opened in Safari, an existing keel sign-in and passkeys work), folders, the list with swipe actions, reading, and plain-text writing, replying and forwarding with attachments, over Petrel's API. Signing out in the app also ends the session on the server. See `apple/README.md`.
+- Every message in a conversation has a Forward button next to Reply in its header. Before, Forward was only at the end of the conversation, for its last message.
 - Petrel installs as an app: from the browser's menu, or on iPhone and iPad with Share and “Add to Home Screen”. It gets its own icon and window.
 - Push notifications of new mail, even while Petrel is closed: turn them on per device in Settings. Each new unread message in an inbox gets one, sender and subject; several at once get one that counts them. Tapping one opens the message. Signing out turns them off for that device. On iPhone and iPad they need Petrel on the home screen (iOS 16.4 or later).
 - Compose has a formatting menu: font, size, text colour, highlight, underline, strikethrough, lists, alignment and clearing the formatting. Formatting is written as inline styles, which other mail apps keep. Bulleted lists moved into this menu.

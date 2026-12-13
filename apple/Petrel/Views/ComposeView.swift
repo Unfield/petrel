@@ -1,10 +1,16 @@
 import SwiftUI
 
-/// A new message or a reply, in plain text.
+/// A new message, a reply or a forward, written in plain text.
 struct ComposeView: View {
+    enum Mode {
+        case new
+        case reply(Message)
+        case forward(Message)
+    }
+
     @Environment(MailModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    var replyingTo: Message?
+    var mode: Mode = .new
 
     @State private var accountId = 0
     @State private var to = ""
@@ -31,13 +37,17 @@ struct ComposeView: View {
                 Section {
                     TextEditor(text: $text)
                         .frame(minHeight: 220)
+                } footer: {
+                    if case .forward(let m) = mode {
+                        Text(forwardNote(m))
+                    }
                 }
                 if let error {
                     Text(error).foregroundStyle(.red).font(.footnote)
                 }
             }
             .formStyle(.grouped)
-            .navigationTitle(replyingTo == nil ? "New Message" : "Reply")
+            .navigationTitle(title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -61,25 +71,93 @@ struct ComposeView: View {
         .onAppear(perform: fill)
     }
 
+    private var title: String {
+        switch mode {
+        case .new: "New Message"
+        case .reply: "Reply"
+        case .forward: "Forward"
+        }
+    }
+
+    /// The message answered or forwarded.
+    private var original: Message? {
+        switch mode {
+        case .new: nil
+        case .reply(let m), .forward(let m): m
+        }
+    }
+
+    /// What goes along, as the web app forwards: its files, not the images
+    /// shown in its text.
+    private func forwardedFiles(_ m: Message) -> [Attachment] {
+        (m.attachments ?? []).filter { !$0.inline || ($0.cid ?? "").isEmpty }
+    }
+
+    private func forwardNote(_ m: Message) -> String {
+        let n = forwardedFiles(m).count
+        return n == 0 ? "The forwarded message goes below your text." : "The forwarded message goes below your text, with \(n) attachment\(n == 1 ? "" : "s")."
+    }
+
+    /// The subject without Re:, Fwd:, AW: or WG: in front.
+    private static func bare(_ subject: String) -> String {
+        subject.replacingOccurrences(of: #"^((re|fwd?|aw|wg)\s*:\s*)+"#, with: "", options: [.regularExpression, .caseInsensitive])
+    }
+
     private func fill() {
-        accountId = replyingTo?.accountId ?? model.accounts.first?.id ?? 0
-        guard let m = replyingTo else { return }
-        let target = (m.replyTo?.isEmpty == false ? m.replyTo : m.from) ?? []
-        to = target.map(\.email).joined(separator: ", ")
-        subject = m.subject.lowercased().hasPrefix("re:") ? m.subject : "Re: " + m.subject
+        accountId = original?.accountId ?? model.accounts.first?.id ?? 0
+        switch mode {
+        case .new:
+            return
+        case .reply(let m):
+            let target = (m.replyTo?.isEmpty == false ? m.replyTo : m.from) ?? []
+            to = target.map(\.email).joined(separator: ", ")
+            subject = "Re: " + Self.bare(m.subject)
+        case .forward(let m):
+            subject = "Fwd: " + Self.bare(m.subject)
+        }
         text = "\n\n"
+    }
+
+    /// The forwarded message as plain text, for the plain part the web
+    /// app also sends: line breaks for blocks, no tags, common entities.
+    private static func text(of html: String) -> String {
+        var s = html.replacingOccurrences(of: #"(?is)<(script|style|head)\b.*?</\1>"#, with: "", options: .regularExpression)
+        s = s.replacingOccurrences(of: #"(?i)<br\s*/?>|</(p|div|li|tr|h[1-6]|blockquote)>"#, with: "\n", options: .regularExpression)
+        s = s.replacingOccurrences(of: #"<[^>]+>"#, with: "", options: .regularExpression)
+        for (entity, char) in [("&nbsp;", " "), ("&lt;", "<"), ("&gt;", ">"), ("&quot;", "\""), ("&#39;", "'"), ("&amp;", "&")] {
+            s = s.replacingOccurrences(of: entity, with: char)
+        }
+        s = s.replacingOccurrences(of: #"\n{3,}"#, with: "\n\n", options: .regularExpression)
+        return s.trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func escape(_ s: String) -> String {
+        s.replacingOccurrences(of: "&", with: "&amp;")
+            .replacingOccurrences(of: "<", with: "&lt;")
+            .replacingOccurrences(of: ">", with: "&gt;")
     }
 
     private func send() {
         guard let api = model.api else { return }
         sending = true
         error = nil
-        let escaped = text
-            .replacingOccurrences(of: "&", with: "&amp;")
-            .replacingOccurrences(of: "<", with: "&lt;")
-            .replacingOccurrences(of: ">", with: "&gt;")
-            .replacingOccurrences(of: "\n", with: "<br>")
-        let out = PetrelAPI.Outgoing(accountId: accountId, to: to, subject: subject, html: "<div>\(escaped)</div>", text: text, replyTo: replyingTo?.id ?? "")
+        var html = "<div>\(Self.escape(text).replacingOccurrences(of: "\n", with: "<br>"))</div>"
+        var plain = text
+        var out = PetrelAPI.Outgoing(accountId: accountId, to: to, subject: subject, html: "", text: "")
+        switch mode {
+        case .new:
+            break
+        case .reply(let m):
+            out.replyTo = m.id
+        case .forward(let m):
+            let from = m.from?.first
+            let head = ["---------- Forwarded message ----------", "From: \(from?.display ?? "") <\(from?.email ?? "")>", "Subject: \(m.subject)"]
+            html += "<br><br><div>\(head.map(Self.escape).joined(separator: "<br>"))<br><br>\(m.body.html)</div>"
+            plain += "\n\n" + head.joined(separator: "\n") + "\n\n" + Self.text(of: m.body.html)
+            out.attachments = forwardedFiles(m).map { PetrelAPI.FileRef(message: m.id, part: $0.id) }
+        }
+        out.html = html
+        out.text = plain
         Task {
             do {
                 try await api.send(out)

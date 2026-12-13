@@ -83,6 +83,12 @@ struct PetrelAPI: Sendable {
         _ = try await request("api/mail/actions", method: "POST", body: Body(ids: ids, action: action))
     }
 
+    /// A file to send: here, a part of a message being forwarded.
+    struct FileRef: Encodable {
+        var message: String
+        var part: String
+    }
+
     struct Outgoing: Encodable {
         var accountId: Int
         var identityId = 0 // the mailbox's default sender
@@ -94,7 +100,7 @@ struct PetrelAPI: Sendable {
         var text: String
         var replyTo = ""
         var draftId = ""
-        var attachments: [String] = []
+        var attachments: [FileRef] = []
         var encrypt = false
         var sign = false
     }
