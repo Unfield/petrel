@@ -577,3 +577,9 @@
 
 button.lchip { border: 0; cursor: pointer; font-family: inherit; }
 button.lchip:hover { filter: brightness(1.08); }
+
+.atts-save {
+	display: flex;
+	justify-content: flex-end;
+	margin: 12px 0 -4px;
+}

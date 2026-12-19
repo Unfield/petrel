@@ -14,14 +14,28 @@
 	import { MailStore } from './store.svelte';
 	import type { Account, Prefs } from './types';
 	import { accentFg, hue, initials, isMac } from './util';
+	import { filePicker } from './filepicker.svelte';
 	import './mail.css';
 
 	let {
 		user,
 		accounts,
 		prefs,
-		apps = []
-	}: { user: { name: string; email: string }; accounts: Omit<Account, 'mailboxes'>[]; prefs: Prefs; apps?: { name: string; url: string }[] } = $props();
+		apps = [],
+		files = null
+	}: {
+		user: { name: string; email: string };
+		accounts: Omit<Account, 'mailboxes'>[];
+		prefs: Prefs;
+		apps?: { name: string; url: string }[];
+		files?: { name: string; url: string } | null;
+	} = $props();
+
+	// The provider's file picker for Compose and the reader (PETREL_FILES).
+	$effect.pre(() => {
+		filePicker.name = files?.name ?? '';
+		filePicker.url = files?.url ?? '';
+	});
 
 	// svelte-ignore state_referenced_locally
 	const store = new MailStore(prefs, accounts.length);

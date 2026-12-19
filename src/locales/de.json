@@ -199,7 +199,9 @@
 			"alignRight": "Rechtsbündig",
 			"clearFormat": "Formatierung entfernen",
 			"sigAdd": "Signatur einfügen",
-			"sigRemove": "Signatur entfernen"
+			"sigRemove": "Signatur entfernen",
+			"attachFrom": "Aus {x} anhängen",
+			"popupBlocked": "Der Browser hat das Fenster blockiert. Erlaube Pop-ups für diese Seite."
 		},
 		"s": {
 			"title": "Einstellungen",
@@ -299,7 +301,11 @@
 			"blocked": "{email} blockiert: Mails von dort landen ab jetzt im Papierkorb",
 			"unsubscribe": "Abbestellen",
 			"unsubscribed": "Abbestellt. Die Liste sollte nicht mehr schreiben.",
-			"unsubPage": "Die Seite der Liste ist in einem neuen Tab offen: Schließ das dort ab."
+			"unsubPage": "Die Seite der Liste ist in einem neuen Tab offen: Schließ das dort ab.",
+			"saveTo": "In {x} speichern",
+			"saveAllTo": "Alle in {x} speichern",
+			"savedTo": "{n, plural, one {1 Datei} other {# Dateien}} gespeichert in {x}",
+			"saveFailed": "Speichern fehlgeschlagen: {x}"
 		},
 		"fo": {
 			"new": "Neuer Ordner",

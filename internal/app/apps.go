@@ -34,3 +34,17 @@ func ParseApps(v string) []AppLink {
 }
 
 func appsFromEnv() []AppLink { return ParseApps(os.Getenv("PETREL_APPS")) }
+
+// ParseFiles reads PETREL_FILES: "Name=https://…", one file picker of the
+// provider (keel: Office). Compose can then attach files from it, as files
+// or as links, and the reader can save attachments to it. The picker runs
+// in a popup and talks to Petrel over postMessage (see README). nil: none.
+func ParseFiles(v string) *AppLink {
+	l := ParseApps(v)
+	if len(l) == 0 {
+		return nil
+	}
+	return &l[0]
+}
+
+func filesFromEnv() *AppLink { return ParseFiles(os.Getenv("PETREL_FILES")) }

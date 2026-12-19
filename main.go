@@ -52,7 +52,7 @@ func newServer(logger *slog.Logger) (*kit.App, error) {
 		health.New(health.Check("database", a.DB.PingContext)),
 		requestlog.New(requestlog.SkipAssets()),
 		compress.New(),
-		secure.New(),
+		secure.New(secureOptions(a)...),
 	}
 	if a.OAuth != nil {
 		plugins = append(plugins, a.OAuth)
@@ -67,4 +67,14 @@ func newServer(logger *slog.Logger) (*kit.App, error) {
 		// the sign-in page.
 		a.Accounts.Guard(),
 	)
+}
+
+// secureOptions: with a file picker (PETREL_FILES) the picker's popup has
+// to keep its opener, so Petrel allows popups to stay linked; pages still
+// can't be reached by windows that open Petrel.
+func secureOptions(a *app.App) []secure.Option {
+	if a.Files == nil {
+		return nil
+	}
+	return []secure.Option{secure.Header("Cross-Origin-Opener-Policy", "same-origin-allow-popups")}
 }

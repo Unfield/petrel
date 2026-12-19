@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { t, type MessageKey } from '@ternkit/tern';
+	import { filePicker, openPicker } from './filepicker.svelte';
 	import Icon from './Icon.svelte';
 	import LabelMenu from './LabelMenu.svelte';
 	import MessageBody from './MessageBody.svelte';
@@ -21,6 +22,31 @@
 	let snoozeOpen = $state(false);
 	let moreOpen = $state(false);
 	let pass = $state('');
+	let savingAtts = $state(false);
+
+	// Saves attachments to the provider's file picker (keel Office).
+	async function saveToPicker(files: { name: string; type: string; url: string }[]) {
+		savingAtts = true;
+		try {
+			const out = [];
+			for (const a of files) {
+				const res = await fetch(a.url + '&download=1');
+				if (!res.ok) throw new Error(res.statusText);
+				out.push({ name: a.name, type: a.type, data: await res.blob() });
+			}
+			let r;
+			try {
+				r = await openPicker('save', out);
+			} catch {
+				return store.notify(t('m.c.popupBlocked'), undefined, true);
+			}
+			if (r?.type === 'filepicker.saved') store.notify(t('m.r.savedTo', { n: r.count, x: r.location || filePicker.name }));
+		} catch (e) {
+			store.notify(t('m.r.saveFailed', { x: e instanceof Error ? e.message : '' }), undefined, true);
+		} finally {
+			savingAtts = false;
+		}
+	}
 	async function unlock() {
 		if (pass && (await store.unlock(pass))) pass = '';
 	}
@@ -229,6 +255,11 @@
 								{/if}
 								<div class="msg-body"><MessageBody html={full.body.html} plain={full.body.plain} images={imagesOn(m)} messageId={m.id} /></div>
 								{#if files.length}
+									{#if filePicker.url}
+										<div class="atts-save">
+											<button class="btn sm" onclick={() => saveToPicker(files)} disabled={savingAtts} data-testid="save-to-picker"><Icon name="folder" size={14} />{files.length > 1 ? t('m.r.saveAllTo', { x: filePicker.name }) : t('m.r.saveTo', { x: filePicker.name })}</button>
+										</div>
+									{/if}
 									<div class="atts">
 										{#each files as a (a.id)}
 											{@const ext = a.name.split('.').pop()?.toUpperCase() ?? ''}

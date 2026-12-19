@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Attach files from the provider's file storage, such as keel Office, as attachments or as links, and save a message's attachments there: set `PETREL_FILES` to the file picker's address. See “File picker” in the README.
 - An app switcher in the top bar for the provider's other web apps, such as an office suite or a dashboard: set `PETREL_APPS` to `Name=https://…` pairs, comma-separated. Without it there is no switcher.
 - A proof of concept of Petrel as a native app for iPhone, iPad and Mac, in `apple/`: sign-in in the system's sign-in window (so sign-in links opened in Safari, an existing keel sign-in and passkeys work), folders, the list with swipe actions, reading, and plain-text writing, replying and forwarding with attachments, over Petrel's API. Signing out in the app also ends the session on the server. See `apple/README.md`.
 - Every message in a conversation has a Forward button next to Reply in its header. Before, Forward was only at the end of the conversation, for its last message.

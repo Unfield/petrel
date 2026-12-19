@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { t } from '@ternkit/tern';
 	import { onDestroy, onMount } from 'svelte';
+	import { filePicker, openPicker } from './filepicker.svelte';
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Compose, OutFile } from './types';
@@ -256,6 +257,37 @@
 	function patchFile(key: number, patch: Partial<OutFile>) {
 		const cur = store.composes.find((x) => x.key === c.key);
 		if (cur) update({ attachments: cur.attachments.map((a) => (a.key === key ? { ...a, ...patch } : a)) });
+	}
+
+	// Files from the provider's picker (keel Office): as attachments, or as
+	// links at the cursor.
+	async function fromPicker() {
+		const sel = window.getSelection();
+		const range = sel && sel.rangeCount && body?.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
+		let r;
+		try {
+			r = await openPicker('open');
+		} catch {
+			return store.notify(t('m.c.popupBlocked'), undefined, true);
+		}
+		if (r?.type === 'filepicker.files') attach(r.files.map((f) => new File([f.data], f.name, { type: f.type })));
+		else if (r?.type === 'filepicker.links' && r.links.length && body) {
+			const frag = document.createDocumentFragment();
+			for (const l of r.links) {
+				if (!/^https:\/\//.test(l.url)) continue;
+				const a = document.createElement('a');
+				a.href = l.url;
+				a.textContent = l.name;
+				const p = document.createElement('div');
+				p.append(a);
+				frag.append(p);
+			}
+			if (range) {
+				range.collapse(false);
+				range.insertNode(frag);
+			} else body.append(frag);
+			changed();
+		}
 	}
 
 	function attach(files: FileList | File[] | null) {
@@ -522,6 +554,9 @@
 			<button class="tb" class:on={hasSig} aria-pressed={hasSig} onmousedown={(e) => e.preventDefault()} onclick={toggleSignature} title={hasSig ? t('m.c.sigRemove') : t('m.c.sigAdd')}><Icon name="signature" size={17} /></button>
 		{/if}
 		<button class="tb" onclick={() => fileInput?.click()} title={t('m.c.attach')}><Icon name="clip" size={17} /></button>
+		{#if filePicker.url}
+			<button class="tb" onclick={fromPicker} title={t('m.c.attachFrom', { x: filePicker.name })} data-testid="attach-from-picker"><Icon name="folder" size={17} /></button>
+		{/if}
 		{#if store.pgp.keys.length}
 			<span class="tb-sep"></span>
 			<button class="tb" class:on={c.encrypt} aria-pressed={!!c.encrypt} onclick={() => update({ encrypt: !c.encrypt })} title={c.encrypt ? t('m.pgp.encryptOn') : t('m.pgp.encrypt')}><Icon name="lock" size={17} /></button>
