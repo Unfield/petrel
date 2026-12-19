@@ -277,6 +277,19 @@ export class MailStore {
 		const q = url.searchParams;
 		if (q.get('view') === 'calendar' || url.hash === '#calendar') {
 			if (this.view !== 'calendar') this.showCalendar();
+			// A new event asked for from elsewhere, such as keel Chat:
+			// ?view=calendar&new=1&title=…&attendees=a@x,b@y&chat_room=!id
+			if (q.get('new') === '1') {
+				this.newEvent = {
+					title: (q.get('title') ?? '').slice(0, 200),
+					attendees: (q.get('attendees') ?? '')
+						.split(',')
+						.map((s) => s.trim().toLowerCase())
+						.filter((s) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s))
+						.slice(0, 100),
+					room: (q.get('chat_room') ?? '').slice(0, 255)
+				};
+			}
 		} else {
 			const folder = q.get('folder') || 'inbox';
 			const a = q.get('account');
@@ -333,6 +346,8 @@ export class MailStore {
 
 	/** Mail, or the calendar. */
 	view = $state<'mail' | 'calendar'>('mail');
+	/** A new event to open in the calendar, prefilled from the address. */
+	newEvent = $state<{ title: string; attendees: string[]; room: string } | null>(null);
 	/** Push notifications on this device (Settings). */
 	push = $state<PushState>('unsupported');
 	calendars = $state<CalendarInfo[]>([]);
@@ -367,7 +382,7 @@ export class MailStore {
 	}
 
 	/** The video call of an event in keel Chat (made once per event). */
-	async meeting(m: { calendar: string; uid: string; title: string; start: string; end: string; attendees: string[] }): Promise<{ callUrl: string; chatUrl: string } | null> {
+	async meeting(m: { calendar: string; uid: string; title: string; start: string; end: string; attendees: string[]; room?: string }): Promise<{ callUrl: string; chatUrl: string } | null> {
 		try {
 			return await post<{ callUrl: string; chatUrl: string }>('/api/cal/meeting', m);
 		} catch (err) {

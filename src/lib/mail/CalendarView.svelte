@@ -139,6 +139,23 @@
 		if ((view === 'week' || view === 'day') && grid) grid.scrollTop = 7 * HOUR - 8;
 	});
 
+	// A new event asked for by address (keel Chat's "Termin" button): the
+	// next full hour, with the room's people and, when given, its video call.
+	$effect(() => {
+		const req = store.newEvent;
+		if (!req || !store.calendars.length) return;
+		store.newEvent = null;
+		const start = new Date();
+		start.setMinutes(0, 0, 0);
+		start.setHours(start.getHours() + 1);
+		cursor = startOfDay(start);
+		create(start);
+		if (!editing) return;
+		editing.title = req.title;
+		editing.attendees = req.attendees.map((email) => ({ email, status: 'NEEDS-ACTION' }));
+		if (req.room && calOf(editing.calendar)?.meetings) void addMeeting(req.room);
+	});
+
 	function step(n: number) {
 		if (view === 'month') cursor = new Date(cursor.getFullYear(), cursor.getMonth() + n, 1);
 		else cursor = addDays(cursor, n * (view === 'week' ? 7 : view === 'agenda' ? 30 : 1));
@@ -194,11 +211,11 @@
 		return !ed.organizer || ed.organizer.email.toLowerCase() === c.email.toLowerCase();
 	}
 	let meeting = $state(false);
-	async function addMeeting() {
+	async function addMeeting(room = '') {
 		if (!editing) return;
 		const ed = editing;
 		meeting = true;
-		const m = await store.meeting({ calendar: ed.calendar, uid: ed.uid, title: ed.title, start: startOf(ed).toISOString(), end: endOf(ed).toISOString(), attendees: ed.attendees.filter((a) => !a.kind).map((a) => a.email) });
+		const m = await store.meeting({ calendar: ed.calendar, uid: ed.uid, title: ed.title, start: startOf(ed).toISOString(), end: endOf(ed).toISOString(), attendees: ed.attendees.filter((a) => !a.kind).map((a) => a.email), room: room || undefined });
 		meeting = false;
 		if (!m || editing !== ed) return;
 		ed.url = m.callUrl;
@@ -360,7 +377,7 @@
 				{#if mayInvite(editing)}<button type="button" class="tb" onclick={removeMeeting} title={t('cal.removeCall')} aria-label={t('cal.removeCall')}><Icon name="x" size={14} /></button>{/if}
 			</div>
 		{:else if calOf(editing.calendar)?.meetings && mayInvite(editing)}
-			<button type="button" class="btn ev-addcall" onclick={addMeeting} disabled={meeting}><Icon name="video" size={16} />{t('cal.addCall')}</button>
+			<button type="button" class="btn ev-addcall" onclick={() => addMeeting()} disabled={meeting}><Icon name="video" size={16} />{t('cal.addCall')}</button>
 		{/if}
 		<textarea bind:value={editing.description} rows="3" placeholder={t('cal.description')}></textarea>
 		<select bind:value={editing.calendar} disabled={!!editing.id} aria-label={t('cal.calendar')}>

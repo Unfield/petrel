@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Open the calendar with a new event already filled in: `/mail?view=calendar&new=1&title=…&attendees=a@example.com,b@example.com`, and with `chat_room=` the event's video call is that keel Chat room. keel Chat's “Termin” button uses it.
 - Add a video call to an event with one click, for keel mailboxes whose workspace has keel Chat: the event gets its own chat room with the invited colleagues, the call link goes into the event (and its description, for apps that don't show links), and the dialog has a Join button. Adding colleagues later invites them to the room too.
 - Invite people and book rooms in the event dialog. Petrel suggests addresses as you type, lists the rooms and equipment of your address books (vCard `KIND` location or device, as keel's team address book has them), and shows on a strip for the event's day when each person and room is busy, and whether they are free at the event's time. Saving sends the invitations through your calendar server (RFC 6638); people who answered keep their answer when you change the meeting. Works where the server answers free/busy requests to its scheduling outbox, such as keel.
 - Mark an event as “Away” in the event dialog. On keel, your mailbox then answers mail automatically while the event runs, with the event's description, or else with a short note saying when you are back.
