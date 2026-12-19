@@ -366,6 +366,16 @@ export class MailStore {
 		return post<{ ok: boolean }>('/api/cal/shares', { calendar, email, write, remove });
 	}
 
+	/** The video call of an event in keel Chat (made once per event). */
+	async meeting(m: { calendar: string; uid: string; title: string; start: string; end: string; attendees: string[] }): Promise<{ callUrl: string; chatUrl: string } | null> {
+		try {
+			return await post<{ callUrl: string; chatUrl: string }>('/api/cal/meeting', m);
+		} catch (err) {
+			this.#failed(err);
+			return null;
+		}
+	}
+
 	/** Rooms and equipment the calendar's account can book. */
 	rooms(calendar: string) {
 		return api<Room[]>(`/api/cal/rooms?calendar=${encodeURIComponent(calendar)}`).catch(() => [] as Room[]);
@@ -380,7 +390,7 @@ export class MailStore {
 		return api<CalEvent[]>(`/api/cal/events?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`);
 	}
 
-	async saveEvent(e: { id: string; calendar: string; title: string; start: string; end: string; allDay: boolean; location: string; description: string; repeat: string; away: boolean; invite?: boolean; attendees?: Person[] }): Promise<boolean> {
+	async saveEvent(e: { id: string; calendar: string; title: string; start: string; end: string; allDay: boolean; location: string; description: string; repeat: string; away: boolean; uid?: string; url?: string; invite?: boolean; attendees?: Person[] }): Promise<boolean> {
 		try {
 			await post('/api/cal/event', e);
 			this.notify(t('cal.saved'));

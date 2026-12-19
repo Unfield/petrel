@@ -412,7 +412,9 @@
 		"calNotInvite": "This isn’t an invitation that can be answered.",
 		"calNoSharing": "This calendar can’t be shared here.",
 		"calShareWho": "{email} isn’t a mailbox in your workspace.",
-		"calInviteShared": "You can't invite people in a shared calendar; the invitation would come in its owner's name."
+		"calInviteShared": "You can't invite people in a shared calendar; the invitation would come in its owner's name.",
+		"calNoMeeting": "This mailbox has no video calls: its workspace has no keel Chat.",
+		"calMeeting": "The video call couldn't be created just now. Try again in a moment."
 	},
 	"acc": {
 		"settings": {
@@ -795,7 +797,11 @@
 		"free": "free",
 		"noBusy": "No free/busy information",
 		"removePerson": "Remove",
-		"inviteNote": "Saving sends the invitations from the server. Rooms accept or decline on their own."
+		"inviteNote": "Saving sends the invitations from the server. Rooms accept or decline on their own.",
+		"videoCall": "Video call",
+		"addCall": "Add a video call",
+		"join": "Join",
+		"removeCall": "Remove the video call"
 	},
 	"native": {
 		"title": "Signed in. Back to the app…",

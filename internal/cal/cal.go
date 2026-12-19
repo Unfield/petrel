@@ -57,7 +57,9 @@ type Event struct {
 	Repeat string `json:"repeat,omitempty"`
 	// Away marks an absence (out of office); on keel it turns on the
 	// mailbox's vacation reply for the event's time.
-	Away      bool     `json:"away,omitempty"`
+	Away bool `json:"away,omitempty"`
+	// URL is the event's link, such as its video call (keel Chat).
+	URL       string   `json:"url,omitempty"`
 	Organizer *Person  `json:"organizer,omitempty"`
 	Attendees []Person `json:"attendees,omitempty"`
 }
@@ -171,6 +173,9 @@ func read(comp *ical.Component) Event {
 	e.Location, _ = comp.Props.Text(ical.PropLocation)
 	e.Description, _ = comp.Props.Text(ical.PropDescription)
 	e.Away = IsAway(comp)
+	if p := comp.Props.Get(ical.PropURL); p != nil {
+		e.URL = p.Value
+	}
 	ev := &ical.Event{Component: comp}
 	e.Start, _ = ev.DateTimeStart(time.Local)
 	e.End, _ = ev.DateTimeEnd(time.Local)
@@ -288,6 +293,8 @@ type Input struct {
 	Description string
 	Repeat      string // "", daily, weekly, monthly, yearly; "custom" keeps the rule
 	Away        bool   // out of office
+	UID         string // for a new event: its UID ("" makes one)
+	URL         string // the event's link (video call); "" removes it
 	// Invite: set the attendees to Attendees, with Organizer as organizer
 	// (the server sends the invitations). Without it they stay as they are.
 	Invite    bool
@@ -320,7 +327,10 @@ func (c *Client) Save(ctx context.Context, in Input) (string, error) {
 		calData.Props.SetText(ical.PropVersion, "2.0")
 		calData.Props.SetText(ical.PropProductID, "-//Petrel//Petrel//EN")
 		comp = ical.NewComponent(ical.CompEvent)
-		uid := newUID()
+		uid := in.UID
+		if uid == "" || len(uid) > 255 || strings.ContainsAny(uid, "/\\\r\n") {
+			uid = newUID()
+		}
 		comp.Props.SetText(ical.PropUID, uid)
 		calData.Children = append(calData.Children, comp)
 		href = strings.TrimSuffix(in.Calendar, "/") + "/" + url.PathEscape(uid) + ".ics"
@@ -329,6 +339,14 @@ func (c *Client) Save(ctx context.Context, in Input) (string, error) {
 	comp.Props.SetText(ical.PropSummary, in.Title)
 	setOptional(comp, ical.PropLocation, in.Location)
 	setOptional(comp, ical.PropDescription, in.Description)
+	if in.URL == "" {
+		comp.Props.Del(ical.PropURL)
+	} else {
+		up := ical.NewProp(ical.PropURL)
+		up.SetValueType(ical.ValueURI)
+		up.Value = in.URL
+		comp.Props.Set(up)
+	}
 	SetAway(comp, in.Away)
 	if in.Invite {
 		SetAttendees(comp, in.Organizer, in.Attendees)

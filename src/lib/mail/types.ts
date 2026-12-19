@@ -117,11 +117,13 @@ export type CalEvent = {
 	repeat?: string;
 	/** Out of office: on keel the mailbox answers automatically meanwhile. */
 	away?: boolean;
+	/** The event's link, such as its video call in keel Chat. */
+	url?: string;
 	organizer?: Person;
 	attendees?: Person[];
 };
 
-export type CalendarInfo = { id: string; account: number; email: string; name: string; color: string; shared?: boolean };
+export type CalendarInfo = { id: string; account: number; email: string; name: string; color: string; shared?: boolean; meetings?: boolean };
 
 export type CalendarShare = { email: string; name?: string; write: boolean };
 

@@ -412,7 +412,9 @@
 		"calNotInvite": "Das ist keine Einladung, auf die man antworten kann.",
 		"calNoSharing": "Dieser Kalender lässt sich hier nicht teilen.",
 		"calShareWho": "{email} ist kein Postfach in deinem Workspace.",
-		"calInviteShared": "In einem geteilten Kalender kannst du niemanden einladen; die Einladung käme im Namen der Besitzerin oder des Besitzers."
+		"calInviteShared": "In einem geteilten Kalender kannst du niemanden einladen; die Einladung käme im Namen der Besitzerin oder des Besitzers.",
+		"calNoMeeting": "Für dieses Postfach gibt es keine Videokonferenzen: Der Workspace hat keinen keel Chat.",
+		"calMeeting": "Die Videokonferenz ließ sich gerade nicht anlegen. Versuch es gleich noch einmal."
 	},
 	"acc": {
 		"settings": {
@@ -1114,7 +1116,11 @@
 		"free": "frei",
 		"noBusy": "Keine Frei/Gebucht-Angaben",
 		"removePerson": "Entfernen",
-		"inviteNote": "Beim Speichern verschickt der Server die Einladungen. Räume sagen selbst zu oder ab."
+		"inviteNote": "Beim Speichern verschickt der Server die Einladungen. Räume sagen selbst zu oder ab.",
+		"videoCall": "Videokonferenz",
+		"addCall": "Videokonferenz hinzufügen",
+		"join": "Beitreten",
+		"removeCall": "Videokonferenz entfernen"
 	},
 	"native": {
 		"title": "Angemeldet. Zurück zur App …",

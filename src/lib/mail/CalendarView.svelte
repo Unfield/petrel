@@ -32,6 +32,8 @@
 		description: string;
 		repeat: string;
 		away: boolean;
+		uid: string;
+		url: string;
 		organizer?: CalEvent['organizer'];
 		attendees: NonNullable<CalEvent['attendees']>;
 	};
@@ -146,14 +148,14 @@
 		const cal = store.calendars.find((c) => !store.hiddenCalendars.has(c.id)) ?? store.calendars[0];
 		if (!cal) return store.notify(t('cal.noCalendars'), undefined, true);
 		const end = allDay ? start : new Date(+start + 3600e3);
-		editing = { id: '', calendar: cal.id, title: '', date: ymd(start), start: hm(start), endDate: ymd(end), end: hm(end), allDay, location: '', description: '', repeat: '', away: false, attendees: [] };
+		editing = { id: '', calendar: cal.id, title: '', date: ymd(start), start: hm(start), endDate: ymd(end), end: hm(end), allDay, location: '', description: '', repeat: '', away: false, uid: crypto.randomUUID(), url: '', attendees: [] };
 	}
 
 	function open(e: CalEvent) {
 		const s = new Date(e.start);
 		// All-day events end at the start of the day after.
 		const en = e.allDay ? addDays(new Date(e.end), -1) : new Date(e.end);
-		editing = { id: e.id, calendar: e.calendar, title: e.title, date: ymd(s), start: hm(s), endDate: ymd(en), end: hm(en), allDay: e.allDay, location: e.location ?? '', description: e.description ?? '', repeat: e.repeat ?? '', away: !!e.away, organizer: e.organizer, attendees: e.attendees ?? [] };
+		editing = { id: e.id, calendar: e.calendar, title: e.title, date: ymd(s), start: hm(s), endDate: ymd(en), end: hm(en), allDay: e.allDay, location: e.location ?? '', description: e.description ?? '', repeat: e.repeat ?? '', away: !!e.away, uid: e.uid, url: e.url ?? '', organizer: e.organizer, attendees: e.attendees ?? [] };
 	}
 
 	async function save() {
@@ -164,7 +166,11 @@
 		if (end <= start) end = ed.allDay ? addDays(start, 1) : new Date(+start + 3600e3);
 		saving = true;
 		const invite = mayInvite(ed);
-		const ok = await store.saveEvent({ id: ed.id, calendar: ed.calendar, title: ed.title, start: start.toISOString(), end: end.toISOString(), allDay: ed.allDay, location: ed.location, description: ed.description, repeat: ed.repeat, away: ed.away, invite, attendees: invite ? ed.attendees : undefined });
+		const ok = await store.saveEvent({ id: ed.id, calendar: ed.calendar, title: ed.title, start: start.toISOString(), end: end.toISOString(), allDay: ed.allDay, location: ed.location, description: ed.description, repeat: ed.repeat, away: ed.away, uid: ed.id ? undefined : ed.uid, url: ed.url, invite, attendees: invite ? ed.attendees : undefined });
+		// New colleagues on the list join the event's chat room too.
+		if (ok && invite && ed.url && calOf(ed.calendar)?.meetings) {
+			void store.meeting({ calendar: ed.calendar, uid: ed.uid, title: ed.title, start: start.toISOString(), end: end.toISOString(), attendees: ed.attendees.filter((a) => !a.kind).map((a) => a.email) });
+		}
 		saving = false;
 		if (ok) {
 			editing = null;
@@ -187,6 +193,30 @@
 		if (!c || c.shared) return false;
 		return !ed.organizer || ed.organizer.email.toLowerCase() === c.email.toLowerCase();
 	}
+	let meeting = $state(false);
+	async function addMeeting() {
+		if (!editing) return;
+		const ed = editing;
+		meeting = true;
+		const m = await store.meeting({ calendar: ed.calendar, uid: ed.uid, title: ed.title, start: startOf(ed).toISOString(), end: endOf(ed).toISOString(), attendees: ed.attendees.filter((a) => !a.kind).map((a) => a.email) });
+		meeting = false;
+		if (!m || editing !== ed) return;
+		ed.url = m.callUrl;
+		// Apps that don't show the event's link still find it in the text.
+		const line = `${t('cal.videoCall')}: ${m.callUrl}`;
+		if (!ed.description.includes(m.callUrl)) ed.description = ed.description ? `${ed.description}\n\n${line}` : line;
+	}
+	function removeMeeting() {
+		if (!editing) return;
+		const url = editing.url;
+		editing.url = '';
+		editing.description = editing.description
+			.split('\n')
+			.filter((l) => !l.includes(url))
+			.join('\n')
+			.trim();
+	}
+
 	const startOf = (ed: Edit) => (ed.allDay ? new Date(`${ed.date}T00:00`) : new Date(`${ed.date}T${ed.start}`));
 	const endOf = (ed: Edit) => (ed.allDay ? addDays(new Date(`${ed.endDate}T00:00`), 1) : new Date(`${ed.endDate}T${ed.end}`));
 
@@ -321,6 +351,17 @@
 		{#if editing.repeat && editing.id}<p class="ev-note">{t('cal.seriesNote')}</p>{/if}
 		{#if editing.away}<p class="ev-note">{t('cal.awayNote')}</p>{/if}
 		<input bind:value={editing.location} placeholder={t('cal.location')} />
+		{#if editing.url}
+			<div class="ev-call">
+				<Icon name="video" size={16} />
+				<a href={editing.url} target="_blank" rel="noopener noreferrer">{editing.url.includes('://chat.') ? t('cal.videoCall') : editing.url}</a>
+				<span class="spacer"></span>
+				<a class="btn sm" href={editing.url} target="_blank" rel="noopener noreferrer">{t('cal.join')}</a>
+				{#if mayInvite(editing)}<button type="button" class="tb" onclick={removeMeeting} title={t('cal.removeCall')} aria-label={t('cal.removeCall')}><Icon name="x" size={14} /></button>{/if}
+			</div>
+		{:else if calOf(editing.calendar)?.meetings && mayInvite(editing)}
+			<button type="button" class="btn ev-addcall" onclick={addMeeting} disabled={meeting}><Icon name="video" size={16} />{t('cal.addCall')}</button>
+		{/if}
 		<textarea bind:value={editing.description} rows="3" placeholder={t('cal.description')}></textarea>
 		<select bind:value={editing.calendar} disabled={!!editing.id} aria-label={t('cal.calendar')}>
 			{#each store.calendars as c (c.id)}<option value={c.id}>{c.name} · {c.email}</option>{/each}
@@ -410,6 +451,9 @@
 	.check { display: flex; align-items: center; gap: 6px; font-size: 14px; margin-inline-end: auto; }
 	.ev-note { margin: -2px 0 0; font-size: 12.5px; color: var(--text-3); }
 	.people { font-size: 13px; display: grid; gap: 2px; color: var(--text-2); }
+	.ev-call { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 6px 8px; border-radius: 9px; background: var(--surface-2); }
+	.ev-call a:not(.btn) { color: var(--accent-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+	.ev-addcall { justify-self: start; }
 	.ev-foot { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
 	.ev-cal { position: absolute; top: 18px; inset-inline-end: 18px; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
 	@media (max-width: 720px) {

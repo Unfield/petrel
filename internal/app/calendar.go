@@ -32,6 +32,8 @@ type CalendarView struct {
 	Color   string `json:"color"`
 	// Shared: a colleague's calendar shared with this mailbox (keel).
 	Shared bool `json:"shared,omitempty"`
+	// Meetings: events can get a video call in keel Chat.
+	Meetings bool `json:"meetings,omitempty"`
 }
 
 // EventView is an event with global IDs.
@@ -167,9 +169,13 @@ func (m *MailAccounts) Calendars(ctx context.Context, userID int64) ([]CalendarV
 			if err != nil {
 				return
 			}
+			meet := false
+			if s, err := m.get(ctx, userID, a.ID); err == nil {
+				meet = m.meetings(s)
+			}
 			for j, c := range cals {
 				out[i] = append(out[i], CalendarView{ID: GlobalID(a.ID, c.ID), Account: a.ID, Email: a.Email, Name: c.Name, Color: calColors[(i*3+j)%len(calColors)],
-					Shared: cal.IsShared(c.ID)})
+					Shared: cal.IsShared(c.ID), Meetings: meet && !cal.IsShared(c.ID)})
 			}
 		}()
 	}
@@ -240,6 +246,10 @@ type EventInput struct {
 	Away        bool      `json:"away"`
 	// Invite sets the attendees (I become the organizer); without it the
 	// attendees stay as they are.
+	// UID of a new event (so its video call can be made before saving).
+	UID string `json:"uid" validate:"max=255"`
+	// URL is the event's link, such as its video call.
+	URL       string       `json:"url" validate:"omitempty,url,max=2000"`
 	Invite    bool         `json:"invite"`
 	Attendees []cal.Person `json:"attendees" validate:"max=100,dive"`
 }
@@ -281,7 +291,7 @@ func (m *MailAccounts) SaveEvent(ctx context.Context, userID int64, in EventInpu
 		return "", calError(ctx, err)
 	}
 	ci := cal.Input{Href: href, Calendar: path, Title: in.Title, Start: in.Start, End: in.End, AllDay: in.AllDay,
-		Location: in.Location, Description: in.Description, Repeat: in.Repeat, Away: in.Away}
+		Location: in.Location, Description: in.Description, Repeat: in.Repeat, Away: in.Away, UID: in.UID, URL: in.URL}
 	if in.Invite {
 		// Someone else's shared calendar: no invitations in its owner's name.
 		if cal.IsShared(path) && len(in.Attendees) > 0 {
