@@ -13,6 +13,8 @@ struct ComposeView: View {
     var mode: Mode = .new
 
     @State private var accountId = 0
+    /// The mailbox last written from: new messages start there.
+    @AppStorage("lastAccount") private var lastAccount = 0
     @State private var to = ""
     @State private var subject = ""
     @State private var text = ""
@@ -104,7 +106,8 @@ struct ComposeView: View {
     }
 
     private func fill() {
-        accountId = original?.accountId ?? model.accounts.first?.id ?? 0
+        let last = model.accounts.contains { $0.id == lastAccount } ? lastAccount : nil
+        accountId = original?.accountId ?? last ?? model.accounts.first?.id ?? 0
         switch mode {
         case .new:
             return
@@ -161,6 +164,7 @@ struct ComposeView: View {
         Task {
             do {
                 try await api.send(out)
+                lastAccount = out.accountId
                 dismiss()
             } catch {
                 self.error = error.localizedDescription

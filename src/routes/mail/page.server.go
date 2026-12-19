@@ -34,6 +34,11 @@ type Prefs struct {
 	Rail    bool     `json:"rail"`
 	Images  []string `json:"images"`
 	Labels  []Label  `json:"labels"`
+	Notify  bool     `json:"notify"`
+	// The mailbox and calendar last used: new messages and events start
+	// there.
+	LastAccount  int64  `json:"lastAccount,omitempty"`
+	LastCalendar string `json:"lastCalendar,omitempty"`
 }
 
 type Label struct {

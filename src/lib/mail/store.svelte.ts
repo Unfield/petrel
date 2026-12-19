@@ -409,6 +409,9 @@ export class MailStore {
 		try {
 			await post('/api/cal/event', e);
 			this.notify(t('cal.saved'));
+			// A colleague's calendar says nothing about which mailbox is mine.
+			const cal = this.calendars.find((c) => c.id === e.calendar);
+			if (cal) this.#used(cal.shared ? this.defaultAccount() : cal.account, cal.id);
 			return true;
 		} catch (err) {
 			this.#failed(err);
@@ -713,9 +716,33 @@ export class MailStore {
 
 	// ─── Compose ───────────────────────────────────────────
 
+	/** The mailbox a new message is from: the one last written from, else
+	 * the one being looked at, else the first. */
 	defaultAccount(): number {
+		const last = this.prefs.lastAccount;
+		if (last && this.accounts.some((a) => a.id === last)) return last;
 		if (this.account !== 'all') return this.account;
 		return this.accounts[0]?.id ?? 0;
+	}
+
+	/** The calendar a new event goes in: the one last used, else one of the
+	 * mailbox last written from, else the first one shown. Never a hidden one. */
+	defaultCalendar(): CalendarInfo | undefined {
+		const shown = this.calendars.filter((c) => !this.hiddenCalendars.has(c.id));
+		const last = this.prefs.lastCalendar;
+		return (
+			shown.find((c) => c.id === last) ??
+			shown.find((c) => !c.shared && c.account === this.prefs.lastAccount) ??
+			shown[0] ??
+			this.calendars[0]
+		);
+	}
+
+	/** Remembers the mailbox, and the calendar, last used, on every device. */
+	#used(account: number, calendar?: string) {
+		if (this.prefs.lastAccount === account && (!calendar || this.prefs.lastCalendar === calendar)) return;
+		this.prefs = { ...this.prefs, lastAccount: account, ...(calendar ? { lastCalendar: calendar } : {}) };
+		this.savePrefs();
 	}
 
 	compose(c: Partial<Compose> = {}) {
@@ -863,6 +890,7 @@ export class MailStore {
 				await post('/api/mail/send', this.#payload({ ...c, draftId }, html, text));
 				this.#saved.delete(c.key);
 				this.notify(t('m.t.sent'));
+				this.#used(c.accountId);
 				if (c.replyTo) this.#patch([c.replyTo], { answered: true });
 				this.refreshSoon(800);
 			} catch (e) {
@@ -893,7 +921,7 @@ export class MailStore {
 	/** Keeps preferences in a cookie (for the first paint) and on the server
 	 * (to follow the user to other browsers). */
 	savePrefs() {
-		const { images: _images, labels: _labels, ...look } = this.prefs;
+		const { images: _images, labels: _labels, lastAccount: _account, lastCalendar: _calendar, ...look } = this.prefs;
 		document.cookie = `petrel_prefs=${encodeURIComponent(JSON.stringify(look))}; path=/; max-age=31536000; samesite=lax`;
 		clearTimeout(this.#prefsTimer);
 		this.#prefsTimer = setTimeout(() => post('/api/mail/prefs', this.prefs).catch(() => {}), 800);

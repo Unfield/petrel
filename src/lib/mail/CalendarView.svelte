@@ -162,7 +162,7 @@
 	}
 
 	function create(start: Date, allDay = false) {
-		const cal = store.calendars.find((c) => !store.hiddenCalendars.has(c.id)) ?? store.calendars[0];
+		const cal = store.defaultCalendar();
 		if (!cal) return store.notify(t('cal.noCalendars'), undefined, true);
 		const end = allDay ? start : new Date(+start + 3600e3);
 		editing = { id: '', calendar: cal.id, title: '', date: ymd(start), start: hm(start), endDate: ymd(end), end: hm(end), allDay, location: '', description: '', repeat: '', away: false, uid: crypto.randomUUID(), url: '', attendees: [] };

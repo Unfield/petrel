@@ -232,9 +232,17 @@ func TestMailEndToEnd(t *testing.T) {
 	}
 
 	// Preferences follow the user.
-	api(t, c, "POST", "/api/mail/prefs", map[string]any{"mode": "dark", "labels": []map[string]string{{"name": "Project X", "color": "#ff0000"}}}, nil)
-	if page := c.Get("/mail"); !strings.Contains(page.Body, `data-mode="dark"`) {
+	api(t, c, "POST", "/api/mail/prefs", map[string]any{"mode": "dark", "notify": true, "lastAccount": 7, "lastCalendar": "7:work", "labels": []map[string]string{{"name": "Project X", "color": "#ff0000"}}}, nil)
+	page = c.Get("/mail")
+	if !strings.Contains(page.Body, `data-mode="dark"`) {
 		t.Error("the saved preferences don't apply")
+	}
+	// The page's data carries the rest: notifications, and the mailbox and
+	// calendar new messages and events start in.
+	// The page's data carries the rest: notifications, and the mailbox and
+	// calendar new messages and events start in.
+	if !strings.Contains(page.Body, `"notify":true,"lastAccount":7,"lastCalendar":"7:work"`) {
+		t.Error("the page drops notifications or the last mailbox and calendar")
 	}
 }
 

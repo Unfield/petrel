@@ -67,6 +67,8 @@ export type Prefs = {
 	images: string[]; // senders whose images always show
 	labels: Label[];
 	notify: boolean; // desktop notifications for new mail
+	lastAccount?: number; // the mailbox last written from: new messages start there
+	lastCalendar?: string; // the calendar last given an event: new events start there
 };
 
 export type Label = { name: string; color: string };
