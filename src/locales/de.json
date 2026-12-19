@@ -1085,7 +1085,9 @@
 		"declined": "Abgesagt",
 		"acceptedText": "{name} hat die Einladung zu „{title}“ angenommen.",
 		"tentativeText": "{name} kommt vielleicht zu „{title}“.",
-		"declinedText": "{name} hat die Einladung zu „{title}“ abgelehnt."
+		"declinedText": "{name} hat die Einladung zu „{title}“ abgelehnt.",
+		"conflict": "Überschneidet sich mit: {x}",
+		"noConflict": "Keine Überschneidung in deinem Kalender"
 	},
 	"native": {
 		"title": "Angemeldet. Zurück zur App …",

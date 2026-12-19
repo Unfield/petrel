@@ -766,7 +766,9 @@
 		"declined": "Declined",
 		"acceptedText": "{name} accepted the invitation to “{title}”.",
 		"tentativeText": "{name} might come to “{title}”.",
-		"declinedText": "{name} declined the invitation to “{title}”."
+		"declinedText": "{name} declined the invitation to “{title}”.",
+		"conflict": "Overlaps with: {x}",
+		"noConflict": "Nothing else in your calendar then"
 	},
 	"native": {
 		"title": "Signed in. Back to the app…",

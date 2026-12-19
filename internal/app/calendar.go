@@ -7,6 +7,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -301,6 +302,51 @@ type InviteView struct {
 	Part string `json:"part"`
 	// Status is my answer so far, from the invitation.
 	Status string `json:"status,omitempty"`
+	// Checked tells whether my calendars could be read; Conflicts are the
+	// titles of my events at the same time (requests only).
+	Checked   bool     `json:"checked,omitempty"`
+	Conflicts []string `json:"conflicts,omitempty"`
+}
+
+// conflicts fills in which of my events overlap an invitation. Untitled
+// events count; all-day events (holidays, birthdays) and the invitation's
+// own event do not. A slow or missing calendar leaves Checked false.
+func (m *MailAccounts) conflicts(ctx context.Context, userID int64, v *InviteView) {
+	ev := v.Event
+	if v.Method != "REQUEST" || ev.Start.IsZero() || ev.AllDay {
+		return
+	}
+	end := ev.End
+	if !end.After(ev.Start) {
+		end = ev.Start.Add(time.Hour)
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	events, err := m.Events(ctx, userID, ev.Start, end, nil)
+	if err != nil || ctx.Err() != nil {
+		return
+	}
+	v.Checked = true
+	v.Conflicts = overlapping(events, ev.UID, ev.Start, end, tr(ctx, "cal.untitled"))
+}
+
+// overlapping are the titles of the timed events that overlap start–end,
+// other than the event with uid.
+func overlapping(events []EventView, uid string, start, end time.Time, untitled string) []string {
+	var out []string
+	for _, e := range events {
+		if e.AllDay || (uid != "" && e.UID == uid) || !e.Start.Before(end) || !e.End.After(start) {
+			continue
+		}
+		title := e.Title
+		if title == "" {
+			title = untitled
+		}
+		if !slices.Contains(out, title) {
+			out = append(out, title)
+		}
+	}
+	return out
 }
 
 // invite finds an invitation among a message's attachments.

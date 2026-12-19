@@ -243,6 +243,13 @@
 											<span>{ev.allDay ? new Intl.DateTimeFormat(locale(), { dateStyle: 'full' }).format(new Date(ev.start)) : `${new Intl.DateTimeFormat(locale(), { dateStyle: 'full', timeStyle: 'short' }).format(new Date(ev.start))} – ${new Intl.DateTimeFormat(locale(), { timeStyle: 'short' }).format(new Date(ev.end))}`}</span>
 											{#if ev.location}<span>{ev.location}</span>{/if}
 											{#if ev.organizer}<span>{t('cal.organizer')}: {ev.organizer.name || ev.organizer.email}</span>{/if}
+											{#if inv.method === 'REQUEST' && inv.checked}
+												{#if inv.conflicts?.length}
+													<span class="inv-conflict" data-testid="invite-conflict"><Icon name="alert" size={14} />{t('cal.conflict', { x: inv.conflicts.join(', ') })}</span>
+												{:else}
+													<span class="inv-free" data-testid="invite-free">{t('cal.noConflict')}</span>
+												{/if}
+											{/if}
 											{#if inv.method === 'REQUEST'}
 												<div class="inv-actions">
 													{#each [['accepted', 'cal.accept', 'ACCEPTED'], ['tentative', 'cal.maybe', 'TENTATIVE'], ['declined', 'cal.decline', 'DECLINED']] as const as [s, label, code] (s)}
@@ -295,6 +302,15 @@
 </section>
 
 <style>
+	.inv-conflict {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		color: var(--tern-warning);
+	}
+	.inv-free {
+		color: var(--fg-muted);
+	}
 	.invite {
 		display: flex;
 		gap: 14px;
