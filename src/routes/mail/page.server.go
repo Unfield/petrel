@@ -45,6 +45,8 @@ type Page struct {
 	User     User              `json:"user"`
 	Accounts []app.MailAccount `json:"accounts"`
 	Prefs    Prefs             `json:"prefs"`
+	// Apps: the provider's other apps for the switcher (PETREL_APPS).
+	Apps []app.AppLink `json:"apps"`
 }
 
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
@@ -102,5 +104,5 @@ func Load(ctx *kit.Ctx) (Page, error) {
 	if err != nil {
 		return Page{}, err
 	}
-	return Page{User: User{Name: u.Name, Email: u.Email}, Accounts: list, Prefs: readPrefs(ctx, u.ID)}, nil
+	return Page{User: User{Name: u.Name, Email: u.Email}, Accounts: list, Prefs: readPrefs(ctx, u.ID), Apps: app.Current.Apps}, nil
 }

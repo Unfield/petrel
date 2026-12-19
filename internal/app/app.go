@@ -40,6 +40,9 @@ type App struct {
 	// Teams shows teams: inviting people, roles, switching. Off unless
 	// PETREL_TEAMS=true; everyone still has a team of their own.
 	Teams bool
+	// Apps are the provider's other web apps for the switcher in the top
+	// bar (PETREL_APPS); none: no switcher.
+	Apps []AppLink
 
 	direct []DirectServer
 	oauth  map[string]*MailProvider
@@ -90,7 +93,7 @@ func Open(logger *slog.Logger) (*App, error) {
 		return nil, err
 	}
 	pmail.AllowPorts(ports...)
-	a := &App{DB: db, Accounts: acc, Jobs: q, Mail: NewMailAccounts(db, logger, allowPrivate), oauth: mailProviders(), Teams: os.Getenv("PETREL_TEAMS") == "true"}
+	a := &App{DB: db, Accounts: acc, Jobs: q, Mail: NewMailAccounts(db, logger, allowPrivate), oauth: mailProviders(), Teams: os.Getenv("PETREL_TEAMS") == "true", Apps: appsFromEnv()}
 	a.Mail.oauth = a.oauth
 	a.Push = NewPush(db, a.Mail, logger)
 	if a.direct, err = loadDirect(); err != nil {

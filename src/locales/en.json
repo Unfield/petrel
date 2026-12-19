@@ -107,7 +107,9 @@
 			"tomorrow": "Tomorrow",
 			"weekend": "This weekend",
 			"nextWeek": "Next week",
-			"pick": "Pick a date & time"
+			"pick": "Pick a date & time",
+			"apps": "Apps",
+			"mailApp": "Mail"
 		},
 		"t": {
 			"archived": "{n, plural, one {Conversation archived} other {# conversations archived}}",

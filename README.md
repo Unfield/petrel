@@ -85,6 +85,7 @@ Petrel reads its settings from the environment, and `tern dev` also from a `.env
 | `PETREL_EXTRA_PORTS` | more ports Petrel may connect to on public addresses, separated by commas, such as `8443` for a calendar server there. Mail ports, 80, 443 and 4190 are always allowed |
 | `PETREL_AUTH_MODE`, `PETREL_DIRECT_SERVERS` | sign in with the mailbox itself: see [Direct sign-in](#direct-sign-in) |
 | `PETREL_KEEL_ISSUER`, `PETREL_KEEL_CLIENT_ID`, `PETREL_KEEL_CLIENT_SECRET`, `PETREL_KEEL_JMAP_URL`, `PETREL_KEEL_CALDAV_URL`, `PETREL_KEEL_ONLY` | sign in with keel, with every mailbox of the account: see [Sign-in with keel](#sign-in-with-keel) |
+| `PETREL_APPS` | The provider's other web apps for the app switcher in the top bar, as `Name=https://…` pairs, comma-separated, e.g. `Office=https://office.keel.run,keel.run=https://app.keel.run`. Empty: no switcher |
 | `PETREL_TEAMS` | `true` shows teams: invitations, roles and a Team page. Off by default; everyone has a team of their own either way |
 | `PETREL_PUSH_CONTACT` | who push services may contact about this instance's notifications, a `mailto:` or `https:` URL. Defaults to `BASE_URL` |
 | `PETREL_CA_FILE` | a PEM file of extra certificate authorities to trust for mail servers, such as a company's own CA or a local test server's self-signed certificate |

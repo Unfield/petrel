@@ -16,7 +16,12 @@
 	import { accentFg, hue, initials, isMac } from './util';
 	import './mail.css';
 
-	let { user, accounts, prefs }: { user: { name: string; email: string }; accounts: Omit<Account, 'mailboxes'>[]; prefs: Prefs } = $props();
+	let {
+		user,
+		accounts,
+		prefs,
+		apps = []
+	}: { user: { name: string; email: string }; accounts: Omit<Account, 'mailboxes'>[]; prefs: Prefs; apps?: { name: string; url: string }[] } = $props();
 
 	// svelte-ignore state_referenced_locally
 	const store = new MailStore(prefs, accounts.length);
@@ -30,6 +35,7 @@
 	let main = $state<HTMLElement>();
 	let searchInput = $state<HTMLInputElement>();
 	let userMenu = $state(false);
+	let appMenu = $state(false);
 	// Narrow windows collapse the sidebar, and below 900px show one pane at a time.
 	const layout = $derived(mobile || width < 900 ? 'off' : store.prefs.layout);
 	const rail = $derived(store.prefs.rail || (!mobile && width < 1100));
@@ -163,6 +169,7 @@
 		if (!(e.target as HTMLElement).closest?.('.pop-wrap')) {
 			closeMenus();
 			userMenu = false;
+			appMenu = false;
 		}
 	}
 
@@ -185,6 +192,7 @@
 			if (store.ui.palette) return void (store.ui.palette = false);
 			if (store.ui.settings) return void (store.ui.settings = false);
 			if (userMenu) return void (userMenu = false);
+			if (appMenu) return void (appMenu = false);
 			if (store.ui.drawer) return void (store.ui.drawer = false);
 			const max = store.composes.find((c) => c.max);
 			if (max) return store.updateCompose(max.key, { max: false });
@@ -249,6 +257,20 @@
 >
 	<header class="topbar">
 		<button class="icon-btn" onclick={() => (mobile ? (store.ui.drawer = !store.ui.drawer) : store.setPref('rail', !store.prefs.rail))} title={t('m.a.menu')} aria-label={t('m.a.menu')}><Icon name="menu" /></button>
+		{#if apps.length}
+			<div class="pop-wrap">
+				<button class="icon-btn" onclick={() => (appMenu = !appMenu)} title={t('m.a.apps')} aria-label={t('m.a.apps')} aria-expanded={appMenu}><Icon name="apps" /></button>
+				{#if appMenu}
+					<div class="pop" role="menu">
+						<div class="pop-title">{t('m.a.apps')}</div>
+						<a role="menuitem" href="/mail" aria-current="page"><Icon name="inbox" size={16} />{t('m.a.mailApp')}</a>
+						{#each apps as a (a.url)}
+							<a role="menuitem" href={a.url}><Icon name="external" size={16} />{a.name}</a>
+						{/each}
+					</div>
+				{/if}
+			</div>
+		{/if}
 		<a class="brand" href="/mail" onclick={(e) => (e.preventDefault(), store.go('inbox', 'all'))}>
 			<svg class="logo" width="32" height="32" viewBox="0 0 64 64" aria-hidden="true"
 				><rect width="64" height="64" rx="17" fill="var(--accent)" /><g transform="translate(9 4.6) scale(.72)"

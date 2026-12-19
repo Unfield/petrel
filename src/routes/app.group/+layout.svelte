@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { signOutDevice } from '$lib/push';
 	import { t } from '@ternkit/tern';
-	import { Avatar, Button, Sidebar } from '@ternkit/tern/ui';
+	import { Avatar, Button, Menu, Sidebar } from '@ternkit/tern/ui';
 	import Logo from '$lib/Logo.svelte';
 	import LanguageSwitch from '$lib/LanguageSwitch.svelte';
 	import type { LayoutProps } from './$types';
@@ -41,7 +41,20 @@
 <Sidebar {groups} label="App">
 	{#snippet header()}
 		<div class="head">
-			<a class="brand" href="/mail"><Logo size={28} icon />Petrel</a>
+			<div class="brand-row">
+				{#if data.apps?.length}
+					<Menu
+						items={[{ heading: t('m.a.apps') }, { label: t('m.a.mailApp'), href: '/mail' }, ...data.apps.map((a) => ({ label: a.name, href: a.url }))]}
+						variant="ghost"
+					>
+						<span class="sr-only">{t('m.a.apps')}</span>
+						<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"
+							><path d="M5 5h3v3H5zM10.5 5h3v3h-3zM16 5h3v3h-3zM5 10.5h3v3H5zM10.5 10.5h3v3h-3zM16 10.5h3v3h-3zM5 16h3v3H5zM10.5 16h3v3h-3zM16 16h3v3h-3z" /></svg
+						>
+					</Menu>
+				{/if}
+				<a class="brand" href="/mail"><Logo size={28} icon />Petrel</a>
+			</div>
 		</div>
 	{/snippet}
 	{#snippet footer()}
@@ -83,6 +96,19 @@
 		.head :global(.tern-menu) {
 			margin-inline-start: 0;
 		}
+	}
+	.sr-only {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
+		white-space: nowrap;
+	}
+	.brand-row {
+		display: flex;
+		align-items: center;
+		gap: 0.25rem;
 	}
 	.actions {
 		display: flex;
