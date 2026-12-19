@@ -30,6 +30,7 @@
 		location: string;
 		description: string;
 		repeat: string;
+		away: boolean;
 		organizer?: CalEvent['organizer'];
 		attendees?: CalEvent['attendees'];
 	};
@@ -144,14 +145,14 @@
 		const cal = store.calendars.find((c) => !store.hiddenCalendars.has(c.id)) ?? store.calendars[0];
 		if (!cal) return store.notify(t('cal.noCalendars'), undefined, true);
 		const end = allDay ? start : new Date(+start + 3600e3);
-		editing = { id: '', calendar: cal.id, title: '', date: ymd(start), start: hm(start), endDate: ymd(end), end: hm(end), allDay, location: '', description: '', repeat: '' };
+		editing = { id: '', calendar: cal.id, title: '', date: ymd(start), start: hm(start), endDate: ymd(end), end: hm(end), allDay, location: '', description: '', repeat: '', away: false };
 	}
 
 	function open(e: CalEvent) {
 		const s = new Date(e.start);
 		// All-day events end at the start of the day after.
 		const en = e.allDay ? addDays(new Date(e.end), -1) : new Date(e.end);
-		editing = { id: e.id, calendar: e.calendar, title: e.title, date: ymd(s), start: hm(s), endDate: ymd(en), end: hm(en), allDay: e.allDay, location: e.location ?? '', description: e.description ?? '', repeat: e.repeat ?? '', organizer: e.organizer, attendees: e.attendees };
+		editing = { id: e.id, calendar: e.calendar, title: e.title, date: ymd(s), start: hm(s), endDate: ymd(en), end: hm(en), allDay: e.allDay, location: e.location ?? '', description: e.description ?? '', repeat: e.repeat ?? '', away: !!e.away, organizer: e.organizer, attendees: e.attendees };
 	}
 
 	async function save() {
@@ -161,7 +162,7 @@
 		let end = ed.allDay ? addDays(new Date(`${ed.endDate}T00:00`), 1) : new Date(`${ed.endDate}T${ed.end}`);
 		if (end <= start) end = ed.allDay ? addDays(start, 1) : new Date(+start + 3600e3);
 		saving = true;
-		const ok = await store.saveEvent({ id: ed.id, calendar: ed.calendar, title: ed.title, start: start.toISOString(), end: end.toISOString(), allDay: ed.allDay, location: ed.location, description: ed.description, repeat: ed.repeat });
+		const ok = await store.saveEvent({ id: ed.id, calendar: ed.calendar, title: ed.title, start: start.toISOString(), end: end.toISOString(), allDay: ed.allDay, location: ed.location, description: ed.description, repeat: ed.repeat, away: ed.away });
 		saving = false;
 		if (ok) {
 			editing = null;
@@ -291,6 +292,7 @@
 		<input class="ev-title" bind:value={editing.title} placeholder={t('cal.titlePlaceholder')} use:focus onkeydown={(e) => e.key === 'Enter' && save()} />
 		<div class="ev-row">
 			<label class="check"><input type="checkbox" bind:checked={editing.allDay} />{t('cal.allDay')}</label>
+			<label class="check"><input type="checkbox" bind:checked={editing.away} />{t('cal.away')}</label>
 			<select bind:value={editing.repeat} aria-label={t('cal.repeat')}>
 				<option value="">{t('cal.once')}</option>
 				{#each ['daily', 'weekly', 'monthly', 'yearly'] as r (r)}<option value={r}>{t(`cal.r.${r}` as MessageKey)}</option>{/each}
@@ -305,6 +307,7 @@
 			{#if !editing.allDay}<input type="time" bind:value={editing.end} aria-label={t('cal.endTime')} />{/if}
 		</div>
 		{#if editing.repeat && editing.id}<p class="ev-note">{t('cal.seriesNote')}</p>{/if}
+		{#if editing.away}<p class="ev-note">{t('cal.awayNote')}</p>{/if}
 		<input bind:value={editing.location} placeholder={t('cal.location')} />
 		<textarea bind:value={editing.description} rows="3" placeholder={t('cal.description')}></textarea>
 		<select bind:value={editing.calendar} disabled={!!editing.id} aria-label={t('cal.calendar')}>

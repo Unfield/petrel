@@ -1104,7 +1104,9 @@
 			"close": "Schließen",
 			"menu": "Teilen …"
 		},
-		"sharedRO": "Geteilt mit dir"
+		"sharedRO": "Geteilt mit dir",
+		"away": "Abwesend",
+		"awayNote": "Während des Termins beantwortet dein Postfach Mails automatisch, wenn der Server das kann (keel). Der Text kommt aus der Beschreibung, sonst ein kurzer Hinweis mit dem Tag deiner Rückkehr."
 	},
 	"native": {
 		"title": "Angemeldet. Zurück zur App …",

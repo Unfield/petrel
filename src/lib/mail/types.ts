@@ -111,6 +111,8 @@ export type CalEvent = {
 	location?: string;
 	description?: string;
 	repeat?: string;
+	/** Out of office: on keel the mailbox answers automatically meanwhile. */
+	away?: boolean;
 	organizer?: Person;
 	attendees?: Person[];
 };

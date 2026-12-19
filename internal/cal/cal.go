@@ -52,7 +52,10 @@ type Event struct {
 	Description string    `json:"description,omitempty"`
 	// Repeat is daily, weekly, monthly or yearly for a simple repeating
 	// event, "custom" for any other rule.
-	Repeat    string   `json:"repeat,omitempty"`
+	Repeat string `json:"repeat,omitempty"`
+	// Away marks an absence (out of office); on keel it turns on the
+	// mailbox's vacation reply for the event's time.
+	Away      bool     `json:"away,omitempty"`
 	Organizer *Person  `json:"organizer,omitempty"`
 	Attendees []Person `json:"attendees,omitempty"`
 }
@@ -163,6 +166,7 @@ func read(comp *ical.Component) Event {
 	e.Title, _ = comp.Props.Text(ical.PropSummary)
 	e.Location, _ = comp.Props.Text(ical.PropLocation)
 	e.Description, _ = comp.Props.Text(ical.PropDescription)
+	e.Away = IsAway(comp)
 	ev := &ical.Event{Component: comp}
 	e.Start, _ = ev.DateTimeStart(time.Local)
 	e.End, _ = ev.DateTimeEnd(time.Local)
@@ -264,7 +268,7 @@ func newUID() string {
 
 // Input is an event to save.
 type Input struct {
-	Href        string    // "" for a new event
+	Href        string // "" for a new event
 	Calendar    string
 	Title       string
 	Start, End  time.Time
@@ -272,6 +276,7 @@ type Input struct {
 	Location    string
 	Description string
 	Repeat      string // "", daily, weekly, monthly, yearly; "custom" keeps the rule
+	Away        bool   // out of office
 }
 
 // Save creates or changes an event. Changing a repeating event changes
@@ -308,6 +313,7 @@ func (c *Client) Save(ctx context.Context, in Input) (string, error) {
 	comp.Props.SetText(ical.PropSummary, in.Title)
 	setOptional(comp, ical.PropLocation, in.Location)
 	setOptional(comp, ical.PropDescription, in.Description)
+	SetAway(comp, in.Away)
 	comp.Props.Del(ical.PropDuration)
 	if in.AllDay {
 		comp.Props.SetDate(ical.PropDateTimeStart, in.Start)

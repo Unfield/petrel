@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Mark an event as “Away” in the event dialog. On keel, your mailbox then answers mail automatically while the event runs, with the event's description, or else with a short note saying when you are back.
 - Share a calendar with colleagues in your keel workspace from the calendar's ⋯ menu in the sidebar: they can view it, or also add and change events. Calendars that others shared with you are marked as shared.
 - An invitation in a message shows whether it overlaps with events in your calendars, and with which, or that you are free then.
 - Attach files from the provider's file storage, such as keel Office, as attachments or as links, and save a message's attachments there: set `PETREL_FILES` to the file picker's address. See “File picker” in the README.

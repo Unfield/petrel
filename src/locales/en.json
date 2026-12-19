@@ -785,7 +785,9 @@
 			"close": "Close",
 			"menu": "Share …"
 		},
-		"sharedRO": "Shared with you"
+		"sharedRO": "Shared with you",
+		"away": "Away",
+		"awayNote": "While the event runs, your mailbox answers mail automatically if the server supports it (keel). The reply is the description, or else a short note with the day you are back."
 	},
 	"native": {
 		"title": "Signed in. Back to the app…",
