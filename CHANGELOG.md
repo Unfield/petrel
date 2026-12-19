@@ -27,6 +27,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The event dialog's invite field looks like the other fields, and start and end times fit on one row.
+
 - In direct mode, signing out on one device signed your mailbox out on your other devices too: every sign-out removed its stored password. It's now removed when you sign out of your last session.
 - When a JMAP server refuses logins for a while (HTTP 429, for example after too many failed attempts), Petrel says so in plain words instead of showing the server's raw answer, and push waits as long as the server asks before it tries again.
 - One message being written no longer leaves two or three drafts behind, and sending it removes its draft. Saves overlapped: closing or sending while an autosave was still running kept both. On IMAP servers without UIDPLUS, every save added a new draft.

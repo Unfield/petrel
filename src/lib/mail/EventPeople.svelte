@@ -161,6 +161,9 @@
 	.add { display: flex; gap: 8px; }
 	.who { position: relative; flex: 1; display: grid; }
 	.add select { flex: 0 1 11rem; }
+	/* The dialog's field style is scoped to CalendarView: the same here. */
+	.add input, .add select { font: inherit; font-size: 14px; height: 36px; padding-inline: 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); min-width: 0; box-sizing: border-box; }
+	.add input:focus-visible, .add select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 	.opts { position: absolute; top: 100%; inset-inline: 0; margin: 4px 0 0; padding: 4px; list-style: none; background: var(--surface); border: 1px solid var(--border); border-radius: 10px; box-shadow: 0 8px 24px rgb(0 0 0 / 0.18); z-index: 3; }
 	.opts button { display: grid; width: 100%; text-align: start; border: 0; background: none; font: inherit; padding: 6px 8px; border-radius: 7px; cursor: pointer; color: var(--text); }
 	.opts button.on { background: var(--surface-2); }

@@ -463,8 +463,8 @@
 	.ev-dialog textarea { height: auto; padding-block: 8px; resize: vertical; }
 	.ev-title { font-size: 18px !important; font-weight: 600; height: 42px !important; background: transparent !important; border-color: transparent !important; border-bottom: 2px solid var(--accent) !important; border-radius: 0 !important; padding-inline: 2px !important; }
 	.ev-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-	.ev-row input[type='date'] { flex: 1 0 8.5rem; }
-	.ev-row input[type='time'] { flex: 0 0 6.5rem; }
+	.ev-row input[type='date'] { flex: 1 1 7.25rem; }
+	.ev-row input[type='time'] { flex: 0 1 6rem; }
 	.check { display: flex; align-items: center; gap: 6px; font-size: 14px; margin-inline-end: auto; }
 	.ev-note { margin: -2px 0 0; font-size: 12.5px; color: var(--text-3); }
 	.people { font-size: 13px; display: grid; gap: 2px; color: var(--text-2); }
