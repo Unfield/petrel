@@ -71,9 +71,21 @@
 	</button>
 	{#if store.view === 'calendar' && store.calendars.length}
 		{#each store.calendars as c (c.id)}
-			<button class="nav-item cal-item" title="{c.name} · {c.email}" onclick={() => store.toggleCalendar(c.id)} role="switch" aria-checked={!store.hiddenCalendars.has(c.id)}>
-				<span class="cbox" style:--c={c.color} class:off={store.hiddenCalendars.has(c.id)}></span><span class="label">{c.name}<span class="sub">{c.email}</span></span>
-			</button>
+			<div class="folder-row">
+				<button class="nav-item cal-item" title="{c.name} · {c.email}" onclick={() => store.toggleCalendar(c.id)} role="switch" aria-checked={!store.hiddenCalendars.has(c.id)}>
+					<span class="cbox" style:--c={c.color} class:off={store.hiddenCalendars.has(c.id)}></span><span class="label">{c.name}<span class="sub">{c.shared ? t('cal.sharedRO') : c.email}</span></span>
+				</button>
+				{#if !c.shared}
+					<div class="pop-wrap fmenu">
+						<button class="fmore" class:open={menu === 'cal:' + c.id} onclick={(e) => (e.stopPropagation(), (menu = menu === 'cal:' + c.id ? '' : 'cal:' + c.id))} aria-label={t('m.a.more')} aria-expanded={menu === 'cal:' + c.id}><Icon name="more" size={16} /></button>
+						{#if menu === 'cal:' + c.id}
+							<div class="pop" role="menu">
+								<button role="menuitem" onclick={() => ((menu = ''), (store.ui.share = c.id))}><Icon name="user" size={16} />{t('cal.share.menu')}</button>
+							</div>
+						{/if}
+					</div>
+				{/if}
+			</div>
 		{/each}
 	{/if}
 	{#if custom.length || canFolders}

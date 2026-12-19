@@ -409,7 +409,9 @@
 		"calServer": "The calendar server: {error}",
 		"calTimes": "The event must end after it starts.",
 		"calAnswer": "Answer yes, maybe or no.",
-		"calNotInvite": "This isn’t an invitation that can be answered."
+		"calNotInvite": "This isn’t an invitation that can be answered.",
+		"calNoSharing": "This calendar can’t be shared here.",
+		"calShareWho": "{email} isn’t a mailbox in your workspace."
 	},
 	"acc": {
 		"settings": {
@@ -768,7 +770,22 @@
 		"tentativeText": "{name} might come to “{title}”.",
 		"declinedText": "{name} declined the invitation to “{title}”.",
 		"conflict": "Overlaps with: {x}",
-		"noConflict": "Nothing else in your calendar then"
+		"noConflict": "Nothing else in your calendar then",
+		"share": {
+			"title": "Share “{name}”",
+			"hint": "Colleagues in your keel workspace see the calendar in their calendar app right away.",
+			"email": "Email address",
+			"access": "Access",
+			"read": "Can view",
+			"write": "Can edit",
+			"add": "Share",
+			"loading": "Loading …",
+			"none": "Not shared with anyone yet.",
+			"remove": "Stop sharing with {who}",
+			"close": "Close",
+			"menu": "Share …"
+		},
+		"sharedRO": "Shared with you"
 	},
 	"native": {
 		"title": "Signed in. Back to the app…",

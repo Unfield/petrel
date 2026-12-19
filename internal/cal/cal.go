@@ -76,6 +76,9 @@ func (a authed) Do(req *http.Request) (*http.Response, error) {
 type Client struct {
 	c    *caldav.Client
 	home string
+	// raw and base send requests go-webdav has no call for (sharing).
+	raw  authed
+	base string
 }
 
 // Connect finds the calendars at one of the candidate addresses: the
@@ -100,7 +103,7 @@ func Connect(ctx context.Context, hc *http.Client, auth Auth, candidates []strin
 			last = err
 			continue
 		}
-		return &Client{c: c, home: home}, base, nil
+		return &Client{c: c, home: home, raw: h, base: base}, base, nil
 	}
 	return nil, "", last
 }

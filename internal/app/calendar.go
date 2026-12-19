@@ -30,6 +30,8 @@ type CalendarView struct {
 	Email   string `json:"email"`
 	Name    string `json:"name"`
 	Color   string `json:"color"`
+	// Shared: a colleague's calendar shared with this mailbox (keel).
+	Shared bool `json:"shared,omitempty"`
 }
 
 // EventView is an event with global IDs.
@@ -166,7 +168,8 @@ func (m *MailAccounts) Calendars(ctx context.Context, userID int64) ([]CalendarV
 				return
 			}
 			for j, c := range cals {
-				out[i] = append(out[i], CalendarView{ID: GlobalID(a.ID, c.ID), Account: a.ID, Email: a.Email, Name: c.Name, Color: calColors[(i*3+j)%len(calColors)]})
+				out[i] = append(out[i], CalendarView{ID: GlobalID(a.ID, c.ID), Account: a.ID, Email: a.Email, Name: c.Name, Color: calColors[(i*3+j)%len(calColors)],
+					Shared: cal.IsShared(c.ID)})
 			}
 		}()
 	}
@@ -451,4 +454,48 @@ func firstNonEmpty(s ...string) string {
 		}
 	}
 	return ""
+}
+
+// CalendarShares lists who one of my calendars is shared with.
+func (m *MailAccounts) CalendarShares(ctx context.Context, userID int64, id string) ([]cal.Share, error) {
+	account, path, ok := SplitID(id)
+	if !ok || cal.IsShared(path) {
+		return nil, kit.NotFound()
+	}
+	client, _, err := m.calClient(ctx, userID, account)
+	if err != nil {
+		return nil, calError(ctx, err)
+	}
+	shares, err := client.Shares(ctx, path)
+	if errors.Is(err, cal.ErrNoSharing) {
+		return nil, kit.Error(http.StatusConflict, tr(ctx, "e.calNoSharing"))
+	}
+	if err != nil {
+		return nil, calError(ctx, err)
+	}
+	return shares, nil
+}
+
+// ShareCalendar shares one of my calendars with a colleague, changes
+// what they may do, or ends the share.
+func (m *MailAccounts) ShareCalendar(ctx context.Context, userID int64, id, email string, write, remove bool) error {
+	account, path, ok := SplitID(id)
+	if !ok || cal.IsShared(path) {
+		return kit.NotFound()
+	}
+	client, _, err := m.calClient(ctx, userID, account)
+	if err != nil {
+		return calError(ctx, err)
+	}
+	err = client.SetShare(ctx, path, email, write, remove)
+	var se *cal.ShareError
+	switch {
+	case err == nil:
+		return nil
+	case errors.Is(err, cal.ErrNoSharing):
+		return kit.Error(http.StatusConflict, tr(ctx, "e.calNoSharing"))
+	case errors.As(err, &se):
+		return kit.Error(http.StatusBadRequest, tr(ctx, "e.calShareWho", map[string]any{"email": email}))
+	}
+	return calError(ctx, err)
 }

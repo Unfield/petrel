@@ -115,6 +115,8 @@ export type CalEvent = {
 	attendees?: Person[];
 };
 
-export type CalendarInfo = { id: string; account: number; email: string; name: string; color: string };
+export type CalendarInfo = { id: string; account: number; email: string; name: string; color: string; shared?: boolean };
+
+export type CalendarShare = { email: string; name?: string; write: boolean };
 
 export type Toast = { id: number; msg: string; undo?: () => void; error?: boolean };

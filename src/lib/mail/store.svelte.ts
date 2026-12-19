@@ -1,6 +1,6 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
-import type { Account, CalEvent, CalendarInfo, Compose, Identity, Item, Message, Prefs, Summary, Toast } from './types';
+import type { Account, CalEvent, CalendarInfo, CalendarShare, Compose, Identity, Item, Message, Prefs, Summary, Toast } from './types';
 import { display, escapeHTML, quoteHeader, signatureBlock } from './util';
 import type { PushState } from '$lib/push';
 
@@ -85,7 +85,7 @@ export class MailStore {
 	shownImages = new SvelteSet<string>();
 	composes = $state<Compose[]>([]);
 	toast = $state<Toast | null>(null);
-	ui = $state({ settings: false, palette: false, help: false, drawer: false });
+	ui = $state({ settings: false, palette: false, help: false, drawer: false, share: '' });
 	prefs = $state<Prefs>({ ...DEFAULT_PREFS });
 
 	#seq = 0;
@@ -354,6 +354,16 @@ export class MailStore {
 
 	async loadCalendars() {
 		this.calendars = await api<CalendarInfo[]>('/api/cal/calendars');
+	}
+
+	/** Who one of my calendars is shared with (keel). */
+	calendarShares(calendar: string) {
+		return api<CalendarShare[]>(`/api/cal/shares?calendar=${encodeURIComponent(calendar)}`);
+	}
+
+	/** Shares a calendar, changes what they may do, or ends the share. */
+	shareCalendar(calendar: string, email: string, write: boolean, remove = false) {
+		return post<{ ok: boolean }>('/api/cal/shares', { calendar, email, write, remove });
 	}
 
 	loadEvents(from: Date, to: Date) {

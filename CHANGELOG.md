@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Share a calendar with colleagues in your keel workspace from the calendar's ⋯ menu in the sidebar: they can view it, or also add and change events. Calendars that others shared with you are marked as shared.
 - An invitation in a message shows whether it overlaps with events in your calendars, and with which, or that you are free then.
 - Attach files from the provider's file storage, such as keel Office, as attachments or as links, and save a message's attachments there: set `PETREL_FILES` to the file picker's address. See “File picker” in the README.
 - An app switcher in the top bar for the provider's other web apps, such as an office suite or a dashboard: set `PETREL_APPS` to `Name=https://…` pairs, comma-separated. Without it there is no switcher.
