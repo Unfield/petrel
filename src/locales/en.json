@@ -411,7 +411,8 @@
 		"calAnswer": "Answer yes, maybe or no.",
 		"calNotInvite": "This isn’t an invitation that can be answered.",
 		"calNoSharing": "This calendar can’t be shared here.",
-		"calShareWho": "{email} isn’t a mailbox in your workspace."
+		"calShareWho": "{email} isn’t a mailbox in your workspace.",
+		"calInviteShared": "You can't invite people in a shared calendar; the invitation would come in its owner's name."
 	},
 	"acc": {
 		"settings": {
@@ -787,7 +788,14 @@
 		},
 		"sharedRO": "Shared with you",
 		"away": "Away",
-		"awayNote": "While the event runs, your mailbox answers mail automatically if the server supports it (keel). The reply is the description, or else a short note with the day you are back."
+		"awayNote": "While the event runs, your mailbox answers mail automatically if the server supports it (keel). The reply is the description, or else a short note with the day you are back.",
+		"addPeople": "Invite people",
+		"addRoom": "Book a room",
+		"busy": "busy",
+		"free": "free",
+		"noBusy": "No free/busy information",
+		"removePerson": "Remove",
+		"inviteNote": "Saving sends the invitations from the server. Rooms accept or decline on their own."
 	},
 	"native": {
 		"title": "Signed in. Back to the app…",

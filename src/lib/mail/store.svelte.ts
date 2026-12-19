@@ -1,6 +1,6 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
-import type { Account, CalEvent, CalendarInfo, CalendarShare, Compose, Identity, Item, Message, Prefs, Summary, Toast } from './types';
+import type { Account, Busy, CalEvent, CalendarInfo, CalendarShare, Compose, Identity, Item, Message, Person, Prefs, Room, Summary, Toast } from './types';
 import { display, escapeHTML, quoteHeader, signatureBlock } from './util';
 import type { PushState } from '$lib/push';
 
@@ -366,11 +366,21 @@ export class MailStore {
 		return post<{ ok: boolean }>('/api/cal/shares', { calendar, email, write, remove });
 	}
 
+	/** Rooms and equipment the calendar's account can book. */
+	rooms(calendar: string) {
+		return api<Room[]>(`/api/cal/rooms?calendar=${encodeURIComponent(calendar)}`).catch(() => [] as Room[]);
+	}
+
+	/** When colleagues and rooms are busy (keel and other servers with RFC 6638). */
+	freeBusy(calendar: string, emails: string[], from: Date, to: Date) {
+		return post<Record<string, Busy[]>>('/api/cal/freebusy', { calendar, emails, from: from.toISOString(), to: to.toISOString() }).catch(() => ({}) as Record<string, Busy[]>);
+	}
+
 	loadEvents(from: Date, to: Date) {
 		return api<CalEvent[]>(`/api/cal/events?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`);
 	}
 
-	async saveEvent(e: { id: string; calendar: string; title: string; start: string; end: string; allDay: boolean; location: string; description: string; repeat: string; away: boolean }): Promise<boolean> {
+	async saveEvent(e: { id: string; calendar: string; title: string; start: string; end: string; allDay: boolean; location: string; description: string; repeat: string; away: boolean; invite?: boolean; attendees?: Person[] }): Promise<boolean> {
 		try {
 			await post('/api/cal/event', e);
 			this.notify(t('cal.saved'));

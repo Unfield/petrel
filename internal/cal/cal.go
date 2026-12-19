@@ -35,6 +35,8 @@ type Person struct {
 	Email  string `json:"email"`
 	Name   string `json:"name,omitempty"`
 	Status string `json:"status,omitempty"` // ACCEPTED, DECLINED, TENTATIVE, NEEDS-ACTION
+	// Kind is room or resource (CUTYPE) for a room or equipment, "" for a person.
+	Kind string `json:"kind,omitempty"`
 }
 
 // Event is an event, or one occurrence of a repeating one.
@@ -82,6 +84,8 @@ type Client struct {
 	// raw and base send requests go-webdav has no call for (sharing).
 	raw  authed
 	base string
+	// principal is the user's principal (scheduling outbox, address books).
+	principal string
 }
 
 // Connect finds the calendars at one of the candidate addresses: the
@@ -106,7 +110,7 @@ func Connect(ctx context.Context, hc *http.Client, auth Auth, candidates []strin
 			last = err
 			continue
 		}
-		return &Client{c: c, home: home, raw: h, base: base}, base, nil
+		return &Client{c: c, home: home, raw: h, base: base, principal: principal}, base, nil
 	}
 	return nil, "", last
 }
@@ -207,7 +211,14 @@ func person(p *ical.Prop) *Person {
 	if i := strings.Index(strings.ToLower(email), "mailto:"); i >= 0 {
 		email = email[i+len("mailto:"):]
 	}
-	return &Person{Email: strings.ToLower(email), Name: p.Params.Get(ical.ParamCommonName), Status: strings.ToUpper(p.Params.Get(ical.ParamParticipationStatus))}
+	out := &Person{Email: strings.ToLower(email), Name: p.Params.Get(ical.ParamCommonName), Status: strings.ToUpper(p.Params.Get(ical.ParamParticipationStatus))}
+	switch strings.ToUpper(p.Params.Get(ical.ParamCalendarUserType)) {
+	case "ROOM":
+		out.Kind = "room"
+	case "RESOURCE":
+		out.Kind = "resource"
+	}
+	return out
 }
 
 // expand turns a calendar object's events into occurrences in [from, to):
@@ -277,6 +288,11 @@ type Input struct {
 	Description string
 	Repeat      string // "", daily, weekly, monthly, yearly; "custom" keeps the rule
 	Away        bool   // out of office
+	// Invite: set the attendees to Attendees, with Organizer as organizer
+	// (the server sends the invitations). Without it they stay as they are.
+	Invite    bool
+	Organizer Person
+	Attendees []Person
 }
 
 // Save creates or changes an event. Changing a repeating event changes
@@ -314,6 +330,9 @@ func (c *Client) Save(ctx context.Context, in Input) (string, error) {
 	setOptional(comp, ical.PropLocation, in.Location)
 	setOptional(comp, ical.PropDescription, in.Description)
 	SetAway(comp, in.Away)
+	if in.Invite {
+		SetAttendees(comp, in.Organizer, in.Attendees)
+	}
 	comp.Props.Del(ical.PropDuration)
 	if in.AllDay {
 		comp.Props.SetDate(ical.PropDateTimeStart, in.Start)

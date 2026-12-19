@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { i18n, t, type MessageKey } from '@ternkit/tern';
+	import EventPeople from './EventPeople.svelte';
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { CalEvent } from './types';
@@ -32,7 +33,7 @@
 		repeat: string;
 		away: boolean;
 		organizer?: CalEvent['organizer'];
-		attendees?: CalEvent['attendees'];
+		attendees: NonNullable<CalEvent['attendees']>;
 	};
 
 	// Monday first in most of the world, Sunday in the US.
@@ -145,14 +146,14 @@
 		const cal = store.calendars.find((c) => !store.hiddenCalendars.has(c.id)) ?? store.calendars[0];
 		if (!cal) return store.notify(t('cal.noCalendars'), undefined, true);
 		const end = allDay ? start : new Date(+start + 3600e3);
-		editing = { id: '', calendar: cal.id, title: '', date: ymd(start), start: hm(start), endDate: ymd(end), end: hm(end), allDay, location: '', description: '', repeat: '', away: false };
+		editing = { id: '', calendar: cal.id, title: '', date: ymd(start), start: hm(start), endDate: ymd(end), end: hm(end), allDay, location: '', description: '', repeat: '', away: false, attendees: [] };
 	}
 
 	function open(e: CalEvent) {
 		const s = new Date(e.start);
 		// All-day events end at the start of the day after.
 		const en = e.allDay ? addDays(new Date(e.end), -1) : new Date(e.end);
-		editing = { id: e.id, calendar: e.calendar, title: e.title, date: ymd(s), start: hm(s), endDate: ymd(en), end: hm(en), allDay: e.allDay, location: e.location ?? '', description: e.description ?? '', repeat: e.repeat ?? '', away: !!e.away, organizer: e.organizer, attendees: e.attendees };
+		editing = { id: e.id, calendar: e.calendar, title: e.title, date: ymd(s), start: hm(s), endDate: ymd(en), end: hm(en), allDay: e.allDay, location: e.location ?? '', description: e.description ?? '', repeat: e.repeat ?? '', away: !!e.away, organizer: e.organizer, attendees: e.attendees ?? [] };
 	}
 
 	async function save() {
@@ -162,7 +163,8 @@
 		let end = ed.allDay ? addDays(new Date(`${ed.endDate}T00:00`), 1) : new Date(`${ed.endDate}T${ed.end}`);
 		if (end <= start) end = ed.allDay ? addDays(start, 1) : new Date(+start + 3600e3);
 		saving = true;
-		const ok = await store.saveEvent({ id: ed.id, calendar: ed.calendar, title: ed.title, start: start.toISOString(), end: end.toISOString(), allDay: ed.allDay, location: ed.location, description: ed.description, repeat: ed.repeat, away: ed.away });
+		const invite = mayInvite(ed);
+		const ok = await store.saveEvent({ id: ed.id, calendar: ed.calendar, title: ed.title, start: start.toISOString(), end: end.toISOString(), allDay: ed.allDay, location: ed.location, description: ed.description, repeat: ed.repeat, away: ed.away, invite, attendees: invite ? ed.attendees : undefined });
 		saving = false;
 		if (ok) {
 			editing = null;
@@ -177,6 +179,16 @@
 			load();
 		}
 	}
+
+	// I may change who is invited to my own events, not to someone else's
+	// meeting or in a calendar shared with me.
+	function mayInvite(ed: Edit) {
+		const c = calOf(ed.calendar);
+		if (!c || c.shared) return false;
+		return !ed.organizer || ed.organizer.email.toLowerCase() === c.email.toLowerCase();
+	}
+	const startOf = (ed: Edit) => (ed.allDay ? new Date(`${ed.date}T00:00`) : new Date(`${ed.date}T${ed.start}`));
+	const endOf = (ed: Edit) => (ed.allDay ? addDays(new Date(`${ed.endDate}T00:00`), 1) : new Date(`${ed.endDate}T${ed.end}`));
 
 	const focus = (el: HTMLInputElement) => void requestAnimationFrame(() => el.focus());
 	const calOf = (id: string) => store.calendars.find((c) => c.id === id);
@@ -313,11 +325,11 @@
 		<select bind:value={editing.calendar} disabled={!!editing.id} aria-label={t('cal.calendar')}>
 			{#each store.calendars as c (c.id)}<option value={c.id}>{c.name} · {c.email}</option>{/each}
 		</select>
-		{#if editing.organizer || editing.attendees?.length}
-			<div class="people">
-				{#if editing.organizer}<div><b>{t('cal.organizer')}</b> {editing.organizer.name || editing.organizer.email}</div>{/if}
-				{#each editing.attendees ?? [] as a (a.email)}<div>{a.name || a.email} <span>{a.status ? t(`cal.ps.${a.status}` as MessageKey) : ''}</span></div>{/each}
-			</div>
+		{#if editing.organizer && !mayInvite(editing)}
+			<div class="people"><div><b>{t('cal.organizer')}</b> {editing.organizer.name || editing.organizer.email}</div></div>
+		{/if}
+		{#if mayInvite(editing) || editing.attendees.length}
+			<EventPeople {store} calendar={editing.calendar} start={startOf(editing)} end={endOf(editing)} allDay={editing.allDay} bind:attendees={editing.attendees} editable={mayInvite(editing)} />
 		{/if}
 		<div class="ev-foot">
 			{#if editing.id}<button class="btn" onclick={remove}><Icon name="trash" size={16} />{t('cal.delete')}</button>{/if}
@@ -387,7 +399,7 @@
 	.aloc { color: var(--text-3); font-size: 13px; }
 
 	.ev-scrim { position: fixed; inset: 0; background: rgb(0 0 0 / 0.25); z-index: 70; }
-	.ev-dialog { position: fixed; inset-inline-start: 50%; top: 12vh; transform: translateX(-50%); width: min(440px, 94vw); background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 20px 60px rgb(0 0 0 / 0.3); padding: 18px; display: grid; gap: 10px; z-index: 71; }
+	.ev-dialog { position: fixed; inset-inline-start: 50%; top: 12vh; transform: translateX(-50%); width: min(520px, 94vw); max-height: 84vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 20px 60px rgb(0 0 0 / 0.3); padding: 18px; display: grid; gap: 10px; z-index: 71; }
 	:global([dir='rtl']) .ev-dialog { transform: translateX(50%); }
 	.ev-dialog input:not([type='checkbox']), .ev-dialog select, .ev-dialog textarea { font: inherit; font-size: 14px; height: 36px; padding-inline: 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); min-width: 0; }
 	.ev-dialog textarea { height: auto; padding-block: 8px; resize: vertical; }
@@ -398,7 +410,6 @@
 	.check { display: flex; align-items: center; gap: 6px; font-size: 14px; margin-inline-end: auto; }
 	.ev-note { margin: -2px 0 0; font-size: 12.5px; color: var(--text-3); }
 	.people { font-size: 13px; display: grid; gap: 2px; color: var(--text-2); }
-	.people span { color: var(--text-3); }
 	.ev-foot { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
 	.ev-cal { position: absolute; top: 18px; inset-inline-end: 18px; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
 	@media (max-width: 720px) {

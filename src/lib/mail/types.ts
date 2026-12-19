@@ -94,7 +94,11 @@ export type Compose = {
 	showCc: boolean;
 };
 
-export type Person = { email: string; name?: string; status?: string };
+export type Person = { email: string; name?: string; status?: string; kind?: 'room' | 'resource' };
+
+export type Room = { email: string; name: string; kind: 'room' | 'resource' };
+
+export type Busy = { start: string; end: string };
 
 /** An event, or one occurrence of a repeating one. */
 export type CalEvent = {

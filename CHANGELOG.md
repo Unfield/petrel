@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Invite people and book rooms in the event dialog. Petrel suggests addresses as you type, lists the rooms and equipment of your address books (vCard `KIND` location or device, as keel's team address book has them), and shows on a strip for the event's day when each person and room is busy, and whether they are free at the event's time. Saving sends the invitations through your calendar server (RFC 6638); people who answered keep their answer when you change the meeting. Works where the server answers free/busy requests to its scheduling outbox, such as keel.
 - Mark an event as “Away” in the event dialog. On keel, your mailbox then answers mail automatically while the event runs, with the event's description, or else with a short note saying when you are back.
 - Share a calendar with colleagues in your keel workspace from the calendar's ⋯ menu in the sidebar: they can view it, or also add and change events. Calendars that others shared with you are marked as shared.
 - An invitation in a message shows whether it overlaps with events in your calendars, and with which, or that you are free then.

@@ -238,6 +238,10 @@ type EventInput struct {
 	Description string    `json:"description" validate:"max=10000"`
 	Repeat      string    `json:"repeat" validate:"omitempty,oneof=daily|weekly|monthly|yearly|custom"`
 	Away        bool      `json:"away"`
+	// Invite sets the attendees (I become the organizer); without it the
+	// attendees stay as they are.
+	Invite    bool         `json:"invite"`
+	Attendees []cal.Person `json:"attendees" validate:"max=100,dive"`
 }
 
 func calError(ctx context.Context, err error) error {
@@ -276,8 +280,21 @@ func (m *MailAccounts) SaveEvent(ctx context.Context, userID int64, in EventInpu
 	if err != nil {
 		return "", calError(ctx, err)
 	}
-	h, err := client.Save(ctx, cal.Input{Href: href, Calendar: path, Title: in.Title, Start: in.Start, End: in.End, AllDay: in.AllDay,
-		Location: in.Location, Description: in.Description, Repeat: in.Repeat, Away: in.Away})
+	ci := cal.Input{Href: href, Calendar: path, Title: in.Title, Start: in.Start, End: in.End, AllDay: in.AllDay,
+		Location: in.Location, Description: in.Description, Repeat: in.Repeat, Away: in.Away}
+	if in.Invite {
+		// Someone else's shared calendar: no invitations in its owner's name.
+		if cal.IsShared(path) && len(in.Attendees) > 0 {
+			return "", kit.Error(http.StatusBadRequest, tr(ctx, "e.calInviteShared"))
+		}
+		s, err := m.get(ctx, userID, account)
+		if err != nil {
+			return "", err
+		}
+		ci.Invite, ci.Attendees = true, in.Attendees
+		ci.Organizer = cal.Person{Email: strings.ToLower(s.Email), Name: s.DisplayName}
+	}
+	h, err := client.Save(ctx, ci)
 	if err != nil {
 		return "", calError(ctx, err)
 	}
@@ -499,4 +516,47 @@ func (m *MailAccounts) ShareCalendar(ctx context.Context, userID int64, id, emai
 		return kit.Error(http.StatusBadRequest, tr(ctx, "e.calShareWho", map[string]any{"email": email}))
 	}
 	return calError(ctx, err)
+}
+
+// FreeBusy tells when colleagues (and rooms) are busy, for planning a
+// meeting from account; people the server doesn't know are left out.
+func (m *MailAccounts) FreeBusy(ctx context.Context, userID int64, calendar string, emails []string, from, to time.Time) (map[string][]cal.Busy, error) {
+	account, _, ok := SplitID(calendar)
+	if !ok {
+		return nil, kit.NotFound()
+	}
+	s, err := m.get(ctx, userID, account)
+	if err != nil {
+		return nil, err
+	}
+	client, _, err := m.calClient(ctx, userID, account)
+	if err != nil {
+		return nil, calError(ctx, err)
+	}
+	busy, err := client.FreeBusy(ctx, s.Email, emails, from, to)
+	if errors.Is(err, cal.ErrNoFreeBusy) {
+		return map[string][]cal.Busy{}, nil
+	}
+	if err != nil {
+		return nil, calError(ctx, err)
+	}
+	return busy, nil
+}
+
+// Rooms lists the rooms and equipment an account can book.
+func (m *MailAccounts) Rooms(ctx context.Context, userID int64, calendar string) ([]cal.Room, error) {
+	account, _, ok := SplitID(calendar)
+	if !ok {
+		return nil, kit.NotFound()
+	}
+	client, _, err := m.calClient(ctx, userID, account)
+	if err != nil {
+		return nil, calError(ctx, err)
+	}
+	rooms, err := client.Rooms(ctx)
+	if err != nil {
+		// No address books: nothing to offer, not an error.
+		return []cal.Room{}, nil
+	}
+	return rooms, nil
 }
