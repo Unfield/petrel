@@ -69,7 +69,12 @@ export type Prefs = {
 	notify: boolean; // desktop notifications for new mail
 	lastAccount?: number; // the mailbox last written from: new messages start there
 	lastCalendar?: string; // the calendar last given an event: new events start there
+	primary?: number; // the main mailbox: Petrel opens there, and it's listed first
+	favorites?: Favorite[]; // folders kept at the top of the sidebar, in order
 };
+
+/** A folder kept in Favorites: a role, label or folder ID, in one mailbox or all. */
+export type Favorite = { f: string; a: 'all' | number };
 
 export type Label = { name: string; color: string };
 

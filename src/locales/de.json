@@ -343,7 +343,23 @@
 			"badSig": "Die Signatur passt nicht: Die Nachricht wurde verändert oder gefälscht.",
 			"importKey": "Schlüssel importieren",
 			"imported": "Schlüssel für {emails} importiert."
-		}
+		},
+		"fav": {
+			"title": "Favoriten",
+			"add": "Zu Favoriten hinzufügen",
+			"remove": "Aus Favoriten entfernen",
+			"up": "Nach oben",
+			"down": "Nach unten",
+			"list": "Favoriten, zum Sortieren ziehen"
+		},
+		"main": {
+			"set": "Als Hauptpostfach festlegen",
+			"unset": "Nicht mehr Hauptpostfach",
+			"tag": "Hauptpostfach"
+		},
+		"showFolders": "Ordner zeigen",
+		"hideFolders": "Ordner ausblenden",
+		"allMailboxes": "Alle Postfächer"
 	},
 	"e": {
 		"auth": "Der Mailserver hat Benutzername oder Passwort abgelehnt. Prüfe sie unter Einstellungen → Postfächer.",

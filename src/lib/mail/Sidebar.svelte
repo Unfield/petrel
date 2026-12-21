@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { t } from '@ternkit/tern';
+	import { SvelteSet } from 'svelte/reactivity';
 	import Icon from './Icon.svelte';
 	import { fmtSize } from './util';
 	import { keywordOf, ROLE_FOLDERS, type MailStore } from './store.svelte';
+	import type { Account, Favorite } from './types';
 
 	let { store }: { store: MailStore } = $props();
 
@@ -46,12 +48,67 @@
 		} else store.folderOp('rename', { folder: id, name: n });
 	}
 	const focus = (el: HTMLInputElement) => el.focus();
-	const count = (role: string) => (role === 'inbox' || role === 'junk' ? store.unread(role) : role === 'drafts' ? draftCount() : 0);
-	function draftCount() {
+	const count = (role: string, account: 'all' | number = store.account) => (role === 'inbox' || role === 'junk' ? store.unread(role, account) : role === 'drafts' ? draftCount(account) : 0);
+	function draftCount(account: 'all' | number) {
 		let n = 0;
-		for (const a of store.accounts) if (store.account === 'all' || a.id === store.account) for (const b of a.mailboxes) if (b.role === 'drafts') n += b.total;
+		for (const a of store.accounts) if (account === 'all' || a.id === account) for (const b of a.mailboxes) if (b.role === 'drafts') n += b.total;
 		return n;
 	}
+
+	// ─── Favorites, the main mailbox, and each mailbox's folders ───
+
+	type MenuItem = { icon: string; label: string; run: () => void };
+	const favItem = (f: string, a: 'all' | number): MenuItem => ({ icon: 'pin', label: store.isFavorite(f, a) ? t('m.fav.remove') : t('m.fav.add'), run: () => store.toggleFavorite(f, a) });
+
+	/** A favorite as the sidebar shows it, or nothing once its folder,
+	 * label or mailbox is gone. */
+	type Shown = Favorite & { key: string; name: string; sub: string; icon: string; color?: string; n: number };
+	function shown(v: Favorite): Shown | undefined {
+		const acc = v.a === 'all' ? undefined : store.accountById(v.a);
+		if (v.a !== 'all' && !acc) return;
+		const key = v.f + '|' + v.a;
+		const where = acc ? acc.email : t('m.allMailboxes');
+		if (v.f.startsWith('label:')) {
+			const l = store.prefs.labels.find((l) => 'label:' + keywordOf(l.name) === v.f);
+			return l && { ...v, key, name: l.name, sub: where, icon: 'tag', color: l.color, n: 0 };
+		}
+		const role = ROLE_FOLDERS.find((r) => r.id === v.f);
+		if (role) {
+			if (acc && role.id !== 'starred' && !acc.mailboxes.some((b) => b.role === role.id)) return;
+			if (!acc && role.id === 'inbox') return { ...v, key, name: t('m.allInboxes'), sub: '', icon: 'layers', n: store.unread('inbox', 'all') };
+			return { ...v, key, name: t(`m.${role.id}`), sub: where, icon: role.icon, n: count(role.id, v.a) };
+		}
+		for (const a of acc ? [acc] : store.accounts) {
+			const b = a.mailboxes.find((b) => b.id === v.f);
+			if (b) return { ...v, key, name: b.name, sub: a.email, icon: 'folder', n: b.unread };
+		}
+	}
+	const favs = $derived((store.prefs.favorites ?? []).map((v) => shown(v)).filter((x): x is Shown => !!x));
+	// Where a favorite is in the saved list, which also keeps ones not shown.
+	const indexOf = (v: Favorite) => (store.prefs.favorites ?? []).findIndex((x) => x.f === v.f && x.a === v.a);
+	let dragging = $state<Favorite | null>(null);
+	let dropAt = $state(-1);
+	function drop(e: DragEvent, at: number) {
+		e.preventDefault();
+		if (dragging) store.moveFavorite(dragging, at);
+		dragging = null;
+		dropAt = -1;
+	}
+
+	// The main mailbox first, then the others as they were added.
+	const ordered = $derived([...store.accounts].sort((x, y) => +(y.id === store.prefs.primary) - +(x.id === store.prefs.primary)));
+	// Mailboxes whose folders are shown, kept on this device.
+	const opened = new SvelteSet<number>(typeof localStorage === 'undefined' ? [] : JSON.parse(localStorage.getItem('petrel-open-mailboxes') || '[]'));
+	function toggleOpen(id: number) {
+		if (opened.has(id)) opened.delete(id);
+		else opened.add(id);
+		localStorage.setItem('petrel-open-mailboxes', JSON.stringify([...opened]));
+	}
+	/** A mailbox's folders: the roles it has, then its own. */
+	const foldersOf = (a: Account) => [
+		...ROLE_FOLDERS.filter((r) => r.id === 'starred' || a.mailboxes.some((b) => b.role === r.id)).map((r) => ({ id: r.id as string, name: t(`m.${r.id}`), icon: r.icon as string, n: count(r.id, a.id) })),
+		...a.mailboxes.filter((b) => !b.role).map((b) => ({ id: b.id, name: b.name, icon: 'folder', n: b.unread }))
+	];
 </script>
 
 <nav class="sidebar" aria-label={t('m.folders')}>
@@ -59,11 +116,58 @@
 		<Icon name="pencil" size={17} /><span>{t('m.compose')}</span>
 	</button>
 
+	{#snippet more(key: string, items: MenuItem[])}
+		<div class="pop-wrap fmenu">
+			<button class="fmore" class:open={menu === key} onclick={(e) => (e.stopPropagation(), (menu = menu === key ? '' : key))} aria-label={t('m.a.more')} aria-expanded={menu === key}><Icon name="more" size={16} /></button>
+			{#if menu === key}
+				<div class="pop" role="menu">
+					{#each items as it (it.label)}
+						<button role="menuitem" onclick={() => ((menu = ''), it.run())}><Icon name={it.icon} size={16} />{it.label}</button>
+					{/each}
+				</div>
+			{/if}
+		</div>
+	{/snippet}
+
+	{#if favs.length}
+		<div class="nav-section">{t('m.fav.title')}</div>
+		<div role="list" aria-label={t('m.fav.list')}>
+			{#each favs as v (v.key)}
+				{@const at = indexOf(v)}
+				{@const last = (store.prefs.favorites?.length ?? 0) - 1}
+				<div
+					class="folder-row fav"
+					class:drop-at={dragging && dropAt === at}
+					role="listitem"
+					draggable="true"
+					ondragstart={(e) => ((dragging = { f: v.f, a: v.a }), e.dataTransfer?.setData('text/plain', v.key))}
+					ondragover={(e) => dragging && (e.preventDefault(), (dropAt = at))}
+					ondrop={(e) => drop(e, at)}
+					ondragend={() => ((dragging = null), (dropAt = -1))}
+				>
+					<button class="nav-item" class:active={store.view === 'mail' && store.folder === v.f && store.account === v.a} class:has-unread={v.n > 0} title={v.sub ? `${v.name} · ${v.sub}` : v.name} onclick={() => store.go(v.f, v.a)}>
+						{#if v.color}<span class="ldot" style:background={v.color} style:margin-inline="4px"></span>{:else}<Icon name={v.icon} />{/if}
+						<span class="label">{v.name}{#if v.sub}<span class="sub">{v.sub}</span>{/if}</span>{#if v.n}<span class="count">{v.n}</span>{/if}
+					</button>
+					{@render more('fav:' + v.key, [
+						...(at > 0 ? [{ icon: 'up', label: t('m.fav.up'), run: () => store.moveFavorite(v, at - 1) }] : []),
+						...(at < last ? [{ icon: 'down', label: t('m.fav.down'), run: () => store.moveFavorite(v, at + 1) }] : []),
+						favItem(v.f, v.a)
+					])}
+				</div>
+			{/each}
+		</div>
+		<div class="nav-sep"></div>
+	{/if}
+
 	{#each roles as f (f.id)}
 		{@const n = count(f.id)}
-		<button class="nav-item" class:active={store.view === 'mail' && store.folder === f.id} class:has-unread={n > 0} title={t(`m.${f.id}`)} onclick={() => store.go(f.id)}>
-			<Icon name={f.icon} /><span class="label">{t(`m.${f.id}`)}</span>{#if n}<span class="count">{n}</span>{/if}
-		</button>
+		<div class="folder-row">
+			<button class="nav-item" class:active={store.view === 'mail' && store.folder === f.id} class:has-unread={n > 0} title={t(`m.${f.id}`)} onclick={() => store.go(f.id)}>
+				<Icon name={f.icon} /><span class="label">{t(`m.${f.id}`)}</span>{#if n}<span class="count">{n}</span>{/if}
+			</button>
+			{@render more('role:' + f.id, [favItem(f.id, store.account)])}
+		</div>
 	{/each}
 
 	<button class="nav-item" class:active={store.view === 'calendar'} title={t('cal.title')} onclick={() => store.showCalendar()}>
@@ -108,6 +212,7 @@
 						<button class="fmore" class:open={menu === b.id} onclick={(e) => (e.stopPropagation(), (menu = menu === b.id ? '' : b.id))} aria-label={t('m.a.more')} aria-expanded={menu === b.id}><Icon name="more" size={16} /></button>
 						{#if menu === b.id}
 							<div class="pop" role="menu">
+								<button role="menuitem" onclick={() => ((menu = ''), store.toggleFavorite(b.id, store.account))}><Icon name="pin" size={16} />{store.isFavorite(b.id, store.account) ? t('m.fav.remove') : t('m.fav.add')}</button>
 								<button role="menuitem" onclick={() => startNaming(b.id, b.name)}><Icon name="edit" size={16} />{t('m.fo.rename')}</button>
 								{#if b.unread}<button role="menuitem" onclick={() => ((menu = ''), store.folderOp('readAll', { folder: b.id }))}><Icon name="mailOpen" size={16} />{t('m.fo.readAll')}</button>{/if}
 								<button role="menuitem" class="danger" onclick={() => ((menu = ''), confirm(t('m.fo.deleteConfirm', { name: b.name, n: b.total })) && store.folderOp('delete', { folder: b.id }))}><Icon name="trash" size={16} />{t('m.fo.delete')}</button>
@@ -129,9 +234,12 @@
 		<div class="nav-section">{t('m.labels')}</div>
 		{#each store.prefs.labels as l (l.name)}
 			{@const id = 'label:' + keywordOf(l.name)}
-			<button class="nav-item" class:active={store.folder === id} title={l.name} onclick={() => store.go(id)}>
-				<span class="ldot" style:background={l.color} style:margin-inline="4px"></span><span class="label">{l.name}</span>
-			</button>
+			<div class="folder-row">
+				<button class="nav-item" class:active={store.folder === id} title={l.name} onclick={() => store.go(id)}>
+					<span class="ldot" style:background={l.color} style:margin-inline="4px"></span><span class="label">{l.name}</span>
+				</button>
+				{@render more('label:' + id, [favItem(id, store.account)])}
+			</div>
 		{/each}
 	{/if}
 
@@ -140,23 +248,49 @@
 		<div class="nav-section">{t('m.accounts')}</div>
 		{#if store.accounts.length > 1}
 			{@const n = store.unread('inbox', 'all')}
-			<button class="nav-item" class:active={store.account === 'all'} class:has-unread={n > 0} title={t('m.allInboxes')} onclick={() => store.go('inbox', 'all')}>
-				<Icon name="layers" /><span class="label">{t('m.allInboxes')}</span>{#if n}<span class="count">{n}</span>{/if}
-			</button>
+			<div class="folder-row">
+				<button class="nav-item" class:active={store.account === 'all'} class:has-unread={n > 0} title={t('m.allInboxes')} onclick={() => store.go('inbox', 'all')}>
+					<Icon name="layers" /><span class="label">{t('m.allInboxes')}</span>{#if n}<span class="count">{n}</span>{/if}
+				</button>
+				{@render more('acc:all', [favItem('inbox', 'all')])}
+			</div>
 		{/if}
-		{#each store.accounts as a (a.id)}
+		{#each ordered as a (a.id)}
 			{@const n = store.unread('inbox', a.id)}
-			<button
-				class="nav-item"
-				class:active={store.account === a.id}
-				class:has-unread={n > 0}
-				title={a.error ?? a.email}
-				onclick={() => store.go('inbox', a.id)}
-			>
-				{#if a.error}<span class="warn"><Icon name="alert" size={16} /></span>{:else}<span class="dot" style:background={a.color} style:margin-inline="4px"></span>{/if}
-				<span class="label">{a.displayName || a.email.split('@')[0]}<span class="sub">{a.error ?? a.email}</span></span>
-				{#if n}<span class="count">{n}</span>{/if}
-			</button>
+			{@const open = opened.has(a.id) && !a.error}
+			{@const main = a.id === store.prefs.primary}
+			<div class="folder-row">
+				{#if !a.error}
+					<button class="twisty" class:open onclick={() => toggleOpen(a.id)} title={open ? t('m.hideFolders') : t('m.showFolders')} aria-label={open ? t('m.hideFolders') : t('m.showFolders')} aria-expanded={open}><Icon name="down" size={14} /></button>
+				{/if}
+				<button
+					class="nav-item acct"
+					class:active={store.account === a.id && !open}
+					class:has-unread={n > 0}
+					title={a.error ?? a.email}
+					onclick={() => store.go('inbox', a.id)}
+				>
+					{#if a.error}<span class="warn"><Icon name="alert" size={16} /></span>{:else}<span class="dot" style:background={a.color} style:margin-inline="4px"></span>{/if}
+					<span class="label">{a.displayName || a.email.split('@')[0]}<span class="sub">{a.error ?? (main ? `${t('m.main.tag')} · ${a.email}` : a.email)}</span></span>
+					{#if n}<span class="count">{n}</span>{/if}
+				</button>
+				{@render more('acc:' + a.id, [
+					main ? { icon: 'inbox', label: t('m.main.unset'), run: () => store.setPrimary(undefined) } : { icon: 'inbox', label: t('m.main.set'), run: () => store.setPrimary(a.id) },
+					favItem('inbox', a.id)
+				])}
+			</div>
+			{#if open}
+				<div class="kids">
+					{#each foldersOf(a) as k (k.id)}
+						<div class="folder-row">
+							<button class="nav-item kid" class:active={store.view === 'mail' && store.folder === k.id && store.account === a.id} class:has-unread={k.n > 0} title="{k.name} · {a.email}" onclick={() => store.go(k.id, a.id)}>
+								<Icon name={k.icon} size={16} /><span class="label">{k.name}</span>{#if k.n}<span class="count">{k.n}</span>{/if}
+							</button>
+							{@render more(`kid:${a.id}:${k.id}`, [favItem(k.id, a.id)])}
+						</div>
+					{/each}
+				</div>
+			{/if}
 		{/each}
 	{/if}
 
@@ -247,6 +381,10 @@
 	.folder-row {
 		position: relative;
 	}
+	/* The row with its menu open over the rows after it. */
+	.folder-row:has(.fmore.open) {
+		z-index: 31;
+	}
 	.fmenu {
 		position: absolute;
 		inset-inline-end: 6px;
@@ -300,6 +438,55 @@
 		background: var(--surface);
 		color: var(--text);
 		outline: none;
+	}
+	.twisty {
+		position: absolute;
+		inset-inline-start: 0;
+		top: 50%;
+		transform: translateY(-50%);
+		z-index: 1;
+		width: 20px;
+		height: 24px;
+		display: grid;
+		place-items: center;
+		border: 0;
+		border-radius: 6px;
+		background: none;
+		color: var(--text-3);
+		cursor: pointer;
+	}
+	.twisty :global(.ic) {
+		transform: rotate(-90deg);
+		transition: transform 0.12s;
+	}
+	:global([dir='rtl']) .twisty :global(.ic) {
+		transform: rotate(90deg);
+	}
+	.twisty.open :global(.ic) {
+		transform: none;
+	}
+	.twisty:hover {
+		color: var(--text);
+		background: var(--surface-3);
+	}
+	.acct {
+		padding-inline-start: 20px;
+	}
+	.kid {
+		padding-inline-start: 34px;
+		font-size: 13px;
+		min-height: 30px;
+	}
+	.fav.drop-at {
+		box-shadow: inset 0 2px 0 var(--accent);
+		border-radius: 2px;
+	}
+	:global(.app.rail) .twisty,
+	:global(.app.rail) .kids {
+		display: none;
+	}
+	:global(.app.rail) .acct {
+		padding-inline-start: 0;
 	}
 	.compose-btn:disabled {
 		opacity: 0.5;

@@ -232,7 +232,7 @@ func TestMailEndToEnd(t *testing.T) {
 	}
 
 	// Preferences follow the user.
-	api(t, c, "POST", "/api/mail/prefs", map[string]any{"mode": "dark", "notify": true, "lastAccount": 7, "lastCalendar": "7:work", "labels": []map[string]string{{"name": "Project X", "color": "#ff0000"}}}, nil)
+	api(t, c, "POST", "/api/mail/prefs", map[string]any{"mode": "dark", "notify": true, "lastAccount": 7, "lastCalendar": "7:work", "primary": 7, "favorites": []map[string]any{{"f": "sent", "a": 7}, {"f": "inbox", "a": "all"}}, "labels": []map[string]string{{"name": "Project X", "color": "#ff0000"}}}, nil)
 	page = c.Get("/mail")
 	if !strings.Contains(page.Body, `data-mode="dark"`) {
 		t.Error("the saved preferences don't apply")
@@ -243,6 +243,9 @@ func TestMailEndToEnd(t *testing.T) {
 	// calendar new messages and events start in.
 	if !strings.Contains(page.Body, `"notify":true,"lastAccount":7,"lastCalendar":"7:work"`) {
 		t.Error("the page drops notifications or the last mailbox and calendar")
+	}
+	if !strings.Contains(page.Body, `"primary":7,"favorites":[{"f":"sent","a":7},{"f":"inbox","a":"all"}]`) {
+		t.Error("the page drops the main mailbox or the favorites")
 	}
 }
 

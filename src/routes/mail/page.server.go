@@ -39,6 +39,16 @@ type Prefs struct {
 	// there.
 	LastAccount  int64  `json:"lastAccount,omitempty"`
 	LastCalendar string `json:"lastCalendar,omitempty"`
+	// The main mailbox, and the folders kept at the top of the sidebar.
+	Primary   int64      `json:"primary,omitempty"`
+	Favorites []Favorite `json:"favorites,omitempty"`
+}
+
+// Favorite is a folder kept in Favorites: F a role, label or folder ID, A a
+// mailbox's ID or "all".
+type Favorite struct {
+	F string          `json:"f"`
+	A json.RawMessage `json:"a"`
 }
 
 type Label struct {

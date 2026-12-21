@@ -8,6 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Favorites: any folder of any mailbox, a label, or All inboxes can be kept at the top of the sidebar, from its ⋯ menu. Drag them, or use Move up and Move down, to order them. They're saved with your settings, so every browser shows them.
+- A main mailbox: from a mailbox's ⋯ menu, “Make main mailbox”. Petrel opens there instead of All inboxes, and it's listed first.
+- Each mailbox in the sidebar opens with its arrow to show its folders, so any folder of any mailbox is one click away. Which ones are open is kept on the device.
 - With several mailboxes, a new message starts from the one you last wrote from, and a new event in the calendar you last added one to (else one of that mailbox's calendars). It's remembered with your settings, so it follows you to other browsers. Replies and forwards still go out from the mailbox the message came to. The native app remembers the mailbox too.
 - Profile cards: hover or focus a sender's name to see their card, with a button to write to them and one to copy the address. For keel mailboxes, colleagues in your workspace show their job title, department, company, office, phone numbers and manager from keel's company directory.
 - Open the calendar with a new event already filled in: `/mail?view=calendar&new=1&title=…&attendees=a@example.com,b@example.com`, and with `chat_room=` the event's video call is that keel Chat room. keel Chat's “Termin” button uses it.
@@ -29,6 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The Write button shrank when the sidebar was taller than the window.
 - Desktop notifications for new mail switched themselves off again with the next page load.
 - The event dialog's invite field looks like the other fields, and start and end times fit on one row.
 

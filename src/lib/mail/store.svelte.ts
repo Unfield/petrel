@@ -1,6 +1,6 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
-import type { Account, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Identity, Item, Message, Person, Prefs, Room, Summary, Toast } from './types';
+import type { Account, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, Identity, Item, Message, Person, Prefs, Room, Summary, Toast } from './types';
 import { display, escapeHTML, quoteHeader, signatureBlock } from './util';
 import type { PushState } from '$lib/push';
 
@@ -253,7 +253,9 @@ export class MailStore {
 		if (this.view === 'calendar') p.set('view', 'calendar');
 		else {
 			if (this.folder !== 'inbox') p.set('folder', this.folder);
-			if (this.account !== 'all') p.set('account', String(this.account));
+			// With a main mailbox, a bare /mail opens that one, so All inboxes
+			// says so.
+			if (this.account !== 'all' || this.home() !== 'all') p.set('account', String(this.account));
 			if (this.openId) p.set('open', this.openId);
 		}
 		const q = p.toString();
@@ -293,8 +295,10 @@ export class MailStore {
 		} else {
 			const folder = q.get('folder') || 'inbox';
 			const a = q.get('account');
-			const account = a && /^\d+$/.test(a) ? Number(a) : 'all';
 			const open = q.get('open');
+			// No mailbox named: the main one, unless a message is to open,
+			// such as a notification's, which may be in any mailbox.
+			const account = a && /^\d+$/.test(a) ? Number(a) : a === 'all' || open ? 'all' : this.home();
 			if (this.view !== 'mail' || folder !== this.folder || account !== this.account) {
 				this.go(folder, account);
 				this.#pendingOpen = open;
@@ -753,6 +757,35 @@ export class MailStore {
 		);
 	}
 
+	/** Where Petrel opens: the main mailbox, if it's still there. */
+	home(): 'all' | number {
+		const p = this.prefs.primary;
+		return p && (!this.accounts.length || this.accountById(p)) ? p : 'all';
+	}
+
+	setPrimary(id: number | undefined) {
+		this.prefs = { ...this.prefs, primary: id };
+		this.savePrefs();
+	}
+
+	isFavorite(f: string, a: 'all' | number): boolean {
+		return !!this.prefs.favorites?.some((x) => x.f === f && x.a === a);
+	}
+
+	toggleFavorite(f: string, a: 'all' | number) {
+		const list = this.prefs.favorites ?? [];
+		this.prefs = { ...this.prefs, favorites: this.isFavorite(f, a) ? list.filter((x) => !(x.f === f && x.a === a)) : [...list, { f, a }] };
+		this.savePrefs();
+	}
+
+	/** Moves a favorite to another place in the list. */
+	moveFavorite(from: Favorite, to: number) {
+		const list = (this.prefs.favorites ?? []).filter((x) => !(x.f === from.f && x.a === from.a));
+		list.splice(Math.max(0, Math.min(to, list.length)), 0, from);
+		this.prefs = { ...this.prefs, favorites: list };
+		this.savePrefs();
+	}
+
 	/** Remembers the mailbox, and the calendar, last used, on every device. */
 	#used(account: number, calendar?: string) {
 		if (this.prefs.lastAccount === account && (!calendar || this.prefs.lastCalendar === calendar)) return;
@@ -936,7 +969,7 @@ export class MailStore {
 	/** Keeps preferences in a cookie (for the first paint) and on the server
 	 * (to follow the user to other browsers). */
 	savePrefs() {
-		const { images: _images, labels: _labels, lastAccount: _account, lastCalendar: _calendar, ...look } = this.prefs;
+		const { images: _images, labels: _labels, lastAccount: _account, lastCalendar: _calendar, primary: _primary, favorites: _favorites, ...look } = this.prefs;
 		document.cookie = `petrel_prefs=${encodeURIComponent(JSON.stringify(look))}; path=/; max-age=31536000; samesite=lax`;
 		clearTimeout(this.#prefsTimer);
 		this.#prefsTimer = setTimeout(() => post('/api/mail/prefs', this.prefs).catch(() => {}), 800);

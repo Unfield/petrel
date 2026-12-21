@@ -343,7 +343,23 @@
 			"badSig": "The signature doesn’t match: the message changed, or it’s forged.",
 			"importKey": "Import key",
 			"imported": "Key imported for {emails}."
-		}
+		},
+		"fav": {
+			"title": "Favorites",
+			"add": "Add to Favorites",
+			"remove": "Remove from Favorites",
+			"up": "Move up",
+			"down": "Move down",
+			"list": "Favorites, drag to reorder"
+		},
+		"main": {
+			"set": "Make main mailbox",
+			"unset": "No longer main mailbox",
+			"tag": "Main mailbox"
+		},
+		"showFolders": "Show folders",
+		"hideFolders": "Hide folders",
+		"allMailboxes": "All mailboxes"
 	},
 	"e": {
 		"auth": "The mail server refused the username or password. Check them in Settings → Mailboxes.",
