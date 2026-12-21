@@ -3,12 +3,17 @@ import SwiftUI
 @main
 struct PetrelApp: App {
     @State private var model = MailModel()
+    @Environment(\.scenePhase) private var scenePhase
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(model)
                 .task { await model.start() }
+                // Back in front: new mail may have come meanwhile.
+                .onChange(of: scenePhase) { _, phase in
+                    if phase == .active, model.phase == .signedIn { Task { await model.reload() } }
+                }
         }
         #if os(macOS)
         .defaultSize(width: 1200, height: 760)

@@ -165,6 +165,11 @@ struct ComposeView: View {
             do {
                 try await api.send(out)
                 lastAccount = out.accountId
+                // The sent copy, or a message to oneself, shows without a pull.
+                Task {
+                    try? await Task.sleep(for: .seconds(1))
+                    await model.reload()
+                }
                 dismiss()
             } catch {
                 self.error = error.localizedDescription

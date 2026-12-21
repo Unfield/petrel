@@ -90,6 +90,7 @@ struct Sidebar: View {
 
 struct MessageList: View {
     @Environment(MailModel.self) private var model
+    @State private var searched = ""
 
     var body: some View {
         @Bindable var model = model
@@ -120,6 +121,15 @@ struct MessageList: View {
         }
         .listStyle(.plain)
         .navigationTitle(model.folder?.title ?? "")
+        .searchable(text: $model.search, prompt: "Search")
+        // A pause in typing searches; clearing the field shows the folder again.
+        .task(id: model.search) {
+            guard model.search != searched else { return } // not on first showing
+            try? await Task.sleep(for: .milliseconds(350))
+            guard !Task.isCancelled else { return }
+            searched = model.search
+            await model.loadList()
+        }
         .refreshable { await model.reload() }
         .overlay {
             if model.messages.isEmpty {
@@ -127,6 +137,8 @@ struct MessageList: View {
                     ProgressView()
                 } else if let error = model.error {
                     ContentUnavailableView("Couldn’t load mail", systemImage: "exclamationmark.triangle", description: Text(error))
+                } else if !model.search.isEmpty {
+                    ContentUnavailableView.search(text: model.search)
                 } else {
                     ContentUnavailableView("No messages", systemImage: "tray")
                 }

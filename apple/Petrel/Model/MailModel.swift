@@ -17,6 +17,8 @@ final class MailModel {
     var messages: [Summary] = []
     var total = 0
     var selection: Summary.ID?
+    /// Words to look for in the folder shown; empty shows all of it.
+    var search = ""
     var loading = false
     var error: String?
 
@@ -78,8 +80,10 @@ final class MailModel {
         loading = true
         defer { loading = false }
         do {
-            let res = try await api.messages(in: folder)
-            guard folder == self.folder else { return } // another folder was picked meanwhile
+            let query = search.trimmingCharacters(in: .whitespaces)
+            let res = try await api.messages(in: folder, search: query)
+            // Another folder or search was picked meanwhile.
+            guard folder == self.folder, query == search.trimmingCharacters(in: .whitespaces) else { return }
             messages = res.messages ?? []
             total = res.total
             error = res.errors?.first
@@ -94,7 +98,7 @@ final class MailModel {
         guard let api, let folder, messages.count < total, !loading else { return }
         loading = true
         defer { loading = false }
-        if let res = try? await api.messages(in: folder, offset: messages.count), folder == self.folder {
+        if let res = try? await api.messages(in: folder, offset: messages.count, search: search.trimmingCharacters(in: .whitespaces)), folder == self.folder {
             let have = Set(messages.map(\.id))
             messages += (res.messages ?? []).filter { !have.contains($0.id) }
         }
