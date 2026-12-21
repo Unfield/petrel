@@ -130,3 +130,18 @@ export type CalendarInfo = { id: string; account: number; email: string; name: s
 export type CalendarShare = { email: string; name?: string; write: boolean };
 
 export type Toast = { id: number; msg: string; undo?: () => void; error?: boolean };
+
+/** A profile card from keel's company directory (found: false for everyone else). */
+export interface ProfileCard {
+	found: boolean;
+	name?: string;
+	email?: string;
+	company?: string;
+	job_title?: string;
+	department?: string;
+	office?: string;
+	phone?: string;
+	mobile?: string;
+	manager?: { user_id: string; name: string; email: string };
+	direct_reports?: number;
+}

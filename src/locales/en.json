@@ -414,7 +414,8 @@
 		"calShareWho": "{email} isn’t a mailbox in your workspace.",
 		"calInviteShared": "You can't invite people in a shared calendar; the invitation would come in its owner's name.",
 		"calNoMeeting": "This mailbox has no video calls: its workspace has no keel Chat.",
-		"calMeeting": "The video call couldn't be created just now. Try again in a moment."
+		"calMeeting": "The video call couldn't be created just now. Try again in a moment.",
+		"people": "The profile card couldn't be loaded just now."
 	},
 	"acc": {
 		"settings": {
@@ -808,5 +809,19 @@
 		"open": "Open Petrel",
 		"badRequest": "This sign-in didn't come from the Petrel app.",
 		"expired": "The sign-in expired. Try again."
+	},
+	"card": {
+		"company": "Company",
+		"department": "Department",
+		"office": "Office",
+		"phone": "Phone",
+		"mobile": "Mobile",
+		"manager": "Manager",
+		"reports": "{n} direct reports",
+		"mail": "Send e-mail",
+		"copy": "Copy address",
+		"copied": "Address copied",
+		"chat": "Message in chat",
+		"external": "Not in your company"
 	}
 }

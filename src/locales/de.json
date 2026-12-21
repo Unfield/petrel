@@ -414,7 +414,8 @@
 		"calShareWho": "{email} ist kein Postfach in deinem Workspace.",
 		"calInviteShared": "In einem geteilten Kalender kannst du niemanden einladen; die Einladung käme im Namen der Besitzerin oder des Besitzers.",
 		"calNoMeeting": "Für dieses Postfach gibt es keine Videokonferenzen: Der Workspace hat keinen keel Chat.",
-		"calMeeting": "Die Videokonferenz ließ sich gerade nicht anlegen. Versuch es gleich noch einmal."
+		"calMeeting": "Die Videokonferenz ließ sich gerade nicht anlegen. Versuch es gleich noch einmal.",
+		"people": "Die Profilkarte ließ sich gerade nicht laden."
 	},
 	"acc": {
 		"settings": {
@@ -1127,5 +1128,19 @@
 		"open": "Petrel öffnen",
 		"badRequest": "Diese Anmeldung kam nicht aus der Petrel-App.",
 		"expired": "Die Anmeldung ist abgelaufen. Versuch es noch einmal."
+	},
+	"card": {
+		"company": "Firma",
+		"department": "Abteilung",
+		"office": "Standort",
+		"phone": "Telefon",
+		"mobile": "Mobil",
+		"manager": "Vorgesetzt",
+		"reports": "{n} direkt unterstellt",
+		"mail": "E-Mail schreiben",
+		"copy": "Adresse kopieren",
+		"copied": "Adresse kopiert",
+		"chat": "Im Chat schreiben",
+		"external": "Nicht in deiner Firma"
 	}
 }

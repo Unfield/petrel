@@ -99,6 +99,25 @@ func newFakeKeel(t *testing.T) *fakeKeel {
 		}
 		k.mu.Unlock()
 	})
+	mux.HandleFunc("GET /v1/mail/people", func(w http.ResponseWriter, r *http.Request) {
+		// keel's company directory (design-office.md §23.6): only for the
+		// user's own mailboxes, only members of the workspace.
+		if _, ok := k.bearer(r); !ok {
+			w.WriteHeader(401)
+			return
+		}
+		if r.URL.Query().Get("mailbox") != "ada@keel.test" && r.URL.Query().Get("mailbox") != "ada@papier.test" {
+			w.WriteHeader(403)
+			return
+		}
+		if r.URL.Query().Get("address") != "grace@keel.test" {
+			w.WriteHeader(404)
+			return
+		}
+		writeJSONT(w, map[string]any{"user_id": "usr_grace", "name": "Grace Hopper", "email": "grace@keel.test", "company": "keel",
+			"job_title": "Admiral", "department": "Navy", "phone": "+1 555 0100",
+			"manager": map[string]any{"user_id": "usr_ada", "name": "Ada", "email": "ada@keel.test"}, "direct_reports": 2})
+	})
 	mux.HandleFunc("GET /jmap/session", k.session)
 	mux.HandleFunc("POST /jmap/api", k.api)
 	k.srv = httptest.NewServer(mux)
@@ -480,5 +499,32 @@ func TestKeelTakesOver(t *testing.T) {
 	_ = app.Current.DB.QueryRow(`SELECT email FROM tern_users WHERE id = 1`).Scan(&old)
 	if old == "ada@keel.test" {
 		t.Errorf("the old user kept the address")
+	}
+}
+
+// Profile cards come from keel's company directory; for everyone else
+// the card says found: false.
+func TestKeelPeopleCards(t *testing.T) {
+	k := newFakeKeel(t)
+	k.env(t)
+	c := newClient(t)
+	k.signIn(t, c)
+	var list []app.AccountView
+	if status := api(t, c, "GET", "/api/mail/accounts", nil, &list); status != 200 || len(list) == 0 {
+		t.Fatalf("accounts: %d %v", status, list)
+	}
+	var card app.Card
+	if status := api(t, c, "POST", "/api/people", map[string]any{"account": list[0].ID, "address": "Grace@keel.test"}, &card); status != 200 {
+		t.Fatalf("card: %d", status)
+	}
+	if !card.Found || card.JobTitle != "Admiral" || card.Manager == nil || card.Manager.Name != "Ada" || card.DirectReports != 2 {
+		t.Fatalf("card: %+v", card)
+	}
+	card = app.Card{}
+	if status := api(t, c, "POST", "/api/people", map[string]any{"account": list[0].ID, "address": "someone@example.com"}, &card); status != 200 || card.Found {
+		t.Fatalf("stranger: %d %+v", status, card)
+	}
+	if status := api(t, c, "POST", "/api/people", map[string]any{"account": list[0].ID, "address": "no address"}, nil); status/100 != 4 {
+		t.Fatalf("bad address: %d", status)
 	}
 }

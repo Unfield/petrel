@@ -4,6 +4,7 @@
 	import Icon from './Icon.svelte';
 	import LabelMenu from './LabelMenu.svelte';
 	import MessageBody from './MessageBody.svelte';
+	import PersonCard from './PersonCard.svelte';
 	import SnoozeMenu from './SnoozeMenu.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Summary } from './types';
@@ -195,7 +196,7 @@
 								<span class="av lg" style:--h={hue(s.email)}>{initials(s.name || s.email)}</span>
 								<div class="mh-who">
 									<div>
-										<b>{display(s)}</b> <span class="mh-email">&lt;{s.email}&gt;</span>
+										<PersonCard {store} accountId={m.accountId} person={s}><b>{display(s)}</b></PersonCard> <span class="mh-email">&lt;{s.email}&gt;</span>
 										{#if full?.unsubscribe}<button class="unsub" onclick={() => store.unsubscribe(m.id)}>{t('m.r.unsubscribe')}</button>{/if}
 									</div>
 									<div class="mh-to">{t('m.toLine', { x: [...m.to, ...m.cc].map((a) => (isMe(a.email) ? t('m.me') : display(a))).join(', ') || '—' })}</div>

@@ -1,6 +1,6 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
-import type { Account, Busy, CalEvent, CalendarInfo, CalendarShare, Compose, Identity, Item, Message, Person, Prefs, Room, Summary, Toast } from './types';
+import type { Account, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Identity, Item, Message, Person, Prefs, Room, Summary, Toast } from './types';
 import { display, escapeHTML, quoteHeader, signatureBlock } from './util';
 import type { PushState } from '$lib/push';
 
@@ -379,6 +379,21 @@ export class MailStore {
 	/** Shares a calendar, changes what they may do, or ends the share. */
 	shareCalendar(calendar: string, email: string, write: boolean, remove = false) {
 		return post<{ ok: boolean }>('/api/cal/shares', { calendar, email, write, remove });
+	}
+
+	/** Profile cards from keel's company directory, per account and address (one request each). */
+	#cards = new Map<string, Promise<ProfileCard>>();
+	card(accountId: number, address: string): Promise<ProfileCard> {
+		const key = accountId + ' ' + address.toLowerCase();
+		let p = this.#cards.get(key);
+		if (!p) {
+			p = post<ProfileCard>('/api/people', { account: accountId, address }).catch(() => {
+				this.#cards.delete(key);
+				return { found: false };
+			});
+			this.#cards.set(key, p);
+		}
+		return p;
 	}
 
 	/** The video call of an event in keel Chat (made once per event). */
