@@ -95,26 +95,93 @@
 		}
 	}
 
-	function send() {
+	/** Whether the message can go: recipients, keys, uploads. */
+	function ready(): boolean {
 		if (c.encrypt && (missing.length || checking)) {
 			store.notify(checking ? t('m.pgp.checking') : t('m.pgp.missing', { emails: missing.join(', ') }), undefined, true);
-			return;
+			return false;
 		}
 		if (c.sign && !store.pgp.unlocked) {
 			needPass = true;
-			return;
+			return false;
 		}
 		if (!(c.to + c.cc + c.bcc).trim()) {
 			shake = false;
 			requestAnimationFrame(() => (shake = true));
 			toInput?.focus();
 			store.notify(t('m.t.needTo'), undefined, true);
-			return;
+			return false;
 		}
-		if (c.attachments.some((a) => a.progress !== undefined)) return store.notify(t('m.c.uploading'));
+		if (c.attachments.some((a) => a.progress !== undefined)) {
+			store.notify(t('m.c.uploading'));
+			return false;
+		}
+		return true;
+	}
+
+	function send() {
+		if (!ready()) return;
 		clearTimeout(saveTimer);
 		store.send({ ...c, attachments: c.attachments.filter((a) => !a.error) }, html(), text());
 	}
+
+	// ─── Send later ───────────────────────────────────────
+	let laterOpen = $state(false);
+	let laterBtn = $state<HTMLButtonElement>();
+	let laterPop = $state<HTMLDivElement>();
+	let pickAt = $state('');
+	function at(days: number, hour: number): Date {
+		const d = new Date();
+		d.setDate(d.getDate() + days);
+		d.setHours(hour, 0, 0, 0);
+		return d;
+	}
+	// Tomorrow morning and afternoon; Monday morning unless that's tomorrow.
+	const presets = $derived.by(() => {
+		const list = [
+			{ label: t('m.sl.tomorrowMorning'), at: at(1, 8) },
+			{ label: t('m.sl.tomorrowAfternoon'), at: at(1, 13) }
+		];
+		const toMonday = ((8 - new Date().getDay()) % 7) || 7;
+		if (toMonday > 1) list.push({ label: t('m.sl.monday'), at: at(toMonday, 8) });
+		return list;
+	});
+	function local(d: Date): string {
+		const p = (n: number) => String(n).padStart(2, '0');
+		return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
+	}
+	function openLater() {
+		if (laterOpen) return void (laterOpen = false);
+		if (!ready()) return;
+		pickAt = local(at(1, 8));
+		laterOpen = true;
+	}
+	function later(when: Date) {
+		if (!(when > new Date()) || !ready()) return;
+		laterOpen = false;
+		clearTimeout(saveTimer);
+		store.schedule({ ...c, attachments: c.attachments.filter((a) => !a.error) }, html(), text(), when);
+	}
+	$effect(() => {
+		if (!laterOpen || !laterPop || !laterBtn) return;
+		const pop = laterPop, btn = laterBtn;
+		pop.showPopover?.();
+		const place = () => {
+			const b = btn.getBoundingClientRect();
+			const w = pop.offsetWidth, h = pop.offsetHeight;
+			pop.style.left = `${Math.round(Math.max(8, Math.min(b.left, innerWidth - w - 8)))}px`;
+			pop.style.top = `${Math.round(Math.max(8, b.top - h - 8))}px`;
+		};
+		place();
+		const away = (e: MouseEvent) => !pop.contains(e.target as Node) && !btn.contains(e.target as Node) && (laterOpen = false);
+		addEventListener('resize', place);
+		addEventListener('mousedown', away, true);
+		return () => {
+			removeEventListener('resize', place);
+			removeEventListener('mousedown', away, true);
+			if (pop.isConnected) pop.hidePopover?.();
+		};
+	})
 
 	// Switching the sender switches the signature too, and a different
 	// mailbox means a new draft there.
@@ -381,9 +448,9 @@
 	}
 
 	function keydown(e: KeyboardEvent) {
-		if (e.key === 'Escape' && fmtOpen) {
+		if (e.key === 'Escape' && (fmtOpen || laterOpen)) {
 			e.stopPropagation();
-			fmtOpen = false;
+			fmtOpen = laterOpen = false;
 			return;
 		}
 		if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
@@ -507,7 +574,23 @@
 		</div>
 	{/if}
 	<footer class="c-foot">
-		<button class="btn primary" onclick={send} title="{mod}+Enter">{t('m.c.send')}</button>
+		<div class="send-split">
+			<button class="btn primary" onclick={send} title="{mod}+Enter">{t('m.c.send')}</button>
+			<button class="btn primary later" bind:this={laterBtn} onclick={openLater} title={t('m.sl.menu')} aria-label={t('m.sl.menu')} aria-expanded={laterOpen}><Icon name="down" size={16} /></button>
+		</div>
+		{#if laterOpen}
+			<div class="pop later-pop" bind:this={laterPop} popover="manual" role="menu" tabindex="-1">
+				<div class="pop-title">{t('m.sl.menu')}</div>
+				{#each presets as p (p.label)}
+					<button role="menuitem" onclick={() => later(p.at)}><Icon name="clock" size={16} /><span class="grow">{p.label}</span><span class="when">{p.at.toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span></button>
+				{/each}
+				<div class="pop-title">{t('m.sl.pick')}</div>
+				<form class="later-pick" onsubmit={(e) => (e.preventDefault(), later(new Date(pickAt)))}>
+					<input type="datetime-local" bind:value={pickAt} min={local(new Date())} aria-label={t('m.sl.pick')} />
+					<button class="btn primary" type="submit" disabled={!pickAt || !(new Date(pickAt) > new Date())}>{t('m.sl.schedule')}</button>
+				</form>
+			</div>
+		{/if}
 		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => fmt('bold')} title={t('m.c.bold')}><Icon name="bold" size={17} /></button>
 		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => fmt('italic')} title={t('m.c.italic')}><Icon name="italic" size={17} /></button>
 		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => fmt('createLink')} title={t('m.c.link')}><Icon name="link" size={17} /></button>

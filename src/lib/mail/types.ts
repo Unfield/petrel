@@ -82,6 +82,9 @@ export type Label = { name: string; color: string };
  * another message (forwarding, or reopening a draft). */
 export type OutFile = { key: number; name: string; size: number; type: string; upload?: string; message?: string; part?: string; progress?: number; error?: string };
 
+/** A message waiting to be sent later. */
+export type Scheduled = { id: number; accountId: number; sendAt: string; subject: string; recipients: string; error?: string };
+
 export type Compose = {
 	key: number;
 	accountId: number;

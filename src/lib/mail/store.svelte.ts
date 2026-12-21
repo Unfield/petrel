@@ -1,6 +1,6 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
-import type { Account, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, Identity, Item, Message, Person, Prefs, Room, Summary, Toast } from './types';
+import type { Account, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, Identity, Item, Message, Person, Prefs, Room, Scheduled, Summary, Toast } from './types';
 import { display, escapeHTML, quoteHeader, signatureBlock } from './util';
 import type { PushState } from '$lib/push';
 
@@ -85,7 +85,8 @@ export class MailStore {
 	shownImages = new SvelteSet<string>();
 	composes = $state<Compose[]>([]);
 	toast = $state<Toast | null>(null);
-	ui = $state({ settings: false, palette: false, help: false, drawer: false, share: '' });
+	ui = $state({ settings: false, palette: false, help: false, drawer: false, share: '', scheduled: false });
+	scheduled = $state<Scheduled[]>([]);
 	prefs = $state<Prefs>({ ...DEFAULT_PREFS });
 
 	#seq = 0;
@@ -153,6 +154,7 @@ export class MailStore {
 	// ─── Loading ───────────────────────────────────────────
 
 	async loadAccounts() {
+		void this.loadScheduled();
 		try {
 			this.accounts = await api<Account[]>('/api/mail/accounts');
 		} catch (e) {
@@ -647,7 +649,13 @@ export class MailStore {
 	move(itemIds: string[], action: 'archive' | 'trash' | 'junk' | 'inbox' | 'delete' | 'move' | 'snooze', toast: MessageKey, mailbox?: string, extra: Record<string, unknown> = {}) {
 		const msgs = this.idsOf(itemIds);
 		if (!msgs.length) return;
-		const ids = msgs.map((m) => m.id);
+		let ids = msgs.map((m) => m.id);
+		// A draft open in a window: the window closes, and its newest copy
+		// goes once its saves are done (the list may show an older one).
+		if (action === 'trash' || action === 'delete') {
+			const own = this.#dropDrafts(ids, action);
+			ids = ids.filter((id) => !own.has(id));
+		}
 		const next = this.#neighbour(itemIds);
 		const before = this.messages;
 		this.messages = this.messages.filter((m) => !ids.includes(m.id));
@@ -656,7 +664,7 @@ export class MailStore {
 			if (next && this.prefs.layout !== 'off') this.open(next, false);
 			else this.close(false);
 		}
-		const done = this.#act(ids, action, mailbox, extra);
+		const done = ids.length ? this.#act(ids, action, mailbox, extra) : Promise.resolve({} as Record<string, string>);
 		done.then(() => this.refreshSoon()).catch((e) => {
 			this.messages = before;
 			this.#failed(e);
@@ -889,10 +897,13 @@ export class MailStore {
 	/** Saves a draft to the account's Drafts, replacing the last save. */
 	saveDraft(c: Compose, html: string, text: string): Promise<boolean> {
 		const run = (this.#saving.get(c.key) ?? Promise.resolve(true)).then(async () => {
+			if (this.#dropped.has(c.key)) return false;
 			try {
 				const res = await post<{ id: string }>('/api/mail/draft', this.#payload({ ...c, draftId: this.#draftOf(c) }, html, text));
 				if (!res.id) return false;
 				this.#saved.set(c.key, res.id);
+				this.#idsOf(c.key).add(res.id);
+				if (this.#dropped.has(c.key)) return false; // deleted meanwhile: #dropDrafts takes this copy
 				this.updateCompose(c.key, { draftId: res.id });
 				return true;
 			} catch {
@@ -904,6 +915,35 @@ export class MailStore {
 		return run;
 	}
 
+	// Windows whose draft was deleted from the list: they close, and their
+	// saves stop, so the draft doesn't come back. Each save replaces the
+	// draft with a new copy, so a window knows every ID its draft had.
+	#dropped = new Set<number>();
+	#draftIds = new Map<number, Set<string>>();
+	#idsOf(key: number): Set<string> {
+		let set = this.#draftIds.get(key);
+		if (!set) this.#draftIds.set(key, (set = new Set()));
+		return set;
+	}
+	/** Closes the windows of drafts among ids; returns the IDs they had. */
+	#dropDrafts(ids: string[], action: 'trash' | 'delete'): Set<string> {
+		const own = new Set<string>();
+		for (const c of this.composes) {
+			const had = new Set([...this.#idsOf(c.key), ...(c.draftId ? [c.draftId] : [])]);
+			if (!ids.some((id) => had.has(id))) continue;
+			for (const id of had) own.add(id);
+			this.#dropped.add(c.key);
+			this.closeCompose(c.key);
+			void this.#settled(c).then(async (last) => {
+				this.#saved.delete(c.key);
+				this.#draftIds.delete(c.key);
+				if (last) await this.#act([last], action).catch((e) => this.#failed(e));
+				this.refreshSoon(400);
+			});
+		}
+		return own;
+	}
+
 	async discardDraft(c: Compose) {
 		const id = await this.#settled(c);
 		this.#saved.delete(c.key);
@@ -912,7 +952,7 @@ export class MailStore {
 	}
 
 	/** Opens a saved draft in the compose window. */
-	async editDraft(m: Summary) {
+	async editDraft(m: Pick<Summary, 'id' | 'accountId'>) {
 		if (this.composes.some((c) => c.draftId === m.id)) return;
 		await this.load(m.id);
 		const full = this.full.get(m.id);
@@ -951,6 +991,68 @@ export class MailStore {
 			clearTimeout(timer);
 			this.composes = [...this.composes, { ...c, draftId: this.#draftOf(c), html, min: false }];
 		});
+	}
+
+	// ─── Send later ────────────────────────────────────────
+
+	async loadScheduled() {
+		try {
+			this.scheduled = await api<Scheduled[]>('/api/mail/scheduled');
+		} catch {
+			// Keeps the last list; the next refresh tries again.
+		}
+	}
+
+	/** Keeps a message to send at a time; it waits on the server. */
+	async schedule(c: Compose, html: string, text: string, at: Date) {
+		this.closeCompose(c.key);
+		try {
+			const draftId = await this.#settled(c);
+			const res = await post<{ id: number }>('/api/mail/schedule', { ...this.#payload({ ...c, draftId }, html, text), sendAt: at.toISOString() });
+			this.#saved.delete(c.key);
+			this.#used(c.accountId);
+			// Undo: back to Drafts, and the window opens again on it.
+			this.notify(t('m.sl.scheduled', { when: this.when(at) }), async () => {
+				try {
+					const back = await post<{ draftId: string }>('/api/mail/scheduled', { id: res.id, action: 'cancel' });
+					if (back.draftId) await this.editDraft({ id: back.draftId, accountId: c.accountId });
+				} catch (e) {
+					this.notify(t('m.t.error', { x: (e as Error).message }), undefined, true);
+				}
+				await this.loadScheduled();
+				this.refreshSoon(400);
+			});
+			await this.loadScheduled();
+			this.refreshSoon(800);
+		} catch (e) {
+			this.notify(t('m.t.error', { x: (e as Error).message }), undefined, true);
+			this.composes = [...this.composes, { ...c, draftId: this.#draftOf(c), html, min: false }];
+		}
+	}
+
+	/** A day and time, as "tomorrow, 08:00" or "Mon, 5 Jan, 08:00". */
+	when(at: Date): string {
+		const day = new Date(at), now = new Date();
+		day.setHours(0, 0, 0, 0);
+		now.setHours(0, 0, 0, 0);
+		const days = Math.round((+day - +now) / 864e5);
+		const time = at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+		if (days === 0 || days === 1) {
+			const rel = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(days, 'day');
+			return `${rel}, ${time}`;
+		}
+		return at.toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+	}
+
+	async scheduledAction(id: number, action: 'cancel' | 'now') {
+		try {
+			await post('/api/mail/scheduled', { id, action });
+			this.notify(t(action === 'cancel' ? 'm.sl.cancelled' : 'm.sl.sentNow'));
+		} catch (e) {
+			this.notify(t('m.t.error', { x: (e as Error).message }), undefined, true);
+		}
+		await this.loadScheduled();
+		this.refreshSoon(400);
 	}
 
 	// ─── Preferences ───────────────────────────────────────

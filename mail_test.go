@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -669,6 +670,13 @@ func TestPGP(t *testing.T) {
 	if v.PGP == nil || !v.PGP.Decrypted || !strings.Contains(v.Body.HTML, "<b>plan</b>") || v.PGP.Signature == nil || v.PGP.Signature.Status != "good" {
 		t.Errorf("decrypted: %+v %q", v.PGP, v.Body.HTML)
 	}
+	// Kept to send later: sealed when scheduled, so it goes out encrypted
+	// though the key is locked by then.
+	later := map[string]any{"accountId": acc, "to": "ada@example.test", "subject": "Later plan", "html": "<p>The <b>later</b> plan.</p>", "text": "The later plan.", "encrypt": true, "sign": true, "sendAt": time.Now().Add(time.Hour)}
+	var sched struct{ ID int64 }
+	if s := api(t, c, "POST", "/api/mail/schedule", later, &sched); s != 200 {
+		t.Fatalf("schedule encrypted: %d", s)
+	}
 	api(t, c, "POST", "/api/pgp/lock", map[string]any{}, nil)
 	v = view{}
 	api(t, c, "GET", "/api/mail/message?id="+url.QueryEscape(ids["Secret plan"]), nil, &v)
@@ -679,6 +687,17 @@ func TestPGP(t *testing.T) {
 	api(t, c, "GET", "/api/mail/message?id="+url.QueryEscape(ids["Signed note"]), nil, &v)
 	if v.PGP == nil || v.PGP.Signature == nil || v.PGP.Signature.Status != "good" || !strings.Contains(v.Body.HTML, "Signed.") {
 		t.Errorf("signed: %+v", v.PGP)
+	}
+	if s := api(t, c, "POST", "/api/mail/scheduled", map[string]any{"id": sched.ID, "action": "now"}, nil); s != 200 {
+		t.Fatalf("send the scheduled one: %d", s)
+	}
+	api(t, c, "GET", "/api/mail/messages?mailbox=inbox&q=Later", nil, &in)
+	if len(in.Messages) != 1 {
+		t.Fatalf("scheduled encrypted message: %+v", in)
+	}
+	raw = c.Get("/api/mail/raw?id=" + url.QueryEscape(in.Messages[0].ID))
+	if !strings.Contains(raw.Body, "multipart/encrypted") || strings.Contains(raw.Body, "later</b> plan") {
+		t.Errorf("scheduled message not encrypted: %.600s", raw.Body)
 	}
 }
 
@@ -728,5 +747,84 @@ func TestInvitation(t *testing.T) {
 		if !strings.Contains(r.Body, want) {
 			t.Errorf("reply lacks %q", want)
 		}
+	}
+}
+
+// TestSendLater: a message kept to send at a time, listed, cancelled back
+// into Drafts, or sent on time by the minute job.
+func TestSendLater(t *testing.T) {
+	t.Setenv("PETREL_ALLOW_PRIVATE_HOSTS", "true")
+	ip, sp, _ := mailServer(t)
+	c := newClient(t)
+	c.PostForm("/signup", url.Values{"name": {"Ada"}, "email": {"ada@petrel.test"}, "password": {"a long enough password"}})
+	c.PostForm("/settings/mailboxes?/connect", url.Values{
+		"email": {"ada@example.test"}, "name": {"Ada"}, "password": {"secret"}, "protocol": {"imap"},
+		"host": {"127.0.0.1"}, "port": {strconv.Itoa(ip)}, "security": {"plain"},
+		"smtpHost": {"127.0.0.1"}, "smtpPort": {strconv.Itoa(sp)}, "smtpSecurity": {"plain"},
+	})
+	var accounts []app.AccountView
+	api(t, c, "GET", "/api/mail/accounts", nil, &accounts)
+	acc := accounts[0].ID
+	later := time.Now().Add(2 * time.Hour)
+	msg := func(subject string, at time.Time) map[string]any {
+		return map[string]any{"accountId": acc, "to": "Ada <ada@example.test>", "subject": subject, "html": "<p>Later</p>", "text": "Later", "sendAt": at}
+	}
+
+	if s := api(t, c, "POST", "/api/mail/schedule", msg("Too early", time.Now().Add(-time.Hour)), nil); s != 400 {
+		t.Errorf("a time in the past: %d", s)
+	}
+	if s := api(t, c, "POST", "/api/mail/schedule", map[string]any{"accountId": acc, "subject": "Nobody", "html": "x", "sendAt": later}, nil); s != 400 {
+		t.Errorf("no recipient: %d", s)
+	}
+	var one, two struct{ ID int64 }
+	api(t, c, "POST", "/api/mail/schedule", msg("Second", later.Add(time.Hour)), &two)
+	if s := api(t, c, "POST", "/api/mail/schedule", msg("First", later), &one); s != 200 || one.ID == 0 {
+		t.Fatalf("schedule: %d", s)
+	}
+	var waiting []app.Scheduled
+	api(t, c, "GET", "/api/mail/scheduled", nil, &waiting)
+	if len(waiting) != 2 || waiting[0].Subject != "First" || waiting[0].Recipients != "Ada" || !waiting[0].SendAt.Equal(later.Truncate(time.Millisecond)) {
+		t.Fatalf("waiting: %+v", waiting)
+	}
+	// Nothing goes before its time.
+	if err := app.Current.Mail.SendDue(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	var in list
+	api(t, c, "GET", "/api/mail/messages?mailbox=inbox", nil, &in)
+	if in.Total != 0 {
+		t.Fatalf("sent too early: %+v", in)
+	}
+
+	// Cancelled: back in Drafts, and no longer waiting.
+	var cancelled struct{ DraftID string }
+	if s := api(t, c, "POST", "/api/mail/scheduled", map[string]any{"id": two.ID, "action": "cancel"}, &cancelled); s != 200 || cancelled.DraftID == "" {
+		t.Fatalf("cancel: %d %+v", s, cancelled)
+	}
+	var drafts list
+	api(t, c, "GET", "/api/mail/messages?mailbox=drafts", nil, &drafts)
+	if drafts.Total != 1 || drafts.Messages[0].Subject != "Second" {
+		t.Fatalf("drafts: %+v", drafts)
+	}
+	if s := api(t, c, "POST", "/api/mail/scheduled", map[string]any{"id": two.ID, "action": "cancel"}, nil); s != 404 {
+		t.Errorf("cancelling twice: %d", s)
+	}
+
+	// Sent now, then gone from the list; someone else's can't be touched.
+	other := c.Browser()
+	other.PostForm("/signup", url.Values{"name": {"Eve"}, "email": {"eve@petrel.test"}, "password": {"a long enough password"}})
+	if s := api(t, other, "POST", "/api/mail/scheduled", map[string]any{"id": one.ID, "action": "now"}, nil); s != 404 {
+		t.Errorf("another user sent it: %d", s)
+	}
+	if s := api(t, c, "POST", "/api/mail/scheduled", map[string]any{"id": one.ID, "action": "now"}, nil); s != 200 {
+		t.Fatalf("send now: %d", s)
+	}
+	api(t, c, "GET", "/api/mail/messages?mailbox=inbox", nil, &in)
+	if in.Total != 1 || in.Messages[0].Subject != "First" {
+		t.Fatalf("inbox after sending: %+v", in)
+	}
+	api(t, c, "GET", "/api/mail/scheduled", nil, &waiting)
+	if len(waiting) != 0 {
+		t.Errorf("still waiting: %+v", waiting)
 	}
 }

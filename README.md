@@ -162,6 +162,7 @@ docs/                design notes
   - unsubscribe from mailing lists (one click where the list allows it), block senders
   - print, show the original, download as .eml
   - snooze: messages come back to the inbox, unread, on time
+  - send later: the server sends a scheduled message on time, also with no browser open; cancel it back into Drafts
   - filters and a vacation reply, run by the mail server as Sieve (ManageSieve for IMAP, JMAP Sieve and VacationResponse for JMAP)
 - **OpenPGP:** encrypt and sign as PGP/MIME; read PGP/MIME and inline PGP and check signatures; keys from Web Key Directories, Autocrypt and attachments. See [OpenPGP](#openpgp)
 - **Calendar:** day, week, month and agenda views of your provider's CalDAV calendars, signed in like your mail; create, change and delete events, repeating ones included. Invitations in mail show as cards: answer yes, maybe or no, and Petrel replies to the organizer and adds the event

@@ -189,7 +189,7 @@ func build(m Outgoing, hostname string) ([]byte, string, error) {
 		h.Set(k, v)
 	}
 	var buf bytes.Buffer
-	if m.Seal == nil {
+	if m.Seal == nil && m.Sealed == nil {
 		if err := writeContent(&buf, h, m); err != nil {
 			return nil, "", err
 		}
@@ -197,14 +197,10 @@ func build(m Outgoing, hostname string) ([]byte, string, error) {
 	}
 	// PGP/MIME: the content as an entity of its own, sealed, under the
 	// message's header.
-	var entity bytes.Buffer
-	if err := writeContent(&entity, gomail.Header{}, m); err != nil {
+	if err := PreSeal(&m); err != nil {
 		return nil, "", err
 	}
-	ct, params, body, err := m.Seal(entity.Bytes())
-	if err != nil {
-		return nil, "", err
-	}
+	ct, params, body := m.Sealed.ContentType, m.Sealed.Params, m.Sealed.Body
 	h.SetContentType(ct, params)
 	h.Set("MIME-Version", "1.0")
 	if err := textproto.WriteHeader(&buf, h.Header.Header); err != nil {
@@ -217,6 +213,24 @@ func build(m Outgoing, hostname string) ([]byte, string, error) {
 // writeContent writes a message's text, HTML and attachments under h:
 // multipart/mixed around the attachments, multipart/related around the
 // images the HTML shows, and multipart/alternative for text and HTML.
+// PreSeal runs Seal now, keeping what it made in Sealed, so the message can
+// be sent later without it.
+func PreSeal(m *Outgoing) error {
+	if m.Seal == nil {
+		return nil
+	}
+	var entity bytes.Buffer
+	if err := writeContent(&entity, gomail.Header{}, *m); err != nil {
+		return err
+	}
+	ct, params, body, err := m.Seal(entity.Bytes())
+	if err != nil {
+		return err
+	}
+	m.Sealed, m.Seal = &Sealed{ContentType: ct, Params: params, Body: body}, nil
+	return nil
+}
+
 func writeContent(buf *bytes.Buffer, h gomail.Header, m Outgoing) error {
 	var files, inline []File
 	for _, f := range m.Attachments {

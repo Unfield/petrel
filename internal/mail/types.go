@@ -206,7 +206,17 @@ type Outgoing struct {
 	CalendarMethod string
 	// Seal, if set, wraps the message's content (a MIME entity) before
 	// sending, for PGP/MIME: it returns the outer Content-Type and body.
-	Seal Seal
+	Seal Seal `json:"-"`
+	// Sealed is the content Seal made ahead of sending (see PreSeal), for
+	// a message kept to send later, when the key may be locked again.
+	Sealed *Sealed `json:",omitempty"`
+}
+
+// Sealed is a message's content as Seal wrapped it.
+type Sealed struct {
+	ContentType string
+	Params      map[string]string
+	Body        []byte
 }
 
 // Seal wraps a MIME entity.

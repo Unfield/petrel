@@ -171,6 +171,12 @@
 		</div>
 	{/each}
 
+	{#if store.scheduled.length}
+		<button class="nav-item" class:has-unread={store.scheduled.some((x) => x.error)} title={t('m.sl.title')} onclick={() => (store.ui.scheduled = true, (store.ui.drawer = false))}>
+			<Icon name="clock" /><span class="label">{t('m.sl.title')}</span><span class="count">{store.scheduled.length}</span>
+		</button>
+	{/if}
+
 	<button class="nav-item" class:active={store.view === 'calendar'} title={t('cal.title')} onclick={() => store.showCalendar()}>
 		<Icon name="calendar" /><span class="label">{t('cal.title')}</span>
 	</button>

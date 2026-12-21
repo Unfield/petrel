@@ -359,7 +359,24 @@
 		},
 		"showFolders": "Ordner zeigen",
 		"hideFolders": "Ordner ausblenden",
-		"allMailboxes": "Alle Postfächer"
+		"allMailboxes": "Alle Postfächer",
+		"sl": {
+			"menu": "Später senden",
+			"tomorrowMorning": "Morgen früh",
+			"tomorrowAfternoon": "Morgen Nachmittag",
+			"monday": "Montag früh",
+			"pick": "Datum und Uhrzeit wählen",
+			"schedule": "Planen",
+			"scheduled": "Wird {when} gesendet",
+			"title": "Geplant",
+			"cancel": "Senden abbrechen",
+			"cancelled": "Wieder in den Entwürfen",
+			"now": "Jetzt senden",
+			"sentNow": "Wird gesendet …",
+			"failed": "Senden fehlgeschlagen: {x}",
+			"empty": "Nichts wartet auf den Versand.",
+			"to": "An {x}"
+		}
 	},
 	"e": {
 		"auth": "Der Mailserver hat Benutzername oder Passwort abgelehnt. Prüfe sie unter Einstellungen → Postfächer.",
@@ -431,7 +448,9 @@
 		"calInviteShared": "In einem geteilten Kalender kannst du niemanden einladen; die Einladung käme im Namen der Besitzerin oder des Besitzers.",
 		"calNoMeeting": "Für dieses Postfach gibt es keine Videokonferenzen: Der Workspace hat keinen keel Chat.",
 		"calMeeting": "Die Videokonferenz ließ sich gerade nicht anlegen. Versuch es gleich noch einmal.",
-		"people": "Die Profilkarte ließ sich gerade nicht laden."
+		"people": "Die Profilkarte ließ sich gerade nicht laden.",
+		"sendAt": "Wähle eine Zeit ab jetzt bis zu einem Jahr im Voraus.",
+		"noScheduled": "Diese Nachricht wartet nicht mehr auf den Versand."
 	},
 	"acc": {
 		"settings": {

@@ -113,6 +113,10 @@ func Open(logger *slog.Logger) (*App, error) {
 	if err := q.Schedule("wake-snoozed", "@every 1m", a.Mail.Wake); err != nil {
 		return nil, err
 	}
+	// Messages scheduled to send later go out on time.
+	if err := q.Schedule("send-scheduled", "@every 1m", a.Mail.SendDue); err != nil {
+		return nil, err
+	}
 	if err := q.Schedule("drop-uploads", "@every 1h", func(ctx context.Context) error {
 		a.Mail.DropUploads(ctx, 0, nil)
 		return nil

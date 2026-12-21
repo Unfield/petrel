@@ -1,0 +1,218 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/Unfield/Tern/kit"
+
+	"petrel/internal/mail"
+)
+
+// ─── Send later ──────────────────────────────────────────
+
+// Scheduled is a message waiting to be sent, as the list of them shows it.
+type Scheduled struct {
+	ID         int64     `json:"id"`
+	AccountID  int64     `json:"accountId"`
+	SendAt     time.Time `json:"sendAt"`
+	Subject    string    `json:"subject"`
+	Recipients string    `json:"recipients"`
+	Error      string    `json:"error,omitempty"` // the last try's, if it failed
+}
+
+// sendTries is how often a due message is tried, a minute apart, before
+// Petrel stops and shows the error.
+const sendTries = 5
+
+// Schedule builds a draft into the message to send and keeps it until
+// sendAt. The draft it replaces goes, as sending does.
+func (m *MailAccounts) Schedule(ctx *kit.Ctx, userID int64, d Draft, sendAt time.Time) (int64, error) {
+	if sendAt.Before(time.Now().Add(-time.Minute)) || sendAt.After(time.Now().AddDate(1, 0, 0)) {
+		return 0, kit.Error(http.StatusBadRequest, tr(ctx, "e.sendAt"))
+	}
+	p, msg, err := m.Outgoing(ctx, userID, d, true)
+	if err != nil {
+		return 0, err
+	}
+	if len(msg.To)+len(msg.Cc)+len(msg.Bcc) == 0 {
+		return 0, kit.Error(http.StatusBadRequest, tr(ctx, "e.noRecipient"))
+	}
+	var inline []mail.File
+	msg.HTML, inline = mail.InlineImages(msg.HTML, msg.From.Email)
+	msg.Attachments = append(msg.Attachments, inline...)
+	// What goes back to Drafts if it's cancelled: the message before
+	// OpenPGP sealed it.
+	draft := msg
+	if d.Encrypt || d.Sign {
+		if _, draft, err = m.Outgoing(ctx, userID, d, false); err != nil {
+			return 0, err
+		}
+	}
+	// OpenPGP now, while the key is unlocked.
+	if err := mail.PreSeal(&msg); err != nil {
+		return 0, err
+	}
+	body, err := json.Marshal(msg)
+	if err != nil {
+		return 0, err
+	}
+	plain, err := json.Marshal(draft)
+	if err != nil {
+		return 0, err
+	}
+	var names []string
+	for _, a := range append(append(append([]mail.Address{}, msg.To...), msg.Cc...), msg.Bcc...) {
+		if a.Name != "" {
+			names = append(names, a.Name)
+		} else {
+			names = append(names, a.Email)
+		}
+	}
+	res, err := m.db.ExecContext(ctx, `INSERT INTO scheduled_sends (user_id, account_id, send_at, message, draft, reply_to, subject, recipients, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		userID, d.AccountID, sendAt.UnixMilli(), string(body), string(plain), d.ReplyTo, msg.Subject, strings.Join(names, ", "), time.Now().UnixMilli())
+	if err != nil {
+		return 0, err
+	}
+	bg := context.WithoutCancel(ctx)
+	if a, id, ok := SplitID(d.DraftID); ok && a == d.AccountID {
+		_ = p.Destroy(bg, []string{id})
+	}
+	m.Remember(bg, userID, append(append(msg.To, msg.Cc...), msg.Bcc...), 3)
+	m.DropUploads(bg, userID, d.Attachments)
+	return res.LastInsertId()
+}
+
+// ScheduledList is the user's messages waiting to be sent, soonest first.
+func (m *MailAccounts) ScheduledList(ctx context.Context, userID int64) ([]Scheduled, error) {
+	rows, err := m.db.QueryContext(ctx, `SELECT id, account_id, send_at, subject, recipients, error FROM scheduled_sends WHERE user_id = ? ORDER BY send_at, id`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Scheduled{}
+	for rows.Next() {
+		var s Scheduled
+		var at int64
+		if err := rows.Scan(&s.ID, &s.AccountID, &at, &s.Subject, &s.Recipients, &s.Error); err != nil {
+			return nil, err
+		}
+		s.SendAt = time.UnixMilli(at).UTC()
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+// ErrNoScheduled is a scheduled message that isn't there (any more).
+var ErrNoScheduled = errors.New("app: no such scheduled message")
+
+// CancelScheduled puts a message waiting to be sent back in Drafts and
+// returns the draft's ID.
+func (m *MailAccounts) CancelScheduled(ctx context.Context, userID, id int64) (string, error) {
+	var account int64
+	var raw string
+	err := m.db.QueryRowContext(ctx, `SELECT account_id, draft FROM scheduled_sends WHERE id = ? AND user_id = ?`, id, userID).Scan(&account, &raw)
+	if err != nil {
+		return "", ErrNoScheduled
+	}
+	var draft mail.Outgoing
+	if err := json.Unmarshal([]byte(raw), &draft); err != nil {
+		return "", err
+	}
+	p, _, err := m.Provider(ctx, userID, account)
+	if err != nil {
+		return "", err
+	}
+	saved, err := p.SaveDraft(ctx, draft, "")
+	if err != nil {
+		return "", err
+	}
+	// Gone already means it was sent meanwhile: then the draft is a copy.
+	if _, err := m.db.ExecContext(ctx, `DELETE FROM scheduled_sends WHERE id = ? AND user_id = ?`, id, userID); err != nil {
+		return "", err
+	}
+	m.forgetBoxes(account)
+	_ = m.Hub.Publish("user:"+strconv.FormatInt(userID, 10), Change{AccountID: account})
+	return GlobalID(account, saved), nil
+}
+
+// SendScheduledNow makes a waiting message due, and sends what's due.
+func (m *MailAccounts) SendScheduledNow(ctx context.Context, userID, id int64) error {
+	res, err := m.db.ExecContext(ctx, `UPDATE scheduled_sends SET send_at = ?, attempts = 0, error = '' WHERE id = ? AND user_id = ?`, time.Now().UnixMilli(), id, userID)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNoScheduled
+	}
+	return m.SendDue(ctx)
+}
+
+// SendDue sends the messages whose time came. It runs every minute (see
+// app.go); one that fails is tried again the next minute, sendTries times.
+func (m *MailAccounts) SendDue(ctx context.Context) error {
+	rows, err := m.db.QueryContext(ctx, `SELECT id, user_id, account_id, message, reply_to FROM scheduled_sends WHERE send_at <= ? AND attempts < ? ORDER BY send_at`, time.Now().UnixMilli(), sendTries)
+	if err != nil {
+		return err
+	}
+	type due struct {
+		id, user, account int64
+		msg, replyTo      string
+	}
+	var list []due
+	for rows.Next() {
+		var d due
+		if err := rows.Scan(&d.id, &d.user, &d.account, &d.msg, &d.replyTo); err == nil {
+			list = append(list, d)
+		}
+	}
+	rows.Close()
+	for _, d := range list {
+		// Claimed first, so two runs at once don't send it twice.
+		res, err := m.db.ExecContext(ctx, `UPDATE scheduled_sends SET attempts = attempts + 1 WHERE id = ? AND attempts < ?`, d.id, sendTries)
+		if err != nil {
+			continue
+		}
+		if n, _ := res.RowsAffected(); n == 0 {
+			continue
+		}
+		err = m.sendScheduled(ctx, d.user, d.account, d.msg, d.replyTo)
+		if errors.Is(err, ErrNoAccount) {
+			// The mailbox is gone: so is what it was to send.
+			_, _ = m.db.ExecContext(ctx, `DELETE FROM scheduled_sends WHERE id = ?`, d.id)
+			continue
+		}
+		if err != nil {
+			m.logger.Warn("mail: sending a scheduled message", "account", d.account, "err", err)
+			_, _ = m.db.ExecContext(ctx, `UPDATE scheduled_sends SET error = ? WHERE id = ?`, err.Error(), d.id)
+			continue
+		}
+		_, _ = m.db.ExecContext(ctx, `DELETE FROM scheduled_sends WHERE id = ?`, d.id)
+		m.forgetBoxes(d.account)
+		_ = m.Hub.Publish("user:"+strconv.FormatInt(d.user, 10), Change{AccountID: d.account})
+	}
+	return nil
+}
+
+func (m *MailAccounts) sendScheduled(ctx context.Context, user, account int64, raw, replyTo string) error {
+	var msg mail.Outgoing
+	if err := json.Unmarshal([]byte(raw), &msg); err != nil {
+		return err
+	}
+	p, _, err := m.Provider(ctx, user, account)
+	if err != nil {
+		return err
+	}
+	if err := p.Send(ctx, msg); err != nil {
+		return err
+	}
+	if a, id, ok := SplitID(replyTo); ok && a == account {
+		_ = p.SetKeywords(ctx, []string{id}, []string{"$answered"}, nil)
+	}
+	return nil
+}
