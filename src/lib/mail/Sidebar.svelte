@@ -67,7 +67,8 @@
 		const acc = v.a === 'all' ? undefined : store.accountById(v.a);
 		if (v.a !== 'all' && !acc) return;
 		const key = v.f + '|' + v.a;
-		const where = acc ? acc.email : t('m.allMailboxes');
+		// With one mailbox, which one goes without saying.
+		const where = acc ? acc.email : store.accounts.length > 1 ? t('m.allMailboxes') : '';
 		if (v.f.startsWith('label:')) {
 			const l = store.prefs.labels.find((l) => 'label:' + keywordOf(l.name) === v.f);
 			return l && { ...v, key, name: l.name, sub: where, icon: 'tag', color: l.color, n: 0 };
@@ -410,6 +411,19 @@
 	}
 	.folder-row:hover :global(.count) {
 		visibility: hidden;
+	}
+	/* No hover on touch screens: the menus show, beside the counts. */
+	@media (hover: none) {
+		.fmore {
+			opacity: 1;
+			background: none;
+		}
+		.folder-row .nav-item {
+			padding-inline-end: 38px;
+		}
+		.folder-row:hover :global(.count) {
+			visibility: visible;
+		}
 	}
 	.fmenu .pop {
 		inset-inline-start: auto;

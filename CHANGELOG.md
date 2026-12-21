@@ -32,6 +32,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- On phones and tablets, the ⋯ menus of folders and calendars in the sidebar couldn't be opened: they only showed on hover. They now always show there, beside the counts.
 - The Write button shrank when the sidebar was taller than the window.
 - Desktop notifications for new mail switched themselves off again with the next page load.
 - The event dialog's invite field looks like the other fields, and start and end times fit on one row.
