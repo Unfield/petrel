@@ -33,6 +33,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- “Add video call” in the event dialog no longer shows for mailboxes whose keel workspace has no keel Chat, once keel has said so; it failed with an error each time. Petrel asks again after six hours, in case Chat was added.
 - Deleting a draft that is open in a window closes the window, and the draft no longer comes back. The list could still show an older copy of the draft than the window had saved, which failed to delete and left the window saving a new one.
 - On phones and tablets, the ⋯ menus of folders and calendars in the sidebar couldn't be opened: they only showed on hover. They now always show there, beside the counts.
 - The Write button shrank when the sidebar was taller than the window.

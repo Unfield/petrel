@@ -55,7 +55,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 		} catch {
 			/* not JSON */
 		}
-		throw new Error(msg);
+		throw Object.assign(new Error(msg), { status: res.status });
 	}
 	return res.status === 204 ? (undefined as T) : res.json();
 }
@@ -407,6 +407,11 @@ export class MailStore {
 		try {
 			return await post<{ callUrl: string; chatUrl: string }>('/api/cal/meeting', m);
 		} catch (err) {
+			// No keel Chat in the workspace: its calendars stop offering calls.
+			if ((err as { status?: number }).status === 409) {
+				const account = this.calendars.find((c) => c.id === m.calendar)?.account;
+				this.calendars = this.calendars.map((c) => (c.account === account ? { ...c, meetings: false } : c));
+			}
 			this.#failed(err);
 			return null;
 		}

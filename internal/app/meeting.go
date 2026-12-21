@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Unfield/Tern/kit"
@@ -36,10 +37,26 @@ type Meeting struct {
 	CallURL string `json:"callUrl"`
 }
 
-// meetings reports whether an account's events can get a keel video call.
+// meetings reports whether an account's events can get a keel video call:
+// a keel mailbox, unless keel said lately that its workspace has no keel
+// Chat. That's asked again after noChatFor, in case Chat was added since.
 func (m *MailAccounts) meetings(s *stored) bool {
-	return m.keel != nil && isKeel(s.creds)
+	if m.keel == nil || !isKeel(s.creds) {
+		return false
+	}
+	noChat.Lock()
+	defer noChat.Unlock()
+	at, ok := noChat.m[s.ID]
+	return !ok || time.Since(at) > noChatFor
 }
+
+const noChatFor = 6 * time.Hour
+
+// noChat holds when keel said a mailbox's workspace has no keel Chat.
+var noChat = struct {
+	sync.Mutex
+	m map[int64]time.Time
+}{m: map[int64]time.Time{}}
 
 // Meeting makes (or finds) the video call of an event and invites the
 // attendees of the mailbox's workspace to it.
@@ -92,6 +109,9 @@ func (m *MailAccounts) Meeting(ctx context.Context, userID int64, in MeetingInpu
 	b, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
 	switch {
 	case res.StatusCode == http.StatusNotFound:
+		noChat.Lock()
+		noChat.m[s.ID] = time.Now()
+		noChat.Unlock()
 		return out, kit.Error(http.StatusConflict, tr(ctx, "e.calNoMeeting"))
 	case res.StatusCode >= 300:
 		return out, kit.Error(http.StatusBadGateway, tr(ctx, "e.calMeeting"))
