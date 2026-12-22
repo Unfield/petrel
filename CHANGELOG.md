@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app on iPad and Mac: drag messages onto a folder, Inbox, Archive, Spam, Trash, Starred or a label in the sidebar; picked messages go together.
 - Drag messages from the list onto a folder, Inbox, Archive, Spam, Trash, Starred or a label in the sidebar, as in Gmail and Outlook; selected messages go together, and moves can be undone.
 - Native app: a message you're writing saves itself to Drafts a few seconds after you stop typing, as on the web, so nothing is lost if the app closes. Cancel then offers Delete Draft.
 - Add a sender to your contacts from the message: "Add to contacts" on the card that shows when you point at a name (with company and phone from keel's directory), and "Add to Contacts" in the app's From menu. Someone already saved shows "Show in contacts".

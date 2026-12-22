@@ -41,6 +41,16 @@
         }
       }
     },
+    "%lld messages": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Nachrichten"
+          }
+        }
+      }
+    },
     "%lld messages archived": {
       "localizations": {
         "de": {
@@ -957,6 +967,16 @@
         }
       }
     },
+    "Labeled %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Label %@ vergeben"
+          }
+        }
+      }
+    },
     "Labels": {
       "localizations": {
         "de": {
@@ -1073,6 +1093,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "E-Mail"
+          }
+        }
+      }
+    },
+    "Messages can only move to folders of their own mailbox.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachrichten können nur in Ordner ihres eigenen Postfachs verschoben werden."
           }
         }
       }

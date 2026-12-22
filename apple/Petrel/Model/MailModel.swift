@@ -410,6 +410,37 @@ final class MailModel {
         return labels.filter { on.contains($0.keyword) }
     }
 
+    /// Messages dropped on a sidebar item, as on the web: a folder,
+    /// Starred or a label. Each payload holds message IDs, one per line.
+    @discardableResult
+    func drop(_ payload: [String], on target: Folder) -> Bool {
+        let known = Set(messages.map(\.id))
+        let ids = Set(payload.flatMap { $0.split(separator: "\n").map(String.init) }).intersection(known)
+        guard !ids.isEmpty, target != folder else { return false }
+        switch target {
+        case .role("starred"):
+            flag(ids, true)
+            undo = Undo(text: String(localized: "Starred"), restore: nil)
+        case .role(let r) where ["inbox", "archive", "trash", "junk"].contains(r):
+            remove(ids, action: r)
+        case .role:
+            return false
+        case .label(_, let keyword):
+            guard let l = labels.first(where: { $0.keyword == keyword }) else { return false }
+            setLabel(ids, l, on: true)
+            undo = Undo(text: String(localized: "Labeled \(l.name)"), restore: nil)
+        case .mailbox(let account, let id, _):
+            // A folder takes its own mailbox's messages only.
+            let fits = Set(messages.filter { ids.contains($0.id) && $0.accountId == account }.map(\.id))
+            guard !fits.isEmpty else {
+                error = String(localized: "Messages can only move to folders of their own mailbox.")
+                return false
+            }
+            remove(fits, action: "move", mailbox: id)
+        }
+        return true
+    }
+
     /// Puts a label on the messages given, or takes it off.
     func setLabel(_ ids: Set<Summary.ID>, _ label: MailLabel, on: Bool) {
         for i in messages.indices where ids.contains(messages[i].id) {

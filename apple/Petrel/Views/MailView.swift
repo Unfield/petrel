@@ -160,6 +160,7 @@ struct Sidebar: View {
                         }
                         .badge(v.unread)
                         .tag(v.folder)
+                        .dropDestination(for: String.self) { items, _ in model.drop(items, on: v.folder) }
                         .contextMenu { favoriteButton(v.fav.f, v.fav.a) }
                     }
                 }
@@ -169,6 +170,7 @@ struct Sidebar: View {
                     Label(r.title, systemImage: r.icon)
                         .badge(r.role == "inbox" || r.role == "junk" ? model.unread(role: r.role) : 0)
                         .tag(Folder.role(r.role))
+                        .dropDestination(for: String.self) { items, _ in model.drop(items, on: .role(r.role)) }
                         .contextMenu { favoriteButton(r.role, nil) }
                 }
             }
@@ -196,6 +198,7 @@ struct Sidebar: View {
                             Image(systemName: "tag.fill").foregroundStyle(Color(hex: l.color))
                         }
                         .tag(Folder.label(name: l.name, keyword: l.keyword))
+                        .dropDestination(for: String.self) { items, _ in model.drop(items, on: .label(name: l.name, keyword: l.keyword)) }
                         .contextMenu {
                             favoriteButton("label:" + l.keyword, nil)
                             Button("Rename…", systemImage: "pencil") { naming = .renameLabel(l); name = l.name }
@@ -229,6 +232,7 @@ struct Sidebar: View {
                             Label(box.name, systemImage: "folder")
                                 .badge(box.unread)
                                 .tag(Folder.mailbox(account: account.id, id: box.id, name: box.name))
+                                .dropDestination(for: String.self) { items, _ in model.drop(items, on: .mailbox(account: account.id, id: box.id, name: box.name)) }
                                 .contextMenu {
                                     favoriteButton(box.id, account.id)
                                     Button("Rename…", systemImage: "pencil") { naming = .rename(account: account.id, box: box); name = box.name }
@@ -589,6 +593,15 @@ extension MessageList {
             let unread = t.contains { !$0.seen }
             MessageRow(message: m, count: t.count, unread: unread)
                 .tag(m.id)
+                // Onto a folder or label in the sidebar: the picked
+                // messages if this one is among them, else its conversation.
+                .draggable((selecting && picked.contains(m.id) ? model.expand(picked) : ids).sorted().joined(separator: "\n")) {
+                    let n = selecting && picked.contains(m.id) ? picked.count : 1
+                    Label(n > 1 ? String(localized: "\(n) messages") : (m.subject.isEmpty ? "—" : m.subject), systemImage: "envelope")
+                        .padding(8)
+                        .background(.tint, in: Capsule())
+                        .foregroundStyle(.white)
+                }
                 .swipeActions(edge: .trailing) {
                     // The first button is the one a full swipe takes.
                     if swipeArchive {
