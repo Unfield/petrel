@@ -103,6 +103,18 @@ struct Sidebar: View {
                 }
                 .foregroundStyle(.primary)
             }
+            if !model.labels.isEmpty {
+                Section("Labels") {
+                    ForEach(model.labels) { l in
+                        Label {
+                            Text(l.name)
+                        } icon: {
+                            Image(systemName: "tag.fill").foregroundStyle(Color(hex: l.color))
+                        }
+                        .tag(Folder.label(name: l.name, keyword: l.keyword))
+                    }
+                }
+            }
             ForEach(model.accounts) { account in
                 // Only a mailbox's own folders: the usual ones are above.
                 let own = (account.mailboxes ?? []).filter { $0.role.isEmpty }

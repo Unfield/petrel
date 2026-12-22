@@ -174,13 +174,15 @@ struct ListResult: Codable, Sendable {
 enum Folder: Hashable, Sendable {
     case role(String)
     case mailbox(account: Int, id: String, name: String)
+    /// A label's messages across all mailboxes, as the web shows them.
+    case label(name: String, keyword: String)
 
     static var roles: [(role: String, title: String, icon: String)] { [
         ("inbox", String(localized: "Inbox"), "tray"),
         ("starred", String(localized: "Starred"), "star"),
         ("drafts", String(localized: "Drafts"), "doc"),
         ("sent", String(localized: "Sent"), "paperplane"),
-        ("archive", String(localized: "Archive"), "archivebox"),
+        ("archive", String(localized: "Archive Folder", defaultValue: "Archive"), "archivebox"),
         ("junk", String(localized: "Junk"), "xmark.bin"),
         ("trash", String(localized: "Trash"), "trash"),
     ] }
@@ -189,6 +191,7 @@ enum Folder: Hashable, Sendable {
         switch self {
         case .role(let r): Folder.roles.first { $0.role == r }?.title ?? r.capitalized
         case .mailbox(_, _, let name): name
+        case .label(let name, _): name
         }
     }
 
@@ -196,6 +199,7 @@ enum Folder: Hashable, Sendable {
         switch self {
         case .role(let r): [.init(name: "account", value: "all"), .init(name: "mailbox", value: r)]
         case .mailbox(let a, let id, _): [.init(name: "account", value: String(a)), .init(name: "mailbox", value: id)]
+        case .label(_, let k): [.init(name: "account", value: "all"), .init(name: "mailbox", value: "label:" + k)]
         }
     }
 }

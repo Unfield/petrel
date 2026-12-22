@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app: your labels in the sidebar, each with its colour, listing its messages from every mailbox. In German the Archive folder is now „Archiv“, no longer the verb.
 - Native app: labels — the list shows each message's labels in their colours, and the context menu's Labels puts them on or takes them off the whole conversation; the labels are the ones made on the web (new GET /api/mail/prefs).
 - Native app: writing starts where you type — the cursor is in the body for replies and in To for new messages, and the body comes right after the subject, with attachments below.
 - Search operator label: (or l:), as in Gmail: `label:work report` finds messages with that label; listed in the keyboard help.

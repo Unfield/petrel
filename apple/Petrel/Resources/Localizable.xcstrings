@@ -111,6 +111,22 @@
         }
       }
     },
+    "Archive Folder": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archive"
+          }
+        },
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archiv"
+          }
+        }
+      }
+    },
     "Archived": {
       "localizations": {
         "de": {
