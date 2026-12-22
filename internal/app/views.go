@@ -231,6 +231,22 @@ func View(account int64, s mail.Summary, boxes []mail.Mailbox) SummaryView {
 	}
 }
 
+// toMe puts the mailbox's own address for "me" (or "mich") in a to:
+// search, as Gmail's to:me, and adds it for the To me filter.
+func toMe(to []string, filter bool, email string) []string {
+	out := make([]string, 0, len(to)+1)
+	for _, t := range to {
+		if strings.EqualFold(t, "me") || strings.EqualFold(t, "mich") {
+			t = email
+		}
+		out = append(out, t)
+	}
+	if filter {
+		out = append(out, email)
+	}
+	return out
+}
+
 // ListQuery is the message list's query.
 type ListQuery struct {
 	Account     string `query:"account"`
@@ -240,7 +256,10 @@ type ListQuery struct {
 	Flagged     bool   `query:"flagged"`
 	Attachments bool   `query:"attachments"`
 	Week        bool   `query:"week"`
-	Label       string `query:"label"`
+	// ToMe: only mail sent to the mailbox's own address (To or Cc), as
+	// Outlook's "To me" filter and Gmail's to:me.
+	ToMe  bool   `query:"tome"`
+	Label string `query:"label"`
 	// Category is an inbox tab: primary, newsletters or notifications.
 	Category string `query:"category"`
 	Offset   int    `query:"offset"`
@@ -318,6 +337,7 @@ func (m *MailAccounts) Query(ctx context.Context, userID int64, in ListQuery) (L
 				return
 			}
 			tq := q
+			tq.To = toMe(q.To, in.ToMe, acc.Email)
 			switch {
 			case t.box != "":
 				tq.MailboxID = t.box

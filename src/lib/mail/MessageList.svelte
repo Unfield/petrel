@@ -143,7 +143,7 @@
 				>{#if store.searchHere}<Icon name="check" size={14} />{/if}{t('m.f.here', { f: store.folderName() })}</button
 			>
 		{/if}
-		{#each ['unread', 'att', 'starred', 'week'] as f (f)}
+		{#each ['unread', 'tome', 'att', 'starred', 'week'] as f (f)}
 			<button
 				class="chip"
 				class:on={store.filters.has(f)}

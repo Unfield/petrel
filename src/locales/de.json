@@ -71,7 +71,8 @@
 			"week": "Letzte 7 Tage",
 			"here": "Nur in {f}",
 			"hereOn": "Sucht nur in diesem Ordner. Klicken, um alle Ordner zu durchsuchen.",
-			"hereOff": "Sucht in allen Ordnern außer Papierkorb und Spam. Klicken, um nur diesen zu durchsuchen."
+			"hereOff": "Sucht in allen Ordnern außer Papierkorb und Spam. Klicken, um nur diesen zu durchsuchen.",
+			"tome": "An mich"
 		},
 		"a": {
 			"collapse": "Einklappen",

@@ -246,6 +246,7 @@ export class MailStore {
 		if (this.filters.has('starred')) p.set('flagged', 'true');
 		if (this.filters.has('att')) p.set('attachments', 'true');
 		if (this.filters.has('week')) p.set('week', 'true');
+		if (this.filters.has('tome')) p.set('tome', 'true');
 		if (this.tabbed) p.set('category', this.tab);
 		p.set('offset', String(offset));
 		p.set('limit', '50');

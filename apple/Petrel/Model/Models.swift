@@ -288,12 +288,13 @@ struct FollowUp: Codable, Hashable, Identifiable, Sendable {
 
 /// Which messages of a folder the list shows.
 enum ListFilter: String, CaseIterable, Identifiable, Sendable {
-    case all, unread, flagged, attachments
+    case all, unread, tome, flagged, attachments
     var id: Self { self }
     var title: String {
         switch self {
         case .all: String(localized: "All")
         case .unread: String(localized: "Unread")
+        case .tome: String(localized: "To Me")
         case .flagged: String(localized: "Starred")
         case .attachments: String(localized: "With Attachments")
         }
@@ -302,6 +303,7 @@ enum ListFilter: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .all: "tray"
         case .unread: "envelope.badge"
+        case .tome: "person.crop.circle"
         case .flagged: "star"
         case .attachments: "paperclip"
         }

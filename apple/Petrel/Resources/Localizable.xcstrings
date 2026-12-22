@@ -5045,6 +5045,16 @@
         }
       }
     },
+    "To Me": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An mich"
+          }
+        }
+      }
+    },
     "To:": {
       "localizations": {
         "de": {
