@@ -176,6 +176,41 @@ struct PetrelAPI: Sendable {
         return (try? JSONDecoder().decode(Answer.self, from: data).changed) ?? 0
     }
 
+    // MARK: Calendar
+
+    /// A calendar of the user's, from their mailboxes (keel's included).
+    struct CalendarInfo: Decodable, Hashable, Identifiable, Sendable {
+        let id: String
+        let account: Int
+        let email: String
+        let name: String
+        let color: String
+        var shared: Bool? = nil
+    }
+
+    func calendars() async throws -> [CalendarInfo] { try await get("api/cal/calendars") }
+
+    /// Saves a new event; answers its ID.
+    @discardableResult
+    func createEvent(calendar: String, title: String, start: Date, end: Date, allDay: Bool, location: String, description: String) async throws -> String {
+        struct Body: Encodable { let id = ""; let calendar, title: String; let start, end: String; let allDay: Bool; let location, description: String }
+        struct Answer: Decodable { let id: String }
+        let iso = ISO8601DateFormatter()
+        var s = start, e = end
+        if allDay {
+            // A day's events run from midnight UTC, as the web sends them.
+            var cal = Calendar(identifier: .gregorian)
+            cal.timeZone = .current
+            let d = cal.dateComponents([.year, .month, .day], from: start), d2 = cal.dateComponents([.year, .month, .day], from: end)
+            var utc = Calendar(identifier: .gregorian)
+            utc.timeZone = TimeZone(identifier: "UTC")!
+            s = utc.date(from: d) ?? start
+            e = (utc.date(from: d2) ?? s).addingTimeInterval(86400)
+        }
+        let data = try await request("api/cal/event", method: "POST", body: Body(calendar: calendar, title: title, start: iso.string(from: s), end: iso.string(from: e), allDay: allDay, location: location, description: description))
+        return (try? JSONDecoder().decode(Answer.self, from: data).id) ?? ""
+    }
+
     /// The labels the user made in the web app.
     func labels() async throws -> [MailLabel] {
         struct Prefs: Decodable { let labels: [MailLabel]? }

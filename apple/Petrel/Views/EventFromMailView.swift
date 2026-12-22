@@ -1,0 +1,134 @@
+import SwiftUI
+
+/// A new event from a message, as the web's "Create event" makes it: the
+/// subject as its title, the first date in the text as its time, and the
+/// text below. It goes to one of the user's calendars on the server.
+struct EventFromMailView: View {
+    @Environment(MailModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let message: Message
+
+    @State private var calendars: [PetrelAPI.CalendarInfo] = []
+    @State private var calendar = ""
+    @State private var title = ""
+    @State private var start = Date()
+    @State private var end = Date()
+    @State private var allDay = false
+    @State private var location = ""
+    @State private var notes = ""
+    @State private var saving = false
+    @State private var error: String?
+    @State private var loaded = false
+    /// How long the event runs, kept when the start moves.
+    @State private var length: TimeInterval = 3600
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    TextField("Title", text: $title)
+                    TextField("Location", text: $location)
+                }
+                Section {
+                    Toggle("All Day", isOn: $allDay)
+                    DatePicker("Starts", selection: $start, displayedComponents: allDay ? .date : [.date, .hourAndMinute])
+                    DatePicker("Ends", selection: $end, in: start..., displayedComponents: allDay ? .date : [.date, .hourAndMinute])
+                }
+                if calendars.count > 1 {
+                    Picker("Calendar", selection: $calendar) {
+                        ForEach(calendars) { c in
+                            Label { Text(c.name) } icon: { Image.dot(c.color) }.tag(c.id)
+                        }
+                    }
+                }
+                Section("Notes") {
+                    TextEditor(text: $notes).frame(minHeight: 120)
+                }
+                if let error {
+                    Text(error).foregroundStyle(.red)
+                }
+            }
+            .navigationTitle("New Event")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button("Add") { save() }
+                        .disabled(saving || calendar.isEmpty || title.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+            .onChange(of: start) { _, new in end = new.addingTimeInterval(length) }
+            .onChange(of: end) { _, new in length = max(0, new.timeIntervalSince(start)) }
+            .task { await load() }
+        }
+    }
+
+    private func load() async {
+        guard !loaded else { return }
+        loaded = true
+        title = message.subject.replacing(try! Regex("(?i)^((re|fwd?|aw|wg)\\s*:\\s*)+"), with: "")
+        let text = Self.text(of: message)
+        let when = Self.firstDate(in: message.subject + "\n" + text)
+        let hour = Calendar.current.nextDate(after: .now, matching: DateComponents(minute: 0), matchingPolicy: .nextTime) ?? .now
+        start = when?.date ?? hour
+        allDay = when?.allDay ?? false
+        length = allDay ? 0 : 3600
+        end = start.addingTimeInterval(length)
+        let excerpt = text.count > 2000 ? String(text.prefix(2000)) + "…" : text
+        notes = excerpt + "\n\n" + String(localized: "From the email") + ": " + (model.api?.server.appending(path: "mail").absoluteString ?? "") + "?open=" + (message.id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? message.id)
+        do {
+            calendars = (try await model.api?.calendars() ?? []).filter { $0.shared != true }
+            let mine = calendars.filter { $0.account == message.accountId }
+            calendar = [model.shared.lastCalendar].compactMap { $0 }.first { id in calendars.contains { $0.id == id } } ?? mine.first?.id ?? calendars.first?.id ?? ""
+            if calendars.isEmpty { error = String(localized: "None of your mailboxes has a calendar.") }
+        } catch { self.error = error.localizedDescription }
+    }
+
+    private func save() {
+        saving = true
+        error = nil
+        Task {
+            do {
+                try await model.api?.createEvent(calendar: calendar, title: title.trimmingCharacters(in: .whitespaces), start: start, end: max(end, start), allDay: allDay, location: location, description: notes)
+                model.setShared("lastCalendar", calendar) { $0.lastCalendar = calendar }
+                model.undo = MailModel.Undo(text: String(localized: "Event added"), restore: {})
+                dismiss()
+            } catch {
+                self.error = error.localizedDescription
+                saving = false
+            }
+        }
+    }
+
+    /// The message's text, without quotes, styles or markup.
+    static func text(of m: Message) -> String {
+        var html = m.body.html
+        for pattern in ["(?is)<(style|script|blockquote)[^>]*>.*?</\\1>", "(?i)<br\\s*/?>", "(?i)</(p|div|li|tr|h[1-6])>"] {
+            html = html.replacing(try! Regex(pattern), with: pattern.contains("style") ? "" : "\n")
+        }
+        let plain = html.replacing(try! Regex("<[^>]+>"), with: "")
+        return Self.decode(plain).replacing(try! Regex("[ \\t]+"), with: " ").replacing(try! Regex("\\n{3,}"), with: "\n\n").trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    private static func decode(_ s: String) -> String {
+        s.replacingOccurrences(of: "&nbsp;", with: " ").replacingOccurrences(of: "&amp;", with: "&")
+            .replacingOccurrences(of: "&lt;", with: "<").replacingOccurrences(of: "&gt;", with: ">")
+            .replacingOccurrences(of: "&quot;", with: "\"").replacingOccurrences(of: "&#39;", with: "'")
+    }
+
+    /// The first date in the text from now on, and whether it has no time.
+    static func firstDate(in text: String) -> (date: Date, allDay: Bool)? {
+        guard let detector = try? NSDataDetector(types: NSTextCheckingResult.CheckingType.date.rawValue) else { return nil }
+        let range = NSRange(text.startIndex..., in: text)
+        let soon = Date.now.addingTimeInterval(-86400)
+        for m in detector.matches(in: text, range: range) {
+            guard let d = m.date, d > soon else { continue }
+            let piece = (text as NSString).substring(with: m.range)
+            let timed = piece.range(of: "\\d{1,2}[:.]\\d{2}|\\d\\s?(am|pm|uhr)", options: [.regularExpression, .caseInsensitive]) != nil
+            return (d, !timed)
+        }
+        return nil
+    }
+}

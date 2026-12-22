@@ -25,6 +25,7 @@ struct ReaderView: View {
     /// The message as an .eml file, being saved where the user picks.
     @State private var emlFile: URL?
     @State private var savingEml = false
+    @State private var eventing = false
     @Environment(\.openURL) private var openURL
 
     enum Composing: Identifiable { case reply, replyAll, forward, draft; var id: Self { self } }
@@ -117,6 +118,8 @@ struct ReaderView: View {
                     Button("Mark as Unread", systemImage: "envelope.badge") { model.markSeen(summary.id, false) }
                         .keyboardShortcut("u", modifiers: [.command, .shift])
                     MessageMenus(summary: current)
+                    Button("Create Event…", systemImage: "calendar.badge.plus") { eventing = true }
+                        .disabled(message == nil)
                     Button("Save as File…", systemImage: "square.and.arrow.down") { saveEml() }
                     Button("Print…", systemImage: "printer") { if let message { PrintMessage.run(message, remote: remote) } }
                         .disabled(message == nil)
@@ -137,6 +140,9 @@ struct ReaderView: View {
                 case .draft: ComposeView(mode: .draft(message))
                 }
             }
+        }
+        .sheet(isPresented: $eventing) {
+            if let message { EventFromMailView(message: message) }
         }
         .quickLookPreview($preview)
         .fileMover(isPresented: $savingEml, file: emlFile) { result in

@@ -47,6 +47,8 @@ final class MailModel {
         var favorites: [Favorite] = []
         /// The last searches, newest first, as the web keeps them.
         var recentSearches: [String] = []
+        /// The calendar last given an event: new events start there.
+        var lastCalendar: String?
     }
 
     /// A favorite: a role, "label:" keyword or folder ID, in one mailbox
@@ -280,7 +282,8 @@ final class MailModel {
                                 guard let f = d["f"] as? String else { return nil }
                                 return Favorite(f: f, a: d["a"] as? Int)
                             },
-                            recentSearches: p["recentSearches"] as? [String] ?? [])
+                            recentSearches: p["recentSearches"] as? [String] ?? [],
+                            lastCalendar: p["lastCalendar"] as? String)
         }
         if let s = try? await api.scheduled() { scheduled = s.sorted { $0.sendAt < $1.sendAt } }
     }

@@ -91,6 +91,16 @@
         }
       }
     },
+    "Add": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hinzufügen"
+          }
+        }
+      }
+    },
     "Add to Favorites": {
       "localizations": {
         "de": {
@@ -137,6 +147,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alle"
+          }
+        }
+      }
+    },
+    "All Day": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ganztägig"
           }
         }
       }
@@ -297,6 +317,16 @@
         }
       }
     },
+    "Calendar": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kalender"
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "de": {
@@ -403,6 +433,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Datei konnte nicht gelesen werden"
+          }
+        }
+      }
+    },
+    "Create Event…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termin erstellen …"
           }
         }
       }
@@ -627,6 +667,26 @@
         }
       }
     },
+    "Ends": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ende"
+          }
+        }
+      }
+    },
+    "Event added": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termin hinzugefügt"
+          }
+        }
+      }
+    },
     "Event cancelled": {
       "localizations": {
         "de": {
@@ -703,6 +763,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Von %@"
+          }
+        }
+      }
+    },
+    "From the email": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus der E-Mail"
           }
         }
       }
@@ -883,6 +953,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Später heute"
+          }
+        }
+      }
+    },
+    "Location": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ort"
           }
         }
       }
@@ -1087,6 +1167,16 @@
         }
       }
     },
+    "New Event": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuer Termin"
+          }
+        }
+      }
+    },
     "New Folder": {
       "localizations": {
         "de": {
@@ -1197,12 +1287,32 @@
         }
       }
     },
+    "None of your mailboxes has a calendar.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keines deiner Postfächer hat einen Kalender."
+          }
+        }
+      }
+    },
     "Not signed in": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Nicht angemeldet"
+          }
+        }
+      }
+    },
+    "Notes": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Notizen"
           }
         }
       }
@@ -1847,6 +1957,16 @@
         }
       }
     },
+    "Starts": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beginn"
+          }
+        }
+      }
+    },
     "Subject": {
       "localizations": {
         "de": {
@@ -1953,6 +2073,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Der Server dieses Postfachs kann keine automatischen Antworten senden."
+          }
+        }
+      }
+    },
+    "Title": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Titel"
           }
         }
       }
