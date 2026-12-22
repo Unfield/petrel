@@ -935,12 +935,22 @@ export class MailStore {
 		this.move(ids, 'inbox', 'm.t.restored');
 	}
 
+	/** The conversation to show once the open one goes (Settings: After
+	 * archiving): the older one, the newer one, or none, back to the list. */
 	#neighbour(removed: string[]): string | null {
 		const items = this.items;
 		const idx = items.findIndex((i) => i.id === this.openId);
-		for (let j = idx + 1; j < items.length; j++) if (!removed.includes(items[j].id)) return items[j].id;
-		for (let j = idx - 1; j >= 0; j--) if (!removed.includes(items[j].id)) return items[j].id;
-		return null;
+		const advance = this.prefs.advance ?? 'older';
+		if (advance === 'list' || idx < 0) return null;
+		const older = () => {
+			for (let j = idx + 1; j < items.length; j++) if (!removed.includes(items[j].id)) return items[j].id;
+			return null;
+		};
+		const newer = () => {
+			for (let j = idx - 1; j >= 0; j--) if (!removed.includes(items[j].id)) return items[j].id;
+			return null;
+		};
+		return advance === 'newer' ? (newer() ?? older()) : (older() ?? newer());
 	}
 
 	/** Moves the selection: in the list, or between open conversations. */

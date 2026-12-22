@@ -276,6 +276,11 @@
 			"pushFailed": "Push-Benachrichtigungen ließen sich nicht einschalten: {x}",
 			"undoSend": "Senden rückgängig machen",
 			"undoSendSub": "So viele Sekunden wartet eine gesendete E-Mail, damit du sie noch stoppen kannst.",
+			"advance": "Nach Archivieren oder Löschen",
+			"advance_older": "Ältere",
+			"advance_newer": "Neuere",
+			"advance_list": "Zurück zur Liste",
+			"advanceSub": "Welche Unterhaltung sich öffnet, wenn die gelesene archiviert, gelöscht oder verschoben wird.",
 			"seconds": "{n} s"
 		},
 		"p": {

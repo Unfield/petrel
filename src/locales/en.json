@@ -276,6 +276,11 @@
 			"pushFailed": "Couldn’t turn on push notifications: {x}",
 			"undoSend": "Undo send",
 			"undoSendSub": "Seconds a sent message waits, so you can still stop it.",
+			"advance": "After archiving or deleting",
+			"advance_older": "Older",
+			"advance_newer": "Newer",
+			"advance_list": "Back to list",
+			"advanceSub": "Which conversation opens once the one you read is archived, deleted or moved.",
 			"seconds": "{n} s"
 		},
 		"p": {
