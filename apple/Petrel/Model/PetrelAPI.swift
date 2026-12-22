@@ -37,7 +37,7 @@ struct PetrelAPI: Sendable {
 
     // MARK: Requests
 
-    private func request(_ path: String, query: [URLQueryItem] = [], method: String = "GET", body: (any Encodable)? = nil) async throws -> Data {
+    private func request(_ path: String, query: [URLQueryItem] = [], method: String = "GET", body: (any Encodable)? = nil, raw: (data: Data, type: String)? = nil) async throws -> Data {
         var url = server.appending(path: path)
         if !query.isEmpty { url.append(queryItems: query) }
         var req = URLRequest(url: url)
@@ -46,6 +46,9 @@ struct PetrelAPI: Sendable {
         if let body {
             req.setValue("application/json", forHTTPHeaderField: "Content-Type")
             req.httpBody = try JSONEncoder().encode(body)
+        } else if let raw {
+            req.setValue(raw.type, forHTTPHeaderField: "Content-Type")
+            req.httpBody = raw.data
         }
         let (data, res) = try await Self.session.data(for: req)
         guard let http = res as? HTTPURLResponse else { throw Failure.server("No answer") }
@@ -86,9 +89,31 @@ struct PetrelAPI: Sendable {
     }
 
     /// A file to send: here, a part of a message being forwarded.
+    /// A file that goes along: one uploaded, or a part of another message.
     struct FileRef: Encodable {
-        var message: String
-        var part: String
+        var upload: String? = nil
+        var message: String? = nil
+        var part: String? = nil
+    }
+
+    /// A file kept on the server until the message is sent.
+    struct Upload: Decodable, Hashable, Sendable {
+        let id: String
+        let name: String
+        let type: String
+        let size: Int64
+    }
+
+    /// Uploads a file to attach to the message being written.
+    func upload(name: String, type: String, data: Data) async throws -> Upload {
+        let boundary = "petrel-\(UUID().uuidString)"
+        let safe = name.replacingOccurrences(of: "\"", with: "'").replacingOccurrences(of: "\r", with: "").replacingOccurrences(of: "\n", with: "")
+        var body = Data()
+        body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"file\"; filename=\"\(safe)\"\r\nContent-Type: \(type)\r\n\r\n".utf8))
+        body.append(data)
+        body.append(Data("\r\n--\(boundary)--\r\n".utf8))
+        let out = try await request("api/mail/upload", method: "POST", raw: (body, "multipart/form-data; boundary=\(boundary)"))
+        return try Self.decoder.decode(Upload.self, from: out)
     }
 
     struct Outgoing: Encodable {

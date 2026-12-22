@@ -1,4 +1,6 @@
+import PhotosUI
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// A new message, a reply or a forward, written in plain text.
 struct ComposeView: View {
@@ -23,6 +25,21 @@ struct ComposeView: View {
     @State private var text = ""
     @State private var sending = false
     @State private var error: String?
+    /// Files to go along: uploading (upload nil), uploaded, or failed.
+    @State private var files: [Pending] = []
+    @State private var photos: [PhotosPickerItem] = []
+    @State private var importing = false
+    /// The text mentions a file, but none is attached: asks first.
+    @State private var forgot = false
+
+    struct Pending: Identifiable {
+        let id = UUID()
+        let name: String
+        let size: Int64
+        var upload: PetrelAPI.Upload?
+        var failed: String?
+    }
+    private static let maxUpload: Int64 = 25 << 20
 
     var body: some View {
         NavigationStack {
@@ -47,6 +64,29 @@ struct ComposeView: View {
                         #endif
                 }
                 TextField("Subject", text: $subject)
+                Section {
+                    ForEach(files) { f in
+                        HStack {
+                            Image(systemName: f.failed == nil ? "doc" : "exclamationmark.triangle")
+                                .foregroundStyle(f.failed == nil ? Color.secondary : Color.red)
+                            VStack(alignment: .leading) {
+                                Text(f.name).lineLimit(1).truncationMode(.middle)
+                                Text(f.failed ?? ByteCountFormatter.string(fromByteCount: f.size, countStyle: .file))
+                                    .font(.caption).foregroundStyle(f.failed == nil ? Color.secondary : Color.red)
+                            }
+                            Spacer()
+                            if f.upload == nil && f.failed == nil { ProgressView().controlSize(.small) }
+                            Button("Remove", systemImage: "xmark.circle.fill") { files.removeAll { $0.id == f.id } }
+                                .labelStyle(.iconOnly).foregroundStyle(.secondary).buttonStyle(.borderless)
+                        }
+                    }
+                    PhotosPicker(selection: $photos, matching: .any(of: [.images, .videos])) {
+                        Label("Photo or Video", systemImage: "photo")
+                    }
+                    Button("File", systemImage: "paperclip") { importing = true }
+                } header: {
+                    Text("Attachments")
+                }
                 Section {
                     TextEditor(text: $text)
                         .frame(minHeight: 220)
@@ -77,8 +117,8 @@ struct ComposeView: View {
                     if sending {
                         ProgressView()
                     } else {
-                        Button("Send", systemImage: "paperplane.fill", action: send)
-                            .disabled(to.trimmingCharacters(in: .whitespaces).isEmpty)
+                        Button("Send", systemImage: "paperplane.fill", action: trySend)
+                            .disabled(to.trimmingCharacters(in: .whitespaces).isEmpty || files.contains { $0.upload == nil && $0.failed == nil })
                     }
                 }
             }
@@ -87,6 +127,70 @@ struct ComposeView: View {
         .frame(minWidth: 560, minHeight: 480)
         #endif
         .onAppear(perform: fill)
+        .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
+            guard case .success(let urls) = result else { return }
+            for url in urls {
+                let scoped = url.startAccessingSecurityScopedResource()
+                let data = try? Data(contentsOf: url)
+                if scoped { url.stopAccessingSecurityScopedResource() }
+                let type = UTType(filenameExtension: url.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+                add(name: url.lastPathComponent, type: type, data: data)
+            }
+        }
+        .onChange(of: photos) {
+            let items = photos
+            photos = []
+            for (i, item) in items.enumerated() {
+                Task {
+                    let data = try? await item.loadTransferable(type: Data.self)
+                    let kind = item.supportedContentTypes.first
+                    let ext = kind?.preferredFilenameExtension ?? "jpg"
+                    let stamp = Date.now.formatted(.iso8601.year().month().day())
+                    add(name: "Photo \(stamp)\(items.count > 1 ? "-\(i + 1)" : "").\(ext)", type: kind?.preferredMIMEType ?? "image/jpeg", data: data)
+                }
+            }
+        }
+        .confirmationDialog("You mention an attachment, but nothing is attached.", isPresented: $forgot, titleVisibility: .visible) {
+            Button("Attach a File") { importing = true }
+            Button("Send Without") { send() }
+            Button("Cancel", role: .cancel) {}
+        }
+    }
+
+    /// Starts uploading a picked file; it shows in the list right away.
+    private func add(name: String, type: String, data: Data?) {
+        guard let data else {
+            files.append(Pending(name: name, size: 0, failed: "Couldn't read the file"))
+            return
+        }
+        var p = Pending(name: name, size: Int64(data.count))
+        if p.size > Self.maxUpload {
+            p.failed = "Larger than 25 MB"
+            files.append(p)
+            return
+        }
+        files.append(p)
+        let id = p.id
+        Task {
+            do {
+                let up = try await model.api?.upload(name: name, type: type, data: data)
+                if let i = files.firstIndex(where: { $0.id == id }) { files[i].upload = up; if up == nil { files[i].failed = "Not signed in" } }
+            } catch {
+                if let i = files.firstIndex(where: { $0.id == id }) { files[i].failed = error.localizedDescription }
+            }
+        }
+    }
+
+    private static let fileWords = try! Regex(#"(?i)(^|[^\p{L}])(anbei|anhang|angehängt|beigefügt|beiliegend|attached|attachments?|enclosed)(?!\p{L})"#)
+
+    /// Asks first when the text mentions a file but none goes along.
+    private func trySend() {
+        let forwarding = { if case .forward(let m) = mode { return !forwardedFiles(m).isEmpty }; return false }()
+        if files.allSatisfy({ $0.upload == nil }) && !forwarding && "\(subject)\n\(text)".contains(Self.fileWords) {
+            forgot = true
+        } else {
+            send()
+        }
     }
 
     private var title: String {
@@ -198,6 +302,7 @@ struct ComposeView: View {
             plain += "\n\n" + head.joined(separator: "\n") + "\n\n" + Self.text(of: m.body.html)
             out.attachments = forwardedFiles(m).map { PetrelAPI.FileRef(message: m.id, part: $0.id) }
         }
+        out.attachments += files.compactMap { $0.upload.map { PetrelAPI.FileRef(upload: $0.id) } }
         out.cc = cc
         out.html = html
         out.text = plain
