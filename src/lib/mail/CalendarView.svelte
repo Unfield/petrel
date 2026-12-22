@@ -195,30 +195,88 @@
 	}
 
 	function open(e: CalEvent) {
+		if (moved) return; // the click that ends a drag
+		editing = toEdit(e);
+	}
+
+	function toEdit(e: CalEvent): Edit {
 		const s = new Date(e.start);
 		// All-day events end at the start of the day after.
 		const en = e.allDay ? addDays(new Date(e.end), -1) : new Date(e.end);
-		editing = { id: e.id, calendar: e.calendar, title: e.title, date: ymd(s), start: hm(s), endDate: ymd(en), end: hm(en), allDay: e.allDay, location: e.location ?? '', description: e.description ?? '', repeat: e.repeat ?? '', away: !!e.away, reminder: e.reminder ?? -1, uid: e.uid, url: e.url ?? '', organizer: e.organizer, attendees: e.attendees ?? [] };
+		return { id: e.id, calendar: e.calendar, title: e.title, date: ymd(s), start: hm(s), endDate: ymd(en), end: hm(en), allDay: e.allDay, location: e.location ?? '', description: e.description ?? '', repeat: e.repeat ?? '', away: !!e.away, reminder: e.reminder ?? -1, uid: e.uid, url: e.url ?? '', organizer: e.organizer, attendees: e.attendees ?? [] };
 	}
 
 	async function save() {
 		if (!editing) return;
-		const ed = editing;
+		saving = true;
+		if (await persist(editing)) editing = null;
+		saving = false;
+		load();
+	}
+
+	/** Saves an event as edit says; people invited hear of the change. */
+	async function persist(ed: Edit): Promise<boolean> {
 		const start = ed.allDay ? new Date(`${ed.date}T00:00`) : new Date(`${ed.date}T${ed.start}`);
 		let end = ed.allDay ? addDays(new Date(`${ed.endDate}T00:00`), 1) : new Date(`${ed.endDate}T${ed.end}`);
 		if (end <= start) end = ed.allDay ? addDays(start, 1) : new Date(+start + 3600e3);
-		saving = true;
 		const invite = mayInvite(ed);
 		const ok = await store.saveEvent({ id: ed.id, calendar: ed.calendar, title: ed.title, start: start.toISOString(), end: end.toISOString(), allDay: ed.allDay, location: ed.location, description: ed.description, repeat: ed.repeat, away: ed.away, reminder: ed.reminder, uid: ed.id ? undefined : ed.uid, url: ed.url, invite, attendees: invite ? ed.attendees : undefined });
 		// New colleagues on the list join the event's chat room too.
 		if (ok && invite && ed.url && calOf(ed.calendar)?.meetings) {
 			void store.meeting({ calendar: ed.calendar, uid: ed.uid, title: ed.title, start: start.toISOString(), end: end.toISOString(), attendees: ed.attendees.filter((a) => !a.kind).map((a) => a.email) });
 		}
-		saving = false;
-		if (ok) {
-			editing = null;
+		return ok;
+	}
+
+	// Dragging an event in the day and week views, as in Gmail and Outlook:
+	// its body moves it (to another day too), its bottom edge changes its
+	// end; in quarter hours. Only my own single events: a series, someone
+	// else's invitation or a shared calendar open the editor instead.
+	const QUARTER = HOUR / 4;
+	let drag = $state<{ key: string; dy: number; dh: number; dx: number; px: number } | null>(null);
+	let moved = false;
+	function mayMove(e: CalEvent) {
+		return !e.repeat && !e.allDay && mayInvite(toEdit(e));
+	}
+	function grab(ev: PointerEvent, e: CalEvent, key: string, resize: boolean) {
+		if (ev.button !== 0 || !mayMove(e)) return;
+		const el = ev.currentTarget as HTMLElement;
+		const col = el.closest('.col') as HTMLElement | null;
+		const cols = [...(grid?.querySelectorAll<HTMLElement>('.col') ?? [])];
+		const from = col ? cols.indexOf(col) : 0;
+		const width = col?.getBoundingClientRect().width ?? 1;
+		const x0 = ev.clientX, y0 = ev.clientY;
+		moved = false;
+		const onmove = (m: PointerEvent) => {
+			const dy = Math.round((m.clientY - y0) / QUARTER) * QUARTER;
+			const dx = resize ? 0 : Math.max(-from, Math.min(cols.length - 1 - from, Math.round((m.clientX - x0) / width)));
+			if (!moved && Math.abs(m.clientY - y0) < 4 && Math.abs(m.clientX - x0) < 4) return;
+			moved = true;
+			drag = resize ? { key, dy: 0, dh: dy, dx: 0, px: 0 } : { key, dy, dh: 0, dx, px: dx * width };
+		};
+		const onup = async () => {
+			removeEventListener('pointermove', onmove);
+			removeEventListener('pointerup', onup);
+			removeEventListener('pointercancel', onup);
+			const d = drag;
+			drag = null;
+			// The click after a drag shouldn't open the event.
+			setTimeout(() => (moved = false));
+			if (!d || (!d.dy && !d.dh && !d.dx)) return;
+			const shift = (d.dy / HOUR) * 3600e3 + d.dx * 24 * 3600e3;
+			const s = new Date(+new Date(e.start) + shift);
+			let en = new Date(+new Date(e.end) + shift + (d.dh / HOUR) * 3600e3);
+			if (en <= s) en = new Date(+s + 15 * 60e3);
+			const ed = { ...toEdit(e), date: ymd(s), start: hm(s), endDate: ymd(en), end: hm(en) };
+			// Show it there at once; the calendar's answer follows.
+			const old = { start: e.start, end: e.end };
+			events = events.map((x) => (x === e ? { ...x, start: s.toISOString(), end: en.toISOString() } : x));
+			if (!(await persist(ed))) events = events.map((x) => (x.id === e.id && x.start === s.toISOString() ? { ...x, ...old } : x));
 			load();
-		}
+		};
+		addEventListener('pointermove', onmove);
+		addEventListener('pointerup', onup);
+		addEventListener('pointercancel', onup);
 	}
 
 	async function remove() {
@@ -368,16 +426,24 @@
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 				<div class="col" class:today={sameDay(d, today)} onclick={(e) => { if (e.target === e.currentTarget) { const y = e.offsetY; create(new Date(+d + Math.floor(y / (HOUR / 2)) * 1800e3)); } }}>
 					{#each layoutDay(d) as p (p.e.id + p.e.start)}
+						{@const key = p.e.id + p.e.start}
+						{@const g = drag?.key === key ? drag : null}
+						{@const movable = mayMove(p.e)}
 						<button
 							class="ev"
+							class:movable
+							class:dragging={!!g}
 							style:--c={p.e.color}
-							style:top="{p.top}px"
-							style:height="{p.height}px"
+							style:top="{p.top + (g?.dy ?? 0)}px"
+							style:height="{Math.max(QUARTER, p.height + (g?.dh ?? 0))}px"
 							style:left="calc({(p.col / p.cols) * 100}% + 2px)"
 							style:width="calc({100 / p.cols}% - 4px)"
+							style:translate={g?.px ? `${g.px}px 0` : undefined}
+							onpointerdown={(ev) => grab(ev, p.e, key, false)}
 							onclick={() => open(p.e)}
 						>
-							<b>{p.e.title}</b><span>{time(new Date(p.e.start))}{p.e.location ? ' · ' + p.e.location : ''}</span>
+							<b>{p.e.title}</b><span>{g ? time(new Date(+new Date(p.e.start) + (g.dy / HOUR) * 3600e3)) + ' – ' + time(new Date(+new Date(p.e.end) + ((g.dy + g.dh) / HOUR) * 3600e3)) : time(new Date(p.e.start))}{p.e.location ? ' · ' + p.e.location : ''}</span>
+							{#if movable}<span class="ev-resize" aria-hidden="true" onpointerdown={(ev) => (ev.stopPropagation(), grab(ev, p.e, key, true))}></span>{/if}
 						</button>
 					{/each}
 					{#if sameDay(d, today)}<div class="now" style:top="{((Date.now() - +d) / 3600e3) * HOUR}px"></div>{/if}
@@ -495,6 +561,9 @@
 	.col.today { background-color: color-mix(in oklab, var(--accent) 4%, transparent); }
 	.ev { position: absolute; border: 0; border-radius: 6px; padding: 3px 6px; text-align: start; font: inherit; font-size: 12px; overflow: hidden; cursor: pointer; background: color-mix(in oklab, var(--c) 24%, var(--surface)); border-inline-start: 3px solid var(--c); color: var(--text); display: flex; flex-direction: column; line-height: 1.25; }
 	.ev:hover { background: color-mix(in oklab, var(--c) 34%, var(--surface)); }
+	.ev.movable { touch-action: none; cursor: grab; }
+	.ev.dragging { z-index: 5; cursor: grabbing; box-shadow: 0 6px 18px rgb(0 0 0 / .18); opacity: .92; }
+	.ev-resize { position: absolute; inset-inline: 0; bottom: 0; height: 6px; cursor: ns-resize; }
 	.ev b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.ev span { color: var(--text-2); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.now { position: absolute; inset-inline: 0; height: 2px; background: var(--danger); z-index: 2; pointer-events: none; }
