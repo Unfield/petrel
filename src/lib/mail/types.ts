@@ -137,6 +137,7 @@ export type Compose = {
 	followUp?: number; // days to wait for a reply before a reminder; 0 or none: no reminder
 	important?: boolean; // sent as high importance
 	receipt?: boolean; // asks for a read receipt
+	separately?: boolean; // one copy to each To recipient, as Gmail's multi-send
 	attachments: OutFile[];
 	min: boolean;
 	max: boolean;

@@ -158,7 +158,8 @@
 			"sweptTrash": "{n, plural, one {1 E-Mail} other {# E-Mails}} von {email} gelöscht",
 			"sweptNone": "Nichts von diesem Absender im Posteingang",
 			"pinned": "Oben im Posteingang angeheftet",
-			"unpinned": "Gelöst"
+			"unpinned": "Gelöst",
+			"sentSeparately": "Einzeln an {n} Empfänger gesendet"
 		},
 		"undo": "Rückgängig",
 		"empty": {
@@ -240,7 +241,14 @@
 			"receipt": "Lesebestätigung anfordern",
 			"receiptOn": "Lesebestätigung angefordert",
 			"picture": "Bild einfügen",
-			"notPicture": "kein Bild, das dieser Browser anzeigen kann"
+			"notPicture": "kein Bild, das dieser Browser anzeigen kann",
+			"separately": "Einzeln an jeden Empfänger senden",
+			"separatelyOn": "Einzeln senden: Jeder Empfänger erhält eine eigene Kopie",
+			"sepOn": "Jeder Empfänger erhält eine eigene Kopie und sieht nur seine Adresse. Felder werden pro Empfänger ausgefüllt:",
+			"sepCc": "Einzeln senden geht nur an die Empfänger unter „An“: Verschiebe Cc und Bcc nach „An“.",
+			"sepPgp": "Verschlüsselte oder signierte Nachrichten können nicht einzeln gesendet werden.",
+			"sepFields": "Serienfelder",
+			"sepField": "Einfügen: wird pro Empfänger ausgefüllt"
 		},
 		"s": {
 			"title": "Einstellungen",
@@ -794,7 +802,11 @@
 		"noReceipt": "Diese E-Mail fordert keine Lesebestätigung an.",
 		"reaction": "Das ist keine Emoji-Reaktion auf eine E-Mail.",
 		"taskTitle": "Eine Aufgabe braucht einen Titel.",
-		"ruleApply": "Dieser Filter prüft mehr als Absender, Empfänger und Betreff. Er lässt sich daher nicht auf schon empfangene Mails anwenden."
+		"ruleApply": "Dieser Filter prüft mehr als Absender, Empfänger und Betreff. Er lässt sich daher nicht auf schon empfangene Mails anwenden.",
+		"separatelyPGP": "Verschlüsselte oder signierte Nachrichten können nicht einzeln an jeden Empfänger gehen.",
+		"separatelyCc": "Einzeln senden geht nur an die Empfänger unter „An“: Verschiebe Cc und Bcc nach „An“.",
+		"separatelyMany": "Einzeln senden geht an höchstens {n} Empfänger.",
+		"separatelyPart": "An {n} Empfänger gesendet, dann bei {x} abgebrochen: {err}"
 	},
 	"acc": {
 		"settings": {

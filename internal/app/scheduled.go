@@ -54,44 +54,64 @@ func (m *MailAccounts) Schedule(ctx *kit.Ctx, userID int64, d Draft, sendAt time
 			return 0, err
 		}
 	}
-	if d.FollowUp > 0 {
-		PrepareFollowUp(&msg)
-	}
-	// OpenPGP now, while the key is unlocked.
-	if err := mail.PreSeal(&msg); err != nil {
-		return 0, err
-	}
-	body, err := json.Marshal(msg)
-	if err != nil {
-		return 0, err
-	}
-	plain, err := json.Marshal(draft)
-	if err != nil {
-		return 0, err
-	}
-	var names []string
-	for _, a := range append(append(append([]mail.Address{}, msg.To...), msg.Cc...), msg.Bcc...) {
-		if a.Name != "" {
-			names = append(names, a.Name)
-		} else {
-			names = append(names, a.Email)
+	// Sent separately, each recipient's copy waits on its own (and can be
+	// cancelled on its own).
+	type part struct{ msg, draft mail.Outgoing }
+	list := []part{{msg, draft}}
+	if d.Separately {
+		if err := CheckSeparately(ctx, d, msg); err != nil {
+			return 0, err
+		}
+		list = list[:0]
+		for _, c := range Separately(msg) {
+			list = append(list, part{c, c})
 		}
 	}
-	res, err := m.db.ExecContext(ctx, `INSERT INTO scheduled_sends (user_id, account_id, send_at, message, draft, reply_to, subject, recipients, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
-		userID, d.AccountID, sendAt.UnixMilli(), string(body), string(plain), d.ReplyTo, msg.Subject, strings.Join(names, ", "), time.Now().UnixMilli())
-	if err != nil {
-		return 0, err
-	}
+	var id int64
 	bg := context.WithoutCancel(ctx)
-	if a, id, ok := SplitID(d.DraftID); ok && a == d.AccountID {
-		_ = p.Destroy(bg, []string{id})
+	for _, c := range list {
+		msg := c.msg
+		if d.FollowUp > 0 {
+			PrepareFollowUp(&msg)
+		}
+		// OpenPGP now, while the key is unlocked.
+		if err := mail.PreSeal(&msg); err != nil {
+			return 0, err
+		}
+		body, err := json.Marshal(msg)
+		if err != nil {
+			return 0, err
+		}
+		plain, err := json.Marshal(c.draft)
+		if err != nil {
+			return 0, err
+		}
+		var names []string
+		for _, a := range append(append(append([]mail.Address{}, msg.To...), msg.Cc...), msg.Bcc...) {
+			if a.Name != "" {
+				names = append(names, a.Name)
+			} else {
+				names = append(names, a.Email)
+			}
+		}
+		res, err := m.db.ExecContext(ctx, `INSERT INTO scheduled_sends (user_id, account_id, send_at, message, draft, reply_to, subject, recipients, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			userID, d.AccountID, sendAt.UnixMilli(), string(body), string(plain), d.ReplyTo, msg.Subject, strings.Join(names, ", "), time.Now().UnixMilli())
+		if err != nil {
+			return 0, err
+		}
+		if id == 0 {
+			id, _ = res.LastInsertId()
+		}
+		if err := m.AddFollowUp(bg, userID, d.AccountID, msg, sendAt, d.FollowUp); err != nil {
+			m.logger.Warn("mail: keeping a follow-up", "err", err)
+		}
+	}
+	if a, did, ok := SplitID(d.DraftID); ok && a == d.AccountID {
+		_ = p.Destroy(bg, []string{did})
 	}
 	m.Remember(bg, userID, append(append(msg.To, msg.Cc...), msg.Bcc...), 3)
 	m.DropUploads(bg, userID, d.Attachments)
-	if err := m.AddFollowUp(bg, userID, d.AccountID, msg, sendAt, d.FollowUp); err != nil {
-		m.logger.Warn("mail: keeping a follow-up", "err", err)
-	}
-	return res.LastInsertId()
+	return id, nil
 }
 
 // ScheduledList is the user's messages waiting to be sent, soonest first.

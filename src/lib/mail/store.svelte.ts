@@ -1336,7 +1336,7 @@ export class MailStore {
 
 	#payload(c: Compose, html: string, text: string) {
 		return {
-			accountId: c.accountId, identityId: c.identityId ?? 0, followUp: c.followUp ?? 0, important: !!c.important, receipt: !!c.receipt, encrypt: !!c.encrypt, sign: !!c.sign, to: c.to, cc: c.cc, bcc: c.bcc, subject: c.subject, html, text, replyTo: c.replyTo ?? '', draftId: c.draftId ?? '',
+			accountId: c.accountId, identityId: c.identityId ?? 0, followUp: c.followUp ?? 0, important: !!c.important, receipt: !!c.receipt, separately: !!c.separately, encrypt: !!c.encrypt, sign: !!c.sign, to: c.to, cc: c.cc, bcc: c.bcc, subject: c.subject, html, text, replyTo: c.replyTo ?? '', draftId: c.draftId ?? '',
 			attachments: c.attachments.filter((a) => a.upload || a.message).map((a) => ({ upload: a.upload, message: a.message, part: a.part }))
 		};
 	}
@@ -1484,9 +1484,9 @@ export class MailStore {
 			try {
 				// Sending deletes the draft: the one the last save made.
 				const draftId = await this.#settled(c);
-				await post('/api/mail/send', this.#payload({ ...c, draftId }, html, text));
+				const res = await post<{ copies?: number }>('/api/mail/send', this.#payload({ ...c, draftId }, html, text));
 				this.#saved.delete(c.key);
-				this.notify(t('m.t.sent'));
+				this.notify((res.copies ?? 1) > 1 ? t('m.t.sentSeparately', { n: res.copies! }) : t('m.t.sent'));
 				this.#used(c.accountId);
 				if (c.followUp) void this.loadFollowUps();
 				if (c.replyTo) this.#patch([c.replyTo], { answered: true });

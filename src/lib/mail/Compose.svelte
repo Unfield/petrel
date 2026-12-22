@@ -235,6 +235,13 @@
 		insertTemplate({ subject: '', html: escapeHTML(e) });
 		rememberCursor(); // the next one goes after this one
 	}
+	// Mail merge fields, filled in for each recipient when sent separately.
+	const FIELDS = ['firstname', 'lastname', 'fullname', 'email'] as const;
+	function insertField(f: (typeof FIELDS)[number]) {
+		tplRange = avRange;
+		insertTemplate({ subject: '', html: '@' + f });
+		rememberCursor();
+	}
 	function insertAvailability(html: string) {
 		tplRange = avRange;
 		insertTemplate({ subject: '', html });
@@ -804,6 +811,17 @@
 		{@render address('cc', t('m.c.cc'))}
 		{@render address('bcc', t('m.c.bcc'))}
 	{/if}
+	{#if c.separately}
+		<div class="pgp-line sep-line" class:warn={!!(c.cc + c.bcc).trim() || c.encrypt || c.sign} data-testid="separately-line">
+			<Icon name="user" size={15} />
+			<span>{(c.cc + c.bcc).trim() ? t('m.c.sepCc') : c.encrypt || c.sign ? t('m.c.sepPgp') : t('m.c.sepOn')}</span>
+			<span class="sep-fields" onmousedown={rememberCursor} role="presentation">
+				{#each FIELDS as f (f)}
+					<button class="chip" onmousedown={(e) => e.preventDefault()} onclick={() => insertField(f)} title={t('m.c.sepField')}>@{f}</button>
+				{/each}
+			</span>
+		</div>
+	{/if}
 	<div class="c-field">
 		<input
 			placeholder={t('m.c.subject')}
@@ -960,6 +978,7 @@
 		<button class="tb" onclick={() => fileInput?.click()} title={t('m.c.attach')}><Icon name="clip" size={17} /></button>
 		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => pictureInput?.click()} title={t('m.c.picture')} data-testid="insert-picture"><Icon name="image" size={17} /></button>
 		<button class="tb" class:imp={c.important} aria-pressed={!!c.important} onclick={() => update({ important: !c.important })} title={c.important ? t('m.c.importantOn') : t('m.c.important')} data-testid="important"><Icon name="important" size={17} /></button>
+		<button class="tb" class:on={c.separately} aria-pressed={!!c.separately} onclick={() => update({ separately: !c.separately })} title={c.separately ? t('m.c.separatelyOn') : t('m.c.separately')} data-testid="separately"><Icon name="user" size={17} /></button>
 		<button class="tb" class:on={c.receipt} aria-pressed={!!c.receipt} onclick={() => update({ receipt: !c.receipt })} title={c.receipt ? t('m.c.receiptOn') : t('m.c.receipt')} data-testid="receipt"><Icon name="checkCheck" size={17} /></button>
 		{#if filePicker.url}
 			<button class="tb" onclick={fromPicker} title={t('m.c.attachFrom', { x: filePicker.name })} data-testid="attach-from-picker"><Icon name="folder" size={17} /></button>
@@ -987,6 +1006,17 @@
 		color: var(--text-2);
 		background: color-mix(in oklab, var(--accent) 10%, transparent);
 		border-top: 1px solid var(--border);
+	}
+	.sep-fields {
+		display: flex;
+		gap: 4px;
+		flex-wrap: wrap;
+		margin-inline-start: auto;
+	}
+	.sep-fields .chip {
+		font-size: 12px;
+		padding: 2px 8px;
+		font-family: var(--mono, ui-monospace, monospace);
 	}
 	.pgp-line.warn {
 		background: color-mix(in oklab, var(--danger) 12%, transparent);

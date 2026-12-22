@@ -1605,6 +1605,16 @@
         }
       }
     },
+    "Each recipient gets their own copy and sees only their address. Fields are filled in for each:": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeder Empfänger erhält eine eigene Kopie und sieht nur seine Adresse. Felder werden pro Empfänger ausgefüllt:"
+          }
+        }
+      }
+    },
     "Edit": {
       "localizations": {
         "de": {
@@ -4365,6 +4375,16 @@
         }
       }
     },
+    "Send Separately": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einzeln senden"
+          }
+        }
+      }
+    },
     "Send Without": {
       "localizations": {
         "de": {
@@ -4401,6 +4421,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Absender"
+          }
+        }
+      }
+    },
+    "Sending separately goes to the To recipients only: move Cc and Bcc into To.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einzeln senden geht nur an die Empfänger unter „An“: Verschiebe Cc und Bcc nach „An“."
           }
         }
       }

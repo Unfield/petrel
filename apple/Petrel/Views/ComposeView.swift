@@ -70,6 +70,8 @@ struct ComposeView: View {
     @State private var important = false
     /// Asks the recipient for a read receipt.
     @State private var receipt = false
+    /// One copy to each recipient, with @firstname and the like filled in.
+    @State private var separately = false
     /// Cancel with something written: keep it as a draft, or not.
     @State private var leaving = false
     /// The draft this message replaces when saved or sent.
@@ -161,6 +163,7 @@ struct ComposeView: View {
                         }
                         .buttonStyle(.plain)
                     }
+                    if separately { SeparatelyNote(blocked: !(cc + bcc).trimmingCharacters(in: .whitespaces).isEmpty) { insertField($0) } }
                     line("Subject:") {
                         TextField("", text: $subject)
                     }
@@ -251,6 +254,7 @@ struct ComposeView: View {
                             }
                             Toggle("High Importance", systemImage: "exclamationmark", isOn: $important)
                             Toggle("Request Read Receipt", systemImage: "checkmark.message", isOn: $receipt)
+                            Toggle("Send Separately", systemImage: "person.2", isOn: $separately)
                             Picker("Remind If No Reply", systemImage: "bell", selection: $followUp) {
                                 Text("Off").tag(0)
                                 Text("After 1 Day").tag(1)
@@ -381,6 +385,13 @@ struct ComposeView: View {
             Button("Send Without") { send() }
             Button("Cancel", role: .cancel) {}
         }
+    }
+
+    /// Puts a merge field at the end of the text.
+    private func insertField(_ field: String) {
+        if !text.isEmpty, !text.hasSuffix(" "), !text.hasSuffix("\n") { text += " " }
+        text += "@" + field
+        focus = .body
     }
 
     @ViewBuilder
@@ -900,6 +911,7 @@ struct ComposeView: View {
         }
         out.important = important
         out.receipt = receipt
+        out.separately = separately
         if case .draft(let m) = mode {
             out.attachments = kept.map { PetrelAPI.FileRef(message: m.id, part: $0.id) }
         }
@@ -1025,5 +1037,34 @@ extension Color {
         #else
         Color(nsColor: .textBackgroundColor)
         #endif
+    }
+}
+
+/// Sending separately: what it means, and the merge fields to insert.
+private struct SeparatelyNote: View {
+    let blocked: Bool
+    let insert: (String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(blocked ? "Sending separately goes to the To recipients only: move Cc and Bcc into To." : "Each recipient gets their own copy and sees only their address. Fields are filled in for each:", systemImage: "person.2")
+                .font(.footnote)
+                .foregroundStyle(blocked ? .orange : .secondary)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 6) {
+                    ForEach(["firstname", "lastname", "fullname", "email"], id: \.self) { f in
+                        Button("@" + f) { insert(f) }
+                            .font(.footnote.monospaced())
+                            .buttonStyle(.bordered)
+                            .buttonBorderShape(.capsule)
+                            .controlSize(.small)
+                    }
+                }
+            }
+        }
+        .padding(.horizontal)
+        .padding(.vertical, 10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.accentColor.opacity(0.08))
     }
 }

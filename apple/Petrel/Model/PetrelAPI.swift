@@ -429,6 +429,8 @@ struct PetrelAPI: Sendable {
         var important = false
         /// Asks for a read receipt.
         var receipt = false
+        /// One copy to each To recipient, merge fields filled in (Gmail's multi-send).
+        var separately = false
         /// Sends it as an emoji reaction to replyTo.
         var reaction = ""
         /// When to send it, for /api/mail/schedule (ISO 8601).

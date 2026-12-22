@@ -16,6 +16,9 @@ var Access = kit.SignedIn
 
 type Out struct {
 	Sent bool `json:"sent"`
+	// Copies is how many messages went out: one for each recipient when
+	// sent separately.
+	Copies int `json:"copies"`
 }
 
 func POST(ctx *kit.Ctx, in app.Draft) (Out, error) {
@@ -31,14 +34,27 @@ func POST(ctx *kit.Ctx, in app.Draft) (Out, error) {
 	var inline []mail.File
 	m.HTML, inline = mail.InlineImages(m.HTML, m.From.Email)
 	m.Attachments = append(m.Attachments, inline...)
-	if in.FollowUp > 0 {
-		app.PrepareFollowUp(&m)
-	}
-	if err := p.Send(ctx, m); err != nil {
-		return Out{}, app.MailError(ctx, err)
+	list := []mail.Outgoing{m}
+	if in.Separately {
+		if err := app.CheckSeparately(ctx, in, m); err != nil {
+			return Out{}, err
+		}
+		list = app.Separately(m)
 	}
 	bg := context.WithoutCancel(ctx)
-	_ = app.Current.Mail.AddFollowUp(bg, user, in.AccountID, m, time.Now(), in.FollowUp)
+	for i := range list {
+		if in.FollowUp > 0 {
+			app.PrepareFollowUp(&list[i])
+		}
+		if err := p.Send(ctx, list[i]); err != nil {
+			if i == 0 {
+				return Out{}, app.MailError(ctx, err)
+			}
+			// Some went: those aren't sent again, the rest are named.
+			return Out{}, kit.Error(http.StatusBadGateway, ctx.T("e.separatelyPart", map[string]any{"n": i, "x": list[i].To[0].Email, "err": err.Error()}))
+		}
+		_ = app.Current.Mail.AddFollowUp(bg, user, in.AccountID, list[i], time.Now(), in.FollowUp)
+	}
 	if a, id, ok := app.SplitID(in.DraftID); ok && a == in.AccountID {
 		_ = p.Destroy(bg, []string{id}) // sent: the draft goes
 	}
@@ -47,5 +63,5 @@ func POST(ctx *kit.Ctx, in app.Draft) (Out, error) {
 	}
 	app.Current.Mail.Remember(bg, user, append(append(m.To, m.Cc...), m.Bcc...), 3)
 	app.Current.Mail.DropUploads(bg, user, in.Attachments)
-	return Out{Sent: true}, nil
+	return Out{Sent: true, Copies: len(list)}, nil
 }

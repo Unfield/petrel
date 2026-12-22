@@ -30,6 +30,23 @@ type Draft struct {
 	Important   bool      `json:"important"`   // sent as high importance
 	Receipt     bool      `json:"receipt"`     // asks for a read receipt
 	Reaction    string    `json:"reaction"`    // sends an emoji reaction to ReplyTo
+	Separately  bool      `json:"separately"`  // one copy to each To recipient, placeholders filled in
+}
+
+// maxSeparately is how many copies one message may go out as.
+const maxSeparately = 200
+
+// CheckSeparately says why a draft can't go to each recipient on their own.
+func CheckSeparately(ctx context.Context, d Draft, m mail.Outgoing) error {
+	switch {
+	case d.Encrypt || d.Sign:
+		return kit.Error(http.StatusBadRequest, tr(ctx, "e.separatelyPGP", nil))
+	case len(m.Cc)+len(m.Bcc) > 0:
+		return kit.Error(http.StatusBadRequest, tr(ctx, "e.separatelyCc", nil))
+	case len(m.To) > maxSeparately:
+		return kit.Error(http.StatusBadRequest, tr(ctx, "e.separatelyMany", map[string]any{"n": maxSeparately}))
+	}
+	return nil
 }
 
 func parseList(ctx context.Context, s, field string) ([]mail.Address, error) {

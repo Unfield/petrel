@@ -158,7 +158,8 @@
 			"sweptTrash": "{n, plural, one {1 message} other {# messages}} from {email} deleted",
 			"sweptNone": "Nothing from this sender in the inbox",
 			"pinned": "Pinned to the top of the inbox",
-			"unpinned": "Unpinned"
+			"unpinned": "Unpinned",
+			"sentSeparately": "Sent separately to {n} recipients"
 		},
 		"undo": "Undo",
 		"empty": {
@@ -240,7 +241,14 @@
 			"receipt": "Request a read receipt",
 			"receiptOn": "Read receipt requested",
 			"picture": "Insert picture",
-			"notPicture": "not a picture this browser can show"
+			"notPicture": "not a picture this browser can show",
+			"separately": "Send to each recipient separately",
+			"separatelyOn": "Sending separately: each recipient gets their own copy",
+			"sepOn": "Each recipient gets their own copy and sees only their address. Fields are filled in for each:",
+			"sepCc": "Sending separately goes to the To recipients only: move Cc and Bcc into To.",
+			"sepPgp": "Encrypted or signed messages can’t be sent separately.",
+			"sepFields": "Mail merge fields",
+			"sepField": "Insert: filled in for each recipient"
 		},
 		"s": {
 			"title": "Settings",
@@ -794,7 +802,11 @@
 		"noReceipt": "This message asks for no read receipt.",
 		"reaction": "That isn’t an emoji reaction to a message.",
 		"taskTitle": "A task needs a title.",
-		"ruleApply": "This filter tests more than sender, recipients and subject, so it can’t be run on mail already received."
+		"ruleApply": "This filter tests more than sender, recipients and subject, so it can’t be run on mail already received.",
+		"separatelyPGP": "Encrypted or signed messages can’t be sent to each recipient separately.",
+		"separatelyCc": "Sending separately goes to the To recipients only: move Cc and Bcc into To.",
+		"separatelyMany": "Sending separately works for up to {n} recipients.",
+		"separatelyPart": "Sent to {n} recipients, then stopped at {x}: {err}"
 	},
 	"acc": {
 		"settings": {
