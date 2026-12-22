@@ -451,6 +451,12 @@ struct PetrelAPI: Sendable {
         return url.absoluteURL
     }
 
+    /// Changes a sending identity's name and signature (HTML).
+    func saveIdentity(_ i: Identity, name: String, signature: String) async throws {
+        struct Body: Encodable { let id, accountId: Int; let name, signature: String }
+        _ = try await request("api/mail/identity", method: "POST", body: Body(id: i.id, accountId: i.accountId, name: name, signature: signature))
+    }
+
     struct Contact: Codable, Hashable, Sendable, Identifiable {
         var email: String
         var name: String

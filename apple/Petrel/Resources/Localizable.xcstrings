@@ -311,6 +311,16 @@
         }
       }
     },
+    "Added to new messages and replies, on the web and here.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird neuen Nachrichten und Antworten angefügt, im Web und hier."
+          }
+        }
+      }
+    },
     "After 1 Day": {
       "localizations": {
         "de": {
@@ -1073,6 +1083,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Termin bearbeiten"
+          }
+        }
+      }
+    },
+    "Edit as Plain Text": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als reinen Text bearbeiten"
           }
         }
       }
@@ -1987,6 +2007,16 @@
         }
       }
     },
+    "No Signature": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine"
+          }
+        }
+      }
+    },
     "No Tasks": {
       "localizations": {
         "de": {
@@ -2677,6 +2707,16 @@
         }
       }
     },
+    "Saving replaces the formatting, links and images with this text.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beim Sichern ersetzt dieser Text Formatierung, Links und Bilder."
+          }
+        }
+      }
+    },
     "Schedule": {
       "localizations": {
         "de": {
@@ -3067,6 +3107,16 @@
         }
       }
     },
+    "Signatures": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signaturen"
+          }
+        }
+      }
+    },
     "Signed out": {
       "localizations": {
         "de": {
@@ -3283,6 +3333,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Der Server dieses Postfachs kann keine automatischen Antworten senden."
+          }
+        }
+      }
+    },
+    "This signature has formatting, links or images. Change it on the web to keep them.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Signatur hat Formatierung, Links oder Bilder. Ändere sie im Web, um sie zu behalten."
           }
         }
       }

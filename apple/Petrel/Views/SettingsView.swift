@@ -42,6 +42,27 @@ struct SettingsView: View {
                 } footer: {
                     Text("These settings apply in the web app too.")
                 }
+                let identities = model.accounts.flatMap { $0.identities ?? [] }
+                if !identities.isEmpty {
+                    Section {
+                        ForEach(identities) { i in
+                            NavigationLink {
+                                SignatureEditor(identity: i)
+                            } label: {
+                                LabeledContent {
+                                    Text(i.signature.isEmpty ? String(localized: "No Signature") : ComposeView.text(of: i.signature).components(separatedBy: "\n").first ?? "")
+                                        .lineLimit(1)
+                                } label: {
+                                    Text(i.email)
+                                }
+                            }
+                        }
+                    } header: {
+                        Text("Signatures")
+                    } footer: {
+                        Text("Added to new messages and replies, on the web and here.")
+                    }
+                }
                 #if os(iOS)
                 Section {
                     Picker("Full Swipe Left", selection: $swipeArchive) {
@@ -81,5 +102,90 @@ struct SettingsView: View {
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 360)
         #endif
+    }
+}
+
+/// A sending address's name and signature. Signatures are written as
+/// text here; one with formatting, links or a logo (made on the web) is
+/// shown first, and only replaced with text when the user says so.
+struct SignatureEditor: View {
+    @Environment(MailModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let identity: Identity
+    @State private var name: String
+    @State private var text: String
+    @State private var plainAnyway = false
+    @State private var busy = false
+    @State private var error: String?
+
+    init(identity: Identity) {
+        self.identity = identity
+        _name = State(initialValue: identity.name)
+        _text = State(initialValue: ComposeView.text(of: identity.signature))
+    }
+
+    /// More than lines of text: what editing as text would lose.
+    private var rich: Bool {
+        identity.signature.range(of: #"(?i)<(img|a|b|strong|i|em|u|span|font|table|ul|ol|h[1-6])\b|style="#, options: .regularExpression) != nil
+    }
+
+    var body: some View {
+        Form {
+            Section("Name") {
+                TextField("Name", text: $name).textContentType(.name)
+            }
+            Section {
+                if rich && !plainAnyway {
+                    Text(text.isEmpty ? " " : text).foregroundStyle(.secondary)
+                    Button("Edit as Plain Text") { plainAnyway = true }
+                } else {
+                    TextField("Signature", text: $text, axis: .vertical).lineLimit(4...12)
+                }
+            } header: {
+                Text("Signature")
+            } footer: {
+                if rich {
+                    Text(plainAnyway ? "Saving replaces the formatting, links and images with this text." : "This signature has formatting, links or images. Change it on the web to keep them.")
+                }
+            }
+            if let error {
+                Text(error).foregroundStyle(.red)
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle(identity.email)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save") { save() }
+                    .disabled(busy || (name == identity.name && (rich && !plainAnyway || text == ComposeView.text(of: identity.signature))))
+            }
+        }
+    }
+
+    private func save() {
+        guard let api = model.api else { return }
+        busy = true
+        error = nil
+        let html = rich && !plainAnyway ? identity.signature : Self.html(text)
+        Task {
+            do {
+                try await api.saveIdentity(identity, name: name.trimmingCharacters(in: .whitespaces), signature: html)
+                await model.reload()
+                dismiss()
+            } catch {
+                self.error = error.localizedDescription
+            }
+            busy = false
+        }
+    }
+
+    /// Lines of text as the web editor writes them: a div each.
+    static func html(_ text: String) -> String {
+        let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if t.isEmpty { return "" }
+        return t.components(separatedBy: "\n").map { $0.isEmpty ? "<div><br></div>" : "<div>\(ComposeView.escape($0))</div>" }.joined()
     }
 }

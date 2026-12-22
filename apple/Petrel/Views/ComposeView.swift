@@ -693,7 +693,7 @@ struct ComposeView: View {
 
     /// The forwarded message as plain text, for the plain part the web
     /// app also sends: line breaks for blocks, no tags, common entities.
-    private static func text(of html: String) -> String {
+    static func text(of html: String) -> String {
         var s = html.replacingOccurrences(of: #"(?is)<(script|style|head)\b.*?</\1>"#, with: "", options: .regularExpression)
         s = s.replacingOccurrences(of: #"(?i)<br\s*/?>|</(p|div|li|tr|h[1-6]|blockquote)>"#, with: "\n", options: .regularExpression)
         s = s.replacingOccurrences(of: #"<[^>]+>"#, with: "", options: .regularExpression)
@@ -704,7 +704,7 @@ struct ComposeView: View {
         return s.trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
-    private static func escape(_ s: String) -> String {
+    static func escape(_ s: String) -> String {
         s.replacingOccurrences(of: "&", with: "&amp;")
             .replacingOccurrences(of: "<", with: "&lt;")
             .replacingOccurrences(of: ">", with: "&gt;")
