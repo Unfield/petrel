@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app: new mail and changes from other devices show up live while the app is open, as on the web, without pulling to refresh.
 - Native app: the sidebar shows Snoozed, and Scheduled lists messages waiting to be sent later; swipe one to send it now or put it back in Drafts.
 - Native app: Out of Office in the sidebar sets a mailbox's automatic reply: on or off, an optional date span, subject and text, as on the mailbox's settings page. New API `GET/POST /api/mail/vacation` for it.
 - Native app: Print in the reader's More menu (⌘P on the Mac), with subject, sender, people and date over the message; remote images stay out unless shown. The print dialog can also save a PDF.

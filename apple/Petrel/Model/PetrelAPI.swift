@@ -63,6 +63,29 @@ struct PetrelAPI: Sendable {
         return data
     }
 
+    /// Follows Petrel's event stream and calls changed with the mailbox
+    /// whenever new mail arrives or something changes there, until the
+    /// stream ends or the task is cancelled.
+    func events(_ changed: @MainActor (Int) async -> Void) async throws {
+        var req = URLRequest(url: server.appending(path: "api/mail/events"))
+        req.setValue("text/event-stream", forHTTPHeaderField: "Accept")
+        req.timeoutInterval = 3600
+        let (bytes, res) = try await Self.session.bytes(for: req)
+        guard let http = res as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        if http.statusCode == 401 || http.statusCode == 403 { throw Failure.signedOut }
+        guard http.statusCode == 200, http.mimeType == "text/event-stream" else { throw URLError(.badServerResponse) }
+        struct Change: Decodable { let accountId: Int }
+        var event = ""
+        for try await line in bytes.lines {
+            if line.hasPrefix("event:") {
+                event = line.dropFirst(6).trimmingCharacters(in: .whitespaces)
+            } else if line.hasPrefix("data:"), event == "change" {
+                if let c = try? JSONDecoder().decode(Change.self, from: Data(line.dropFirst(5).utf8)) { await changed(c.accountId) }
+                event = ""
+            }
+        }
+    }
+
     private func get<T: Decodable>(_ path: String, query: [URLQueryItem] = []) async throws -> T {
         try Self.decoder.decode(T.self, from: try await request(path, query: query))
     }

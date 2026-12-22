@@ -424,6 +424,33 @@ final class MailModel {
     }
 
     /// The folders' unread counts, after something changed them.
+    /// Keeps the list and counts current while the app is open, as the web
+    /// does: Petrel says when a mailbox changes; a burst of changes is one
+    /// refresh. Reconnects after a dropped stream, a little later each time.
+    func watch() async {
+        var wait = 2.0
+        var pending: Task<Void, Never>?
+        while !Task.isCancelled, phase == .signedIn, let api {
+            do {
+                try await api.events { [weak self] _ in
+                    wait = 2
+                    pending?.cancel()
+                    pending = Task { [weak self] in
+                        try? await Task.sleep(for: .milliseconds(600))
+                        guard !Task.isCancelled, let self else { return }
+                        await self.refreshCounts()
+                        await self.loadList()
+                    }
+                }
+            } catch PetrelAPI.Failure.signedOut {
+                phase = .signedOut
+                return
+            } catch {}
+            try? await Task.sleep(for: .seconds(wait))
+            wait = min(wait * 2, 60)
+        }
+    }
+
     private func refreshCounts() async {
         if let fresh = try? await api?.accounts() { accounts = fresh }
         updateBadge()

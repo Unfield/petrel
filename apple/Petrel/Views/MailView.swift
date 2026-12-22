@@ -47,6 +47,7 @@ struct MailView: View {
         }
         .animation(.snappy, value: model.undo?.id)
         .onReceive(NotificationCenter.default.publisher(for: .petrelCompose)) { _ in composing = true }
+        .task(id: model.phase) { if model.phase == .signedIn { await model.watch() } }
         .onChange(of: model.folder) {
             model.selection = nil
             model.messages = []
