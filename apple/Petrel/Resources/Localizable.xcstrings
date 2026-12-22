@@ -951,6 +951,16 @@
         }
       }
     },
+    "Signature": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signatur"
+          }
+        }
+      }
+    },
     "Signed out": {
       "localizations": {
         "de": {

@@ -18,6 +18,10 @@ struct ComposeView: View {
     var mode: Mode = .new
 
     @State private var accountId = 0
+    /// Who it's from in that mailbox: 0 for its default sender.
+    @State private var identityId = 0
+    /// The sender's signature goes below the text.
+    @State private var signed = true
     /// The mailbox last written from: new messages start there.
     @AppStorage("lastAccount") private var lastAccount = 0
     @State private var to = ""
@@ -69,9 +73,9 @@ struct ComposeView: View {
     var body: some View {
         NavigationStack {
             Form {
-                if model.accounts.count > 1 {
-                    Picker("From", selection: $accountId) {
-                        ForEach(model.accounts) { a in Text(a.email).tag(a.id) }
+                if senders.count > 1 {
+                    Picker("From", selection: sender) {
+                        ForEach(senders, id: \.self) { s in Text(s.label).tag(s) }
                     }
                 }
                 TextField("To", text: $to)
@@ -134,6 +138,13 @@ struct ComposeView: View {
                 } footer: {
                     if case .forward(let m) = mode {
                         Text(forwardNote(m))
+                    }
+                }
+                if let sig = signature, !sig.isEmpty {
+                    Section {
+                        Toggle("Signature", isOn: $signed)
+                    } footer: {
+                        if signed { Text(Self.text(of: sig)).lineLimit(4) }
                     }
                 }
                 if let m = answered {
@@ -347,6 +358,41 @@ struct ComposeView: View {
         }
     }
 
+    /// A mailbox and one of its senders, for the From menu.
+    struct Sender: Hashable {
+        let account: Int
+        let identity: Int
+        let label: String
+    }
+
+    /// Every address one can send from: each mailbox's senders, or the
+    /// mailbox itself when it has none.
+    private var senders: [Sender] {
+        model.accounts.flatMap { a -> [Sender] in
+            let ids = a.identities ?? []
+            if ids.isEmpty { return [Sender(account: a.id, identity: 0, label: a.email)] }
+            return ids.map { Sender(account: a.id, identity: $0.id, label: $0.display) }
+        }
+    }
+
+    private var sender: Binding<Sender> {
+        Binding(
+            get: { senders.first { $0.account == accountId && ($0.identity == identityId || identityId == 0 && $0.identity == defaultIdentity(accountId)) } ?? senders.first ?? Sender(account: accountId, identity: 0, label: "") },
+            set: { accountId = $0.account; identityId = $0.identity }
+        )
+    }
+
+    private func defaultIdentity(_ account: Int) -> Int {
+        let ids = model.accounts.first { $0.id == account }?.identities ?? []
+        return (ids.first { $0.default } ?? ids.first)?.id ?? 0
+    }
+
+    /// The chosen sender's signature (HTML), if it has one.
+    private var signature: String? {
+        let ids = model.accounts.first { $0.id == accountId }?.identities ?? []
+        return ids.first { $0.id == identityId }?.signature
+    }
+
     private var title: String {
         switch mode {
         case .new: String(localized: "New Message")
@@ -396,6 +442,9 @@ struct ComposeView: View {
     private func fill() {
         let last = model.accounts.contains { $0.id == lastAccount } ? lastAccount : nil
         accountId = original?.accountId ?? last ?? model.accounts.first?.id ?? 0
+        identityId = defaultIdentity(accountId)
+        // A draft's text has its signature already.
+        if case .draft = mode { signed = false }
         switch mode {
         case .new:
             return
@@ -470,7 +519,13 @@ struct ComposeView: View {
     private func outgoing() -> PetrelAPI.Outgoing {
         var html = "<div>\(Self.escape(text).replacingOccurrences(of: "\n", with: "<br>"))</div>"
         var plain = text
+        // The signature below the text, above any quote, as the web app puts it.
+        if signed, let sig = signature, !sig.isEmpty {
+            html += "<br><div data-signature>\(sig)</div>"
+            plain += "\n\n-- \n" + Self.text(of: sig)
+        }
         var out = PetrelAPI.Outgoing(accountId: accountId, to: to, subject: subject, html: "", text: "")
+        out.identityId = identityId
         switch mode {
         case .new, .draft:
             break

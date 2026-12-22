@@ -28,6 +28,20 @@ struct Account: Codable, Hashable, Identifiable, Sendable {
     let color: String?
     let mailboxes: [Mailbox]?
     let error: String?
+    /// The names and addresses it sends as, with their signatures.
+    var identities: [Identity]? = nil
+}
+
+/// A name and address a mailbox sends as, with its signature (HTML).
+struct Identity: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    let accountId: Int
+    let name: String
+    let email: String
+    let signature: String
+    let `default`: Bool
+
+    var display: String { name.isEmpty ? email : "\(name) <\(email)>" }
 }
 
 struct Summary: Codable, Hashable, Identifiable, Sendable {
