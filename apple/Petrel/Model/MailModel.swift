@@ -20,6 +20,10 @@ final class MailModel {
     var selection: Summary.ID?
     /// Words to look for in the folder shown; empty shows all of it.
     var search = ""
+    /// Muted conversations, by thread ID: new replies skip the inbox.
+    var muted: Set<String> = []
+    /// Sent messages waiting for a reply, due ones first.
+    var followUps: [FollowUp] = []
     /// Unread, starred or with attachments only.
     var filter: ListFilter = .all
     var loading = false
@@ -71,6 +75,7 @@ final class MailModel {
             accounts = try await api.accounts()
             phase = .signedIn
             updateBadge()
+            Task { await loadExtras() }
             await loadList()
         } catch PetrelAPI.Failure.signedOut {
             phase = .signedOut
@@ -125,6 +130,41 @@ final class MailModel {
 
     func unread(role: String) -> Int {
         accounts.reduce(0) { n, a in n + (a.mailboxes ?? []).filter { $0.role == role }.reduce(0) { $0 + $1.unread } }
+    }
+
+    /// Mutes and follow-ups, beside the list; failing quietly keeps the last.
+    func loadExtras(recheck: Bool = false) async {
+        guard let api else { return }
+        if let m = try? await api.muted() { muted = Set(m) }
+        if let f = try? await api.followUps(recheck: recheck) { followUps = f }
+    }
+
+    func isMuted(_ m: Summary) -> Bool { muted.contains(m.threadId) }
+
+    /// Mutes a conversation and archives the message, as Gmail does.
+    func mute(_ m: Summary) {
+        muted.insert(m.threadId)
+        Task {
+            do { try await api?.mute([m.threadId], true) } catch { self.error = error.localizedDescription }
+        }
+        if folder != .role("archive") && folder != .role("trash") && m.mailboxRole == "inbox" { archive(m.id) }
+    }
+
+    func unmute(_ m: Summary) {
+        muted.remove(m.threadId)
+        Task {
+            do { try await api?.mute([m.threadId], false) } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    func dismissFollowUp(_ f: FollowUp) {
+        followUps.removeAll { $0.id == f.id }
+        Task {
+            do { try await api?.dismissFollowUp(f.id) } catch {
+                self.error = error.localizedDescription
+                await loadExtras()
+            }
+        }
     }
 
     /// Marks every unread message the list has as read.

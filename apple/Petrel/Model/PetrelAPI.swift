@@ -104,6 +104,26 @@ struct PetrelAPI: Sendable {
         _ = try await request("api/mail/actions", method: "POST", body: Body(ids: ids, action: action, mailbox: mailbox, until: ms))
     }
 
+    // MARK: Mute and follow-ups
+
+    /// The muted conversations' thread IDs.
+    func muted() async throws -> [String] { try await get("api/mail/mute") }
+
+    func mute(_ threads: [String], _ on: Bool) async throws {
+        struct Body: Encodable { let threads: [String]; let mute: Bool }
+        _ = try await request("api/mail/mute", method: "POST", body: Body(threads: threads, mute: on))
+    }
+
+    /// Sent messages waiting for a reply; recheck looks again for replies.
+    func followUps(recheck: Bool = false) async throws -> [FollowUp] {
+        try await get("api/mail/followups", query: recheck ? [.init(name: "recheck", value: "true")] : [])
+    }
+
+    func dismissFollowUp(_ id: Int) async throws {
+        struct Body: Encodable { let id: Int }
+        _ = try await request("api/mail/followups", method: "POST", body: Body(id: id))
+    }
+
     /// A file to send: here, a part of a message being forwarded.
     /// A file that goes along: one uploaded, or a part of another message.
     struct FileRef: Encodable {

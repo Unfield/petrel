@@ -49,6 +49,7 @@ struct MailView: View {
 
 struct Sidebar: View {
     @Environment(MailModel.self) private var model
+    @State private var showFollowUps = false
 
     var body: some View {
         @Bindable var model = model
@@ -59,6 +60,14 @@ struct Sidebar: View {
                         .badge(r.role == "inbox" || r.role == "junk" ? model.unread(role: r.role) : 0)
                         .tag(Folder.role(r.role))
                 }
+            }
+            if !model.followUps.isEmpty {
+                let due = model.followUps.filter(\.due).count
+                Button { showFollowUps = true } label: {
+                    Label("Follow Up", systemImage: "bell")
+                        .badge(due)
+                }
+                .foregroundStyle(.primary)
             }
             ForEach(model.accounts) { account in
                 // Only a mailbox's own folders: the usual ones are above.
@@ -85,6 +94,53 @@ struct Sidebar: View {
             }
         }
         .refreshable { await model.reload() }
+        .sheet(isPresented: $showFollowUps) { FollowUpsView() }
+    }
+}
+
+/// Sent messages waiting for a reply: those nobody answered in time first.
+struct FollowUpsView: View {
+    @Environment(MailModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(model.followUps) { f in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Label(f.due ? "No reply, sent \(f.sentAt.formatted(.relative(presentation: .named)))" : "Waiting until \(f.dueAt.formatted(.dateTime.weekday().day().month().hour().minute()))",
+                              systemImage: f.due ? "bell.fill" : "clock")
+                            .font(.caption)
+                            .foregroundStyle(f.due ? Color.accentColor : .secondary)
+                        Text(f.subject.isEmpty ? "(no subject)" : f.subject).font(.headline).lineLimit(1)
+                        Text("To \(f.recipients)").font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                    .swipeActions {
+                        Button(f.due ? "Done" : "Don’t Remind", systemImage: "checkmark") { model.dismissFollowUp(f) }
+                            .tint(.green)
+                    }
+                    .contextMenu {
+                        Button(f.due ? "Done" : "Don’t Remind", systemImage: "checkmark") { model.dismissFollowUp(f) }
+                    }
+                }
+            }
+            .overlay {
+                if model.followUps.isEmpty {
+                    ContentUnavailableView("Nothing to Follow Up", systemImage: "bell", description: Text("Messages you asked to be reminded about show here when nobody answers."))
+                }
+            }
+            .navigationTitle("Follow Up")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .task { await model.loadExtras(recheck: true) }
+        }
+        #if os(macOS)
+        .frame(minWidth: 480, minHeight: 420)
+        #endif
     }
 }
 

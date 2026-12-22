@@ -62,6 +62,11 @@ struct MessageMenus: View {
                 }
             }
         }
+        if model.isMuted(summary) {
+            Button("Unmute", systemImage: "bell") { model.unmute(summary) }
+        } else {
+            Button("Mute", systemImage: "bell.slash") { model.mute(summary) }
+        }
         let folders = model.folders(for: summary)
         if !folders.isEmpty {
             Menu("Move to", systemImage: "folder") {

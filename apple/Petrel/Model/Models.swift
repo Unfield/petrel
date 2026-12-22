@@ -79,6 +79,19 @@ struct Message: Codable, Hashable, Identifiable, Sendable {
     var sender: String { from?.first?.display ?? "?" }
 }
 
+/// A sent message waiting for a reply ("remind me if there's no reply").
+struct FollowUp: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    let accountId: Int
+    let subject: String
+    let recipients: String
+    let sentAt: Date
+    let dueAt: Date
+    /// The time came and nobody answered.
+    let due: Bool
+    let sentId: String?
+}
+
 /// Which messages of a folder the list shows.
 enum ListFilter: String, CaseIterable, Identifiable, Sendable {
     case all, unread, flagged, attachments
