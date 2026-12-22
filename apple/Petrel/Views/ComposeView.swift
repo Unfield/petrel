@@ -37,6 +37,8 @@ struct ComposeView: View {
     @State private var sendAt: Date?
     @State private var picking = false
     @State private var pickedAt = Calendar.current.date(byAdding: .hour, value: 1, to: .now) ?? .now
+    /// A reply quotes the message it answers below the text.
+    @State private var quote = true
     /// Days to wait for a reply before a reminder; 0: none.
     @State private var followUp = 0
     /// Cancel with something written: keep it as a draft, or not.
@@ -128,6 +130,11 @@ struct ComposeView: View {
                 } footer: {
                     if case .forward(let m) = mode {
                         Text(forwardNote(m))
+                    }
+                }
+                if let m = answered {
+                    Section {
+                        Toggle("Quote \(m.sender)’s Message", isOn: $quote)
                     }
                 }
                 if let error {
@@ -344,6 +351,14 @@ struct ComposeView: View {
         }
     }
 
+    /// The message replied to, for its quote.
+    private var answered: Message? {
+        switch mode {
+        case .reply(let m), .replyAll(let m): m
+        default: nil
+        }
+    }
+
     /// The message answered or forwarded.
     private var original: Message? {
         switch mode {
@@ -450,6 +465,12 @@ struct ComposeView: View {
             break
         case .reply(let m), .replyAll(let m):
             out.replyTo = m.id
+            if quote {
+                // As the web app quotes: a line saying who wrote it, then the message.
+                let head = "On \(m.date.formatted(date: .abbreviated, time: .shortened)), \(m.sender) wrote:"
+                html += "<br><br><blockquote>\(Self.escape(head))<br>\(m.body.html)</blockquote>"
+                plain += "\n\n" + head + "\n" + Self.text(of: m.body.html).split(separator: "\n", omittingEmptySubsequences: false).map { "> " + $0 }.joined(separator: "\n")
+            }
         case .forward(let m):
             let from = m.from?.first
             let head = ["---------- Forwarded message ----------", "From: \(from?.display ?? "") <\(from?.email ?? "")>", "Subject: \(m.subject)"]

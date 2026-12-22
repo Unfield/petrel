@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app: replies quote the message they answer below the text, as the web app does (“On …, … wrote:”); a switch leaves the quote out.
 - Sweep, as in Outlook: “Archive all from …” and “Delete all from …” in the reader's ⋯ menu clear a sender's messages out of every inbox at once, with Undo.
 - A follow-up that comes due sends a notification (“No reply yet”) to devices with notifications on; it opens the sent message.
 - Native app: Mute and Unmute in the message menus, and a Follow Up list in the sidebar with the messages nobody answered (swipe to mark done).
