@@ -1113,13 +1113,16 @@ export class MailStore {
 		this.savePrefs();
 	}
 
-	compose(c: Partial<Compose> = {}) {
+	/** above: text of the user's own to start with, such as a mailto:
+	 * link's body, which goes above the signature. */
+	compose(c: Partial<Compose> = {}, above = '') {
 		const accountId = c.accountId ?? this.defaultAccount();
 		const id = this.identity(accountId, c.identityId);
 		let html = c.html ?? '';
 		// A new message, reply or forward starts with the sender's signature,
 		// above any quoted text; a reopened draft has it already.
 		if (!c.draftId && id?.signature) html = '<br>' + signatureBlock(id.signature) + html;
+		html = above + html;
 		this.composes = [
 			...this.composes.map((x) => ({ ...x, min: true, max: false })),
 			{ key: ++this.#seq, to: '', cc: '', bcc: '', subject: '', attachments: [], min: false, max: false, showCc: false, ...c, accountId, identityId: id?.id, html }

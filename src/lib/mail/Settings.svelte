@@ -5,6 +5,8 @@
 	import { DEFAULT_PREFS, type MailStore } from './store.svelte';
 	import type { Prefs } from './types';
 	import { disablePush, enablePush } from '$lib/push';
+	import { registerMailto } from './mailto';
+	const canHandleMail = typeof navigator !== 'undefined' && typeof navigator.registerProtocolHandler === 'function';
 
 	let { store, dark }: { store: MailStore; dark: boolean } = $props();
 	// Fresh each time the drawer opens: a block from a message adds one.
@@ -192,6 +194,13 @@
 				<span class="switch" class:on={store.prefs.rtl}></span>
 			</button>
 		</div>
+		{#if canHandleMail}
+			<div class="s-row">
+				<div class="s-label">{t('m.s.mailto')}</div>
+				<div class="s-hint" style="margin:0 0 8px">{t('m.s.mailtoSub')}</div>
+				<button class="btn" data-testid="mailto" onclick={() => store.notify(registerMailto() ? t('m.s.mailtoAsked') : t('m.s.mailtoNone'))}><Icon name="mail" size={16} />{t('m.s.mailtoSet')}</button>
+			</div>
+		{/if}
 		<h3>{t('m.s.blocked')}</h3>
 		<div class="s-row" data-testid="blocked">
 			{#if store.blocked === null}

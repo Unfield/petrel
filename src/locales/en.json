@@ -287,7 +287,12 @@
 			"blocked": "Blocked addresses",
 			"blockedNone": "No one is blocked. Block a sender from a message’s menu: their mail goes straight to the Trash.",
 			"unblock": "Unblock",
-			"unblocked": "{email} unblocked"
+			"unblocked": "{email} unblocked",
+			"mailto": "Email links",
+			"mailtoSub": "Open mailto: links from other websites in Petrel, as Gmail can.",
+			"mailtoSet": "Use Petrel for email links",
+			"mailtoAsked": "Confirm in your browser’s address bar to use Petrel for email links.",
+			"mailtoNone": "This browser can’t hand email links to a website."
 		},
 		"p": {
 			"placeholder": "Type a command…",

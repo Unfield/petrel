@@ -287,7 +287,12 @@
 			"blocked": "Blockierte Adressen",
 			"blockedNone": "Niemand ist blockiert. Blockiere Absender über das Menü einer Nachricht: Ihre Mails landen dann direkt im Papierkorb.",
 			"unblock": "Freigeben",
-			"unblocked": "{email} freigegeben"
+			"unblocked": "{email} freigegeben",
+			"mailto": "E-Mail-Links",
+			"mailtoSub": "mailto:-Links auf anderen Websites in Petrel öffnen, wie bei Gmail.",
+			"mailtoSet": "Petrel für E-Mail-Links verwenden",
+			"mailtoAsked": "Bestätige in der Adressleiste deines Browsers, dass Petrel E-Mail-Links öffnen soll.",
+			"mailtoNone": "Dieser Browser kann E-Mail-Links nicht an eine Website übergeben."
 		},
 		"p": {
 			"placeholder": "Befehl eingeben…",

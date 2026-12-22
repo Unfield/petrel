@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Petrel as the browser’s mail handler, as Gmail: Settings › Use Petrel for email links opens mailto: links from other websites in a new message, with To, Cc, Bcc, subject and text filled in. The tab title shows the inbox’s unread count, and the installed app its badge.
 - Native app on iPhone and iPad: a New Email button for Control Center, the Lock Screen and the Action button; and Siri and Shortcuts answer “Unread mail in Petrel” with the count and the newest senders without opening the app. Siri phrases now also work in German.
 - Native app: suggested replies, as Gmail's Smart Reply — under mail from a person, Apple Intelligence writes three short answers in your language on the device; a tap opens the reply with that text. Not for newsletters, no-reply senders, spam or your own mail.
 - Summarize a message, on the device: More › Summarize puts its key points — requests, dates, deadlines — in a card above it. The native app uses Apple Intelligence (iOS/macOS 26), the web the browser’s built-in Summarizer (Chrome), translated into your language where it can’t write it. Nothing is sent to a server; the item is hidden where neither is available.
@@ -146,6 +147,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A new message opened by a link (from the address book, or a mailto: link) had no sender until the mailbox list had loaded.
 - Tasks shows in the sidebar as soon as a mailbox has a calendar, so the first task can be typed in there; before, it appeared only after a task was made from a message.
 - Undo Send's delay, where the reader goes after archiving, recent searches and the inbox tabs setting now survive reloading the mail page; the page dropped them before.
 - Native app: Cancel on a reply, forward or draft nobody changed closes it without asking to save a draft.

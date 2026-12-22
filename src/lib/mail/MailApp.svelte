@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { fromMailto } from './mailto';
 	import { goto, t } from '@ternkit/tern';
 	import { onMount } from 'svelte';
 	import { pushState, signOutDevice } from '$lib/push';
@@ -87,12 +88,19 @@
 		store.loadPgp();
 		if (accounts.length) {
 			// /mail?to=… opens a message to someone, as from the address book.
-			const to = new URLSearchParams(location.search).get('to');
-			if (to) {
-				history.replaceState(history.state, '', location.pathname);
-				store.compose({ to: to + ', ' });
-			}
-			store.loadAccounts();
+			const q = new URLSearchParams(location.search);
+			const to = q.get('to');
+			// /mail?mailto=… is a mailto: link the browser handed over, with
+			// Petrel as its mail handler (Settings).
+			const mailto = q.get('mailto');
+			if (to || mailto) history.replaceState(history.state, '', location.pathname);
+			// Once the mailboxes are known, so it has its sender.
+			store.loadAccounts().then(() => {
+				if (mailto) {
+					const { html, ...m } = fromMailto(mailto);
+					store.compose(m, html);
+				} else if (to) store.compose({ to: to + ', ' });
+			});
 			store.loadList();
 			store.fromURL(new URL(location.href));
 			// New mail and changes from other devices arrive here.
@@ -140,7 +148,15 @@
 	});
 	let liveTimer: ReturnType<typeof setTimeout>;
 
-	const title = $derived(store.view === 'calendar' ? t('cal.title') : store.folderName());
+	// As Gmail: the inbox's unread count in the tab, and on the icon of
+	// the installed app.
+	const inboxUnread = $derived(hasAccounts ? store.unread('inbox', 'all') : 0);
+	const title = $derived((inboxUnread ? `(${inboxUnread}) ` : '') + (store.view === 'calendar' ? t('cal.title') : store.folderName()));
+	$effect(() => {
+		const n = navigator as Navigator & { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
+		if (inboxUnread) n.setAppBadge?.(inboxUnread).catch(() => {});
+		else n.clearAppBadge?.().catch(() => {});
+	});
 	// Each change of view, folder or open message gets its own address.
 	$effect(() => {
 		store.href();
