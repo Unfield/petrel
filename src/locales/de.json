@@ -1324,7 +1324,17 @@
 		"title": "Angemeldet. Zurück zur App …",
 		"open": "Petrel öffnen",
 		"badRequest": "Diese Anmeldung kam nicht aus der Petrel-App.",
-		"expired": "Die Anmeldung ist abgelaufen. Versuch es noch einmal."
+		"expired": "Die Anmeldung ist abgelaufen. Versuch es noch einmal.",
+		"noFiles": "Dieses Petrel hat keine Dateiablage.",
+		"fileGone": "Dieser Link ist abgelaufen. Öffne den Anhang in der App noch einmal.",
+		"files": {
+			"save": "In {x} speichern",
+			"edit": "Kopie in {x} öffnen",
+			"saved": "In {x} gespeichert.",
+			"edited": "Die Kopie ist in {x} geöffnet.",
+			"back": "Du kannst diesen Tab schließen und zur App zurückkehren.",
+			"blocked": "Der Browser hat das Fenster blockiert. Erlaube Pop-ups für diese Seite und versuch es noch einmal."
+		}
 	},
 	"card": {
 		"company": "Firma",

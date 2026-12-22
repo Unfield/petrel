@@ -1527,6 +1527,16 @@
         }
       }
     },
+    "More for %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mehr für %@"
+          }
+        }
+      }
+    },
     "Move to": {
       "localizations": {
         "de": {
@@ -1967,6 +1977,16 @@
         }
       }
     },
+    "Open a Copy in %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopie in %@ öffnen"
+          }
+        }
+      }
+    },
     "Options": {
       "localizations": {
         "de": {
@@ -2353,6 +2373,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Diese E-Mail als Entwurf sichern?"
+          }
+        }
+      }
+    },
+    "Save to %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In %@ speichern"
           }
         }
       }

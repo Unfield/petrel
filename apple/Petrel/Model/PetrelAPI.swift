@@ -433,6 +433,24 @@ struct PetrelAPI: Sendable {
 
     /// Downloads an attachment with the app's session into a temporary
     /// folder of its own, under its own name, for Quick Look and sharing.
+    /// The provider's file picker (keel Office), or "".
+    func pickerName() async throws -> String {
+        struct Answer: Decodable { let name: String }
+        let a: Answer = try await get("api/native/handoff")
+        return a.name
+    }
+
+    /// An address for the browser that puts an attachment into the file
+    /// picker: kept there (save), or a copy opened in its editor (edit).
+    func handOff(message: String, part: String, mode: String) async throws -> URL {
+        struct Body: Encodable { let id, part, mode: String }
+        struct Answer: Decodable { let path: String }
+        let data = try await request("api/native/handoff", method: "POST", body: Body(id: message, part: part, mode: mode))
+        let a = try Self.decoder.decode(Answer.self, from: data)
+        guard let url = URL(string: a.path, relativeTo: server.appending(path: "")) else { throw URLError(.badURL) }
+        return url.absoluteURL
+    }
+
     func download(_ file: Attachment) async throws -> URL {
         guard let url = url(file.url) else { throw URLError(.badURL) }
         let (data, res) = try await Self.session.data(from: url)

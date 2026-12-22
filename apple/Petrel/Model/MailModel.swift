@@ -35,6 +35,8 @@ final class MailModel {
     var tasks: [TaskItem] = []
     /// Settings shared with the web app.
     var shared = Shared()
+    /// The provider's file picker, such as "keel Office"; "" for none.
+    var picker = ""
 
     struct Shared {
         /// Messages of a conversation together, as Gmail shows them.
@@ -369,6 +371,7 @@ final class MailModel {
         if let l = try? await api.labels() { labels = l }
         if let f = try? await api.followUps(recheck: recheck) { followUps = f }
         await loadTasks()
+        if let name = try? await api.pickerName() { picker = name }
         if let p = try? await api.prefs() {
             let tabsBefore = shared.tabs
             shared = Shared(threads: p["threads"] as? Bool ?? true, primary: p["primary"] as? Int, lastAccount: p["lastAccount"] as? Int, undoSend: p["undoSend"] as? Int ?? 5,

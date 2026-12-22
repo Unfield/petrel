@@ -1005,7 +1005,17 @@
 		"title": "Signed in. Back to the app…",
 		"open": "Open Petrel",
 		"badRequest": "This sign-in didn't come from the Petrel app.",
-		"expired": "The sign-in expired. Try again."
+		"expired": "The sign-in expired. Try again.",
+		"noFiles": "This Petrel has no file picker.",
+		"fileGone": "This link has expired. Open the attachment in the app again.",
+		"files": {
+			"save": "Save to {x}",
+			"edit": "Open a copy in {x}",
+			"saved": "Saved to {x}.",
+			"edited": "The copy is open in {x}.",
+			"back": "You can close this tab and go back to the app.",
+			"blocked": "The browser blocked the window. Allow pop-ups for this site and try again."
+		}
 	},
 	"card": {
 		"company": "Company",

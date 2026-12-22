@@ -345,14 +345,32 @@ struct ReaderView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Attachments").font(.subheadline.bold())
                 ForEach(files) { file in
-                    Button { open(file) } label: {
-                        HStack {
-                            Label("\(file.name) · \(ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file))", systemImage: "paperclip")
-                            if fetching == file.id { ProgressView().controlSize(.small) }
+                    HStack {
+                        Button { open(file) } label: {
+                            HStack {
+                                Label("\(file.name) · \(ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file))", systemImage: "paperclip")
+                                if fetching == file.id { ProgressView().controlSize(.small) }
+                            }
+                        }
+                        .buttonStyle(.borderless)
+                        .disabled(fetching != nil)
+                        if !model.picker.isEmpty {
+                            Spacer(minLength: 4)
+                            // Into keel Office, through the browser where
+                            // the user is signed in there.
+                            Menu {
+                                if Self.office.contains((file.name as NSString).pathExtension.lowercased()) {
+                                    Button(String(localized: "Open a Copy in \(model.picker)"), systemImage: "square.and.pencil") { handOff(file, message: message, mode: "edit") }
+                                }
+                                Button(String(localized: "Save to \(model.picker)"), systemImage: "folder.badge.plus") { handOff(file, message: message, mode: "save") }
+                            } label: {
+                                Image(systemName: "ellipsis.circle").imageScale(.large)
+                            }
+                            .menuStyle(.borderlessButton)
+                            .fixedSize()
+                            .accessibilityLabel(String(localized: "More for \(file.name)"))
                         }
                     }
-                    .buttonStyle(.borderless)
-                    .disabled(fetching != nil)
                 }
                 if files.count > 1 {
                     Button {
@@ -369,6 +387,22 @@ struct ReaderView: View {
                 if let fileError {
                     Text(fileError).font(.footnote).foregroundStyle(.red)
                 }
+            }
+        }
+    }
+
+    /// Office documents keel Office can open a copy of.
+    static let office: Set<String> = ["doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf", "csv"]
+
+    /// Sends an attachment to the file picker in the browser.
+    private func handOff(_ file: Attachment, message: Message, mode: String) {
+        guard let api = model.api else { return }
+        fileError = nil
+        Task {
+            do {
+                openURL(try await api.handOff(message: message.id, part: file.id, mode: mode))
+            } catch {
+                fileError = error.localizedDescription
             }
         }
     }
