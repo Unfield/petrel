@@ -68,8 +68,26 @@ struct Summary: Codable, Hashable, Identifiable, Sendable {
     let hasAttachment: Bool
     /// The sender marked it high importance.
     var important: Bool? = nil
+    /// Its labels' keywords, as the web app makes them.
+    var keywords: [String]? = nil
 
     var sender: String { from?.first?.display ?? "?" }
+}
+
+/// A label the user made in the web app, with its colour.
+struct MailLabel: Codable, Hashable, Identifiable, Sendable {
+    let name: String
+    let color: String
+    var id: String { keyword }
+
+    /// The keyword on the server, as the web app's keywordOf makes it.
+    var keyword: String {
+        String(name.trimmingCharacters(in: .whitespaces).lowercased().compactMap { c -> Character? in
+            if c == " " { return "-" }
+            if c.isASCII { return (c.isLetter || c.isNumber || "-_.".contains(c)) ? c : nil }
+            return c
+        })
+    }
 }
 
 struct Attachment: Codable, Hashable, Identifiable, Sendable {

@@ -100,6 +100,18 @@ struct PetrelAPI: Sendable {
     /// Changes messages: read, flag, archive, move (to mailbox), snooze (until) and more.
     /// Acts on messages; a move answers each message's ID in its new folder.
     @discardableResult
+    /// The labels the user made in the web app.
+    func labels() async throws -> [MailLabel] {
+        struct Prefs: Decodable { let labels: [MailLabel]? }
+        let p: Prefs = try await get("api/mail/prefs", query: [])
+        return p.labels ?? [MailLabel(name: "Work", color: "#3b82f6"), MailLabel(name: "Personal", color: "#e64980")]
+    }
+
+    func setLabel(_ ids: [String], _ label: MailLabel, on: Bool) async throws {
+        struct Body: Encodable { let ids: [String]; let action: String; let label: String }
+        _ = try await request("api/mail/actions", method: "POST", body: Body(ids: ids, action: on ? "label" : "unlabel", label: label.name))
+    }
+
     func act(_ ids: [String], _ action: String, mailbox: String? = nil, until: Date? = nil) async throws -> [String: String] {
         struct Body: Encodable { let ids: [String]; let action: String; let mailbox: String?; let until: Int64? }
         struct Answer: Decodable { let moved: [String: String]? }

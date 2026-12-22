@@ -14,6 +14,8 @@ final class MailModel {
     }
 
     var accounts: [Account] = []
+    /// The labels made in the web app, in its order.
+    var labels: [MailLabel] = []
     var folder: Folder? = .role("inbox")
     var messages: [Summary] = []
     var total = 0
@@ -162,6 +164,7 @@ final class MailModel {
     func loadExtras(recheck: Bool = false) async {
         guard let api else { return }
         if let m = try? await api.muted() { muted = Set(m) }
+        if let l = try? await api.labels() { labels = l }
         if let f = try? await api.followUps(recheck: recheck) { followUps = f }
     }
 
@@ -222,6 +225,25 @@ final class MailModel {
         Task {
             try? await api?.act([id], on ? "flag" : "unflag")
             await refreshCounts()
+        }
+    }
+
+    /// The labels on a message, in the web app's order.
+    func labels(of m: Summary) -> [MailLabel] {
+        let on = Set(m.keywords ?? [])
+        return labels.filter { on.contains($0.keyword) }
+    }
+
+    /// Puts a label on the messages given, or takes it off.
+    func setLabel(_ ids: Set<Summary.ID>, _ label: MailLabel, on: Bool) {
+        for i in messages.indices where ids.contains(messages[i].id) {
+            var k = messages[i].keywords ?? []
+            k.removeAll { $0 == label.keyword }
+            if on { k.append(label.keyword) }
+            messages[i].keywords = k
+        }
+        Task {
+            do { try await api?.setLabel(Array(ids), label, on: on) } catch { self.error = error.localizedDescription }
         }
     }
 

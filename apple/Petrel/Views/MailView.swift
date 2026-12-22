@@ -259,6 +259,7 @@ struct MessageList: View {
 }
 
 struct MessageRow: View {
+    @Environment(MailModel.self) private var model
     let message: Summary
     /// Messages in its conversation, this one included.
     var count = 1
@@ -296,10 +297,13 @@ struct MessageRow: View {
                         .font(.caption)
                         .foregroundStyle(.secondary)
                 }
-                Text(message.subject.isEmpty ? "(no subject)" : message.subject)
-                    .font(.subheadline)
-                    .fontWeight(seen ? .regular : .medium)
-                    .lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(message.subject.isEmpty ? "(no subject)" : message.subject)
+                        .font(.subheadline)
+                        .fontWeight(seen ? .regular : .medium)
+                        .lineLimit(1)
+                    LabelChips(labels: model.labels(of: message))
+                }
                 Text(message.preview)
                     .font(.caption)
                     .foregroundStyle(.secondary)

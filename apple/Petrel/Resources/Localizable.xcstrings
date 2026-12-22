@@ -411,6 +411,16 @@
         }
       }
     },
+    "Labels": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Labels"
+          }
+        }
+      }
+    },
     "Larger than 25 MB": {
       "localizations": {
         "de": {

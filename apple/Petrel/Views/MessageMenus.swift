@@ -67,6 +67,18 @@ struct MessageMenus: View {
         } else {
             Button("Mute", systemImage: "bell.slash") { model.mute(summary) }
         }
+        if !model.labels.isEmpty {
+            let current = model.messages.first { $0.id == summary.id } ?? summary
+            let on = Set(model.labels(of: current).map(\.id))
+            Menu("Labels", systemImage: "tag") {
+                ForEach(model.labels) { l in
+                    Toggle(l.name, isOn: Binding(
+                        get: { on.contains(l.id) },
+                        set: { model.setLabel(Set(model.thread(of: summary.id).map(\.id)).union([summary.id]), l, on: $0) }
+                    ))
+                }
+            }
+        }
         let folders = model.folders(for: summary)
         if !folders.isEmpty {
             Menu("Move to", systemImage: "folder") {
@@ -86,6 +98,36 @@ struct MessageMenus: View {
         case "junk": "xmark.bin"
         case "trash": "trash"
         default: "folder"
+        }
+    }
+}
+
+extension Color {
+    /// A colour from a web hex such as #3b82f6; grey when it can't be read.
+    init(hex: String) {
+        let h = hex.trimmingCharacters(in: CharacterSet(charactersIn: "#"))
+        guard h.count == 6, let v = UInt32(h, radix: 16) else { self = .gray; return }
+        self.init(red: Double(v >> 16 & 0xff) / 255, green: Double(v >> 8 & 0xff) / 255, blue: Double(v & 0xff) / 255)
+    }
+}
+
+/// A message's labels as small coloured capsules, as in the web list.
+struct LabelChips: View {
+    let labels: [MailLabel]
+
+    var body: some View {
+        if !labels.isEmpty {
+            HStack(spacing: 4) {
+                ForEach(labels) { l in
+                    Text(l.name)
+                        .font(.caption2.weight(.medium))
+                        .padding(.horizontal, 6)
+                        .padding(.vertical, 1)
+                        .foregroundStyle(Color(hex: l.color))
+                        .background(Color(hex: l.color).opacity(0.15), in: .capsule)
+                }
+            }
+            .accessibilityElement(children: .combine)
         }
     }
 }

@@ -13,6 +13,15 @@ import (
 
 var Access = kit.SignedIn
 
+// GET gives the saved settings back, for the native app's labels.
+func GET(ctx *kit.Ctx) error {
+	prefs := app.Current.Mail.Prefs(ctx, app.UserID(ctx))
+	if prefs == "" {
+		prefs = "{}"
+	}
+	return ctx.JSON(http.StatusOK, json.RawMessage(prefs))
+}
+
 func POST(ctx *kit.Ctx) error {
 	body, err := io.ReadAll(io.LimitReader(ctx.Request.Body, 64<<10+1))
 	if err != nil || len(body) > 64<<10 || !json.Valid(body) {
