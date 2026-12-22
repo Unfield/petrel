@@ -62,6 +62,7 @@ export const ICONS: Record<string, string> = {
   download: '<path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>',
   ban: '<circle cx="12" cy="12" r="8.5"/><path d="M6 6l12 12"/>',
   bell: '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  bellOff: '<path d="M8.5 5.6A6 6 0 0 1 18 11v4.5"/><path d="M6 10.5V16l-1.5 2H17"/><path d="M10 20.5a2 2 0 0 0 4 0"/><path d="M3 3l18 18"/>',
   edit: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/>',
   textFormat: '<path d="M5 17l5-12 5 12"/><path d="M6.8 13h6.4"/><path d="M4 21h16"/>',
   signature: '<path d="M3 17c2.5-6 4.5-9 6-9s-1.5 9 0 9 3-6 4.5-6-0.5 4 1 4 2-2 3.5-2"/><path d="M3 21h18"/>',

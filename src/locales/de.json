@@ -109,7 +109,9 @@
 			"nextWeek": "Nächste Woche",
 			"pick": "Datum & Uhrzeit wählen",
 			"apps": "Apps",
-			"mailApp": "Mail"
+			"mailApp": "Mail",
+			"mute": "Stummschalten",
+			"unmute": "Stummschaltung aufheben"
 		},
 		"t": {
 			"archived": "{n, plural, one {Konversation archiviert} other {# Konversationen archiviert}}",
@@ -130,7 +132,9 @@
 			"snoozed": "{n, plural, one {Zurückgestellt bis {when}} other {# zurückgestellt bis {when}}}",
 			"draftSaved": "Entwurf gespeichert",
 			"uploadFailed": "{x} konnte nicht angehängt werden: {y}",
-			"tooBig": "{x} ist größer als 25 MB"
+			"tooBig": "{x} ist größer als 25 MB",
+			"muted": "{n, plural, one {Konversation stummgeschaltet} other {# Konversationen stummgeschaltet}}: neue Antworten landen nicht im Posteingang",
+			"unmuted": "{n, plural, one {Stummschaltung aufgehoben} other {Stummschaltung für # Konversationen aufgehoben}}"
 		},
 		"undo": "Rückgängig",
 		"empty": {
@@ -288,7 +292,8 @@
 			"read": "Als gelesen markieren",
 			"unread": "Als ungelesen markieren",
 			"send": "Senden (beim Schreiben)",
-			"close": "Schließen / zurück"
+			"close": "Schließen / zurück",
+			"mute": "Konversation stummschalten"
 		},
 		"snoozed": "Zurückgestellt",
 		"labels": "Labels",
@@ -314,7 +319,8 @@
 			"editCopyHint": "Öffnet eine Kopie der Datei zum Bearbeiten. Deine Änderungen ändern den Anhang dieser Nachricht nicht.",
 			"editOpened": "Kopie in {x} geöffnet",
 			"createEvent": "Termin erstellen",
-			"fromMail": "Aus der E-Mail"
+			"fromMail": "Aus der E-Mail",
+			"muted": "Stumm"
 		},
 		"fo": {
 			"new": "Neuer Ordner",

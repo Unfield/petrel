@@ -307,9 +307,11 @@ func (p *Push) check(ctx context.Context, userID int64, known map[string]bool) m
 		return now // no list to compare with yet: this one is the start
 	}
 	var fresh []SummaryView
+	muted := p.mail.mutedSet(ctx, userID)
 	for _, m := range list {
-		// Old mail moved back into the inbox isn't news.
-		if !known[m.ID] && time.Since(m.Date) < 24*time.Hour {
+		// Old mail moved back into the inbox isn't news, nor a muted
+		// conversation's.
+		if !known[m.ID] && time.Since(m.Date) < 24*time.Hour && !muted[m.ThreadID] {
 			fresh = append(fresh, m)
 		}
 	}

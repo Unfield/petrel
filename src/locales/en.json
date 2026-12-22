@@ -109,7 +109,9 @@
 			"nextWeek": "Next week",
 			"pick": "Pick a date & time",
 			"apps": "Apps",
-			"mailApp": "Mail"
+			"mailApp": "Mail",
+			"mute": "Mute",
+			"unmute": "Unmute"
 		},
 		"t": {
 			"archived": "{n, plural, one {Conversation archived} other {# conversations archived}}",
@@ -130,7 +132,9 @@
 			"snoozed": "{n, plural, one {Snoozed until {when}} other {# snoozed until {when}}}",
 			"draftSaved": "Draft saved",
 			"uploadFailed": "Couldn’t attach {x}: {y}",
-			"tooBig": "{x} is over 25 MB"
+			"tooBig": "{x} is over 25 MB",
+			"muted": "{n, plural, one {Conversation muted} other {# conversations muted}}: new replies skip the inbox",
+			"unmuted": "{n, plural, one {Conversation unmuted} other {# conversations unmuted}}"
 		},
 		"undo": "Undo",
 		"empty": {
@@ -288,7 +292,8 @@
 			"read": "Mark as read",
 			"unread": "Mark as unread",
 			"send": "Send (in compose)",
-			"close": "Close / go back"
+			"close": "Close / go back",
+			"mute": "Mute conversation"
 		},
 		"snoozed": "Snoozed",
 		"labels": "Labels",
@@ -314,7 +319,8 @@
 			"editCopyHint": "Opens a copy of the file for editing. Your changes don't change the attachment in this message.",
 			"editOpened": "Copy opened in {x}",
 			"createEvent": "Create event",
-			"fromMail": "From the email"
+			"fromMail": "From the email",
+			"muted": "Muted"
 		},
 		"fo": {
 			"new": "New folder",

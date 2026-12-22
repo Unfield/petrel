@@ -117,6 +117,10 @@ func Open(logger *slog.Logger) (*App, error) {
 	if err := q.Schedule("send-scheduled", "@every 1m", a.Mail.SendDue); err != nil {
 		return nil, err
 	}
+	// New messages of muted conversations skip the inbox.
+	if err := q.Schedule("sweep-muted", "@every 2m", a.Mail.SweepMuted); err != nil {
+		return nil, err
+	}
 	// Sent messages waiting for a reply: answered, or due to follow up.
 	if err := q.Schedule("follow-ups", "@every 5m", a.Mail.CheckFollowUps); err != nil {
 		return nil, err

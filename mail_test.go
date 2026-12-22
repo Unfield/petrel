@@ -651,6 +651,74 @@ func TestContactGroups(t *testing.T) {
 	}
 }
 
+// TestMute: a muted conversation's new messages leave the inbox for the
+// archive; other mail stays.
+func TestMute(t *testing.T) {
+	t.Setenv("PETREL_ALLOW_PRIVATE_HOSTS", "true")
+	ip, sp, u := mailServer(t)
+	c := newClient(t)
+	c.PostForm("/signup", url.Values{"name": {"Ada"}, "email": {"ada@petrel.test"}, "password": {"a long enough password"}})
+	c.PostForm("/settings/mailboxes?/connect", url.Values{
+		"email": {"ada@example.test"}, "name": {"Ada"}, "password": {"secret"}, "protocol": {"imap"},
+		"host": {"127.0.0.1"}, "port": {strconv.Itoa(ip)}, "security": {"plain"},
+		"smtpHost": {"127.0.0.1"}, "smtpPort": {strconv.Itoa(sp)}, "smtpSecurity": {"plain"},
+	})
+	deliver := func(id, subject, refs string) {
+		t.Helper()
+		raw := "From: Bob <bob@other.test>\r\nTo: ada@example.test\r\nSubject: " + subject + "\r\nDate: " + time.Now().Format(time.RFC1123Z) + "\r\nMessage-ID: <" + id + ">\r\n"
+		if refs != "" {
+			raw += "In-Reply-To: <" + refs + ">\r\nReferences: <" + refs + ">\r\n"
+		}
+		raw += "\r\nHi\r\n"
+		if _, err := u.Append("INBOX", lit{bytes.NewReader([]byte(raw)), int64(len(raw))}, &imap.AppendOptions{Time: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	deliver("a1@other.test", "Endless thread", "")
+	deliver("b1@other.test", "Something else", "")
+	var in struct {
+		Messages []struct{ ID, ThreadID, Subject string }
+	}
+	api(t, c, "GET", "/api/mail/messages?mailbox=inbox", nil, &in)
+	var thread string
+	for _, m := range in.Messages {
+		if m.Subject == "Endless thread" {
+			thread = m.ThreadID
+		}
+	}
+	if thread == "" {
+		t.Fatalf("inbox: %+v", in)
+	}
+	if s := api(t, c, "POST", "/api/mail/mute", map[string]any{"threads": []string{thread}, "mute": true}, nil); s != 200 {
+		t.Fatalf("mute: %d", s)
+	}
+	var muted []string
+	api(t, c, "GET", "/api/mail/mute", nil, &muted)
+	if len(muted) != 1 || muted[0] != thread {
+		t.Fatalf("muted: %v", muted)
+	}
+	deliver("a2@other.test", "Re: Endless thread", "a1@other.test")
+	if err := app.Current.Mail.SweepMuted(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	in.Messages = nil
+	api(t, c, "GET", "/api/mail/messages?mailbox=inbox", nil, &in)
+	if len(in.Messages) != 1 || in.Messages[0].Subject != "Something else" {
+		t.Errorf("inbox after the sweep: %+v", in.Messages)
+	}
+	var arch struct{ Total int }
+	api(t, c, "GET", "/api/mail/messages?mailbox=archive", nil, &arch)
+	if arch.Total != 2 {
+		t.Errorf("archive: %d messages", arch.Total)
+	}
+	api(t, c, "POST", "/api/mail/mute", map[string]any{"threads": []string{thread}, "mute": false}, nil)
+	muted = nil
+	api(t, c, "GET", "/api/mail/mute", nil, &muted)
+	if len(muted) != 0 {
+		t.Errorf("after unmuting: %v", muted)
+	}
+}
+
 // TestFollowUps: "remind me if there's no reply" finds a reply in the
 // thread, and shows the unanswered message as due.
 func TestFollowUps(t *testing.T) {

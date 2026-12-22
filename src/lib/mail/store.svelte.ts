@@ -157,6 +157,7 @@ export class MailStore {
 
 	async loadAccounts() {
 		void this.loadScheduled();
+		void this.loadMuted();
 		void this.loadFollowUps();
 		try {
 			this.accounts = await api<Account[]>('/api/mail/accounts');
@@ -684,7 +685,7 @@ export class MailStore {
 	}
 
 	/** Removes items from the view, moves their messages, and offers undo. */
-	move(itemIds: string[], action: 'archive' | 'trash' | 'junk' | 'inbox' | 'delete' | 'move' | 'snooze', toast: MessageKey, mailbox?: string, extra: Record<string, unknown> = {}) {
+	move(itemIds: string[], action: 'archive' | 'trash' | 'junk' | 'inbox' | 'delete' | 'move' | 'snooze', toast: MessageKey, mailbox?: string, extra: Record<string, unknown> = {}, alsoUndo?: () => void) {
 		const msgs = this.idsOf(itemIds);
 		if (!msgs.length) return;
 		let ids = msgs.map((m) => m.id);
@@ -711,6 +712,7 @@ export class MailStore {
 			action === 'delete'
 				? undefined
 				: async () => {
+						alsoUndo?.();
 						const moved = await done.catch(() => ({}) as Record<string, string>);
 						this.messages = before;
 						// Put each message back where it was, by its ID where it is now.
@@ -744,6 +746,57 @@ export class MailStore {
 
 	archive(ids: string[]) {
 		this.move(ids, 'archive', 'm.t.archived');
+	}
+
+	// ─── Mute ──────────────────────────────────────────────
+
+	/** Muted conversations, by thread ID: their new mail skips the inbox. */
+	muted = $state<string[]>([]);
+
+	async loadMuted() {
+		try {
+			this.muted = await api<string[]>('/api/mail/mute');
+		} catch {
+			// Keeps the last list.
+		}
+	}
+
+	#threadsOf(itemIds: string[]): string[] {
+		return [...new Set(this.idsOf(itemIds).map((m) => m.threadId).filter(Boolean))];
+	}
+
+	isMuted(it: Item): boolean {
+		return it.msgs.some((m) => this.muted.includes(m.threadId));
+	}
+
+	async #setMuted(threads: string[], mute: boolean) {
+		const before = this.muted;
+		this.muted = mute ? [...new Set([...this.muted, ...threads])] : this.muted.filter((x) => !threads.includes(x));
+		try {
+			await post('/api/mail/mute', { threads, mute });
+		} catch (e) {
+			this.muted = before;
+			this.#failed(e);
+		}
+	}
+
+	/** Mutes conversations and archives them, as Gmail does; Undo unmutes too. */
+	mute(itemIds: string[]) {
+		const threads = this.#threadsOf(itemIds);
+		if (!threads.length) return;
+		void this.#setMuted(threads, true);
+		if (this.inTrash || this.folder === 'archive' || this.folder === 'junk') {
+			this.notify(t('m.t.muted', { n: itemIds.length }), () => void this.#setMuted(threads, false));
+			return;
+		}
+		this.move(itemIds, 'archive', 'm.t.muted', undefined, {}, () => void this.#setMuted(threads, false));
+	}
+
+	unmute(itemIds: string[]) {
+		const threads = this.#threadsOf(itemIds).filter((x) => this.muted.includes(x));
+		if (!threads.length) return;
+		void this.#setMuted(threads, false);
+		this.notify(t('m.t.unmuted', { n: itemIds.length }));
 	}
 	trash(ids: string[]) {
 		if (this.inTrash) this.move(ids, 'delete', 'm.t.deleted');

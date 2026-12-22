@@ -173,6 +173,11 @@
 							<a role="menuitem" href="/api/mail/raw?id={encodeURIComponent(last.id)}" target="_blank" rel="noopener" onclick={() => (moreOpen = false)}><Icon name="code" size={16} />{t('m.r.source')}</a>
 							<a role="menuitem" href="/api/mail/raw?id={encodeURIComponent(last.id)}&download=1" download="message.eml" onclick={() => (moreOpen = false)}><Icon name="download" size={16} />{t('m.r.download')}</a>
 							<button role="menuitem" onclick={() => ((moreOpen = false), store.eventFrom(last))}><Icon name="calendar" size={16} />{t('m.r.createEvent')}</button>
+							{#if store.isMuted(it)}
+								<button role="menuitem" onclick={() => ((moreOpen = false), store.unmute(items))}><Icon name="bell" size={16} />{t('m.a.unmute')}</button>
+							{:else}
+								<button role="menuitem" onclick={() => ((moreOpen = false), store.mute(items))}><Icon name="bellOff" size={16} />{t('m.a.mute')} <kbd>M</kbd></button>
+							{/if}
 							{#if last.from[0] && !isMe(last.from[0].email)}
 								<button role="menuitem" onclick={() => ((moreOpen = false), store.block(last))}><Icon name="ban" size={16} />{t('m.r.block', { email: last.from[0].email })}</button>
 							{/if}
@@ -186,10 +191,11 @@
 				<div class="subject-line">
 					<div style="flex:1;min-width:0">
 						<h1>{it.latest.subject || t('m.noSubject')}</h1>
-						{#if (account && store.accounts.length > 1) || keywords.length}
+						{#if (account && store.accounts.length > 1) || keywords.length || store.isMuted(it)}
 							<div class="lchips">
 								{#if account && store.accounts.length > 1}<span class="lchip" style:--c={account.color}>{account.displayName || account.email}</span>{/if}
 								{#each keywords as k (k)}<button class="lchip" style:--c={store.labelColor(k)} onclick={() => store.go('label:' + k)}>{store.labelName(k)}</button>{/each}
+								{#if store.isMuted(it)}<button class="lchip muted" style:--c="#8a8f98" title={t('m.a.unmute')} onclick={() => store.unmute(items)}><Icon name="bellOff" size={12} />{t('m.r.muted')}</button>{/if}
 							</div>
 						{/if}
 					</div>

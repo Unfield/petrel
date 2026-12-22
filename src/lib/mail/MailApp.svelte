@@ -235,6 +235,7 @@
 			'#': () => cur && store.trash([cur]),
 			Delete: () => cur && store.trash([cur]),
 			s: () => cur && store.toggleFlag(cur),
+			m: () => cur && (store.item(cur) && store.isMuted(store.item(cur)!) ? store.unmute([cur]) : store.mute([cur])),
 			x: () => cur && (store.checked.has(cur) ? store.checked.delete(cur) : store.checked.add(cur)),
 			r: () => target && store.reply(target, 'reply'),
 			a: () => target && store.reply(target, 'replyAll'),
