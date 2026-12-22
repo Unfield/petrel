@@ -607,6 +607,72 @@
 		else if (e.key === 'Escape') (e.stopPropagation(), (options = []));
 	}
 
+	// ─── @mentions, as in Outlook ─────────────────────────
+	// "@Le" in the text suggests people; choosing one puts a link to them
+	// there and adds them to To.
+
+	let mention = $state<{ node: Text; start: number; end: number; x: number; y: number } | null>(null);
+	let mOptions = $state<Option[]>([]);
+	let mActive = $state(0);
+	let mentionTimer: ReturnType<typeof setTimeout>;
+
+	function mentionCheck() {
+		const sel = window.getSelection();
+		const node = sel?.anchorNode;
+		if (!sel?.isCollapsed || !node || node.nodeType !== Node.TEXT_NODE || !body?.contains(node) || node.parentElement?.closest('a, blockquote')) return void (mention = null, (mOptions = []));
+		const before = (node.textContent ?? '').slice(0, sel.anchorOffset);
+		const m = /(?:^|[\s(])@([\p{L}\p{N}._-]{1,40})$/u.exec(before);
+		if (!m) return void (mention = null, (mOptions = []));
+		const r = document.createRange();
+		r.setStart(node, sel.anchorOffset);
+		const rect = r.getBoundingClientRect();
+		mention = { node: node as Text, start: sel.anchorOffset - m[1].length - 1, end: sel.anchorOffset, x: rect.left, y: rect.bottom };
+		clearTimeout(mentionTimer);
+		const term = m[1];
+		mentionTimer = setTimeout(async () => {
+			mOptions = (await store.suggest(term)).filter((o) => !o.members).slice(0, 6);
+			mActive = 0;
+		}, 100);
+	}
+
+	function chooseMention(o: Option) {
+		const at = mention;
+		if (!at || !body) return;
+		const r = document.createRange();
+		r.setStart(at.node, Math.max(0, at.start));
+		r.setEnd(at.node, Math.min(at.end, at.node.length));
+		r.deleteContents();
+		const a = document.createElement('a');
+		a.href = 'mailto:' + o.email;
+		a.className = 'mention';
+		a.textContent = '@' + (o.name || o.email);
+		const space = document.createTextNode('\u00a0');
+		r.insertNode(space);
+		r.insertNode(a);
+		const sel = window.getSelection();
+		sel?.removeAllRanges();
+		const after = document.createRange();
+		after.setStartAfter(space);
+		sel?.addRange(after);
+		// Mentioned people get the message: added to To unless they're on it.
+		const on = [c.to, c.cc, c.bcc].join(',').toLowerCase();
+		if (!on.includes(o.email.toLowerCase())) {
+			const to = c.to.trim().replace(/[,;]\s*$/, '');
+			update({ to: (to ? to + ', ' : '') + fmtAddr(o) + ', ' });
+		}
+		mention = null;
+		mOptions = [];
+		changed();
+	}
+
+	function bodyKeys(e: KeyboardEvent) {
+		if (!mention || !mOptions.length) return;
+		if (e.key === 'ArrowDown') (e.preventDefault(), (mActive = (mActive + 1) % mOptions.length));
+		else if (e.key === 'ArrowUp') (e.preventDefault(), (mActive = (mActive - 1 + mOptions.length) % mOptions.length));
+		else if (e.key === 'Enter' || e.key === 'Tab') (e.preventDefault(), chooseMention(mOptions[mActive]));
+		else if (e.key === 'Escape') (e.stopPropagation(), (mention = null), (mOptions = []));
+	}
+
 	function keydown(e: KeyboardEvent) {
 		if (e.key === 'Escape' && (fmtOpen || laterOpen || tplOpen)) {
 			e.stopPropagation();
@@ -711,7 +777,16 @@
 			onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), body?.focus())}
 		/>
 	</div>
-	<div class="c-body" contenteditable="true" bind:this={body} data-placeholder={t('m.c.body')} oninput={changed} onpaste={paste} role="textbox" aria-multiline="true" tabindex="0"></div>
+	<div class="c-body" contenteditable="true" bind:this={body} data-placeholder={t('m.c.body')} oninput={() => (changed(), mentionCheck())} onkeydown={bodyKeys} onblur={() => setTimeout(() => ((mention = null), (mOptions = [])), 150)} onpaste={paste} role="textbox" aria-multiline="true" tabindex="0"></div>
+	{#if mention && mOptions.length}
+		<div class="ac-list mention-list" role="listbox" style:left="{mention.x}px" style:top="{mention.y + 6}px" data-testid="mentions">
+			{#each mOptions as o, i (o.email)}
+				<button class:on={i === mActive} role="option" aria-selected={i === mActive} onpointermove={() => (mActive = i)} onmousedown={(e) => (e.preventDefault(), chooseMention(o))}>
+					<b>{o.name || o.email}</b>{#if o.name}<span>{o.email}</span>{/if}
+				</button>
+			{/each}
+		</div>
+	{/if}
 	{#if c.attachments.length}
 		<div class="c-files">
 			{#each c.attachments as a (a.key)}
