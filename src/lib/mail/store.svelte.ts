@@ -990,6 +990,23 @@ export class MailStore {
 		this.notify(t(on ? 'm.t.pinned' : 'm.t.unpinned'));
 	}
 
+	/** Gmail's nudge: how many days ago a conversation that seems to wait
+	 * for an answer came in, if it is still unanswered after two days (up
+	 * to two weeks), from a person, in the inbox; else 0. */
+	nudge(it: Item): number {
+		if (this.prefs.nudges === false || this.folder !== 'inbox') return 0;
+		const m = it.latest;
+		if (m.category || m.mailboxRole === 'sent' || m.mailboxRole === 'drafts' || it.msgs.some((x) => x.answered || x.mailboxRole === 'sent' || this.isMe(x.from[0]?.email))) return 0;
+		const from = m.from[0]?.email?.toLowerCase() ?? '';
+		if (!from || /^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|notifications?|info|news(letter)?)@/.test(from)) return 0;
+		const start = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+		const days = Math.round((start(new Date()) - start(new Date(m.date))) / 86400000);
+		if (days < 2 || days > 14) return 0;
+		// Something asked: a question, or a request in the words people use.
+		const text = `${m.subject} ${m.preview}`;
+		return /\?|\b(please|could you|can you|let me know|bitte|kannst du|könntest du|können sie|könnten sie|gib mir bescheid|sag mir|rückmeldung)\b/i.test(text) ? days : 0;
+	}
+
 	isPinned(it: Item): boolean {
 		return it.msgs.some((m) => m.pinned);
 	}

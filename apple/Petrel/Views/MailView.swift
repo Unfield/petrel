@@ -769,6 +769,8 @@ struct MessageRow: View {
     var files: [String] = []
     /// Pinned to the top of the inbox.
     var pinned = false
+    /// Days since it came in, unanswered, as Gmail's nudge: 0 for none.
+    var nudge = 0
     /// Lines of preview text, as Apple Mail's List Preview: 0 shows none.
     @AppStorage("previewLines") private var previewLines = 2
     @AppStorage("showAvatars") private var showAvatars = true
@@ -839,6 +841,14 @@ struct MessageRow: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(previewLines)
                 }
+                if nudge > 0 {
+                    HStack(spacing: 4) {
+                        Image(systemName: "arrowshape.turn.up.left")
+                        Text(String(localized: "Received \(nudge) days ago. Reply?"))
+                    }
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.orange)
+                }
                 if !files.isEmpty {
                     HStack(spacing: 6) {
                         ForEach(files.prefix(2), id: \.self) { f in
@@ -898,7 +908,7 @@ extension MessageList {
             let m = t.last!
             let ids = Set(t.map(\.id))
             let unread = t.contains { !$0.seen }
-            MessageRow(message: m, count: t.count, unread: unread, files: t.reversed().flatMap { $0.files ?? [] }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }, pinned: model.folder == .role("inbox") && model.isPinned(t))
+            MessageRow(message: m, count: t.count, unread: unread, files: t.reversed().flatMap { $0.files ?? [] }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }, pinned: model.folder == .role("inbox") && model.isPinned(t), nudge: model.nudge(t))
                 .tag(m.id)
                 // Onto a folder or label in the sidebar: the picked
                 // messages if this one is among them, else its conversation.

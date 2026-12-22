@@ -235,6 +235,7 @@
 .fchip svg { flex: none; color: var(--text-3); }
 .fchip.more { flex: none; font-weight: 600; cursor: default; }
 .fchip:hover { background: var(--surface-2); color: var(--text); }
+.r-nudge { grid-column: 1 / -1; display: flex; align-items: center; gap: 5px; margin-top: 3px; font-size: 12px; font-weight: 600; color: light-dark(#b45309, #f5a524); }
 .r-labels { grid-column: 1 / -1; display: flex; gap: 4px; margin-top: 5px; flex-wrap: wrap; }
 .row.unread .r-from, .row.unread .r-subj { font-weight: 680; color: var(--text); }
 .r-imp { display: inline-flex; color: var(--danger); }

@@ -154,6 +154,16 @@
 		</div>
 
 		<div class="s-row">
+			<div class="s-label">{t('m.s.nudges')}</div>
+			<div class="seg" role="radiogroup" aria-label={t('m.s.nudges')} data-testid="nudges">
+				{#each [true, false] as v (v)}
+					<button class:on={(store.prefs.nudges ?? true) === v} role="radio" aria-checked={(store.prefs.nudges ?? true) === v} onclick={() => set('nudges', v)}>{v ? t('m.s.on') : t('m.s.off')}</button>
+				{/each}
+			</div>
+			<div class="s-hint">{t('m.s.nudgesSub')}</div>
+		</div>
+
+		<div class="s-row">
 			<div class="s-label">{t('m.s.advance')}</div>
 			<div class="seg" role="radiogroup" aria-label={t('m.s.advance')} data-testid="advance">
 				{#each ['older', 'newer', 'list'] as const as v (v)}

@@ -82,6 +82,10 @@ struct Summary: Codable, Hashable, Identifiable, Sendable {
     var keywords: [String]? = nil
     /// Pinned to the top of the inbox, as Outlook's Pin.
     var pinned: Bool? = nil
+    /// Answered from this mailbox.
+    var answered: Bool? = nil
+    /// The inbox tab it belongs in: nil or empty for what people wrote.
+    var category: String? = nil
 
     var sender: String { from?.first?.display ?? "?" }
     var widgetItem: InboxSnapshot.Item { InboxSnapshot.Item(id: id, sender: sender, subject: subject, date: date) }

@@ -309,7 +309,10 @@
 			"markRead_now": "Beim Öffnen",
 			"markRead_after": "Nach {n} Sekunden",
 			"markRead_never": "Nie",
-			"markReadSub": "Wann eine geöffnete Unterhaltung als gelesen gilt. Bei „Nie“ machst du es selbst (Umschalt+I)."
+			"markReadSub": "Wann eine geöffnete Unterhaltung als gelesen gilt. Bei „Nie“ machst du es selbst (Umschalt+I).",
+			"nudges": "Erinnerungen",
+			"nudgesSub": "Mails von Menschen mit einer Frage, die nach ein paar Tagen noch unbeantwortet sind, werden im Posteingang markiert, wie in Gmail.",
+			"on": "An"
 		},
 		"p": {
 			"placeholder": "Befehl eingeben…",
@@ -692,7 +695,8 @@
 			"to": "An",
 			"cc": "Kopie",
 			"date": "Datum"
-		}
+		},
+		"nudge": "Vor {n} Tagen erhalten. Antworten?"
 	},
 	"e": {
 		"auth": "Der Mailserver hat Benutzername oder Passwort abgelehnt. Prüfe sie unter Einstellungen → Postfächer.",

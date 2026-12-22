@@ -67,6 +67,8 @@ final class MailModel {
         var workEnd = 17
         /// Seconds an open message waits before it's marked read; -1 never, as the web keeps it.
         var markRead = 0
+        /// "Received 3 days ago. Reply?" on unanswered mail, as Gmail's nudges.
+        var nudges = true
     }
 
     /// The message to show once the open one goes: as Settings say, the
@@ -421,7 +423,8 @@ final class MailModel {
                             advance: p["advance"] as? String ?? "older",
                             workStart: p["workStart"] as? Int ?? 9,
                             workEnd: p["workEnd"] as? Int ?? 17,
-                            markRead: p["markRead"] as? Int ?? 0)
+                            markRead: p["markRead"] as? Int ?? 0,
+                            nudges: p["nudges"] as? Bool ?? true)
             quickSteps = (p["quickSteps"] as? [[String: Any]] ?? []).compactMap { d in
                 guard let name = d["name"] as? String, !name.isEmpty else { return nil }
                 return QuickStep(name: name, read: d["read"] as? Bool ?? false, star: d["star"] as? Bool ?? false,
@@ -812,6 +815,24 @@ final class MailModel {
     }
 
     func isPinned(_ thread: [Summary]) -> Bool { thread.contains { $0.pinned == true } }
+
+    /// Gmail's nudge, as the web shows it: how many days ago a conversation
+    /// that seems to wait for an answer came in, if it is still unanswered
+    /// after two days (up to two weeks), from a person, in the inbox; else 0.
+    func nudge(_ thread: [Summary]) -> Int {
+        guard shared.nudges, folder == .role("inbox"), let m = thread.last else { return 0 }
+        let mine = Set(accounts.map { $0.email.lowercased() })
+        if !(m.category ?? "").isEmpty || ["sent", "drafts"].contains(m.mailboxRole) { return 0 }
+        if thread.contains(where: { $0.answered == true || $0.mailboxRole == "sent" || mine.contains($0.from?.first?.email.lowercased() ?? "") }) { return 0 }
+        let from = m.from?.first?.email.lowercased() ?? ""
+        if from.isEmpty || from.range(of: #"^(no-?reply|do-?not-?reply|mailer-daemon|postmaster|notifications?|info|news(letter)?)@"#, options: .regularExpression) != nil { return 0 }
+        let cal = Calendar.current
+        let days = cal.dateComponents([.day], from: cal.startOfDay(for: m.date), to: cal.startOfDay(for: .now)).day ?? 0
+        guard (2...14).contains(days) else { return 0 }
+        let text = m.subject + " " + m.preview
+        let asks = text.contains("?") || text.range(of: #"\b(please|could you|can you|let me know|bitte|kannst du|könntest du|können sie|könnten sie|gib mir bescheid|sag mir|rückmeldung)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+        return asks ? days : 0
+    }
 
     /// The list as conversations, as Gmail groups them: the messages of a
     /// thread together, oldest first, in the order the list has them. In

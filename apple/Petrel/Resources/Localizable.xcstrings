@@ -3185,6 +3185,16 @@
         }
       }
     },
+    "Nudges": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erinnerungen"
+          }
+        }
+      }
+    },
     "Off": {
       "localizations": {
         "de": {
@@ -3651,6 +3661,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wird vorgelesen …"
+          }
+        }
+      }
+    },
+    "Received %lld days ago. Reply?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vor %lld Tagen erhalten. Antworten?"
           }
         }
       }

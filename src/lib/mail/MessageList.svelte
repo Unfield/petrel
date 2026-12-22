@@ -219,6 +219,7 @@
 						<div class="r-text">
 							<span class="r-subj">{it.latest.subject || t('m.noSubject')}</span><span class="r-sep"> — </span><span class="r-snip">{it.latest.preview}</span>
 						</div>
+						{#if store.nudge(it)}<div class="r-nudge" data-testid="row-nudge"><Icon name="reply" size={13} />{t('m.nudge', { n: store.nudge(it) })}</div>{/if}
 						{#if store.prefs.density !== 'compact' && filesOf(it).length}
 							<div class="r-files" data-testid="row-files">
 								{#each filesOf(it).slice(0, 2) as f, i (i)}<button class="fchip" title={f} onclick={(e) => (e.stopPropagation(), (store.wantFile = f), store.open(it.id))} data-testid="file-chip"><Icon name={fileIcon(f)} size={13} /><span>{f}</span></button>{/each}

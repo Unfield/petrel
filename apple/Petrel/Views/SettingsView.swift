@@ -44,6 +44,10 @@ struct SettingsView: View {
                         Text("After 5 Seconds").tag(5)
                         Text("Never").tag(-1)
                     }
+                    Toggle("Nudges", isOn: Binding(
+                        get: { model.shared.nudges },
+                        set: { v in model.setShared("nudges", v) { $0.nudges = v } }
+                    ))
                     Picker("After Archiving or Deleting", selection: Binding(
                         get: { model.shared.advance },
                         set: { a in model.setShared("advance", a) { $0.advance = a } }
