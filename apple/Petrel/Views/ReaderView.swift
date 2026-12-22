@@ -222,9 +222,12 @@ struct ReaderView: View {
     private func load() {
         guard message == nil, let api = model.api else { return }
         let id = summary.id
+        // As last opened, at once and without a connection; then fresh.
+        message = api.savedMessage(id)
         Task {
             do { message = try await api.message(id) } catch {
                 if (error as? URLError)?.code == .cancelled || error is CancellationError { return }
+                if message != nil, MailModel.isOffline(error) { return }
                 self.error = error.localizedDescription
             }
         }
@@ -386,7 +389,8 @@ struct EarlierMessage: View {
         }
         .task(id: open) {
             guard open, message == nil, let api = model.api else { return }
-            do { message = try await api.message(summary.id) } catch { failed = true }
+            message = api.savedMessage(summary.id)
+            do { message = try await api.message(summary.id) } catch { failed = message == nil }
         }
     }
 }

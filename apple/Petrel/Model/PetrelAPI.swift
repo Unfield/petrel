@@ -93,7 +93,27 @@ struct PetrelAPI: Sendable {
     // MARK: Mail
 
     func accounts() async throws -> [Account] {
-        try await get("api/mail/accounts")
+        let data = try await request("api/mail/accounts")
+        let accounts = try Self.decoder.decode([Account].self, from: data)
+        Offline.save(data, server: server, name: "accounts")
+        return accounts
+    }
+
+    // MARK: Offline
+
+    /// The mailboxes as last seen, for opening without a connection.
+    func savedAccounts() -> [Account]? {
+        Offline.load(server: server, name: "accounts").flatMap { try? Self.decoder.decode([Account].self, from: $0) }
+    }
+
+    /// A folder's first page as last seen.
+    func savedList(_ folder: Folder) -> ListResult? {
+        Offline.load(server: server, name: folder.offlineName).flatMap { try? Self.decoder.decode(ListResult.self, from: $0) }
+    }
+
+    /// A message as last opened.
+    func savedMessage(_ id: String) -> Message? {
+        Offline.load(server: server, name: "msg-" + id).flatMap { try? Self.decoder.decode(Message.self, from: $0) }
     }
 
     func messages(in folder: Folder, offset: Int = 0, search: String = "", filter: ListFilter = .all, everywhere: Bool = false) async throws -> ListResult {
@@ -101,7 +121,11 @@ struct PetrelAPI: Sendable {
         var query = (all ? folder.everywhereQuery : folder.query) + [.init(name: "limit", value: "50"), .init(name: "offset", value: String(offset))]
         if !search.isEmpty { query.append(.init(name: "q", value: search)) }
         if let name = filter.query { query.append(.init(name: name, value: "true")) }
-        return try await get("api/mail/messages", query: query)
+        let data = try await request("api/mail/messages", query: query)
+        let res = try Self.decoder.decode(ListResult.self, from: data)
+        // The folder as it opens, kept for reading offline.
+        if offset == 0, search.isEmpty, filter == .all { Offline.save(data, server: server, name: folder.offlineName) }
+        return res
     }
 
     /// A person, or a contact group with its members (and no email of its own).
@@ -118,7 +142,12 @@ struct PetrelAPI: Sendable {
     }
 
     func message(_ id: String) async throws -> Message {
-        try await get("api/mail/message", query: [.init(name: "id", value: id)])
+        let data = try await request("api/mail/message", query: [.init(name: "id", value: id)])
+        let m = try Self.decoder.decode(Message.self, from: data)
+        // Kept for reading offline, unless it came encrypted (OpenPGP).
+        let pgp = (try? JSONSerialization.jsonObject(with: data) as? [String: Any])?["pgp"] as? [String: Any]
+        if pgp?["encrypted"] as? Bool != true { Offline.save(data, server: server, name: "msg-" + id) }
+        return m
     }
 
     /// Changes messages: read, flag, archive, move (to mailbox), snooze (until) and more.

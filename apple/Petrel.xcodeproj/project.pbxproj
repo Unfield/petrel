@@ -21,6 +21,7 @@
 		80E3F0D2821560E10DAE3BE6 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 725192EB29A4CE330367ABE7 /* Localizable.xcstrings */; };
 		8ECEEAA61285C95F38DA4CBE /* MessageMenus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03C31D85A4016148B21A53C2 /* MessageMenus.swift */; };
 		98F063059D22E784DB9F81A4 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = C50CBC60FE3127FF616FC032 /* Localizable.xcstrings */; };
+		ABBE5E47606A84FCF95ADF2A /* Offline.swift in Sources */ = {isa = PBXBuildFile; fileRef = F749DDAA11D025ED63148DB6 /* Offline.swift */; };
 		ACB4BD5603ECCAE5FB2CD82A /* NewMail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 711AB9EDAC65E1A6E70C700C /* NewMail.swift */; };
 		B14043052ECCA18887473F78 /* MailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A82D7B3F55CCCB1F892F1936 /* MailView.swift */; };
 		D1BFCEAC88E0D1DBE6EDE6BB /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3600AA9F7A03A223F530A648 /* Intents.swift */; };
@@ -85,6 +86,7 @@
 		D72CBD036B0CFFE9FDEC5823 /* VacationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VacationView.swift; sourceTree = "<group>"; };
 		E0AF76C07D1578F31AEB8813 /* PetrelWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = PetrelWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		E8139616D020D4E29DDF8AB2 /* Petrel.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Petrel.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		F749DDAA11D025ED63148DB6 /* Offline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Offline.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -162,6 +164,7 @@
 				85DA2F167DA7AD5719C8F1A5 /* MailModel.swift */,
 				45F615C256C394461E7989B6 /* Models.swift */,
 				711AB9EDAC65E1A6E70C700C /* NewMail.swift */,
+				F749DDAA11D025ED63148DB6 /* Offline.swift */,
 				AF54A8A922B0745DC1A8834A /* PetrelAPI.swift */,
 				41C3ACBDB711A0C7ACBF389C /* PKCE.swift */,
 			);
@@ -300,6 +303,7 @@
 				8ECEEAA61285C95F38DA4CBE /* MessageMenus.swift in Sources */,
 				E63A0B38A6862429F8E6EACC /* Models.swift in Sources */,
 				ACB4BD5603ECCAE5FB2CD82A /* NewMail.swift in Sources */,
+				ABBE5E47606A84FCF95ADF2A /* Offline.swift in Sources */,
 				35C7B9F670C9DFED258DE583 /* PKCE.swift in Sources */,
 				4ACC5D0DFB2C732104E9F94C /* PetrelAPI.swift in Sources */,
 				D697AB6E486F31C108660EEE /* PetrelApp.swift in Sources */,

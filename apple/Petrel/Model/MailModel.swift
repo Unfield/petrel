@@ -195,6 +195,7 @@ final class MailModel {
     func signOut() async {
         await api?.signOut()
         await PetrelAPI.forgetSession()
+        Offline.clear()
         accounts = []
         messages = []
         selection = nil
@@ -227,6 +228,13 @@ final class MailModel {
         } catch PetrelAPI.Failure.signedOut {
             phase = .signedOut
         } catch {
+            // No connection: the mail kept on this device, if there is some.
+            if accounts.isEmpty, let saved = api.savedAccounts(), !saved.isEmpty {
+                accounts = saved
+                phase = .signedIn
+                await loadList()
+                return
+            }
             self.error = error.localizedDescription
             if phase == .checking { phase = .signedOut }
         }
@@ -236,6 +244,11 @@ final class MailModel {
         guard let api, let folder else { return }
         loading = true
         defer { loading = false }
+        // The folder as last seen shows at once, until the server answers.
+        if messages.isEmpty, search.trimmingCharacters(in: .whitespaces).isEmpty, filter == .all, let saved = api.savedList(folder) {
+            messages = saved.messages ?? []
+            total = saved.total
+        }
         do {
             let query = search.trimmingCharacters(in: .whitespaces)
             let shown = filter
@@ -253,8 +266,14 @@ final class MailModel {
         } catch PetrelAPI.Failure.signedOut {
             phase = .signedOut
         } catch {
-            self.error = error.localizedDescription
+            self.error = messages.isEmpty || !Self.isOffline(error) ? error.localizedDescription : String(localized: "You’re offline. This is the mail saved on this device.")
         }
+    }
+
+    /// Whether an error means there's no connection.
+    static func isOffline(_ error: Error) -> Bool {
+        guard let e = error as? URLError else { return false }
+        return [.notConnectedToInternet, .networkConnectionLost, .timedOut, .cannotConnectToHost, .cannotFindHost, .dataNotAllowed, .internationalRoamingOff].contains(e.code)
     }
 
     func loadMore() async {
