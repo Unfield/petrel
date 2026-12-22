@@ -585,6 +585,13 @@
 			"original": "Original anzeigen",
 			"same": "Die Nachricht ist schon in deiner Sprache.",
 			"failed": "Übersetzen fehlgeschlagen: {x}"
+		},
+		"sum": {
+			"summarize": "Zusammenfassen",
+			"title": "Zusammenfassung",
+			"working": "Wird auf diesem Gerät zusammengefasst …",
+			"failed": "Zusammenfassen fehlgeschlagen: {x}",
+			"close": "Zusammenfassung schließen"
 		}
 	},
 	"e": {

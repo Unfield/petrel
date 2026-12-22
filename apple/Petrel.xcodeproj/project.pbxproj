@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		02F143C1B4484A400077710F /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07156CE9E73B72926FEE8F85 /* SignInView.swift */; };
 		17EC58F135B594C5AC7EFE3D /* AgendaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 02FDACC916F1D8A6B98FDB8E /* AgendaView.swift */; };
+		2236246BB2E3A8DBACC86C69 /* Summary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B615A8523EAB9AF176E5595 /* Summary.swift */; };
 		256B53B446FEC248BED24384 /* WebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4F2C9B6C1FF305680E12479 /* WebView.swift */; };
 		35C7B9F670C9DFED258DE583 /* PKCE.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41C3ACBDB711A0C7ACBF389C /* PKCE.swift */; };
 		395F807C2F3707A259F0C9B3 /* VacationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D72CBD036B0CFFE9FDEC5823 /* VacationView.swift */; };
@@ -85,6 +86,7 @@
 		02FDACC916F1D8A6B98FDB8E /* AgendaView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgendaView.swift; sourceTree = "<group>"; };
 		03C31D85A4016148B21A53C2 /* MessageMenus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageMenus.swift; sourceTree = "<group>"; };
 		07156CE9E73B72926FEE8F85 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
+		0B615A8523EAB9AF176E5595 /* Summary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Summary.swift; sourceTree = "<group>"; };
 		0F52E0E87CBF421AF752BC60 /* Spotlight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Spotlight.swift; sourceTree = "<group>"; };
 		0FC8F1F862561A7AB05BE70F /* Petrel.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Petrel.entitlements; sourceTree = "<group>"; };
 		1393FD2ACC285F32359D28F2 /* PrintMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrintMessage.swift; sourceTree = "<group>"; };
@@ -177,6 +179,7 @@
 				07156CE9E73B72926FEE8F85 /* SignInView.swift */,
 				3E0975F6F648B7001496870B /* SourceView.swift */,
 				96A504DBB4FE35F10ACC0786 /* SubscriptionsView.swift */,
+				0B615A8523EAB9AF176E5595 /* Summary.swift */,
 				D72CBD036B0CFFE9FDEC5823 /* VacationView.swift */,
 				B4F2C9B6C1FF305680E12479 /* WebView.swift */,
 			);
@@ -400,6 +403,7 @@
 				8BEE1C6192BA561637D1F584 /* SourceView.swift in Sources */,
 				5A4684038EF29F5B0319BEA3 /* Spotlight.swift in Sources */,
 				51D4AB88ED0E979A9AA14939 /* SubscriptionsView.swift in Sources */,
+				2236246BB2E3A8DBACC86C69 /* Summary.swift in Sources */,
 				395F807C2F3707A259F0C9B3 /* VacationView.swift in Sources */,
 				256B53B446FEC248BED24384 /* WebView.swift in Sources */,
 			);

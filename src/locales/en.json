@@ -585,6 +585,13 @@
 			"original": "Show original",
 			"same": "This message is already in your language.",
 			"failed": "Couldn’t translate: {x}"
+		},
+		"sum": {
+			"summarize": "Summarize",
+			"title": "Summary",
+			"working": "Summarizing on this device…",
+			"failed": "Couldn’t summarize: {x}",
+			"close": "Close summary"
 		}
 	},
 	"e": {

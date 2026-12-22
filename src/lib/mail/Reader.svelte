@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { t, type MessageKey } from '@ternkit/tern';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-	import { canTranslate, translateHtml } from './translate';
+	import { canSummarize, canTranslate, summarizeHtml, translateHtml } from './translate';
 	import { filePicker, openPicker } from './filepicker.svelte';
 	import Icon from './Icon.svelte';
 	import LabelMenu from './LabelMenu.svelte';
@@ -30,6 +30,18 @@
 			store.notify(t('m.tr.failed', { x: (e as Error).message }), undefined, true);
 		} finally {
 			translatingId = '';
+		}
+	}
+	// Key points written on the device (Chrome's Summarizer).
+	const summaries = new SvelteMap<string, { text?: string; error?: string }>();
+	async function summarize(id: string) {
+		const full = store.full.get(id);
+		if (!full || summaries.has(id)) return;
+		summaries.set(id, {});
+		try {
+			summaries.set(id, { text: await summarizeHtml(full.subject, full.body.html, locale()) });
+		} catch (e) {
+			summaries.set(id, { error: (e as Error).message });
 		}
 	}
 	const langName = (code: string) => {
@@ -221,6 +233,9 @@
 						<div class="pop pop-end" role="menu">
 							<button role="menuitem" onclick={() => ((moreOpen = false), store.addTask(answer ?? last))} data-testid="add-task"><Icon name="checkSquare" size={16} />{t('m.tk.add')}</button>
 							<a role="menuitem" href="/mail/print?id={encodeURIComponent(last.id)}{imagesOn(last) ? '&images=1' : ''}" target="_blank" rel="noopener" onclick={() => (moreOpen = false)}><Icon name="printer" size={16} />{t('m.r.print')}</a>
+							{#if canSummarize()}
+								<button role="menuitem" onclick={() => ((moreOpen = false), summarize(last.id))} data-testid="summarize"><Icon name="sparkles" size={16} />{t('m.sum.summarize')}</button>
+							{/if}
 							{#if canTranslate()}
 								<button role="menuitem" onclick={() => ((moreOpen = false), translate(last.id))} data-testid="translate"><Icon name="globe" size={16} />{t('m.tr.translate')}</button>
 							{/if}
@@ -387,6 +402,15 @@
 												</div>
 											{/if}
 										</div>
+									</div>
+								{/if}
+								{@const sum = summaries.get(m.id)}
+								{#if sum}
+									<div class="sum-card" data-testid="summary">
+										<div class="sum-head"><Icon name="sparkles" size={16} /><b>{t('m.sum.title')}</b><button class="icon-btn sm" onclick={() => summaries.delete(m.id)} aria-label={t('m.sum.close')}><Icon name="x" size={14} /></button></div>
+										{#if sum.error}<div class="sum-muted">{t('m.sum.failed', { x: sum.error })}</div>
+										{:else if sum.text}<div class="sum-text">{sum.text}</div>
+										{:else}<div class="sum-muted">{t('m.sum.working')}</div>{/if}
 									</div>
 								{/if}
 								{@const tr = translated.get(m.id)}

@@ -8,7 +8,28 @@ type Api<T> = {
 	availability(o: object): Promise<'unavailable' | 'downloadable' | 'downloading' | 'available'>;
 	create(o: object): Promise<T>;
 };
-const g = globalThis as unknown as { Translator?: Api<Translator>; LanguageDetector?: Api<Detector> };
+type Summarizer = { summarize(text: string, o?: { context?: string }): Promise<string> };
+const g = globalThis as unknown as { Translator?: Api<Translator>; LanguageDetector?: Api<Detector>; Summarizer?: Api<Summarizer> };
+
+export const canSummarize = () => typeof g.Summarizer !== 'undefined';
+
+/** Key points of a message in the reader's language, written by the
+ * browser's on-device model. Where it can't write that language, it
+ * writes English and the Translator carries it over. */
+export async function summarizeHtml(subject: string, html: string, to: string): Promise<string> {
+	const target = to.split('-')[0];
+	const text = plainText(html).slice(0, 12000);
+	const base = { type: 'key-points', format: 'plain-text', length: 'short' };
+	let out = target;
+	if ((await g.Summarizer!.availability({ ...base, outputLanguage: target })) === 'unavailable') out = 'en';
+	const s = await g.Summarizer!.create({ ...base, outputLanguage: out, sharedContext: 'An email. Subject: ' + subject });
+	let sum = (await s.summarize(text)).trim();
+	if (out !== target && canTranslate()) {
+		const opts = { sourceLanguage: out, targetLanguage: target };
+		if ((await g.Translator!.availability(opts)) !== 'unavailable') sum = await (await g.Translator!.create(opts)).translate(sum);
+	}
+	return sum;
+}
 
 export const canTranslate = () => typeof g.Translator !== 'undefined' && typeof g.LanguageDetector !== 'undefined';
 

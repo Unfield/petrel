@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Summarize a message, on the device: More › Summarize puts its key points — requests, dates, deadlines — in a card above it. The native app uses Apple Intelligence (iOS/macOS 26), the web the browser’s built-in Summarizer (Chrome), translated into your language where it can’t write it. Nothing is sent to a server; the item is hidden where neither is available.
 - Native app on iPhone and iPad: Share › Petrel from any app (Photos, Files, Safari …) writes an email right in the share sheet — photos and files attached, a web page as its title and link — from the mailbox you wrote from last, with the app's session.
 - Translate a message, as in Gmail and Outlook: More › Translate shows it in your language with “Translated from …” and Show original. The web uses the browser’s built-in on-device translator (Chrome; the item is hidden where the browser has none), the native app Apple’s translation sheet.
 - Blocked addresses, as in Gmail: Settings lists every sender you blocked (in each mailbox that runs filters), and Unblock lets their mail reach the inbox again — on the web and in the native app (swipe to unblock).

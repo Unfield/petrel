@@ -37,6 +37,10 @@ struct ReaderView: View {
     @State private var showSource = false
     /// Apple's on-device translation of the message text, as Gmail's Translate.
     @State private var translating = false
+    /// The on-device summary: shown while true; its text once written.
+    @State private var summarizing = false
+    @State private var summaryText: String?
+    @State private var summaryError: String?
     @State private var eventing = false
     /// The sender's card, to save or change them as a contact.
     @State private var contact: PetrelAPI.Contact?
@@ -54,6 +58,20 @@ struct ReaderView: View {
         let me = Set(model.accounts.map { $0.email.lowercased() })
         let others = Set(((m.from ?? []) + (m.to ?? []) + (m.cc ?? [])).map { $0.email.lowercased() }).subtracting(me)
         return others.count > 1
+    }
+
+    private func summarize() {
+        guard let message else { return }
+        summarizing = true
+        guard summaryText == nil else { return }
+        summaryError = nil
+        Task {
+            do {
+                summaryText = try await MailSummary.summarize(subject: message.subject, from: message.from?.first.map { $0.name ?? $0.email } ?? summary.sender, text: ComposeView.text(of: message.body.html))
+            } catch {
+                summaryError = error.localizedDescription
+            }
+        }
     }
 
     /// The subject and the text of the message, without quoted HTML.
@@ -82,6 +100,9 @@ struct ReaderView: View {
                 Divider()
                 if let invite = message?.invite {
                     InviteCard(messageId: summary.id, invite: invite)
+                }
+                if summarizing {
+                    SummaryCard(text: summaryText, failed: summaryError) { summarizing = false }
                 }
                 if message?.spoofed == true {
                     // Gmail's "Be careful with this message".
@@ -206,6 +227,10 @@ struct ReaderView: View {
                     Button("Add to Tasks", systemImage: "checklist") { model.addTask(current) }
                     Button("Create Event…", systemImage: "calendar.badge.plus") { eventing = true }
                         .disabled(message == nil)
+                    if MailSummary.available {
+                        Button("Summarize", systemImage: "apple.intelligence") { summarize() }
+                            .disabled(message == nil)
+                    }
                     Button("Translate", systemImage: "translate") { translating = true }
                         .disabled(message == nil)
                     Button("Show Original", systemImage: "chevron.left.forwardslash.chevron.right") { showSource = true }
