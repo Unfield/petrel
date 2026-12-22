@@ -159,6 +159,24 @@ struct PetrelAPI: Sendable {
         try JSONDecoder().decode(Saved.self, from: try await request("api/mail/draft", method: "POST", body: m)).id
     }
 
+    /// Downloads an attachment with the app's session into a temporary
+    /// folder of its own, under its own name, for Quick Look and sharing.
+    func download(_ file: Attachment) async throws -> URL {
+        guard let url = url(file.url) else { throw URLError(.badURL) }
+        let (data, res) = try await Self.session.data(from: url)
+        if let http = res as? HTTPURLResponse {
+            if http.mimeType == "text/html" && !file.type.hasPrefix("text/html") { throw Failure.signedOut }
+            guard (200..<300).contains(http.statusCode) else { throw URLError(.badServerResponse) }
+        }
+        let dir = FileManager.default.temporaryDirectory.appending(path: "attachments/\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var name = file.name.replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: ":", with: "_")
+        if name.isEmpty || name.hasPrefix(".") { name = "attachment" + name }
+        let out = dir.appending(path: name)
+        try data.write(to: out, options: .atomic)
+        return out
+    }
+
     /// An attachment's or inline image's address on the server.
     func url(_ path: String) -> URL? { URL(string: path, relativeTo: server)?.absoluteURL }
 

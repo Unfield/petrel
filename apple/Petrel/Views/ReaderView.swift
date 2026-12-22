@@ -1,3 +1,4 @@
+import QuickLook
 import SwiftUI
 
 /// One message: its header, its body and its attachments.
@@ -10,6 +11,10 @@ struct ReaderView: View {
     @State private var height: CGFloat = 200
     @State private var remote = false
     @State private var composing: Composing?
+    /// The attachment shown in Quick Look, once downloaded.
+    @State private var preview: URL?
+    @State private var fetching: String?
+    @State private var fileError: String?
 
     enum Composing: Identifiable { case reply, replyAll, forward, draft; var id: Self { self } }
 
@@ -89,6 +94,7 @@ struct ReaderView: View {
                 }
             }
         }
+        .quickLookPreview($preview)
         .onAppear(perform: load)
     }
 
@@ -138,13 +144,35 @@ struct ReaderView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Attachments").font(.subheadline.bold())
                 ForEach(files) { file in
-                    if let url = model.api?.url(file.url) {
-                        Link(destination: url) {
+                    Button { open(file) } label: {
+                        HStack {
                             Label("\(file.name) · \(ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file))", systemImage: "paperclip")
+                            if fetching == file.id { ProgressView().controlSize(.small) }
                         }
                     }
+                    .buttonStyle(.borderless)
+                    .disabled(fetching != nil)
+                }
+                if let fileError {
+                    Text(fileError).font(.footnote).foregroundStyle(.red)
                 }
             }
+        }
+    }
+
+    /// Downloads an attachment and shows it in Quick Look, which can also
+    /// share it or save it to Files.
+    private func open(_ file: Attachment) {
+        guard let api = model.api else { return }
+        fetching = file.id
+        fileError = nil
+        Task {
+            do {
+                preview = try await api.download(file)
+            } catch {
+                fileError = error.localizedDescription
+            }
+            fetching = nil
         }
     }
 }
