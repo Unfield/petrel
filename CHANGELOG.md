@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- The app's Settings can make and edit conditional formatting rules too: pick a colour, a sender or subject, or mail sent to you directly; they apply on the web as well.
 - Conditional formatting, as in Outlook: in Settings, give mail from a sender or domain, with words in the subject, or sent to you directly a colour. Matching conversations show their sender in it on a faint wash, on the web and in the app.
 - The app's event form shows whether each guest is free or busy at the chosen time and books rooms: pick one of your keel rooms (busy ones are marked), and it is invited as a room so it books itself and becomes the location.
 - Import and export in Settings: download any folder as an .mbox file for Thunderbird, Apple Mail and other mail programs, or bring mail over from Gmail (Takeout), Outlook or Thunderbird by uploading .mbox and .eml files into a folder. Imported messages keep their dates, and Gmail's unread ones stay unread. Works with IMAP and JMAP mailboxes.

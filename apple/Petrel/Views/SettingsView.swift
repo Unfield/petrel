@@ -96,6 +96,9 @@ struct SettingsView: View {
                     NavigationLink { QuickStepsView() } label: {
                         Label("Quick Steps", systemImage: "bolt")
                     }
+                    NavigationLink { HighlightsView() } label: {
+                        Label("Conditional Formatting", systemImage: "paintpalette")
+                    }
                     NavigationLink { TemplatesView() } label: {
                         Label("Templates", systemImage: "text.badge.plus")
                     }
@@ -312,6 +315,133 @@ struct SignatureEditor: View {
 
 /// Quick Steps, as Outlook's: several actions in one, run from a
 /// message's menu. The same list as the web's settings.
+/// Outlook's conditional formatting: colours for mail in the list.
+struct HighlightsView: View {
+    @Environment(MailModel.self) private var model
+    @State private var adding = false
+
+    var body: some View {
+        List {
+            ForEach(Array(model.highlights.enumerated()), id: \.offset) { i, r in
+                NavigationLink {
+                    HighlightEditor(rule: r) { save(i, $0) }
+                } label: {
+                    HStack(spacing: 12) {
+                        Circle().fill(Color(hex: r.color)).frame(width: 14, height: 14)
+                        Text(Self.summary(r)).lineLimit(2)
+                    }
+                }
+                .swipeActions {
+                    Button("Delete", systemImage: "trash", role: .destructive) { model.saveHighlights(model.highlights.enumerated().filter { $0.offset != i }.map(\.element)) }
+                }
+            }
+            .onMove { from, to in
+                var l = model.highlights
+                l.move(fromOffsets: from, toOffset: to)
+                model.saveHighlights(l)
+            }
+        }
+        .overlay {
+            if model.highlights.isEmpty {
+                ContentUnavailableView("No Rules", systemImage: "paintpalette", description: Text("Colour mail from a sender or domain, with words in the subject, or sent to you directly."))
+            }
+        }
+        .navigationTitle("Conditional Formatting")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("New Rule", systemImage: "plus") { adding = true }
+            }
+            #if os(iOS)
+            if model.highlights.count > 1 {
+                ToolbarItem(placement: .secondaryAction) { EditButton() }
+            }
+            #endif
+        }
+        .navigationDestination(isPresented: $adding) {
+            HighlightEditor(rule: Highlight(color: HighlightEditor.palette[model.highlights.count % HighlightEditor.palette.count])) { save(nil, $0) }
+        }
+    }
+
+    private func save(_ i: Int?, _ r: Highlight) {
+        var l = model.highlights
+        if let i, l.indices.contains(i) { l[i] = r } else { l.append(r) }
+        model.saveHighlights(l)
+    }
+
+    /// The rule in words: "From lena · Subject invoice · To me".
+    static func summary(_ r: Highlight) -> String {
+        var parts: [String] = []
+        if let f = r.from { parts.append(String(localized: "From \(f)")) }
+        if let s = r.subject { parts.append(String(localized: "Subject \(s)")) }
+        if r.toMe { parts.append(String(localized: "To Me")) }
+        return parts.isEmpty ? String(localized: "Matches nothing yet") : parts.joined(separator: " · ")
+    }
+}
+
+struct HighlightEditor: View {
+    @Environment(\.dismiss) private var dismiss
+    @State private var color: String
+    @State private var from: String
+    @State private var subject: String
+    @State private var toMe: Bool
+    let saved: (Highlight) -> Void
+
+    /// The web's colours for new rules, and a few more.
+    static let palette = ["#e5484d", "#3b82f6", "#16a34a", "#d97706", "#9333ea", "#0d9488", "#db2777", "#64748b"]
+    static let names: [String: String] = [
+        "#e5484d": String(localized: "Red"), "#3b82f6": String(localized: "Blue"), "#16a34a": String(localized: "Green"), "#d97706": String(localized: "Orange"),
+        "#9333ea": String(localized: "Purple"), "#0d9488": String(localized: "Teal"), "#db2777": String(localized: "Pink"), "#64748b": String(localized: "Grey"),
+    ]
+
+    init(rule: Highlight, saved: @escaping (Highlight) -> Void) {
+        _color = State(initialValue: rule.color)
+        _from = State(initialValue: rule.from ?? "")
+        _subject = State(initialValue: rule.subject ?? "")
+        _toMe = State(initialValue: rule.toMe)
+        self.saved = saved
+    }
+
+    var body: some View {
+        Form {
+            Section("Colour") {
+                HStack(spacing: 10) {
+                    ForEach(Self.palette.contains(color.lowercased()) ? Self.palette : Self.palette + [color], id: \.self) { c in
+                        Button { color = c } label: {
+                            Circle().fill(Color(hex: c)).frame(width: 30, height: 30)
+                                .overlay { if c.lowercased() == color.lowercased() { Image(systemName: "checkmark").font(.caption.bold()).foregroundStyle(.white) } }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(Self.names[c.lowercased()] ?? String(localized: "Custom Colour"))
+                        .accessibilityAddTraits(c.lowercased() == color.lowercased() ? .isSelected : [])
+                    }
+                }
+            }
+            Section {
+                TextField("From contains", text: $from)
+                    .autocorrectionDisabled()
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    #endif
+                TextField("Subject contains", text: $subject)
+                Toggle("Sent to Me Directly", isOn: $toMe)
+            } footer: {
+                Text("Every condition you fill in must hold. The first matching rule colours the conversation; nothing about the messages changes.")
+            }
+        }
+        .navigationTitle("Rule")
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save") {
+                    let f = from.trimmingCharacters(in: .whitespaces).lowercased(), s = subject.trimmingCharacters(in: .whitespaces).lowercased()
+                    saved(Highlight(color: color, from: f.isEmpty ? nil : f, subject: s.isEmpty ? nil : s, toMe: toMe))
+                    dismiss()
+                }
+                .disabled(from.trimmingCharacters(in: .whitespaces).isEmpty && subject.trimmingCharacters(in: .whitespaces).isEmpty && !toMe)
+            }
+        }
+    }
+}
+
 struct QuickStepsView: View {
     @Environment(MailModel.self) private var model
     @State private var adding = false

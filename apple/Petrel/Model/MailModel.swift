@@ -1113,6 +1113,20 @@ final class MailModel {
     }
 
     /// Keeps the Quick Steps, here and for the web app.
+    func saveHighlights(_ rules: [Highlight]) {
+        highlights = rules
+        let json: [[String: Any]] = rules.map { r in
+            var d: [String: Any] = ["color": r.color]
+            if let f = r.from { d["from"] = f }
+            if let s = r.subject { d["subject"] = s }
+            if r.toMe { d["toMe"] = true }
+            return d
+        }
+        Task {
+            do { try await api?.setPrefs(["highlights": json]) } catch { self.error = error.localizedDescription }
+        }
+    }
+
     func saveQuickSteps(_ steps: [QuickStep]) {
         quickSteps = steps
         let json: [[String: Any]] = steps.map { s in

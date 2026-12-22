@@ -1115,6 +1115,26 @@
         }
       }
     },
+    "Colour": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Farbe"
+          }
+        }
+      }
+    },
+    "Colour mail from a sender or domain, with words in the subject, or sent to you directly.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Färbe Mails von einem Absender oder einer Domain, mit Wörtern im Betreff oder direkt an dich."
+          }
+        }
+      }
+    },
     "Company": {
       "localizations": {
         "de": {
@@ -1131,6 +1151,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Erledigt"
+          }
+        }
+      }
+    },
+    "Conditional Formatting": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bedingte Formatierung"
           }
         }
       }
@@ -1361,6 +1391,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Benutzerdefiniert"
+          }
+        }
+      }
+    },
+    "Custom Colour": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Eigene Farbe"
           }
         }
       }
@@ -1865,6 +1905,16 @@
         }
       }
     },
+    "Every condition you fill in must hold. The first matching rule colours the conversation; nothing about the messages changes.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle ausgefüllten Bedingungen müssen zutreffen. Die erste passende Regel färbt die Konversation; an den Nachrichten selbst ändert sich nichts."
+          }
+        }
+      }
+    },
     "Expand All": {
       "localizations": {
         "de": {
@@ -2055,6 +2105,16 @@
         }
       }
     },
+    "From contains": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von enthält"
+          }
+        }
+      }
+    },
     "From the email": {
       "localizations": {
         "de": {
@@ -2121,6 +2181,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Grün"
+          }
+        }
+      }
+    },
+    "Grey": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grau"
           }
         }
       }
@@ -2615,6 +2685,16 @@
         }
       }
     },
+    "Matches nothing yet": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trifft noch nichts"
+          }
+        }
+      }
+    },
     "Maybe": {
       "localizations": {
         "de": {
@@ -2895,6 +2975,16 @@
         }
       }
     },
+    "New Rule": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Regel"
+          }
+        }
+      }
+    },
     "New Task": {
       "localizations": {
         "de": {
@@ -3071,6 +3161,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keine Schnellschritte"
+          }
+        }
+      }
+    },
+    "No Rules": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Regeln"
           }
         }
       }
@@ -3865,6 +3965,16 @@
         }
       }
     },
+    "Red": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rot"
+          }
+        }
+      }
+    },
     "Refresh": {
       "localizations": {
         "de": {
@@ -4041,6 +4151,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Raum"
+          }
+        }
+      }
+    },
+    "Rule": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regel"
           }
         }
       }
@@ -4525,6 +4645,16 @@
         }
       }
     },
+    "Sent to Me Directly": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Direkt an mich"
+          }
+        }
+      }
+    },
     "Separate groups with commas. Typing a group’s name in To adds everyone in it.": {
       "localizations": {
         "de": {
@@ -4901,6 +5031,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Betreff"
+          }
+        }
+      }
+    },
+    "Subject %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Betreff %@"
+          }
+        }
+      }
+    },
+    "Subject contains": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Betreff enthält"
           }
         }
       }
