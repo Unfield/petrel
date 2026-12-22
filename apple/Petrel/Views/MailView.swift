@@ -546,6 +546,8 @@ struct MessageList: View {
     }
     /// A full swipe to the left archives instead of deleting.
     @AppStorage("swipeArchive") var swipeArchive = false
+    /// What a full swipe to the right does: read, star, archive, trash or none.
+    @AppStorage("swipeRight") var swipeRight = "read"
     @State private var confirmEmpty = false
     @State private var searched = ""
     /// Choosing several messages for one action, as Mail's Select does.
@@ -788,8 +790,24 @@ extension MessageList {
                     }
                 }
                 .swipeActions(edge: .leading) {
-                    Button(unread ? "Read" : "Unread", systemImage: unread ? "envelope.open" : "envelope.badge") { model.markSeen(ids, unread) }
-                        .tint(.accentColor)
+                    // The chosen action first (a full swipe takes it), then Read.
+                    switch swipeRight {
+                    case "star":
+                        Button(m.flagged ? "Unstar" : "Star", systemImage: m.flagged ? "star.slash" : "star") { model.toggleFlag(m.id) }
+                            .tint(.yellow)
+                    case "archive":
+                        Button("Archive", systemImage: "archivebox") { model.remove(ids, action: "archive") }
+                            .tint(.indigo)
+                    case "trash":
+                        Button("Trash", systemImage: "trash") { model.remove(ids, action: "trash") }
+                            .tint(.red)
+                    default:
+                        EmptyView()
+                    }
+                    if swipeRight != "none" {
+                        Button(unread ? "Read" : "Unread", systemImage: unread ? "envelope.open" : "envelope.badge") { model.markSeen(ids, unread) }
+                            .tint(.accentColor)
+                    }
                 }
                 .contextMenu {
                     Button(unread ? "Mark as Read" : "Mark as Unread") { model.markSeen(ids, unread) }

@@ -6,6 +6,7 @@ struct SettingsView: View {
     @Environment(MailModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @AppStorage("swipeArchive") private var swipeArchive = false
+    @AppStorage("swipeRight") private var swipeRight = "read"
 
     var body: some View {
         NavigationStack {
@@ -46,6 +47,13 @@ struct SettingsView: View {
                     Picker("Full Swipe Left", selection: $swipeArchive) {
                         Label("Trash", systemImage: "trash").tag(false)
                         Label("Archive", systemImage: "archivebox").tag(true)
+                    }
+                    Picker("Full Swipe Right", selection: $swipeRight) {
+                        Label("Mark as Read", systemImage: "envelope.open").tag("read")
+                        Label("Star", systemImage: "star").tag("star")
+                        Label("Archive", systemImage: "archivebox").tag("archive")
+                        Label("Trash", systemImage: "trash").tag("trash")
+                        Text("None").tag("none")
                     }
                 } footer: {
                     Text("Only on this device.")

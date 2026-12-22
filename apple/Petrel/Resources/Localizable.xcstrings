@@ -1137,6 +1137,16 @@
         }
       }
     },
+    "Full Swipe Right": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ganz nach rechts wischen"
+          }
+        }
+      }
+    },
     "Get New Mail": {
       "localizations": {
         "de": {
