@@ -46,6 +46,9 @@ struct ReaderView: View {
                 }
                 header
                 Divider()
+                if let invite = message?.invite {
+                    InviteCard(messageId: summary.id, invite: invite)
+                }
                 if let message, let server = model.server {
                     if message.body.hasRemote && !remote {
                         HStack {
@@ -206,7 +209,7 @@ struct ReaderView: View {
 
     @ViewBuilder
     private func attachments(_ message: Message) -> some View {
-        let files = (message.attachments ?? []).filter { !$0.inline }
+        let files = (message.attachments ?? []).filter { !$0.inline && !(message.invite != nil && $0.type.hasPrefix("text/calendar")) }
         if !files.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
                 Text("Attachments").font(.subheadline.bold())
@@ -289,6 +292,85 @@ struct EarlierMessage: View {
         .task(id: open) {
             guard open, message == nil, let api = model.api else { return }
             do { message = try await api.message(summary.id) } catch { failed = true }
+        }
+    }
+}
+
+/// An invitation in a message: when and where, what clashes with it, and
+/// the answer buttons, as the web reader shows it.
+struct InviteCard: View {
+    @Environment(MailModel.self) private var model
+    let messageId: String
+    let invite: Message.Invite
+    @State private var status: String?
+    @State private var busy = false
+
+    private var ev: Message.Invite.Event { invite.event }
+    private var cancelled: Bool { invite.method == "CANCEL" }
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 12) {
+            VStack(spacing: 0) {
+                Text(ev.start, format: .dateTime.month(.abbreviated)).font(.caption2.weight(.semibold)).foregroundStyle(.red)
+                Text(ev.start, format: .dateTime.day()).font(.title2.bold())
+            }
+            .frame(width: 48, height: 52)
+            .background(.background, in: .rect(cornerRadius: 10))
+            VStack(alignment: .leading, spacing: 3) {
+                Text(cancelled ? "Event cancelled" : "Invitation").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                Text(ev.title).font(.headline).strikethrough(cancelled)
+                Text(when).font(.subheadline)
+                if let l = ev.location, !l.isEmpty { Label(l, systemImage: "mappin.and.ellipse").font(.subheadline) }
+                if let o = ev.organizer { Text("Organizer: \(o.name ?? o.email)").font(.caption).foregroundStyle(.secondary) }
+                if invite.method == "REQUEST", invite.checked == true {
+                    if let c = invite.conflicts, !c.isEmpty {
+                        Label("Clashes with \(c.joined(separator: ", "))", systemImage: "exclamationmark.triangle")
+                            .font(.caption).foregroundStyle(.orange)
+                    } else {
+                        Label("You’re free then", systemImage: "checkmark.circle").font(.caption).foregroundStyle(.green)
+                    }
+                }
+                if invite.method == "REQUEST" {
+                    HStack {
+                        answer("Accept", "accepted", "ACCEPTED")
+                        answer("Maybe", "tentative", "TENTATIVE")
+                        answer("Decline", "declined", "DECLINED")
+                    }
+                    .padding(.top, 6)
+                    .disabled(busy)
+                }
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12)
+        .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 14))
+        .onAppear { status = invite.status }
+    }
+
+    private var when: String {
+        if ev.allDay == true { return ev.start.formatted(date: .complete, time: .omitted) }
+        return "\(ev.start.formatted(date: .complete, time: .shortened)) – \(ev.end.formatted(date: .omitted, time: .shortened))"
+    }
+
+    @ViewBuilder private func answer(_ title: LocalizedStringKey, _ value: String, _ code: String) -> some View {
+        if status == code {
+            Button(title) { send(value, code) }.buttonStyle(.borderedProminent).controlSize(.small)
+        } else {
+            Button(title) { send(value, code) }.buttonStyle(.bordered).controlSize(.small)
+        }
+    }
+
+    private func send(_ value: String, _ code: String) {
+        guard let api = model.api else { return }
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                try await api.respond(messageId, part: invite.part, status: value)
+                status = code
+            } catch {
+                model.error = error.localizedDescription
+            }
         }
     }
 }

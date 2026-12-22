@@ -61,6 +61,16 @@
         }
       }
     },
+    "Accept": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zusagen"
+          }
+        }
+      }
+    },
     "After 1 Day": {
       "localizations": {
         "de": {
@@ -167,6 +177,16 @@
         }
       }
     },
+    "Clashes with %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überschneidet sich mit %@"
+          }
+        }
+      }
+    },
     "Continue": {
       "localizations": {
         "de": {
@@ -203,6 +223,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Datei konnte nicht gelesen werden"
+          }
+        }
+      }
+    },
+    "Decline": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Absagen"
           }
         }
       }
@@ -283,6 +313,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Entwurf bearbeiten"
+          }
+        }
+      }
+    },
+    "Event cancelled": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termin abgesagt"
           }
         }
       }
@@ -407,6 +447,16 @@
         }
       }
     },
+    "Invitation": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einladung"
+          }
+        }
+      }
+    },
     "Junk": {
       "localizations": {
         "de": {
@@ -493,6 +543,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Als ungelesen markieren"
+          }
+        }
+      }
+    },
+    "Maybe": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vielleicht"
           }
         }
       }
@@ -713,6 +773,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Am %1$@ schrieb %2$@:"
+          }
+        }
+      }
+    },
+    "Organizer: %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organisator: %@"
           }
         }
       }
@@ -1303,6 +1373,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Du bekommst keine E-Mails mehr von dieser Liste."
+          }
+        }
+      }
+    },
+    "You’re free then": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast zu der Zeit nichts vor"
           }
         }
       }

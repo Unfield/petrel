@@ -124,7 +124,28 @@ struct Message: Codable, Hashable, Identifiable, Sendable {
     /// How to leave the mailing list it came from (List-Unsubscribe).
     var unsubscribe: Unsubscribe? = nil
 
+    /// A calendar invitation (iTIP) in the message, with my answer so far.
+    var invite: Invite? = nil
+
     struct Receipt: Codable, Hashable, Sendable { let to: String }
+    struct Invite: Codable, Hashable, Sendable {
+        let method: String
+        let event: Event
+        let part: String
+        var status: String?
+        var checked: Bool?
+        var conflicts: [String]?
+
+        struct Event: Codable, Hashable, Sendable {
+            let title: String
+            let start: Date
+            let end: Date
+            var allDay: Bool?
+            var location: String?
+            var organizer: Person?
+        }
+        struct Person: Codable, Hashable, Sendable { let email: String; var name: String? }
+    }
     struct Unsubscribe: Codable, Hashable, Sendable { var url: String?; var mailto: String?; var oneClick: Bool? }
 
     var sender: String { from?.first?.display ?? "?" }

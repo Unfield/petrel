@@ -260,7 +260,7 @@
 								</div>
 							</header>
 							{#if full}
-								{@const files = full.attachments.filter((a) => !a.inline || !a.cid)}
+								{@const files = full.attachments.filter((a) => (!a.inline || !a.cid) && !(full.invite && a.type.startsWith('text/calendar')))}
 								{#if full.pgp}
 									{@const g = full.pgp}
 									<div class="pgp" class:bad={g.signature?.status === 'bad' || g.error}>

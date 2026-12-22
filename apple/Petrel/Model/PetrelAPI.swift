@@ -100,6 +100,12 @@ struct PetrelAPI: Sendable {
     /// Changes messages: read, flag, archive, move (to mailbox), snooze (until) and more.
     /// Acts on messages; a move answers each message's ID in its new folder.
     @discardableResult
+    /// Answers an invitation that came by mail: accepted, tentative or declined.
+    func respond(_ id: String, part: String, status: String) async throws {
+        struct Body: Encodable { let id: String; let part: String; let status: String }
+        _ = try await request("api/cal/respond", method: "POST", body: Body(id: id, part: part, status: status))
+    }
+
     /// Leaves a message's mailing list: done, or a page to finish it on.
     func unsubscribe(_ id: String) async throws -> (done: Bool, url: URL?) {
         struct Body: Encodable { let id: String }
