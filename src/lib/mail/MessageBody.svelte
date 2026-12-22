@@ -4,10 +4,13 @@
 	// allows images. Links open in a new tab, outside the sandbox.
 	import { t } from '@ternkit/tern';
 
-	let { html, plain, images, messageId }: { html: string; plain: boolean; images: boolean; messageId: string } = $props();
+	let { html, plain, images, messageId, dark = false }: { html: string; plain: boolean; images: boolean; messageId: string; dark?: boolean } = $props();
 
 	let frame = $state<HTMLIFrameElement>();
 	let height = $state(60);
+	// In dark mode HTML mail is turned dark as Outlook does: its colors
+	// inverted, pictures kept. The page itself is see-through, so the card
+	// behind shows as it is.
 
 	const doc = $derived.by(() => {
 		const origin = typeof location === 'undefined' ? '' : location.origin;
@@ -24,7 +27,11 @@
 			   a{color:var(--link)} blockquote{margin:.6em 0;padding-inline-start:12px;border-inline-start:3px solid var(--line);color:var(--muted)}
 			   .petrel-plain{white-space:normal}`
 			: `body{margin:0;padding:16px;font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1f2328;background:#fff;overflow-wrap:anywhere}
-			   img{max-width:100%;height:auto} table{max-width:100%!important} pre{white-space:pre-wrap}`;
+			   img{max-width:100%;height:auto} table{max-width:100%!important} pre{white-space:pre-wrap}` +
+				(dark
+					? `html{filter:invert(1) hue-rotate(180deg);background:transparent} body{background:transparent}
+			   img,picture,video,svg,[style*="background-image"],[background]{filter:invert(1) hue-rotate(180deg)}`
+					: '');
 		const quote = `.petrel-quote-hidden{display:none!important}
 			   .petrel-dots{display:flex;width:fit-content;align-items:center;justify-content:center;margin:8px 0;padding:0 8px;height:16px;border:0;border-radius:8px;background:var(--line,#e6e8eb);color:var(--muted,#57606a);font:700 13px/1 system-ui,sans-serif;letter-spacing:1px;cursor:pointer}
 			   .petrel-dots:hover{filter:brightness(.93)}`;
@@ -127,6 +134,7 @@
 	bind:this={frame}
 	class="mbody"
 	class:paper={!plain}
+	class:dark={!plain && dark}
 	title="Message"
 	srcdoc={doc}
 	sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"

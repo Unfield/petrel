@@ -392,7 +392,9 @@
 			"receiptSent": "Read receipt sent",
 			"addContacts": "Add to Contacts",
 			"contactsAdded": "{n, plural, one {Added # contact} other {Added # contacts}}",
-			"contactsNone": "No contacts found in this card"
+			"contactsNone": "No contacts found in this card",
+			"lightBody": "Show with original colors",
+			"darkBody": "Show in dark mode"
 		},
 		"fo": {
 			"new": "New folder",

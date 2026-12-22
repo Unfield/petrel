@@ -392,7 +392,9 @@
 			"receiptSent": "Lesebestätigung gesendet",
 			"addContacts": "Zu Kontakten hinzufügen",
 			"contactsAdded": "{n, plural, one {# Kontakt hinzugefügt} other {# Kontakte hinzugefügt}}",
-			"contactsNone": "Keine Kontakte in dieser Karte gefunden"
+			"contactsNone": "Keine Kontakte in dieser Karte gefunden",
+			"lightBody": "In Originalfarben anzeigen",
+			"darkBody": "Dunkel anzeigen"
 		},
 		"fo": {
 			"new": "Neuer Ordner",

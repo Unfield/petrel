@@ -60,6 +60,9 @@
 	const layout = $derived(mobile || width < 900 ? 'off' : store.prefs.layout);
 	const rail = $derived(store.prefs.rail || (!mobile && width < 1100));
 	const dark = $derived(store.prefs.mode === 'dark' || (store.prefs.mode === 'system' && systemDark));
+	$effect(() => {
+		store.dark = dark;
+	});
 	const mod = isMac() ? '⌘' : 'Ctrl';
 	const hasAccounts = $derived(store.accounts.length > 0);
 

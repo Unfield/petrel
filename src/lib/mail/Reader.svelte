@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { t, type MessageKey } from '@ternkit/tern';
+	import { SvelteSet } from 'svelte/reactivity';
 	import { filePicker, openPicker } from './filepicker.svelte';
 	import Icon from './Icon.svelte';
 	import LabelMenu from './LabelMenu.svelte';
@@ -9,6 +10,9 @@
 	import type { MailStore } from './store.svelte';
 	import type { Summary } from './types';
 	import { display, fmtLong, fmtShort, fmtSize, hue, initials, locale } from './util';
+
+	// Messages shown with their own light colors in dark mode.
+	const original = new SvelteSet<string>();
 
 	let { store, mobile }: { store: MailStore; mobile: boolean } = $props();
 
@@ -272,6 +276,10 @@
 									<time datetime={m.date} title={new Date(m.date).toLocaleString()}>{fmtLong(m.date)}</time>
 									<button class="tb" onclick={() => reply(m, 'reply')} title={t('m.a.reply')}><Icon name="reply" /></button>
 									<button class="tb" onclick={() => reply(m, 'forward')} title={t('m.a.forward')}><Icon name="forward" /></button>
+									{#if store.dark && full && !full.body.plain}
+										{@const orig = original.has(m.id)}
+										<button class="tb" onclick={() => (orig ? original.delete(m.id) : original.add(m.id))} title={orig ? t('m.r.darkBody') : t('m.r.lightBody')} aria-pressed={orig} data-testid="body-light"><Icon name={orig ? 'moon' : 'sun'} /></button>
+									{/if}
 									{#if !full?.reaction && !isMe(s.email)}
 										<div class="pop-wrap">
 											<button class="tb" onclick={() => (reactFor = reactFor === m.id ? '' : m.id)} title={t('m.react.add')} aria-expanded={reactFor === m.id} data-testid="react"><Icon name="smile" /></button>
@@ -345,7 +353,7 @@
 										</div>
 									</div>
 								{/if}
-								<div class="msg-body"><MessageBody html={full.body.html} plain={full.body.plain} images={imagesOn(m)} messageId={m.id} /></div>
+								<div class="msg-body"><MessageBody html={full.body.html} plain={full.body.plain} images={imagesOn(m)} messageId={m.id} dark={store.dark && !original.has(m.id)} /></div>
 								{#if files.length}
 									{@const zip = files.length > 1 && !full.pgp?.encrypted}
 									{#if filePicker.url || zip}

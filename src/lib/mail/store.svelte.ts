@@ -95,6 +95,8 @@ export class MailStore {
 	shownImages = new SvelteSet<string>();
 	composes = $state<Compose[]>([]);
 	toast = $state<Toast | null>(null);
+	/** The app is dark: HTML mail is shown dark too, unless asked not to. */
+	dark = $state(false);
 	ui = $state({ settings: false, palette: false, help: false, drawer: false, share: '', scheduled: false, followUps: false, tasks: false, subscriptions: false });
 	tasks = $state<Task[]>([]);
 	scheduled = $state<Scheduled[]>([]);

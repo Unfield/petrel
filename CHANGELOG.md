@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- HTML mail turns dark in dark mode, as in Outlook: its colors are inverted while pictures keep theirs. A sun button in the message's header shows it in its original colors.
 - Native app: the Inbox widget on the Lock Screen too: the unread count round, the count and who wrote last as a rectangle, or one line above the clock.
 - Show large messages under the storage meter, as Gmail's Manage storage: one click searches every folder of that mailbox (but Trash and Spam) for larger:5M.
 - Search by size, as in Gmail: larger:10M, smaller:500K or size:2M (German größer:, kleiner:), to find what fills the mailbox. Works on IMAP and JMAP mailboxes; listed in the search help.
