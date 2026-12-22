@@ -269,6 +269,16 @@ struct ComposeView: View {
         .onChange(of: to) { if focus == .to { suggest(for: to) } }
         .onChange(of: cc) { if focus == .cc { suggest(for: cc) } }
         .onChange(of: focus) { suggestions = [] }
+        .onChange(of: text) { if focus == .body { mentionCheck() } }
+        .safeAreaInset(edge: .bottom) {
+            // @mentions, as in Outlook: people for the word after @.
+            if focus == .body, !suggestions.isEmpty {
+                VStack(alignment: .leading, spacing: 10) { suggestionRows }
+                    .padding(.horizontal).padding(.vertical, 10)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(.bar)
+            }
+        }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             guard case .success(let urls) = result else { return }
             for url in urls {
@@ -439,8 +449,41 @@ struct ComposeView: View {
         }
     }
 
+    /// The name typed after an @ at the end of the text, if any.
+    private static func mentionTerm(_ text: String) -> String? {
+        guard let r = text.range(of: #"(?:^|\s)@([\p{L}\p{N}._-]{1,40})$"#, options: .regularExpression) else { return nil }
+        return String(text[r].drop { $0 != "@" }.dropFirst())
+    }
+
+    private func mentionCheck() {
+        suggestTask?.cancel()
+        guard let q = Self.mentionTerm(text), let api = model.api else { suggestions = []; return }
+        suggestTask = Task {
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled, let found = try? await api.suggest(q), !Task.isCancelled else { return }
+            suggestions = Array(found.filter { $0.members == nil }.prefix(4))
+        }
+    }
+
+    /// Writes the person's name for the @word, and adds them to To
+    /// unless they get the message already.
+    private func mention(_ s: PetrelAPI.Suggestion) {
+        guard let q = Self.mentionTerm(text) else { return }
+        let name = s.name?.isEmpty == false ? s.name! : s.email
+        text = String(text.dropLast(q.count)) + name + " "
+        let on = [to, cc].joined(separator: ",").lowercased()
+        if !on.contains(s.email.lowercased()) {
+            let clean = name.replacingOccurrences(of: #"[",<>]"#, with: "", options: .regularExpression)
+            let head = to.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: #"[,;]\s*$"#, with: "", options: .regularExpression)
+            to = (head.isEmpty ? "" : head + ", ") + (clean == s.email ? s.email : "\(clean) <\(s.email)>") + ", "
+        }
+        suggestTask?.cancel()
+        suggestions = []
+    }
+
     /// Puts a person, or a group's members not yet there, in place of the word typed.
     private func choose(_ s: PetrelAPI.Suggestion) {
+        if focus == .body { return mention(s) }
         let field = focus == .cc ? cc : to
         var parts = field.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         if !parts.isEmpty { parts.removeLast() }
