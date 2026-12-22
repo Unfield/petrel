@@ -92,6 +92,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `PETREL_EXTRA_PORTS` allows more ports on public addresses, for servers outside the usual ports, such as a calendar server on 8443.
 
 ### Fixed
+- All-day events no longer land a day early in time zones east of UTC (such as Germany), and they show on the right day in every time zone, in the calendar and in invitations.
 - Native app: newsletters laid out wider than the screen are scaled to fit instead of being cut off at the right.
 - The calendar kept loading forever, without its “no calendars” note, when there were no calendars. A new event asked for then (from a message or keel Chat) says there's no calendar instead of doing nothing.
 - In a message's More menu, the buttons were dimmer than the links above them.
