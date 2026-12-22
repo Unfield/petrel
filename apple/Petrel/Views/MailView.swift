@@ -492,7 +492,14 @@ struct MessageList: View {
         }
         .refreshable { await model.reload() }
         .safeAreaInset(edge: .top) {
-            if model.offline {
+            if !model.waiting.isEmpty {
+                Label(model.waiting.count == 1 ? String(localized: "1 message waiting to send") : String(localized: "\(model.waiting.count) messages waiting to send"), systemImage: "tray.and.arrow.up")
+                    .font(.footnote.weight(.medium))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(.thinMaterial, in: Capsule())
+                    .padding(.top, 4)
+            } else if model.offline {
                 Label("Offline · mail saved on this device", systemImage: "wifi.slash")
                     .font(.footnote.weight(.medium))
                     .padding(.horizontal, 12)

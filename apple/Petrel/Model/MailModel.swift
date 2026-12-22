@@ -196,6 +196,7 @@ final class MailModel {
         await api?.signOut()
         await PetrelAPI.forgetSession()
         Offline.clear()
+        waiting = []
         accounts = []
         messages = []
         selection = nil
@@ -224,6 +225,7 @@ final class MailModel {
             phase = .signedIn
             updateBadge()
             Task { await loadExtras() }
+            Task { await sendWaiting() }
             await loadList()
         } catch PetrelAPI.Failure.signedOut {
             phase = .signedOut
@@ -261,6 +263,7 @@ final class MailModel {
             messages = res.messages ?? []
             total = res.total
             offline = false
+            if !waiting.isEmpty { Task { await sendWaiting() } }
             saveWidget()
             error = res.errors?.first
             if let id = pendingOpen, messages.contains(where: { $0.id == id }) {
@@ -581,6 +584,9 @@ final class MailModel {
                     self?.wroteFrom(out.accountId)
                     try? await Task.sleep(for: .seconds(1))
                     await self?.reload()
+                } catch where MailModel.isOffline(error) {
+                    // No connection: it waits in the outbox, as in Mail.
+                    self?.queue(out)
                 } catch {
                     self?.error = error.localizedDescription
                     await self?.keepAsDraft(out)
@@ -599,6 +605,40 @@ final class MailModel {
             go()
         }
     }
+
+    /// Messages written without a connection, sent once there is one.
+    var waiting: [PetrelAPI.Outgoing] = Offline.loadOutbox()
+
+    private func queue(_ out: PetrelAPI.Outgoing) {
+        waiting.append(out)
+        Offline.saveOutbox(waiting)
+        offline = true
+        undo = Undo(text: String(localized: "No connection: it goes once you’re online"), restore: nil)
+    }
+
+    /// Sends what waits in the outbox, oldest first; stops while offline.
+    func sendWaiting() async {
+        guard let api, !waiting.isEmpty, !sendingWaiting else { return }
+        sendingWaiting = true
+        defer { sendingWaiting = false }
+        var sent = 0
+        while let out = waiting.first {
+            do {
+                try await api.send(out)
+                sent += 1
+                wroteFrom(out.accountId)
+            } catch where Self.isOffline(error) {
+                break
+            } catch {
+                self.error = error.localizedDescription
+                await keepAsDraft(out)
+            }
+            waiting.removeFirst()
+            Offline.saveOutbox(waiting)
+        }
+        if sent > 0 { undo = Undo(text: sent == 1 ? String(localized: "Message sent") : String(localized: "\(sent) messages sent"), restore: nil) }
+    }
+    private var sendingWaiting = false
 
     /// Sends every waiting message now, as the app leaves the screen.
     func flushOutbox() {

@@ -33,6 +33,24 @@ enum Offline {
     /// Everything kept, as on signing out.
     static func clear() {
         try? FileManager.default.removeItem(at: root)
+        try? FileManager.default.removeItem(at: outboxFile)
+    }
+
+    /// Messages written without a connection, waiting to be sent. Kept
+    /// apart from Caches, which the system may empty.
+    static var outboxFile: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appending(path: "Outbox.json")
+    }
+
+    static func loadOutbox() -> [PetrelAPI.Outgoing] {
+        (try? Data(contentsOf: outboxFile)).flatMap { try? JSONDecoder().decode([PetrelAPI.Outgoing].self, from: $0) } ?? []
+    }
+
+    static func saveOutbox(_ list: [PetrelAPI.Outgoing]) {
+        let url = outboxFile
+        if list.isEmpty { try? FileManager.default.removeItem(at: url); return }
+        try? FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? JSONEncoder().encode(list).write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
     }
 
     private static func prune(_ dir: URL) {

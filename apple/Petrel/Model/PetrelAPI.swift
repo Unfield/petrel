@@ -308,7 +308,7 @@ struct PetrelAPI: Sendable {
 
     /// A file to send: here, a part of a message being forwarded.
     /// A file that goes along: one uploaded, or a part of another message.
-    struct FileRef: Encodable {
+    struct FileRef: Codable {
         var upload: String? = nil
         var message: String? = nil
         var part: String? = nil
@@ -336,7 +336,7 @@ struct PetrelAPI: Sendable {
         return try Self.decoder.decode(Upload.self, from: out)
     }
 
-    struct Outgoing: Encodable {
+    struct Outgoing: Codable {
         var accountId: Int
         var identityId = 0 // the mailbox's default sender
         var to: String
