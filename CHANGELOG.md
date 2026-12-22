@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Forward as attachment, as in Outlook and Gmail: in the message's More menu, the right-click menu (also for several selected messages at once) and the iOS app. The message goes along whole as an .eml file, with its own attachments and headers, sent as message/rfc822 so mail programs open it as a message.
 - An “Up Next” widget in the iOS app for the Home and Lock Screen: your next events from the keel calendars, with time, place and calendar colour, in three sizes (the medium one with the date beside the list, as Apple's Calendar widget). It moves on by itself as events end, and a tap opens the calendar.
 - Siri and Shortcuts in the iOS app: “Next event in Petrel” says what's next in your calendar (when, where, with whom) without opening the app, and “Add a task in Petrel” adds a to-do, with a due day if you give one, to the calendar of the mailbox you used last.
 - Event reminders also come by push to browsers that turned on notifications, so they arrive with Petrel closed, like the new-mail ones (“Standup – In 10 min · Room 2”). A browser that has Petrel open as well shows the reminder once.

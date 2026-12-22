@@ -329,6 +329,7 @@
 								<button role="menuitem" onclick={() => ((moreOpen = false), translate(last.id))} data-testid="translate"><Icon name="globe" size={16} />{t('m.tr.translate')}</button>
 							{/if}
 							<a role="menuitem" href="/original?id={encodeURIComponent(last.id)}" target="_blank" rel="noopener" onclick={() => (moreOpen = false)}><Icon name="code" size={16} />{t('m.r.source')}</a>
+							<button role="menuitem" onclick={() => ((moreOpen = false), store.forwardAsAttachment([answer ?? last]))} data-testid="fwd-att"><Icon name="clip" size={16} />{t('m.a.forwardAtt')}</button>
 							<a role="menuitem" href="/api/mail/raw?id={encodeURIComponent(last.id)}&download=1" download="message.eml" onclick={() => (moreOpen = false)}><Icon name="download" size={16} />{t('m.r.download')}</a>
 							{#if filePicker.url}
 								<button role="menuitem" onclick={() => ((moreOpen = false), saveMessage(last))} data-testid="save-message"><Icon name="folder" size={16} />{t('m.r.saveMessage', { x: filePicker.name })}</button>

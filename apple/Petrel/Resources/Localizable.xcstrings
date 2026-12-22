@@ -1885,6 +1885,16 @@
         }
       }
     },
+    "Forward as Attachment": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als Anhang weiterleiten"
+          }
+        }
+      }
+    },
     "Forward to %@": {
       "localizations": {
         "de": {
@@ -5492,6 +5502,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "mit %@"
+          }
+        }
+      }
+    },
+    "“%@” goes along as an attachment.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ geht als Anhang mit."
           }
         }
       }

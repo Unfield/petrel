@@ -122,7 +122,8 @@
 			"collapseAll": "Alle zuklappen",
 			"pin": "Oben anheften",
 			"unpin": "Lösen",
-			"pinnedHint": "Oben im Posteingang angeheftet"
+			"pinnedHint": "Oben im Posteingang angeheftet",
+			"forwardAtt": "Als Anhang weiterleiten"
 		},
 		"dnd": {
 			"starred": "{n, plural, one {Markiert} other {# markiert}}",
@@ -679,6 +680,10 @@
 			"moveX": "Verschieben nach {x}",
 			"newName": "Schnellschritt {n}",
 			"doneName": "Erledigt"
+		},
+		"fwdAtt": {
+			"subject": "{n} weitergeleitete Nachrichten",
+			"kind": "E-Mail"
 		}
 	},
 	"e": {

@@ -9,6 +9,9 @@ struct ComposeView: View {
         case reply(Message)
         case replyAll(Message)
         case forward(Message)
+        /// Forwarded whole, as an .eml attachment (Outlook's and Gmail's
+        /// Forward as Attachment).
+        case forwardAttached(Message)
         /// A saved draft, to finish.
         case draft(Message)
     }
@@ -176,6 +179,10 @@ struct ComposeView: View {
                             Text(Self.text(of: sig))
                                 .foregroundStyle(.secondary)
                                 .lineLimit(6)
+                        }
+                        if case .forwardAttached(let m) = mode {
+                            Label(String(localized: "“\(Self.bare(m.subject).isEmpty ? String(localized: "(no subject)") : Self.bare(m.subject))” goes along as an attachment."), systemImage: "paperclip")
+                                .font(.footnote).foregroundStyle(.secondary)
                         }
                         if case .forward(let m) = mode {
                             Text(forwardNote(m)).font(.footnote).foregroundStyle(.secondary)
@@ -655,7 +662,11 @@ struct ComposeView: View {
 
     /// Asks first when the text mentions a file but none goes along.
     private func trySend() {
-        let forwarding = { if case .forward(let m) = mode { return !forwardedFiles(m).isEmpty }; return false }()
+        let forwarding = {
+            if case .forward(let m) = mode { return !forwardedFiles(m).isEmpty }
+            if case .forwardAttached = mode { return true }
+            return false
+        }()
         if files.allSatisfy({ $0.upload == nil }) && kept.isEmpty && !forwarding && "\(subject)\n\(text)".contains(Self.fileWords) {
             forgot = true
         } else {
@@ -729,7 +740,7 @@ struct ComposeView: View {
         case .new: String(localized: "New Message")
         case .reply: String(localized: "Reply")
         case .replyAll: String(localized: "Reply All")
-        case .forward: String(localized: "Forward")
+        case .forward, .forwardAttached: String(localized: "Forward")
         case .draft: String(localized: "Draft")
         }
     }
@@ -751,7 +762,7 @@ struct ComposeView: View {
     private var original: Message? {
         switch mode {
         case .new: nil
-        case .reply(let m), .replyAll(let m), .forward(let m), .draft(let m): m
+        case .reply(let m), .replyAll(let m), .forward(let m), .forwardAttached(let m), .draft(let m): m
         }
     }
 
@@ -811,7 +822,7 @@ struct ComposeView: View {
                 cc = rest.joined(separator: ", ")
                 showCc = !cc.isEmpty
             }
-        case .forward(let m):
+        case .forward(let m), .forwardAttached(let m):
             subject = "Fwd: " + Self.bare(m.subject)
         case .draft(let m):
             draftId = m.id
@@ -884,6 +895,8 @@ struct ComposeView: View {
             html += "<br><br><div>\(head.map(Self.escape).joined(separator: "<br>"))<br><br>\(m.body.html)</div>"
             plain += "\n\n" + head.joined(separator: "\n") + "\n\n" + Self.text(of: m.body.html)
             out.attachments = forwardedFiles(m).map { PetrelAPI.FileRef(message: m.id, part: $0.id) }
+        case .forwardAttached(let m):
+            out.attachments = [PetrelAPI.FileRef(message: m.id, part: "raw")]
         }
         out.important = important
         out.receipt = receipt

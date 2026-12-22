@@ -70,8 +70,10 @@
 				<button role="menuitem" onclick={run(() => store.reply(item.latest, 'reply'))}><Icon name="reply" size={16} />{t('m.a.reply')}</button>
 				<button role="menuitem" onclick={run(() => store.reply(item.latest, 'replyAll'))}><Icon name="replyAll" size={16} />{t('m.a.replyAll')}</button>
 				<button role="menuitem" onclick={run(() => store.reply(item.latest, 'forward'))}><Icon name="forward" size={16} />{t('m.a.forward')}</button>
+				<button role="menuitem" onclick={run(() => store.forwardAsAttachment([item.latest]))} data-testid="rm-fwd-att"><Icon name="clip" size={16} />{t('m.a.forwardAtt')}</button>
 				<hr />
 			{/if}
+			{#if many}<button role="menuitem" onclick={run(() => store.forwardAsAttachment(items.map((i) => i.latest)))} data-testid="rm-fwd-att"><Icon name="clip" size={16} />{t('m.a.forwardAtt')}</button>{/if}
 			{#if !store.inTrash && store.folder !== 'archive'}<button role="menuitem" onclick={run(() => store.archive(ids))} data-testid="rm-archive"><Icon name="archive" size={16} />{t('m.a.archive')}</button>{/if}
 			<button role="menuitem" onclick={run(() => store.trash(ids))}><Icon name="trash" size={16} />{store.inTrash ? t('m.a.deleteForever') : t('m.a.delete')}</button>
 			<button role="menuitem" onclick={run(() => store.setSeen(msgIds(), unread))} data-testid="rm-read"><Icon name={unread ? 'mailOpen' : 'mail'} size={16} />{unread ? t('m.a.read') : t('m.a.unread')}</button>

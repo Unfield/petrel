@@ -1239,6 +1239,16 @@ export class MailStore {
 		}, above);
 	}
 
+	/** Forwards messages as attachments (.eml), as Outlook and Gmail do:
+	 * the recipient gets them whole, with their own attachments and headers. */
+	forwardAsAttachment(ms: Summary[]) {
+		if (!ms.length) return;
+		const strip = (s: string) => (s || '').replace(/^((re|fwd?|aw|wg)\s*:\s*)+/i, '');
+		const subject = ms.length === 1 ? 'Fwd: ' + strip(ms[0].subject) : t('m.fwdAtt.subject', { n: ms.length });
+		const attachments = ms.map((m) => ({ key: ++this.#seq, name: ((strip(m.subject).replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim() || t('m.noSubject')).slice(0, 120)) + '.eml', size: 0, type: 'message/rfc822', message: m.id, part: 'raw' }));
+		this.compose({ accountId: ms[0].accountId, subject, html: '', attachments });
+	}
+
 	/** Reacts to a message with an emoji, as Gmail does: a short reply to
 	 * everyone on it that Gmail and Petrel show as a reaction, and other
 	 * mail programs as its text. */

@@ -53,7 +53,7 @@ struct ReaderView: View {
     @Environment(\.openURL) private var openURL
 
     /// suggested: a reply that starts with a suggested text.
-    enum Composing: Identifiable, Hashable { case reply, replyAll, forward, draft, suggested(String); var id: Self { self } }
+    enum Composing: Identifiable, Hashable { case reply, replyAll, forward, forwardAttached, draft, suggested(String); var id: Self { self } }
 
     /// The row as the list has it now, for its star.
     private var current: Summary { model.messages.first { $0.id == summary.id } ?? summary }
@@ -287,6 +287,8 @@ struct ReaderView: View {
                         Button("Read Aloud", systemImage: "speaker.wave.2") { readAloud() }
                             .disabled(message == nil)
                     }
+                    Button("Forward as Attachment", systemImage: "paperclip") { composing = .forwardAttached }
+                        .disabled(message == nil)
                     Button("Show Original", systemImage: "chevron.left.forwardslash.chevron.right") { showSource = true }
                     Button("Save as File…", systemImage: "square.and.arrow.down") { saveEml() }
                     if !model.picker.isEmpty {
@@ -311,6 +313,7 @@ struct ReaderView: View {
                 case .suggested(let s): ComposeView(mode: .reply(target ?? message), initialText: s)
                 case .replyAll: ComposeView(mode: .replyAll(target ?? message))
                 case .forward: ComposeView(mode: .forward(message))
+                case .forwardAttached: ComposeView(mode: .forwardAttached(message))
                 case .draft: ComposeView(mode: .draft(message))
                 }
             }

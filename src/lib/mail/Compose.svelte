@@ -827,7 +827,7 @@
 			{#each c.attachments as a (a.key)}
 				<div class="c-file" class:error={!!a.error} title={a.error ?? a.name}>
 					<span class="att-ic" class:img={a.type.startsWith('image/')} class:doc={!a.type.startsWith('image/') && a.type !== 'application/pdf'}>{ext(a.name)}</span>
-					<span class="c-file-meta"><b>{a.name}</b><span>{a.error ?? (a.progress !== undefined ? `${Math.round(a.progress * 100)} %` : fmtSize(a.size))}</span></span>
+					<span class="c-file-meta"><b>{a.name}</b><span>{a.error ?? (a.progress !== undefined ? `${Math.round(a.progress * 100)} %` : (a.type === 'message/rfc822' && !a.size ? t('m.fwdAtt.kind') : fmtSize(a.size)))}</span></span>
 					{#if a.progress !== undefined}<i class="c-progress" style:width="{a.progress * 100}%"></i>{/if}
 					<button class="tb" onclick={() => removeFile(a.key)} aria-label={t('m.s.remove')}><Icon name="x" size={14} /></button>
 				</div>

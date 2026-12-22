@@ -339,7 +339,7 @@ func writeContent(buf *bytes.Buffer, h gomail.Header, m Outgoing) error {
 		}
 		ah.SetContentType(typ, nil)
 		ah.SetFilename(f.Name)
-		ah.Set("Content-Transfer-Encoding", "base64")
+		ah.Set("Content-Transfer-Encoding", attachmentEncoding(typ, f.Data))
 		if err := writeBody(mixed, ah.Header, f.Data); err != nil {
 			return err
 		}
@@ -470,4 +470,28 @@ func NewMessageID(domain string) string {
 		domain = "petrel.invalid"
 	}
 	return hex.EncodeToString(b) + "@" + domain
+}
+
+// attachmentEncoding is base64, except for a forwarded message: RFC 2046
+// allows message/rfc822 only as 7bit or 8bit, and mail programs show it as
+// a message only then. A line too long for that falls back to base64.
+func attachmentEncoding(typ string, data []byte) string {
+	if !strings.EqualFold(typ, "message/rfc822") {
+		return "base64"
+	}
+	ascii := true
+	for _, line := range bytes.Split(data, []byte("\n")) {
+		if len(line) > 998 || bytes.IndexByte(line, 0) >= 0 {
+			return "base64"
+		}
+		for _, c := range line {
+			if c >= 0x80 {
+				ascii = false
+			}
+		}
+	}
+	if ascii {
+		return "7bit"
+	}
+	return "8bit"
 }

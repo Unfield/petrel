@@ -1,13 +1,16 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
 	"errors"
 	"io"
+	"mime"
 	"net/http"
+	netmail "net/mail"
 	"strconv"
 	"strings"
 	"time"
@@ -67,6 +70,18 @@ func (m *MailAccounts) Files(ctx context.Context, userID int64, refs []FileRef) 
 			if err != nil {
 				return nil, err
 			}
+		case r.Message != "" && r.Part == RawPart:
+			// The whole message, forwarded as an attachment.
+			body, err := m.Raw(ctx, userID, r.Message)
+			if err != nil {
+				return nil, err
+			}
+			f.Data, err = io.ReadAll(io.LimitReader(body, MaxUpload+1))
+			body.Close()
+			if err != nil {
+				return nil, err
+			}
+			f.Name, f.Type = EMLName(rawSubject(f.Data)), "message/rfc822"
 		case r.Message != "":
 			account, id, ok := SplitID(r.Message)
 			if !ok {
@@ -255,4 +270,17 @@ func (m *MailAccounts) forgetBoxes(account int64) {
 	boxCache.Lock()
 	delete(boxCache.m, account)
 	boxCache.Unlock()
+}
+
+// rawSubject is a message's decoded Subject, for naming it as a file.
+func rawSubject(raw []byte) string {
+	msg, err := netmail.ReadMessage(bytes.NewReader(raw))
+	if err != nil {
+		return ""
+	}
+	subject := msg.Header.Get("Subject")
+	if d, err := new(mime.WordDecoder).DecodeHeader(subject); err == nil {
+		subject = d
+	}
+	return subject
 }
