@@ -229,6 +229,7 @@ final class MailModel {
             guard folder == self.folder, query == search.trimmingCharacters(in: .whitespaces), shown == filter else { return }
             messages = res.messages ?? []
             total = res.total
+            saveWidget()
             error = res.errors?.first
             if let id = pendingOpen, messages.contains(where: { $0.id == id }) {
                 pendingOpen = nil
@@ -253,10 +254,22 @@ final class MailModel {
 
     /// Unread messages in a role across mailboxes, for the sidebar.
     /// The inbox's unread count on the app's icon, as Mail shows it.
+    /// The widget: the inbox's unread mail, newest first.
+    private func saveWidget() {
+        let n = unread(role: "inbox")
+        // The inbox as shown, once its list is in.
+        if folder == .role("inbox"), search.isEmpty, filter == .all, !(messages.isEmpty && n > 0) {
+            InboxSnapshot(unread: n, items: messages.filter { !$0.seen }.prefix(6).map(\.widgetItem), updated: .now).save()
+        } else if let old = InboxSnapshot.load(), old.unread != n {
+            InboxSnapshot(unread: n, items: n == 0 ? [] : old.items, updated: .now).save()
+        }
+    }
+
     private func updateBadge() {
         let n = unread(role: "inbox")
         // What the open app showed is no news for the background check.
         if folder == .role("inbox") { NewMail.markSeen(messages.map(\.date).max()) }
+        saveWidget()
         Task {
             let center = UNUserNotificationCenter.current()
             if await center.notificationSettings().authorizationStatus == .notDetermined {

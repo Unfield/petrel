@@ -31,6 +31,12 @@ struct PetrelApp: App {
                         model.open(id)
                     }
                 }
+                // The widget: petrel://open?id=<message>.
+                .onOpenURL { url in
+                    guard url.scheme == "petrel", url.host == "open",
+                          let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "id" })?.value else { return }
+                    model.open(id)
+                }
                 // Handoff from another device: open that message.
                 .onContinueUserActivity("dev.unfield.petrel.message") { act in
                     if let id = act.userInfo?["id"] as? String { model.open(id) }

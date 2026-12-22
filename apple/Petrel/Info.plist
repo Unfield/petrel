@@ -3,6 +3,17 @@
 <plist version="1.0">
 <dict>
 	<!-- New-mail checks in the background (NewMail.swift). -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>dev.unfield.petrel</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>petrel</string>
+			</array>
+		</dict>
+	</array>
 	<key>NSUserActivityTypes</key>
 	<array>
 		<string>dev.unfield.petrel.message</string>

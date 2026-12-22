@@ -72,6 +72,7 @@ struct Summary: Codable, Hashable, Identifiable, Sendable {
     var keywords: [String]? = nil
 
     var sender: String { from?.first?.display ?? "?" }
+    var widgetItem: InboxSnapshot.Item { InboxSnapshot.Item(id: id, sender: sender, subject: subject, date: date) }
 }
 
 /// A label the user made in the web app, with its colour.

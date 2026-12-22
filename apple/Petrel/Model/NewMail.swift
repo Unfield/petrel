@@ -56,6 +56,7 @@ enum NewMail {
         guard let res = try? await api.messages(in: .role("inbox"), filter: .unread) else { return }
         let center = UNUserNotificationCenter.current()
         try? await center.setBadgeCount(res.total)
+        InboxSnapshot(unread: res.total, items: (res.messages ?? []).prefix(6).map(\.widgetItem), updated: .now).save()
         let d = UserDefaults.standard
         let since = d.double(forKey: seenKey)
         guard since > 0 else { // first run: only what comes from now on

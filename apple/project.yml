@@ -23,6 +23,11 @@ targets:
     supportedDestinations: [iOS, macOS]
     sources:
       - path: Petrel
+        excludes: [Petrel-iOS.entitlements]
+      - path: Shared
+    dependencies:
+      - target: PetrelWidget
+        destinationFilters: [iOS]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.unfield.petrel
@@ -38,9 +43,29 @@ targets:
         ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
         TARGETED_DEVICE_FAMILY: "1,2"
         CODE_SIGN_ENTITLEMENTS: Petrel/Petrel.entitlements
+        # iPhone and iPad: a keychain group shares the inbox with the widget.
+        CODE_SIGN_ENTITLEMENTS[sdk=iphone*]: Petrel/Petrel-iOS.entitlements
         ENABLE_HARDENED_RUNTIME[sdk=macosx*]: YES
         # Info.plist adds what has no INFOPLIST_KEY_: plain HTTP to local test servers.
         INFOPLIST_FILE: Petrel/Info.plist
+  PetrelWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: PetrelWidget
+        excludes: [Info.plist]
+      - path: Shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.unfield.petrel.widget
+        PRODUCT_NAME: PetrelWidget
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Petrel
+        INFOPLIST_FILE: PetrelWidget/Info.plist
+        CODE_SIGN_ENTITLEMENTS: PetrelWidget/PetrelWidget.entitlements
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
 schemes:
   Petrel:
     build:
