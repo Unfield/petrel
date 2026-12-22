@@ -11,6 +11,16 @@
         }
       }
     },
+    "%lld Messages": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld E-Mails"
+          }
+        }
+      }
+    },
     "%lld Selected": {
       "localizations": {
         "de": {

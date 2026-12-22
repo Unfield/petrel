@@ -225,7 +225,7 @@ struct EarlierMessage: View {
     let summary: Summary
     @State private var open = false
     @State private var message: Message?
-    @State private var height: CGFloat = 120
+    @State private var height: CGFloat = 40
     @State private var failed = false
 
     var body: some View {

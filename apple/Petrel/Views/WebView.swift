@@ -78,8 +78,11 @@ struct MessageBodyView: PlatformViewRepresentable {
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             // Scripts are off for the mail, not for the app: measure the page.
-            webView.evaluateJavaScript("document.documentElement.scrollHeight") { value, _ in
-                if let h = value as? CGFloat { Task { @MainActor in self.height = h } }
+            // The body's own height with its margins: scrollHeight never goes
+            // below the view's height, so a short message would keep a gap.
+            let js = "(() => { const b = document.body, s = getComputedStyle(b); return Math.ceil(b.getBoundingClientRect().height + parseFloat(s.marginTop) + parseFloat(s.marginBottom)); })()"
+            webView.evaluateJavaScript(js) { value, _ in
+                if let h = (value as? NSNumber).map({ CGFloat($0.doubleValue) }), h > 0 { Task { @MainActor in self.height = h } }
             }
         }
 

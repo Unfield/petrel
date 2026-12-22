@@ -58,7 +58,7 @@ struct ComposeView: View {
     /// A draft's own attachments, which go along again.
     @State private var kept: [Attachment] = []
     /// Address suggestions for the field being typed in.
-    enum Field { case to, cc }
+    enum Field { case to, cc, body }
     @FocusState private var focus: Field?
     @State private var suggestions: [PetrelAPI.Suggestion] = []
     @State private var suggestTask: Task<Void, Never>?
@@ -100,6 +100,36 @@ struct ComposeView: View {
                 }
                 TextField("Subject", text: $subject)
                 Section {
+                    TextEditor(text: $text)
+                        .frame(minHeight: 220)
+                        .focused($focus, equals: .body)
+                    if !templates.isEmpty {
+                        Menu {
+                            ForEach(templates) { tpl in
+                                Button(tpl.name) { insert(tpl) }
+                            }
+                        } label: {
+                            Label("Insert Template", systemImage: "text.badge.plus")
+                        }
+                    }
+                } footer: {
+                    if case .forward(let m) = mode {
+                        Text(forwardNote(m))
+                    }
+                }
+                if let sig = signature, !sig.isEmpty {
+                    Section {
+                        Toggle("Signature", isOn: $signed)
+                    } footer: {
+                        if signed { Text(Self.text(of: sig)).lineLimit(4) }
+                    }
+                }
+                if let m = answered {
+                    Section {
+                        Toggle("Quote \(m.sender)’s Message", isOn: $quote)
+                    }
+                }
+                Section {
                     ForEach(kept) { a in
                         HStack {
                             Image(systemName: "doc").foregroundStyle(.secondary)
@@ -133,35 +163,6 @@ struct ComposeView: View {
                     Button("File", systemImage: "paperclip") { importing = true }
                 } header: {
                     Text("Attachments")
-                }
-                Section {
-                    TextEditor(text: $text)
-                        .frame(minHeight: 220)
-                    if !templates.isEmpty {
-                        Menu {
-                            ForEach(templates) { tpl in
-                                Button(tpl.name) { insert(tpl) }
-                            }
-                        } label: {
-                            Label("Insert Template", systemImage: "text.badge.plus")
-                        }
-                    }
-                } footer: {
-                    if case .forward(let m) = mode {
-                        Text(forwardNote(m))
-                    }
-                }
-                if let sig = signature, !sig.isEmpty {
-                    Section {
-                        Toggle("Signature", isOn: $signed)
-                    } footer: {
-                        if signed { Text(Self.text(of: sig)).lineLimit(4) }
-                    }
-                }
-                if let m = answered {
-                    Section {
-                        Toggle("Quote \(m.sender)’s Message", isOn: $quote)
-                    }
                 }
                 if let error {
                     Text(error).foregroundStyle(.red).font(.footnote)
@@ -245,6 +246,12 @@ struct ComposeView: View {
             #endif
         }
         .onAppear(perform: fill)
+        .task {
+            // As in Mail: the cursor where typing starts, the body once the
+            // recipients are known. A sheet takes focus only once it is up.
+            try? await Task.sleep(for: .milliseconds(450))
+            if focus == nil { focus = to.isEmpty ? .to : .body }
+        }
         .task { templates = (try? await model.api?.templates()) ?? [] }
         .onChange(of: to) { if focus == .to { suggest(for: to) } }
         .onChange(of: cc) { if focus == .cc { suggest(for: cc) } }

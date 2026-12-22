@@ -41,7 +41,25 @@ final class MailModel {
 
     init() {
         server = UserDefaults.standard.string(forKey: "server").flatMap(URL.init(string:))
+        #if DEBUG
+        Self.testSession(&server)
+        #endif
     }
+
+    #if DEBUG
+    /// For tests on a simulator, which can't use the sign-in window: the
+    /// launch arguments -PetrelTestServer <url> -PetrelTestCookie <name=value>
+    /// sign in with a session from a local test server. Debug builds only.
+    private static func testSession(_ server: inout URL?) {
+        let d = UserDefaults.standard
+        guard let s = d.string(forKey: "PetrelTestServer").flatMap(URL.init(string:)),
+              let pair = d.string(forKey: "PetrelTestCookie"), let eq = pair.firstIndex(of: "=") else { return }
+        server = s
+        let props: [HTTPCookiePropertyKey: Any] = [.originURL: s, .path: "/", .name: String(pair[..<eq]), .value: String(pair[pair.index(after: eq)...])]
+        HTTPCookieStorage.shared.removeCookies(since: .distantPast) // an old session would win
+        if let c = HTTPCookie(properties: props) { HTTPCookieStorage.shared.setCookie(c) }
+    }
+    #endif
 
     // MARK: Session
 

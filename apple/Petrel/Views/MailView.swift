@@ -279,6 +279,7 @@ struct MessageRow: View {
                         .lineLimit(1)
                     if count > 1 {
                         Text("\(count)").font(.caption).foregroundStyle(.secondary)
+                            .accessibilityLabel(String(localized: "\(count) Messages"))
                     }
                     Spacer()
                     if message.flagged {
