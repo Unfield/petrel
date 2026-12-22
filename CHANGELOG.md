@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app: Empty Trash and Empty Spam in the folder's menu, after a confirmation.
 - Answering an invitation is remembered: opened again, web and app show the answer you gave (Yes / Maybe / No), not the one the invitation was sent with.
 - Native app: calendar invitations — a card with date, time, place, organizer and whether it clashes with your calendar, and Accept / Maybe / Decline, as on the web. Web and app no longer list the invitation's .ics file as an attachment under the card.
 - Native app: Unsubscribe under the sender of newsletters, as on the web — after a confirmation it leaves the list with one click or by email, or opens the list's page.

@@ -247,6 +247,16 @@
         }
       }
     },
+    "Delete All": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle löschen"
+          }
+        }
+      }
+    },
     "Deselect All": {
       "localizations": {
         "de": {
@@ -313,6 +323,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Entwurf bearbeiten"
+          }
+        }
+      }
+    },
+    "Empty Spam": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spam leeren"
+          }
+        }
+      }
+    },
+    "Empty Spam?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Spam leeren?"
+          }
+        }
+      }
+    },
+    "Empty Trash": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Papierkorb leeren"
+          }
+        }
+      }
+    },
+    "Empty Trash?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Papierkorb leeren?"
           }
         }
       }
@@ -1173,6 +1223,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Die weitergeleitete E-Mail steht unter deinem Text."
+          }
+        }
+      }
+    },
+    "The messages will be deleted for good. This can’t be undone.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die E-Mails werden endgültig gelöscht. Das lässt sich nicht rückgängig machen."
           }
         }
       }

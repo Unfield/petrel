@@ -106,6 +106,15 @@ struct PetrelAPI: Sendable {
         _ = try await request("api/cal/respond", method: "POST", body: Body(id: id, part: part, status: status))
     }
 
+    /// Empties a folder (Trash or Spam) for good; answers how many went.
+    @discardableResult
+    func emptyFolder(_ id: String) async throws -> Int {
+        struct Body: Encodable { let op = "empty"; let folder: String }
+        struct Answer: Decodable { let changed: Int }
+        let data = try await request("api/mail/folders", method: "POST", body: Body(folder: id))
+        return (try? Self.decoder.decode(Answer.self, from: data).changed) ?? 0
+    }
+
     /// Leaves a message's mailing list: done, or a page to finish it on.
     func unsubscribe(_ id: String) async throws -> (done: Bool, url: URL?) {
         struct Body: Encodable { let id: String }

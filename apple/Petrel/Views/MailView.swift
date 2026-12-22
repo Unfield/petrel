@@ -192,6 +192,7 @@ struct FollowUpsView: View {
 
 struct MessageList: View {
     @Environment(MailModel.self) private var model
+    @State private var confirmEmpty = false
     @State private var searched = ""
     /// Choosing several messages for one action, as Mail's Select does.
     @State private var selecting = false
@@ -236,10 +237,19 @@ struct MessageList: View {
                     Divider()
                     Button("Mark All as Read", systemImage: "envelope.open") { model.markAllRead() }
                         .disabled(!model.messages.contains { !$0.seen })
+                    if model.canEmpty {
+                        Button(model.folder == .role("junk") ? "Empty Spam" : "Empty Trash", systemImage: "trash.slash", role: .destructive) { confirmEmpty = true }
+                            .disabled(model.messages.isEmpty)
+                    }
                 } label: {
                     Label("Filter", systemImage: model.filter == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
                 }
             }
+        }
+        .confirmationDialog(model.folder == .role("junk") ? "Empty Spam?" : "Empty Trash?", isPresented: $confirmEmpty, titleVisibility: .visible) {
+            Button("Delete All", role: .destructive) { model.emptyFolder() }
+        } message: {
+            Text("The messages will be deleted for good. This can’t be undone.")
         }
         .onChange(of: model.filter) { Task { await model.loadList() } }
         .onChange(of: model.folder) { picked = []; selecting = false }

@@ -197,6 +197,36 @@ final class MailModel {
     }
 
     /// Marks every unread message the list has as read.
+    /// Trash or Spam is open: it can be emptied.
+    var canEmpty: Bool {
+        switch folder {
+        case .role(let r): r == "trash" || r == "junk"
+        case .mailbox(let a, let id, _):
+            accounts.first { $0.id == a }?.mailboxes?.first { $0.id == id }.map { $0.role == "trash" || $0.role == "junk" } ?? false
+        default: false
+        }
+    }
+
+    /// Deletes everything in the open Trash or Spam, in every mailbox shown.
+    func emptyFolder() {
+        guard let api, canEmpty else { return }
+        let ids: [String]
+        switch folder {
+        case .role(let r): ids = accounts.flatMap { ($0.mailboxes ?? []).filter { $0.role == r }.map(\.id) }
+        case .mailbox(_, let id, _): ids = [id]
+        default: ids = []
+        }
+        messages = []
+        total = 0
+        Task {
+            for id in ids {
+                do { try await api.emptyFolder(id) } catch { self.error = error.localizedDescription }
+            }
+            await refreshCounts()
+            await loadList()
+        }
+    }
+
     func markAllRead() {
         let ids = messages.filter { !$0.seen }.map(\.id)
         guard !ids.isEmpty else { return }
