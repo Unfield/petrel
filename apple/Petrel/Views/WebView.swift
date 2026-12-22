@@ -42,8 +42,14 @@ struct MessageBodyView: PlatformViewRepresentable {
         let config = WKWebViewConfiguration()
         config.defaultWebpagePreferences.allowsContentJavaScript = false
         config.websiteDataStore = .default() // inline images load with the session
-        let view = WKWebView(frame: .zero, configuration: config)
+        let view = BodyWebView(frame: .zero, configuration: config)
         view.navigationDelegate = context.coordinator
+        // Text wraps anew when the width changes (rotation, split view, the
+        // first layout): measure again, or the end of the message is cut off.
+        view.widthChanged = { [weak coordinator = context.coordinator, weak view] in
+            guard let coordinator, let view, coordinator.loaded != nil, !view.isLoading else { return }
+            coordinator.measure(view)
+        }
         return view
     }
 
@@ -66,7 +72,7 @@ struct MessageBodyView: PlatformViewRepresentable {
         <meta name="color-scheme" content="\(invert ? "light" : "light dark")">
         <style>
           html { -webkit-text-size-adjust: 100%; }
-          body { margin: 0; font: -apple-system-body; font-family: -apple-system, system-ui; word-wrap: break-word; }
+          body { margin: 0; display: flow-root; font: -apple-system-body; font-family: -apple-system, system-ui; word-wrap: break-word; }
           img { max-width: 100%; height: auto; }
           blockquote { margin: 0 0 0 .6em; padding-left: .8em; border-left: 3px solid rgba(128,128,128,.35); }
           a { color: #3b6cf6; }
@@ -84,6 +90,21 @@ struct MessageBodyView: PlatformViewRepresentable {
         init(height: Binding<CGFloat>) { _height = height }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            measure(webView)
+            // Late web fonts and images change the height once more.
+            for delay in [0.4, 1.5] {
+                DispatchQueue.main.asyncAfter(deadline: .now() + delay) { [weak self, weak webView] in
+                    if let self, let webView { self.measure(webView) }
+                }
+            }
+            webView.evaluateJavaScript("[...document.querySelectorAll('a[href]')].slice(0, 500).map(a => [a.href, (a.textContent || '').trim().slice(0, 200)])") { value, _ in
+                var texts: [String: String] = [:]
+                for pair in value as? [[String]] ?? [] where pair.count == 2 && !pair[1].isEmpty { texts[pair[0]] = pair[1] }
+                Task { @MainActor in self.linkTexts = texts }
+            }
+        }
+
+        func measure(_ webView: WKWebView) {
             // Scripts are off for the mail, not for the app: measure the page.
             // The body's own height with its margins: scrollHeight never goes
             // below the view's height, so a short message would keep a gap.
@@ -100,12 +121,7 @@ struct MessageBodyView: PlatformViewRepresentable {
             })()
             """
             webView.evaluateJavaScript(js) { value, _ in
-                if let h = (value as? NSNumber).map({ CGFloat($0.doubleValue) }), h > 0 { Task { @MainActor in self.height = h } }
-            }
-            webView.evaluateJavaScript("[...document.querySelectorAll('a[href]')].slice(0, 500).map(a => [a.href, (a.textContent || '').trim().slice(0, 200)])") { value, _ in
-                var texts: [String: String] = [:]
-                for pair in value as? [[String]] ?? [] where pair.count == 2 && !pair[1].isEmpty { texts[pair[0]] = pair[1] }
-                Task { @MainActor in self.linkTexts = texts }
+                if let h = (value as? NSNumber).map({ CGFloat($0.doubleValue) }), h > 0, abs(h - self.height) > 0.5 { Task { @MainActor in self.height = h } }
             }
         }
 
@@ -148,6 +164,28 @@ struct MessageBodyView: PlatformViewRepresentable {
             return alert.runModal() == .alertSecondButtonReturn
             #endif
         }
+    }
+}
+
+/// A web view that says when its width changes.
+final class BodyWebView: WKWebView {
+    var widthChanged: (() -> Void)?
+    private var lastWidth: CGFloat = 0
+    #if os(iOS)
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        noteWidth()
+    }
+    #else
+    override func layout() {
+        super.layout()
+        noteWidth()
+    }
+    #endif
+    private func noteWidth() {
+        guard abs(bounds.width - lastWidth) > 0.5 else { return }
+        lastWidth = bounds.width
+        widthChanged?()
     }
 }
 

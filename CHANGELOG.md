@@ -207,6 +207,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- App: the last line of an HTML message could be cut off (paragraph margins weren't measured), and a message's height wasn't measured again after rotating or when late fonts and images loaded.
 - Turning nudges off on the web lasted only until the page was reloaded.
 - iOS app in German: the sender menu read "Aus …" instead of "Von …" since the keel Office attach button came.
 - The filter list on the web names the usual folders in your language (Archiv instead of Archive).

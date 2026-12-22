@@ -24,7 +24,7 @@
 		const csp = `default-src 'none'; style-src 'unsafe-inline'; img-src data: ${origin}${remote}; font-src data:${remote}; media-src 'none'`;
 		// Plain text takes the app's colors; HTML mail keeps its own, on white.
 		const base = plain
-			? `body{margin:0;font:15px/1.62 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg);background:transparent;overflow-wrap:anywhere}
+			? `body{margin:0;display:flow-root;font:15px/1.62 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--fg);background:transparent;overflow-wrap:anywhere}
 			   a{color:var(--link)} blockquote{margin:.6em 0;padding-inline-start:12px;border-inline-start:3px solid var(--line);color:var(--muted)}
 			   .petrel-plain{white-space:normal}`
 			: `body{margin:0;padding:16px;font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1f2328;background:#fff;overflow-wrap:anywhere}
