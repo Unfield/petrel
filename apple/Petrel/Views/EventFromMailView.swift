@@ -13,6 +13,8 @@ struct EventFromMailView: View {
     /// An event to start a new one from, as Duplicate does: its time,
     /// details and (if it is mine) its guests.
     var copying: EventItem? = nil
+    /// A new event's start, where it was asked for (a free slot in the day view).
+    var at: Date? = nil
 
     @State private var calendars: [PetrelAPI.CalendarInfo] = []
     @State private var calendar = ""
@@ -243,7 +245,7 @@ struct EventFromMailView: View {
         }
         guard let message else {
             let hour = Calendar.current.nextDate(after: .now, matching: DateComponents(minute: 0), matchingPolicy: .nextTime) ?? .now
-            start = hour
+            start = at ?? hour
             length = 3600
             reminder = 15
             end = start.addingTimeInterval(length)

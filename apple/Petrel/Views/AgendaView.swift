@@ -10,7 +10,12 @@ struct AgendaView: View {
     @State private var loading = true
     @State private var error: String?
     @State private var weeks = 4
-    @State private var adding = false
+    /// The new-event sheet, with where it starts (nil: the next hour).
+    @State private var adding: NewEvent?
+    struct NewEvent: Identifiable {
+        let id = UUID()
+        var at: Date?
+    }
     @State private var deleting: EventItem?
     /// A month to pick days from, as Apple Calendar, or the list of what's coming.
     /// What's coming as a list, a month to pick days from, or one day by
@@ -57,10 +62,14 @@ struct AgendaView: View {
                     .fixedSize()
                 }
                 ToolbarItem(placement: .primaryAction) {
-                    Button("New Event", systemImage: "plus") { adding = true }
+                    Button("New Event", systemImage: "plus") {
+                        // On another day in the day view: that day, in the morning.
+                        let cal = Calendar.current
+                        adding = NewEvent(at: mode == "day" && !cal.isDateInToday(day) ? cal.date(bySettingHour: 9, minute: 0, second: 0, of: day) : nil)
+                    }
                 }
             }
-            .sheet(isPresented: $adding, onDismiss: { Task { await reloadAll() } }) { EventFromMailView() }
+            .sheet(item: $adding, onDismiss: { Task { await reloadAll() } }) { EventFromMailView(at: $0.at) }
             .alert(deleting.map { String(localized: "Delete “\($0.title)”?") } ?? "", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
                 Button("Cancel", role: .cancel) {}
                 Button("Delete", role: .destructive) {
@@ -168,7 +177,9 @@ struct AgendaView: View {
                 .padding(.bottom, 8)
             }
             Divider()
-            DayTimeline(day: day, events: monthEvents, zone2: model.zone2)
+            DayTimeline(day: day, events: monthEvents, zone2: model.zone2) { at in
+                adding = NewEvent(at: at)
+            }
                 // A sideways swipe turns the day, as in Apple Calendar;
                 // scrolling up and down stays the timeline's.
                 .simultaneousGesture(
@@ -634,6 +645,8 @@ struct DayTimeline: View {
     let day: Date
     let events: [EventItem]
     var zone2 = ""
+    /// A free slot tapped: a new event there, on the half hour.
+    var add: (Date) -> Void = { _ in }
     private let hour: CGFloat = 52
     private let cal = Calendar.current
 
@@ -723,6 +736,12 @@ struct DayTimeline: View {
                             .frame(height: hour)
                             .id(h)
                         }
+                    }
+                    .contentShape(Rectangle())
+                    .onTapGesture { p in
+                        guard p.x > gutter else { return }
+                        let halves = Int(max(0, p.y) / (hour / 2))
+                        if let at = cal.date(byAdding: .minute, value: min(halves, 47) * 30, to: cal.startOfDay(for: day)) { add(at) }
                     }
                     GeometryReader { g in
                         let width = g.size.width - gutter - 4
