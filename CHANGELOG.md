@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app: attachment chips in the message list too.
 - The message list shows attachments as chips under the preview, as Gmail: up to two file names and how many more (not in the compact density). The paperclip now also shows for attachments in messages that aren't multipart/mixed, and no longer for those that only carry inline pictures.
 - Working hours in Settings, on the web and in the app and the same on every device: Share availability offers free times within them.
 - Native app: Share Availability in a new message, as on the web: pick free times from your calendar and they go into the text.

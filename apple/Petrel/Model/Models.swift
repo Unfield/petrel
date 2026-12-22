@@ -66,6 +66,8 @@ struct Summary: Codable, Hashable, Identifiable, Sendable {
     var seen: Bool
     var flagged: Bool
     let hasAttachment: Bool
+    /// Its attachments' names, for chips in the list (IMAP mailboxes).
+    var files: [String]? = nil
     /// The sender marked it high importance.
     var important: Bool? = nil
     /// Its labels' keywords, as the web app makes them.

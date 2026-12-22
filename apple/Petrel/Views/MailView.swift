@@ -739,6 +739,8 @@ struct MessageRow: View {
     var count = 1
     /// Some message of the conversation is unread.
     var unread: Bool? = nil
+    /// The conversation's attachments, newest first, as Gmail shows them.
+    var files: [String] = []
     private var seen: Bool { !(unread ?? !message.seen) }
 
     var body: some View {
@@ -794,9 +796,38 @@ struct MessageRow: View {
                     .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(2)
+                if !files.isEmpty {
+                    HStack(spacing: 6) {
+                        ForEach(files.prefix(2), id: \.self) { f in
+                            HStack(spacing: 4) {
+                                Image(systemName: Self.fileIcon(f))
+                                Text(f).lineLimit(1).truncationMode(.middle)
+                            }
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .overlay(Capsule().strokeBorder(.secondary.opacity(0.35)))
+                        }
+                        if files.count > 2 {
+                            Text("+\(files.count - 2)").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        }
+                    }
+                    .padding(.top, 4)
+                    .accessibilityElement(children: .combine)
+                }
             }
         }
         .padding(.vertical, 2)
+    }
+
+    static func fileIcon(_ name: String) -> String {
+        switch (name as NSString).pathExtension.lowercased() {
+        case "png", "jpg", "jpeg", "gif", "heic", "webp", "svg": "photo"
+        case "pdf": "doc.richtext"
+        case "zip": "doc.zipper"
+        default: "doc"
+        }
     }
 
     /// Today a time, this year a day and month, before that a date.
@@ -814,7 +845,7 @@ extension MessageList {
             let m = t.last!
             let ids = Set(t.map(\.id))
             let unread = t.contains { !$0.seen }
-            MessageRow(message: m, count: t.count, unread: unread)
+            MessageRow(message: m, count: t.count, unread: unread, files: t.reversed().flatMap { $0.files ?? [] }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } })
                 .tag(m.id)
                 // Onto a folder or label in the sidebar: the picked
                 // messages if this one is among them, else its conversation.
