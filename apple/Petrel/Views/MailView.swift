@@ -122,6 +122,7 @@ struct Sidebar: View {
     @State private var showFollowUps = false
     @State private var showTasks = false
     @State private var showCalendar = false
+    @State private var showContacts = false
     @State private var showVacation = false
     @State private var showScheduled = false
     @State private var showSettings = false
@@ -185,6 +186,10 @@ struct Sidebar: View {
             }
             Button { showCalendar = true } label: {
                 Label("Calendar", systemImage: "calendar")
+            }
+            .foregroundStyle(.primary)
+            Button { showContacts = true } label: {
+                Label("Contacts", systemImage: "person.2")
             }
             .foregroundStyle(.primary)
             if !model.tasks.isEmpty {
@@ -273,6 +278,7 @@ struct Sidebar: View {
         .sheet(isPresented: $showFollowUps) { FollowUpsView() }
         .sheet(isPresented: $showTasks) { TasksView() }
         .sheet(isPresented: $showCalendar) { AgendaView() }
+        .sheet(isPresented: $showContacts) { ContactsView() }
         .sheet(isPresented: $showVacation) { VacationView() }
         .sheet(isPresented: $showScheduled) { ScheduledView() }
         .sheet(isPresented: $showSettings) { SettingsView() }

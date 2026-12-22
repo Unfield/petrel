@@ -451,6 +451,31 @@ struct PetrelAPI: Sendable {
         return url.absoluteURL
     }
 
+    struct Contact: Codable, Hashable, Sendable, Identifiable {
+        var email: String
+        var name: String
+        var phone: String
+        var company: String
+        var notes: String
+        var groups: [String]
+        var saved: Bool
+        var uses: Int
+        var id: String { email.lowercased() }
+    }
+
+    /// The address book: people saved, then people learned from mail.
+    func contacts(_ q: String = "") async throws -> (saved: [Contact], learned: [Contact]) {
+        struct Answer: Decodable { let saved: [Contact]?; let learned: [Contact]? }
+        let a: Answer = try await get("api/contacts/list", query: q.isEmpty ? [] : [.init(name: "q", value: q)])
+        return (a.saved ?? [], a.learned ?? [])
+    }
+
+    /// Saves a contact (was: its address before, if it changed), or removes it.
+    func saveContact(_ c: Contact, was: String = "", remove: Bool = false) async throws {
+        struct Body: Encodable { let was, email, name, phone, company, notes: String; let groups: [String]; let remove: Bool }
+        _ = try await request("api/contacts/list", method: "POST", body: Body(was: was, email: c.email, name: c.name, phone: c.phone, company: c.company, notes: c.notes, groups: c.groups, remove: remove))
+    }
+
     /// Saves the people in a vCard attached to a message; how many.
     func addContacts(message: String, part: String) async throws -> Int {
         struct Body: Encodable { let id, part: String }

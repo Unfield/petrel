@@ -637,12 +637,32 @@
         }
       }
     },
+    "Company": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Firma"
+          }
+        }
+      }
+    },
     "Completed": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Erledigt"
+          }
+        }
+      }
+    },
+    "Contacts": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakte"
           }
         }
       }
@@ -673,6 +693,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Das ging nicht"
+          }
+        }
+      }
+    },
+    "Couldn’t Load Contacts": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakte konnten nicht geladen werden"
           }
         }
       }
@@ -787,6 +817,16 @@
         }
       }
     },
+    "Delete Contact": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakt löschen"
+          }
+        }
+      }
+    },
     "Delete Draft": {
       "localizations": {
         "de": {
@@ -833,6 +873,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alle %lld von %@ löschen?"
+          }
+        }
+      }
+    },
+    "Delete this contact?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diesen Kontakt löschen?"
           }
         }
       }
@@ -947,6 +997,16 @@
         }
       }
     },
+    "Edit Contact": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakt bearbeiten"
+          }
+        }
+      }
+    },
     "Edit Draft": {
       "localizations": {
         "de": {
@@ -963,6 +1023,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Termin bearbeiten"
+          }
+        }
+      }
+    },
+    "Email": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mail"
           }
         }
       }
@@ -1147,6 +1217,16 @@
         }
       }
     },
+    "From Your Mail": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus deinen E-Mails"
+          }
+        }
+      }
+    },
     "From the email": {
       "localizations": {
         "de": {
@@ -1233,6 +1313,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gruppe · 1 Person"
+          }
+        }
+      }
+    },
+    "Groups": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppen"
           }
         }
       }
@@ -1423,6 +1513,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ort"
+          }
+        }
+      }
+    },
+    "Mail from them stays. They may still be suggested while you write.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ihre E-Mails bleiben. Beim Schreiben kann die Person weiter vorgeschlagen werden."
           }
         }
       }
@@ -1667,6 +1767,16 @@
         }
       }
     },
+    "New Contact": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuer Kontakt"
+          }
+        }
+      }
+    },
     "New Email": {
       "localizations": {
         "de": {
@@ -1773,6 +1883,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nein"
+          }
+        }
+      }
+    },
+    "No Contacts": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Kontakte"
           }
         }
       }
@@ -2117,6 +2237,36 @@
         }
       }
     },
+    "People you write with show here.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hier erscheinen die Menschen, mit denen du schreibst."
+          }
+        }
+      }
+    },
+    "People you wrote with. Save one to keep their details.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Menschen, mit denen du geschrieben hast. Speichere jemanden, um Details zu behalten."
+          }
+        }
+      }
+    },
+    "Phone": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Telefon"
+          }
+        }
+      }
+    },
     "Photo": {
       "localizations": {
         "de": {
@@ -2417,6 +2567,16 @@
         }
       }
     },
+    "Save as Contact": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als Kontakt sichern"
+          }
+        }
+      }
+    },
     "Save as File…": {
       "localizations": {
         "de": {
@@ -2663,6 +2823,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gesendet"
+          }
+        }
+      }
+    },
+    "Separate groups with commas. Typing a group’s name in To adds everyone in it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gruppen mit Kommas trennen. Wer den Namen einer Gruppe in „An“ tippt, fügt alle Mitglieder hinzu."
           }
         }
       }

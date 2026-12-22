@@ -16,6 +16,8 @@ struct ComposeView: View {
     @Environment(MailModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     var mode: Mode = .new
+    /// For a new message: who it goes to, such as a contact's address.
+    var initialTo = ""
 
     @State private var accountId = 0
     /// Who it's from in that mailbox: 0 for its default sender.
@@ -645,6 +647,7 @@ struct ComposeView: View {
         if case .draft = mode { signed = false }
         switch mode {
         case .new:
+            if to.isEmpty { to = initialTo.isEmpty ? "" : initialTo + ", " }
             return
         case .reply(let m), .replyAll(let m):
             let target = (m.replyTo?.isEmpty == false ? m.replyTo : m.from) ?? []

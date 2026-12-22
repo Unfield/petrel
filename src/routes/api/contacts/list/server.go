@@ -1,0 +1,55 @@
+// Package list is the address book for the native app: the people saved
+// and those learned from mail, and saving or removing one, as the web
+// app's Contacts page does.
+package list
+
+import (
+	"github.com/Unfield/Tern/kit"
+
+	"petrel/internal/app"
+)
+
+var Access = kit.SignedIn
+
+type In struct {
+	Q string `query:"q"`
+}
+
+type Out struct {
+	Saved   []app.Contact `json:"saved"`
+	Learned []app.Contact `json:"learned"`
+}
+
+func GET(ctx *kit.Ctx, in In) (Out, error) {
+	user := app.UserID(ctx)
+	saved, err := app.Current.Mail.Contacts(ctx, user, true, in.Q, 2000)
+	if err != nil {
+		return Out{}, err
+	}
+	learned, err := app.Current.Mail.Contacts(ctx, user, false, in.Q, 200)
+	if err != nil {
+		return Out{}, err
+	}
+	return Out{Saved: saved, Learned: learned}, nil
+}
+
+// Save is a contact to save, Was the address it had before (when it
+// changed); Remove deletes the one at Email instead.
+type Save struct {
+	Was     string   `json:"was" validate:"max=254"`
+	Email   string   `json:"email" validate:"required,email,max=254"`
+	Name    string   `json:"name" validate:"max=200"`
+	Phone   string   `json:"phone" validate:"max=50"`
+	Company string   `json:"company" validate:"max=200"`
+	Notes   string   `json:"notes" validate:"max=4000"`
+	Groups  []string `json:"groups" validate:"max=20"`
+	Remove  bool     `json:"remove"`
+}
+
+func POST(ctx *kit.Ctx, in Save) (struct{}, error) {
+	user := app.UserID(ctx)
+	if in.Remove {
+		return struct{}{}, app.Current.Mail.DeleteContact(ctx, user, in.Email)
+	}
+	return struct{}{}, app.Current.Mail.SaveContact(ctx, user, app.Contact{Email: in.Email, Name: in.Name, Phone: in.Phone, Company: in.Company, Notes: in.Notes, Groups: in.Groups}, in.Was)
+}
