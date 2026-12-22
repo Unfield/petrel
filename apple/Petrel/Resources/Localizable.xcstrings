@@ -449,12 +449,32 @@
         }
       }
     },
+    "Add ${name} due ${due}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "${name} hinzufügen, fällig ${due}"
+          }
+        }
+      }
+    },
     "Add Guest": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Gast hinzufügen"
+          }
+        }
+      }
+    },
+    "Add Task": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufgabe hinzufügen"
           }
         }
       }
@@ -555,6 +575,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wird neuen Nachrichten und Antworten angefügt, im Web und hier."
+          }
+        }
+      }
+    },
+    "Added “%@” to your tasks.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ zu deinen Aufgaben hinzugefügt."
+          }
+        }
+      }
+    },
+    "Added “%@”, due %@.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„%@“ hinzugefügt, fällig %@."
+          }
+        }
+      }
+    },
+    "Adds a to-do to your tasks in Petrel and keel.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fügt deinen Aufgaben in Petrel und keel eine hinzu."
           }
         }
       }
@@ -2735,6 +2785,16 @@
         }
       }
     },
+    "Next Event": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nächster Termin"
+          }
+        }
+      }
+    },
     "Next Month": {
       "localizations": {
         "de": {
@@ -2985,6 +3045,16 @@
         }
       }
     },
+    "None of your mailboxes has a calendar for tasks.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keines deiner Postfächer hat einen Kalender für Aufgaben."
+          }
+        }
+      }
+    },
     "None of your mailboxes has a calendar.": {
       "localizations": {
         "de": {
@@ -3061,6 +3131,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hier passt nichts zu „%@“."
+          }
+        }
+      }
+    },
+    "Nothing in your calendar for the next two weeks.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In den nächsten zwei Wochen steht nichts in deinem Kalender."
           }
         }
       }
@@ -4315,6 +4395,16 @@
         }
       }
     },
+    "Sign in to Petrel first.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Melde dich zuerst in Petrel an."
+          }
+        }
+      }
+    },
     "Sign in to your Petrel server.": {
       "localizations": {
         "de": {
@@ -4545,6 +4635,16 @@
         }
       }
     },
+    "Task": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufgabe"
+          }
+        }
+      }
+    },
     "Task due today": {
       "localizations": {
         "de": {
@@ -4581,6 +4681,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sagt, wie viele ungelesene E-Mails im Posteingang sind, und nennt die neuesten."
+          }
+        }
+      }
+    },
+    "Tells what's next in your calendar: when, where and with whom.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sagt, was als Nächstes in deinem Kalender steht: wann, wo und mit wem."
           }
         }
       }
@@ -4701,6 +4811,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Betreff und Text, zum Einfügen in andere Nachrichten. Eine Vorlage gleichen Namens wird ersetzt."
+          }
+        }
+      }
+    },
+    "The task needs a name.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Aufgabe braucht einen Namen."
           }
         }
       }
@@ -5105,6 +5225,16 @@
         }
       }
     },
+    "What should the task be?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie soll die Aufgabe heißen?"
+          }
+        }
+      }
+    },
     "When Opened": {
       "localizations": {
         "de": {
@@ -5321,6 +5451,47 @@
           "stringUnit": {
             "state": "translated",
             "value": "passt zu"
+          }
+        }
+      }
+    },
+    "now, until %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "jetzt, bis %@"
+          }
+        }
+      }
+    },
+    "today": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "heute"
+          }
+        }
+      }
+    },
+    "tomorrow": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "morgen"
+          }
+        }
+      }
+    },
+    "with %@": {
+      "comment": "In the middle of a sentence: the next event's guests",
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "mit %@"
           }
         }
       }

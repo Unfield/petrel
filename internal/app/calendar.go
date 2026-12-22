@@ -247,12 +247,12 @@ type EventInput struct {
 	// Reminder is minutes before the start (up to a week), -1 for none;
 	// left out, the event keeps its reminder.
 	Reminder *int `json:"reminder" validate:"omitempty,min=-1,max=10080"`
-	// Invite sets the attendees (I become the organizer); without it the
-	// attendees stay as they are.
 	// UID of a new event (so its video call can be made before saving).
 	UID string `json:"uid" validate:"max=255"`
 	// URL is the event's link, such as its video call.
-	URL       string       `json:"url" validate:"omitempty,url,max=2000"`
+	URL string `json:"url" validate:"omitempty,url,max=2000"`
+	// Invite sets the attendees (I become the organizer); without it the
+	// attendees stay as they are.
 	Invite    bool         `json:"invite"`
 	Attendees []cal.Person `json:"attendees" validate:"max=100,dive"`
 }

@@ -1,6 +1,16 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "Add a task in ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufgabe in ${applicationName} hinzufügen"
+          }
+        }
+      }
+    },
     "Check ${applicationName}": {
       "localizations": {
         "de": {
@@ -11,12 +21,52 @@
         }
       }
     },
+    "My next meeting in ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mein nächstes Meeting in ${applicationName}"
+          }
+        }
+      }
+    },
     "New email in ${applicationName}": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Neue E-Mail in ${applicationName}"
+          }
+        }
+      }
+    },
+    "New task in ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Aufgabe in ${applicationName}"
+          }
+        }
+      }
+    },
+    "Next event in ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nächster Termin in ${applicationName}"
+          }
+        }
+      }
+    },
+    "Remind me in ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erinnere mich in ${applicationName}"
           }
         }
       }
@@ -57,6 +107,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Was gibt's Neues in ${applicationName}"
+          }
+        }
+      }
+    },
+    "What's next in ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was steht an in ${applicationName}"
           }
         }
       }
