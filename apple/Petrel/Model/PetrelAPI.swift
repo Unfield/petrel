@@ -573,6 +573,31 @@ struct PetrelAPI: Sendable {
         _ = try await request("api/mail/vacation", method: "POST", body: Body(account: account, enabled: v.enabled, from: v.from, until: v.until, subject: v.subject, text: v.text))
     }
 
+    // MARK: Rules
+
+    /// A mail filter, as the web's settings make them; it runs on the server.
+    struct Rule: Encodable, Sendable {
+        struct Condition: Encodable, Sendable { var field: String; var op: String; var value: String }
+        struct Action: Encodable, Sendable { var type: String; var value = "" }
+        var name: String
+        var conditions: [Condition]
+        var actions: [Action]
+        enum CodingKeys: String, CodingKey { case name, conditions = "if", actions = "then" }
+    }
+
+    /// Whether a mailbox's server runs filters (Sieve).
+    func rulesSupported(account: Int) async throws -> Bool {
+        struct State: Decodable { let supported: Bool }
+        let s: State = try await get("api/mail/rules", query: [.init(name: "account", value: String(account))])
+        return s.supported
+    }
+
+    /// Adds a rule after the mailbox's others.
+    func addRule(account: Int, _ rule: Rule) async throws {
+        struct Body: Encodable { let account: Int; let rule: Rule }
+        _ = try await request("api/mail/rules", method: "POST", body: Body(account: account, rule: rule))
+    }
+
     /// Sends a message's sender to the trash from now on; answers the address.
     func block(_ id: String) async throws -> String {
         struct Body: Encodable { let id: String }

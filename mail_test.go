@@ -453,6 +453,21 @@ func TestIdentities(t *testing.T) {
 	if p := c.PostForm(page+"?/filters", url.Values{"rules": {`[{"name":"Bad","enabled":true,"if":[],"then":[]}]`}}); p.Status != 400 || !strings.Contains(p.Body, "Bad") {
 		t.Errorf("an empty rule: %d", p.Status)
 	}
+	// The apps' Create Rule: the same answer from the API.
+	var rs struct {
+		Rules     []any `json:"rules"`
+		Supported bool  `json:"supported"`
+	}
+	if s := api(t, c, "GET", fmt.Sprintf("/api/mail/rules?account=%d", acc), nil, &rs); s != 200 || rs.Supported || rs.Rules == nil {
+		t.Errorf("rules: %d %+v", s, rs)
+	}
+	rule := map[string]any{"account": acc, "rule": map[string]any{"name": "Ada", "if": []any{map[string]any{"field": "from", "op": "contains", "value": "ada@example.test"}}, "then": []any{map[string]any{"type": "read"}}}}
+	if s := api(t, c, "POST", "/api/mail/rules", rule, nil); s != 400 {
+		t.Errorf("a rule without Sieve: %d", s)
+	}
+	if s := api(t, c, "GET", "/api/mail/rules?account=999999", nil, nil); s == 200 {
+		t.Error("another user's mailbox answered")
+	}
 }
 
 // TestFolderTools: folders, emptying the trash, marking all as read, the

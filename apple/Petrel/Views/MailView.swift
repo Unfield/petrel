@@ -38,6 +38,9 @@ struct MailView: View {
         .sheet(item: $model.reopen) { m in
             ComposeView(mode: .draft(m))
         }
+        .sheet(item: $model.creatingRule) { r in
+            RuleSheet(start: r)
+        }
         .overlay(alignment: .bottom) {
             if let undo = model.undo {
                 UndoBar(undo: undo)

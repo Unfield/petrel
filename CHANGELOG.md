@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- App: Create Rule from a sender's menu, as in Outlook: move, label, mark as read, star or trash their mail. It is saved as a filter on the mail server and can also sort what's in the inbox now (`/api/mail/rules`).
 - App: Expand All and Collapse All for a conversation's earlier messages, in the reader's menu.
 - Print all: a conversation's messages on one printout, oldest first, from the reader's More menu (as Gmail's Print all).
 - Expand all and Collapse all for a conversation, as in Gmail: in the reader's More menu, or ; and : on the keyboard.
@@ -172,6 +173,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- App: the usual folders in "Move to" have their names in the app's language (Archiv, Spam …).
 - Printouts show the full date with the year instead of "an hour ago".
 - A new message opened by a link (from the address book, or a mailto: link) had no sender until the mailbox list had loaded.
 - Tasks shows in the sidebar as soon as a mailbox has a calendar, so the first task can be typed in there; before, it appeared only after a task was made from a message.

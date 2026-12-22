@@ -92,7 +92,7 @@ struct MessageMenus: View {
         if !folders.isEmpty {
             Menu("Move to", systemImage: "folder") {
                 ForEach(folders) { f in
-                    Button(f.name, systemImage: Self.icon(f.role)) { model.move(summary.id, to: f) }
+                    Button(f.title, systemImage: Self.icon(f.role)) { model.move(summary.id, to: f) }
                 }
             }
         }
@@ -102,6 +102,9 @@ struct MessageMenus: View {
                 Button("Archive All in the Inbox", systemImage: "archivebox") { model.sweep(from: from.email, name: who, action: "archive") }
                 Button("Delete All in the Inbox", systemImage: "trash", role: .destructive) { model.sweep(from: from.email, name: who, action: "trash") }
                 Divider()
+                Button("Create Rule …", systemImage: "line.3.horizontal.decrease.circle") {
+                    model.creatingRule = .init(email: from.email, name: who, accountId: summary.accountId)
+                }
                 Button("Add to Contacts", systemImage: "person.crop.circle.badge.plus") { model.addContact(email: from.email, name: from.name ?? "") }
             }
         }
@@ -162,6 +165,124 @@ struct LabelChips: View {
                 }
             }
             .accessibilityElement(children: .combine)
+        }
+    }
+}
+
+/// Outlook's Create Rule: what to do with a sender's mail from now on,
+/// saved as a filter on the mail server, and to what's in the inbox now.
+struct RuleSheet: View {
+    @Environment(MailModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let start: MailModel.RuleStart
+    @State private var email: String
+    @State private var steps = MailModel.RuleSteps()
+    @State private var labelId = ""
+    @State private var moveId = ""
+    @State private var existing = true
+    /// nil while asking the server.
+    @State private var supported: Bool?
+    @State private var busy = false
+    @State private var failed: String?
+
+    init(start: MailModel.RuleStart) {
+        self.start = start
+        _email = State(initialValue: start.email)
+    }
+
+    private var folders: [Mailbox] {
+        (model.accounts.first { $0.id == start.accountId }?.mailboxes ?? [])
+            .filter { !["inbox", "drafts", "sent", "trash"].contains($0.role) }
+    }
+
+    private var empty: Bool {
+        !steps.read && !steps.star && labelId.isEmpty && moveId.isEmpty && !steps.trash
+    }
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section("When a Message Is From") {
+                    TextField("Sender", text: $email)
+                        .textContentType(.emailAddress)
+                        #if os(iOS)
+                        .keyboardType(.emailAddress)
+                        .textInputAutocapitalization(.never)
+                        #endif
+                        .autocorrectionDisabled()
+                }
+                Section("Then") {
+                    Picker("Move to", selection: $moveId) {
+                        Text("Don’t Move").tag("")
+                        ForEach(folders) { f in Text(f.title).tag(f.id) }
+                    }
+                    .disabled(steps.trash)
+                    if !model.labels.isEmpty {
+                        Picker("Label", selection: $labelId) {
+                            Text("None").tag("")
+                            ForEach(model.labels) { l in Text(l.name).tag(l.id) }
+                        }
+                    }
+                    Toggle("Mark as Read", isOn: $steps.read)
+                    Toggle("Star", isOn: $steps.star)
+                    Toggle("Move to Trash", isOn: $steps.trash)
+                }
+                Section {
+                    Toggle("Also Apply to the Inbox Now", isOn: $existing)
+                } footer: {
+                    if supported == false {
+                        Text("This mailbox’s server doesn’t run filters, so only the messages in the inbox now can be sorted.")
+                    } else {
+                        Text("The rule runs on the mail server, so it also sorts mail that arrives while Petrel is closed.")
+                    }
+                }
+                if let failed {
+                    Section { Text(failed).foregroundStyle(.red) }
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Create Rule")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    Button(supported == false ? "Sort" : "Create", action: save)
+                        .disabled(empty || busy || supported == nil || (supported == false && !existing)
+                            || email.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+            }
+            .task {
+                supported = (try? await model.api?.rulesSupported(account: start.accountId)) ?? false
+            }
+        }
+    }
+
+    private func save() {
+        var s = steps
+        s.label = model.labels.first { $0.id == labelId }
+        s.move = s.trash ? nil : folders.first { $0.id == moveId }
+        let who = email.trimmingCharacters(in: .whitespaces)
+        let onServer = supported == true
+        busy = true
+        failed = nil
+        Task {
+            do {
+                let n = try await model.createRule(account: start.accountId, from: who, steps: s, onServer: onServer, existing: existing)
+                let text = switch (onServer, n) {
+                case (true, 0): String(localized: "Rule created")
+                case (true, _): String(localized: "Rule created, \(n) messages sorted")
+                default: String(localized: "\(n) messages sorted")
+                }
+                model.undo = .init(text: text)
+                dismiss()
+            } catch {
+                failed = error.localizedDescription
+                busy = false
+            }
         }
     }
 }

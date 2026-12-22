@@ -19,6 +19,14 @@ struct Mailbox: Codable, Hashable, Identifiable, Sendable {
     let role: String
     let total: Int
     let unread: Int
+    /// The full name on the server, such as "Work/Clients", which filters use.
+    var path: String? = nil
+
+    /// Its name in the app's language for the usual folders, as the sidebar
+    /// shows them, else the server's.
+    var title: String {
+        role.isEmpty ? name : Folder.roles.first { $0.role == role }?.title ?? name
+    }
 }
 
 struct Account: Codable, Hashable, Identifiable, Sendable {

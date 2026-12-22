@@ -131,6 +131,46 @@
         }
       }
     },
+    "%lld messages sorted": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld message sorted"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld messages sorted"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Nachricht sortiert"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Nachrichten sortiert"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld messages waiting to send": {
       "localizations": {
         "de": {
@@ -487,6 +527,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alle Postfächer"
+          }
+        }
+      }
+    },
+    "Also Apply to the Inbox Now": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auch auf den Posteingang anwenden"
           }
         }
       }
@@ -997,12 +1047,42 @@
         }
       }
     },
+    "Create": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erstellen"
+          }
+        }
+      }
+    },
     "Create Event…": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Termin erstellen …"
+          }
+        }
+      }
+    },
+    "Create Rule": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regel erstellen"
+          }
+        }
+      }
+    },
+    "Create Rule …": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regel erstellen …"
           }
         }
       }
@@ -1203,6 +1283,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fertig"
+          }
+        }
+      }
+    },
+    "Don’t Move": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht verschieben"
           }
         }
       }
@@ -1823,6 +1913,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weiterschreiben"
+          }
+        }
+      }
+    },
+    "Label": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Label"
           }
         }
       }
@@ -3147,6 +3247,56 @@
         }
       }
     },
+    "Rule created": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Regel erstellt"
+          }
+        }
+      }
+    },
+    "Rule created, %lld messages sorted": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Rule created, %lld message sorted"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Rule created, %lld messages sorted"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Regel erstellt, %lld Nachricht sortiert"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Regel erstellt, %lld Nachrichten sortiert"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Save": {
       "localizations": {
         "de": {
@@ -3447,6 +3597,16 @@
         }
       }
     },
+    "Sender": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Absender"
+          }
+        }
+      }
+    },
     "Sending…": {
       "localizations": {
         "de": {
@@ -3697,6 +3857,16 @@
         }
       }
     },
+    "Sort": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sortieren"
+          }
+        }
+      }
+    },
     "Source": {
       "localizations": {
         "de": {
@@ -3897,6 +4067,16 @@
         }
       }
     },
+    "The rule runs on the mail server, so it also sorts mail that arrives while Petrel is closed.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Regel läuft auf dem Mailserver und sortiert auch Mails, die ankommen, während Petrel geschlossen ist."
+          }
+        }
+      }
+    },
     "The sender couldn’t be verified, so it may not really be from %@. Don’t open its links or attachments, and don’t reply with personal details.": {
       "localizations": {
         "de": {
@@ -3927,6 +4107,16 @@
         }
       }
     },
+    "Then": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dann"
+          }
+        }
+      }
+    },
     "These settings apply in the web app too.": {
       "localizations": {
         "de": {
@@ -3953,6 +4143,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Der Server dieses Postfachs kann keine automatischen Antworten senden."
+          }
+        }
+      }
+    },
+    "This mailbox’s server doesn’t run filters, so only the messages in the inbox now can be sorted.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Server dieses Postfachs führt keine Filter aus. Es können nur die Nachrichten sortiert werden, die jetzt im Posteingang liegen."
           }
         }
       }
@@ -4253,6 +4453,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Beim Öffnen"
+          }
+        }
+      }
+    },
+    "When a Message Is From": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wenn eine Nachricht kommt von"
           }
         }
       }

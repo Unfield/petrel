@@ -164,6 +164,24 @@ final class MailModel {
 
     /// A draft to open in a new compose window: a send taken back.
     var reopen: Message?
+    /// The sender a new rule is being made for, as Outlook's Create Rule.
+    var creatingRule: RuleStart?
+
+    struct RuleStart: Identifiable {
+        let id = UUID()
+        let email: String
+        let name: String
+        let accountId: Int
+    }
+
+    /// What a rule does to a message.
+    struct RuleSteps {
+        var read = false
+        var star = false
+        var label: MailLabel?
+        var move: Mailbox?
+        var trash = false
+    }
     /// Messages waiting out their Undo time: each sends now when called.
     private var outbox: [UUID: () -> Void] = [:]
 
@@ -932,6 +950,43 @@ final class MailModel {
 
     /// Archives or trashes everything in the inboxes from one sender, as
     /// the web's "Archive all from …" does; Undo puts it all back.
+    /// Makes a rule for a sender's mail and, if asked, does the same to
+    /// their messages in the inbox now (Gmail's "Also apply to matching
+    /// conversations"). Answers how many messages it sorted.
+    func createRule(account: Int, from email: String, steps s: RuleSteps, onServer: Bool, existing: Bool) async throws -> Int {
+        guard let api else { return 0 }
+        if onServer {
+            var acts: [PetrelAPI.Rule.Action] = []
+            if s.read { acts.append(.init(type: "read")) }
+            if s.star { acts.append(.init(type: "star")) }
+            if let l = s.label { acts.append(.init(type: "label", value: l.keyword)) }
+            if s.trash {
+                acts.append(.init(type: "delete"))
+            } else if let m = s.move {
+                acts.append(.init(type: "move", value: m.path ?? m.name))
+            }
+            try await api.addRule(account: account, .init(name: email, conditions: [.init(field: "from", op: "contains", value: email)], actions: acts))
+        }
+        guard existing else { return 0 }
+        let res = try await api.messages(in: .role("inbox"), search: "from:" + email)
+        let ids = (res.messages ?? []).filter { m in
+            m.accountId == account && (m.from?.contains { $0.email.lowercased().contains(email.lowercased()) } ?? false)
+        }.map(\.id)
+        guard !ids.isEmpty else { return 0 }
+        if s.read { _ = try await api.act(ids, "read") }
+        if s.star { _ = try await api.act(ids, "flag") }
+        if let l = s.label { try await api.setLabel(ids, l, on: true) }
+        if s.trash {
+            _ = try await api.act(ids, "trash")
+        } else if let m = s.move {
+            _ = try await api.act(ids, "move", mailbox: m.id)
+        }
+        if let sel = selection, ids.contains(sel), s.trash || s.move != nil { selection = nil }
+        await loadList()
+        await refreshCounts()
+        return ids.count
+    }
+
     func sweep(from email: String, name: String, action: String) {
         Task {
             guard let api else { return }
