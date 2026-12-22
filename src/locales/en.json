@@ -418,7 +418,9 @@
 			"lightBody": "Show with original colors",
 			"darkBody": "Show in dark mode",
 			"spoofedTitle": "Be careful with this message.",
-			"spoofed": "The sender couldn’t be verified, so it may not really be from {email}. Don’t open its links or attachments, and don’t reply with personal details."
+			"spoofed": "The sender couldn’t be verified, so it may not really be from {email}. Don’t open its links or attachments, and don’t reply with personal details.",
+			"printAll": "Print all ({n})",
+			"printCount": "{n} messages"
 		},
 		"fo": {
 			"new": "New folder",

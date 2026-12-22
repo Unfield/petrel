@@ -6,7 +6,7 @@
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
-	const m = $derived(data.message);
+	const first = $derived(data.messages[0]);
 	const list = (l: { name?: string; email: string }[]) => l.map((a) => (a.name ? `${a.name} <${a.email}>` : a.email)).join(', ');
 
 	// Print once the body has had a moment to lay out its images.
@@ -16,10 +16,13 @@
 	});
 </script>
 
-<svelte:head><title>{m.subject || t('m.noSubject')}</title></svelte:head>
+<svelte:head><title>{first?.subject || t('m.noSubject')}</title></svelte:head>
 
 <article class="print">
-	<h1>{m.subject || t('m.noSubject')}</h1>
+	<h1>{first?.subject || t('m.noSubject')}</h1>
+	{#if data.messages.length > 1}<p class="count">{t('m.r.printCount', { n: data.messages.length })}</p>{/if}
+	{#each data.messages as m (m.id)}
+	<section class="one">
 	<dl>
 		<dt>{t('m.c.from')}</dt><dd>{list(m.from)}</dd>
 		<dt>{t('m.c.to')}</dt><dd>{list(m.to)}</dd>
@@ -28,6 +31,8 @@
 		{#if m.attachments.length}<dt>{t('m.r.attachments')}</dt><dd>{m.attachments.map((a) => a.name).join(', ')}</dd>{/if}
 	</dl>
 	<MessageBody html={m.body.html} plain={m.body.plain} images={data.images} messageId={m.id} />
+	</section>
+	{/each}
 	<button class="again" onclick={() => print()}>{t('m.r.print')}</button>
 </article>
 
@@ -53,6 +58,16 @@
 		margin: 0 0 1rem;
 		padding-bottom: 0.75rem;
 		border-bottom: 1px solid #ccc;
+	}
+	.count {
+		margin: -0.5rem 0 1rem;
+		color: #666;
+	}
+	.one + .one {
+		margin-top: 1.5rem;
+		padding-top: 1rem;
+		border-top: 2px solid #999;
+		break-inside: avoid-page;
 	}
 	dt {
 		color: #666;

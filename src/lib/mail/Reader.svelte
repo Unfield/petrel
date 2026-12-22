@@ -316,6 +316,9 @@
 								<button role="menuitem" onclick={() => ((moreOpen = false), store.collapseAll())} data-testid="collapse-all"><Icon name="up" size={16} />{t('m.a.collapseAll')}<span class="kbd" style="margin-inline-start:auto">:</span></button>
 							{/if}
 							<a role="menuitem" href="/mail/print?id={encodeURIComponent(last.id)}{imagesOn(last) ? '&images=1' : ''}" target="_blank" rel="noopener" onclick={() => (moreOpen = false)}><Icon name="printer" size={16} />{t('m.r.print')}</a>
+							{#if it.msgs.length > 1}
+								<a role="menuitem" href="/mail/print?{it.msgs.map((x) => 'id=' + encodeURIComponent(x.id)).join('&')}{imagesOn(last) ? '&images=1' : ''}" target="_blank" rel="noopener" onclick={() => (moreOpen = false)} data-testid="print-all"><Icon name="printer" size={16} />{t('m.r.printAll', { n: it.msgs.length })}</a>
+							{/if}
 							{#if canSummarize()}
 								<button role="menuitem" onclick={() => ((moreOpen = false), summarize(last.id))} data-testid="summarize"><Icon name="sparkles" size={16} />{t('m.sum.summarize')}</button>
 							{/if}

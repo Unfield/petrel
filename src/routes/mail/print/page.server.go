@@ -1,4 +1,4 @@
-// Package print is a message laid out for paper.
+// Package print is a message, or a whole conversation, laid out for paper.
 package print
 
 import (
@@ -10,15 +10,24 @@ import (
 var Access = kit.SignedIn
 
 type Page struct {
-	Message app.MessageView `json:"message"`
-	Images  bool            `json:"images"`
+	Messages []app.MessageView `json:"messages"`
+	Images   bool              `json:"images"`
 }
 
+// Load takes one id, or several (id=…&id=…) for a conversation, oldest first.
 func Load(ctx *kit.Ctx) (Page, error) {
 	q := ctx.URL().Query()
-	v, err := app.Current.Mail.Message(ctx, app.UserID(ctx), q.Get("id"))
-	if err != nil {
-		return Page{}, err
+	ids := q["id"]
+	if len(ids) > 100 {
+		ids = ids[:100]
 	}
-	return Page{Message: *v, Images: q.Get("images") == "1"}, nil
+	p := Page{Messages: make([]app.MessageView, 0, len(ids)), Images: q.Get("images") == "1"}
+	for _, id := range ids {
+		v, err := app.Current.Mail.Message(ctx, app.UserID(ctx), id)
+		if err != nil {
+			return Page{}, err
+		}
+		p.Messages = append(p.Messages, *v)
+	}
+	return p, nil
 }

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Print all: a conversation's messages on one printout, oldest first, from the reader's More menu (as Gmail's Print all).
 - Expand all and Collapse all for a conversation, as in Gmail: in the reader's More menu, or ; and : on the keyboard.
 - Settings → Mark as read, as in Outlook: when a conversation is opened (as before), after 5 seconds of reading, or never. Web and app share it.
 - Quick steps, as in Outlook: one click marks conversations read, stars and labels them, then archives or moves them. Make them in Settings → Quick steps; run them from the ⚡ button of an open conversation, the right-click menu, or Ctrl+Shift+1 to 9. The app has them too, under Quick Steps in a message's menu.
