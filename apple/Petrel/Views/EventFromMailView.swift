@@ -36,6 +36,11 @@ struct EventFromMailView: View {
     static let reminders = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080]
     /// A guest typed in, with suggestions from the address book.
     @State private var guest = ""
+    /// Rooms the calendar's account can book, the one picked, and when
+    /// guests and rooms are busy around the event.
+    @State private var rooms: [PetrelAPI.Room] = []
+    @State private var room = ""
+    @State private var busy: [String: [PetrelAPI.Busy]] = [:]
     @State private var guestSuggestions: [PetrelAPI.Suggestion] = []
     /// How long the event runs, kept when the start moves.
     @State private var length: TimeInterval = 3600
@@ -83,6 +88,7 @@ struct EventFromMailView: View {
                                 VStack(alignment: .leading, spacing: 1) {
                                     Text(p.display)
                                     if p.display != p.email { Text(p.email).font(.caption).foregroundStyle(.secondary) }
+                                    if invited.contains(p.email) { Availability(busy: busyNow(p.email)) }
                                 }
                             }
                         }
@@ -113,6 +119,21 @@ struct EventFromMailView: View {
                         Text("Invite")
                     } footer: {
                         if !invited.isEmpty { Text("Invitations go out by email when you add the event.") }
+                    }
+                }
+                if editing == nil, !rooms.isEmpty {
+                    Section {
+                        Picker(selection: $room) {
+                            Text("None").tag("")
+                            ForEach(rooms) { r in
+                                Text(busyNow(r.email) == true ? String(localized: "\(r.name) (busy)") : r.name).tag(r.email)
+                            }
+                        } label: {
+                            Label("Room", systemImage: "door.left.hand.open")
+                        }
+                        if !room.isEmpty { Availability(busy: busyNow(room)) }
+                    } footer: {
+                        Text("The room is invited like a guest and books itself if it's free.")
                     }
                 }
                 Section {
@@ -148,6 +169,33 @@ struct EventFromMailView: View {
             .onChange(of: start) { _, new in end = new.addingTimeInterval(length) }
             .onChange(of: end) { _, new in length = max(0, new.timeIntervalSince(start)) }
             .task { await load() }
+            .task(id: calendar) { await loadRooms() }
+            .task(id: BusyKey(calendar: calendar, allDay: allDay, emails: invited.sorted() + rooms.map(\.email), start: start, end: end)) { await loadBusy() }
+        }
+    }
+
+    private struct BusyKey: Hashable { let calendar: String; let allDay: Bool; let emails: [String]; let start, end: Date }
+
+    /// Whether email is busy while the event runs; nil: unknown.
+    private func busyNow(_ email: String) -> Bool? {
+        guard let list = busy[email.lowercased()] else { return nil }
+        let to = max(end, start.addingTimeInterval(60))
+        return list.contains { $0.start < to && $0.end > start }
+    }
+
+    private func loadRooms() async {
+        guard editing == nil, !calendar.isEmpty, let api = model.api else { return }
+        rooms = (try? await api.rooms(calendar: calendar)) ?? []
+        if !rooms.contains(where: { $0.email == room }) { room = "" }
+    }
+
+    private func loadBusy() async {
+        let emails = invited.sorted() + (room.isEmpty ? [] : [room]) + rooms.map(\.email).filter { $0 != room }
+        guard editing == nil, !allDay, !calendar.isEmpty, !emails.isEmpty, let api = model.api else { return }
+        try? await Task.sleep(for: .milliseconds(300)) // typing a time: ask once it settles
+        guard !Task.isCancelled else { return }
+        if let b = try? await api.freeBusy(calendar: calendar, emails: Array(Set(emails)).prefix(50).map { $0 }, from: start.addingTimeInterval(-3600), to: max(end, start).addingTimeInterval(3600)) {
+            busy = b
         }
     }
 
@@ -221,6 +269,8 @@ struct EventFromMailView: View {
                     return
                 }
                 let guests = people.filter { invited.contains($0.email) }
+                let booked = rooms.first { $0.email == room }
+                if let booked, location.trimmingCharacters(in: .whitespaces).isEmpty { location = booked.name }
                 let name = title.trimmingCharacters(in: .whitespaces)
                 let uid = UUID().uuidString.lowercased()
                 var url = "", text = notes
@@ -231,7 +281,7 @@ struct EventFromMailView: View {
                     let line = String(localized: "Video call") + ": " + m.callUrl
                     text = text.isEmpty ? line : text + "\n\n" + line
                 }
-                try await model.api?.createEvent(calendar: calendar, title: name, start: start, end: max(end, start), allDay: allDay, location: location, description: text, attendees: guests, repeating: repeating, url: url, away: away, uid: uid, reminder: reminder)
+                try await model.api?.createEvent(calendar: calendar, title: name, start: start, end: max(end, start), allDay: allDay, location: location, description: text, attendees: guests, room: booked, repeating: repeating, url: url, away: away, uid: uid, reminder: reminder)
                 model.setShared("lastCalendar", calendar) { $0.lastCalendar = calendar }
                 model.undo = MailModel.Undo(text: guests.isEmpty ? String(localized: "Event added") : String(localized: "Event added, \(guests.count) invited"), restore: nil)
                 if let api = model.api { Task { await EventReminders.refresh(api) } }
@@ -299,5 +349,21 @@ struct EventFromMailView: View {
             return (d, !timed)
         }
         return nil
+    }
+}
+
+/// Free or busy while the event runs, as the calendar server says.
+private struct Availability: View {
+    let busy: Bool?
+
+    var body: some View {
+        if let busy {
+            HStack(spacing: 4) {
+                Image(systemName: busy ? "xmark.circle.fill" : "checkmark.circle.fill")
+                Text(busy ? "Busy" : "Free")
+            }
+            .font(.caption)
+            .foregroundStyle(busy ? .red : .green)
+        }
     }
 }

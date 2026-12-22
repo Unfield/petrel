@@ -242,6 +242,30 @@ struct PetrelAPI: Sendable {
 
     struct Meeting: Decodable, Sendable { let callUrl: String; let chatUrl: String }
 
+    /// A busy time, from a calendar server's free/busy answer.
+    struct Busy: Decodable, Hashable, Sendable { let start: Date; let end: Date }
+
+    /// When people and rooms are busy (keel and other servers with RFC 6638).
+    func freeBusy(calendar: String, emails: [String], from: Date, to: Date) async throws -> [String: [Busy]] {
+        struct Body: Encodable { let calendar: String; let emails: [String]; let from, to: String }
+        let iso = ISO8601DateFormatter()
+        let data = try await request("api/cal/freebusy", method: "POST", body: Body(calendar: calendar, emails: emails, from: iso.string(from: from), to: iso.string(from: to)))
+        let map = try Self.decoder.decode([String: [Busy]?].self, from: data)
+        return Dictionary(uniqueKeysWithValues: map.map { ($0.key.lowercased(), $0.value ?? []) })
+    }
+
+    /// A room or a piece of equipment the calendar's account can book.
+    struct Room: Decodable, Hashable, Identifiable, Sendable {
+        let email: String
+        let name: String
+        let kind: String
+        var id: String { email }
+    }
+
+    func rooms(calendar: String) async throws -> [Room] {
+        try Self.decoder.decode([Room]?.self, from: try await request("api/cal/rooms", query: [.init(name: "calendar", value: calendar)])) ?? []
+    }
+
     /// Makes an event's video call in keel Chat, with a room for the people invited.
     func meeting(calendar: String, uid: String, title: String, start: Date, end: Date, attendees: [String]) async throws -> Meeting {
         struct Body: Encodable { let calendar, uid, title, start, end: String; let attendees: [String] }
@@ -261,8 +285,8 @@ struct PetrelAPI: Sendable {
     @discardableResult
     /// Adds an event, or with id changes one (keeping how it repeats, its
     /// link and who is invited).
-    func createEvent(id: String = "", calendar: String, title: String, start: Date, end: Date, allDay: Bool, location: String, description: String, attendees: [Address] = [], repeating: String = "", url: String = "", away: Bool = false, uid: String = "", reminder: Int? = nil) async throws -> String {
-        struct Person: Encodable { let email: String; let name: String; let status = "NEEDS-ACTION" }
+    func createEvent(id: String = "", calendar: String, title: String, start: Date, end: Date, allDay: Bool, location: String, description: String, attendees: [Address] = [], room: Room? = nil, repeating: String = "", url: String = "", away: Bool = false, uid: String = "", reminder: Int? = nil) async throws -> String {
+        struct Person: Encodable { let email: String; let name: String; let status = "NEEDS-ACTION"; var kind: String? = nil }
         struct Body: Encodable { let id: String; let calendar, title: String; let start, end: String; let allDay: Bool; let location, description: String; let invite: Bool; let attendees: [Person]; let `repeat`: String; let url: String; let away: Bool; let uid: String; let reminder: Int? }
         struct Answer: Decodable { let id: String }
         let iso = ISO8601DateFormatter()
@@ -277,7 +301,7 @@ struct PetrelAPI: Sendable {
             s = utc.date(from: d) ?? start
             e = (utc.date(from: d2) ?? s).addingTimeInterval(86400)
         }
-        let data = try await request("api/cal/event", method: "POST", body: Body(id: id, calendar: calendar, title: title, start: iso.string(from: s), end: iso.string(from: e), allDay: allDay, location: location, description: description, invite: !attendees.isEmpty, attendees: attendees.map { Person(email: $0.email, name: $0.name ?? "") }, repeat: repeating, url: url, away: away, uid: uid, reminder: reminder))
+        let data = try await request("api/cal/event", method: "POST", body: Body(id: id, calendar: calendar, title: title, start: iso.string(from: s), end: iso.string(from: e), allDay: allDay, location: location, description: description, invite: !attendees.isEmpty || room != nil, attendees: attendees.map { Person(email: $0.email, name: $0.name ?? "") } + (room.map { [Person(email: $0.email, name: $0.name, kind: $0.kind)] } ?? []), repeat: repeating, url: url, away: away, uid: uid, reminder: reminder))
         return (try? JSONDecoder().decode(Answer.self, from: data).id) ?? ""
     }
 

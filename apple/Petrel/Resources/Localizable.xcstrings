@@ -21,6 +21,16 @@
         }
       }
     },
+    "%@ (busy)": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (belegt)"
+          }
+        }
+      }
+    },
     "%@ added to Contacts": {
       "localizations": {
         "de": {
@@ -951,6 +961,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Blau"
+          }
+        }
+      }
+    },
+    "Busy": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beschäftigt"
           }
         }
       }
@@ -1991,6 +2011,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weiterleiten an %@"
+          }
+        }
+      }
+    },
+    "Free": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Frei"
           }
         }
       }
@@ -4005,6 +4035,16 @@
         }
       }
     },
+    "Room": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Raum"
+          }
+        }
+      }
+    },
     "Rule created": {
       "localizations": {
         "de": {
@@ -5071,6 +5111,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Der Name gehört zu deinem Kontakt %1$@, aber diese Nachricht kommt von %2$@."
+          }
+        }
+      }
+    },
+    "The room is invited like a guest and books itself if it's free.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Raum wird wie ein Gast eingeladen und bucht sich selbst, wenn er frei ist."
           }
         }
       }

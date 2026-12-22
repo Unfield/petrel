@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- The app's event form shows whether each guest is free or busy at the chosen time and books rooms: pick one of your keel rooms (busy ones are marked), and it is invited as a room so it books itself and becomes the location.
 - Import and export in Settings: download any folder as an .mbox file for Thunderbird, Apple Mail and other mail programs, or bring mail over from Gmail (Takeout), Outlook or Thunderbird by uploading .mbox and .eml files into a folder. Imported messages keep their dates, and Gmail's unread ones stay unread. Works with IMAP and JMAP mailboxes.
 - Voting buttons, as in Outlook: add choices such as "Yes; No; Maybe" to a message, and each recipient can vote with one click in Petrel, or with the links in the message in any other mail program. Your sent message shows the votes and who cast them; a recipient's last vote counts. On the web and in the app.
 - Warnings about senders who pretend to be someone else, as Gmail's "Be careful with this message": when the name is one of your contacts but the address isn't theirs, when the name shows another address than the one it came from, and when the domain looks like one you know (kee1.run, rnicrosoft.com, paypal.co, punycode). New senders get a quiet "You don't often get email from…" line, as in Outlook. A warned sender isn't learned as a contact by reading their mail. On the web and in the app.
