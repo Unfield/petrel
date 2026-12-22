@@ -257,6 +257,16 @@
         }
       }
     },
+    "Conversation View": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Unterhaltungsansicht"
+          }
+        }
+      }
+    },
     "Couldn’t Do That": {
       "localizations": {
         "de": {
@@ -507,6 +517,16 @@
         }
       }
     },
+    "Full Swipe Left": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ganz nach links wischen"
+          }
+        }
+      }
+    },
     "Group · %lld people": {
       "localizations": {
         "de": {
@@ -653,6 +673,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Postfächer"
+          }
+        }
+      }
+    },
+    "Main Mailbox": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hauptpostfach"
           }
         }
       }
@@ -887,6 +917,16 @@
         }
       }
     },
+    "None": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keins"
+          }
+        }
+      }
+    },
     "Not signed in": {
       "localizations": {
         "de": {
@@ -953,6 +993,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nur in einem Zeitraum"
+          }
+        }
+      }
+    },
+    "Only on this device.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur auf diesem Gerät."
           }
         }
       }
@@ -1307,6 +1357,26 @@
         }
       }
     },
+    "Server": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Server"
+          }
+        }
+      }
+    },
+    "Settings": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einstellungen"
+          }
+        }
+      }
+    },
     "Show": {
       "localizations": {
         "de": {
@@ -1477,6 +1547,16 @@
         }
       }
     },
+    "These settings apply in the web app too.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Einstellungen gelten auch in der Web-App."
+          }
+        }
+      }
+    },
     "This Weekend": {
       "localizations": {
         "de": {
@@ -1643,6 +1723,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bis"
+          }
+        }
+      }
+    },
+    "Version": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Version"
           }
         }
       }

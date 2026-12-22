@@ -25,7 +25,6 @@ struct ComposeView: View {
     /// Saved templates to insert, loaded on first showing.
     @State private var templates: [Template] = []
     /// The mailbox last written from: new messages start there.
-    @AppStorage("lastAccount") private var lastAccount = 0
     @State private var to = ""
     @State private var cc = ""
     @State private var showCc = false
@@ -467,8 +466,7 @@ struct ComposeView: View {
     }
 
     private func fill() {
-        let last = model.accounts.contains { $0.id == lastAccount } ? lastAccount : nil
-        accountId = original?.accountId ?? last ?? model.accounts.first?.id ?? 0
+        accountId = original?.accountId ?? model.defaultAccount
         identityId = defaultIdentity(accountId)
         // A draft's text has its signature already.
         if case .draft = mode { signed = false }
@@ -612,7 +610,7 @@ struct ComposeView: View {
         Task {
             do {
                 if let at { try await api.schedule(out, at: at) } else { try await api.send(out) }
-                lastAccount = out.accountId
+                model.wroteFrom(out.accountId)
                 // The sent copy, or a message to oneself, shows without a pull.
                 Task {
                     try? await Task.sleep(for: .seconds(1))

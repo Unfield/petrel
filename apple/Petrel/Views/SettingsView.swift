@@ -1,0 +1,63 @@
+import SwiftUI
+
+/// The app's settings: those shared with the web app, saved with the
+/// account, and the swipe, which stays on this device.
+struct SettingsView: View {
+    @Environment(MailModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @AppStorage("swipeArchive") private var swipeArchive = false
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Toggle("Conversation View", isOn: Binding(
+                        get: { model.shared.threads },
+                        set: { on in model.setShared("threads", on) { $0.threads = on } }
+                    ))
+                    if model.accounts.count > 1 {
+                        Picker("Main Mailbox", selection: Binding(
+                            get: { model.shared.primary ?? 0 },
+                            set: { id in model.setShared("primary", id == 0 ? nil : id) { $0.primary = id == 0 ? nil : id } }
+                        )) {
+                            Text("None").tag(0)
+                            ForEach(model.accounts) { a in Text(a.email).tag(a.id) }
+                        }
+                    }
+                } footer: {
+                    Text("These settings apply in the web app too.")
+                }
+                #if os(iOS)
+                Section {
+                    Picker("Full Swipe Left", selection: $swipeArchive) {
+                        Label("Trash", systemImage: "trash").tag(false)
+                        Label("Archive", systemImage: "archivebox").tag(true)
+                    }
+                } footer: {
+                    Text("Only on this device.")
+                }
+                #endif
+                if let server = model.server {
+                    Section {
+                        LabeledContent("Server", value: server.host() ?? server.absoluteString)
+                        if let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String {
+                            LabeledContent("Version", value: v)
+                        }
+                    }
+                }
+            }
+            .formStyle(.grouped)
+            .navigationTitle("Settings")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .task { await model.loadExtras() }
+        }
+        #if os(macOS)
+        .frame(minWidth: 420, minHeight: 360)
+        #endif
+    }
+}

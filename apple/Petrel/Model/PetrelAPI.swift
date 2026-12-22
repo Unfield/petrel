@@ -147,6 +147,20 @@ struct PetrelAPI: Sendable {
         return (a.done, a.url.flatMap(URL.init(string:)))
     }
 
+    /// The settings the web app and the app share, as saved.
+    func prefs() async throws -> [String: Any] {
+        try JSONSerialization.jsonObject(with: try await request("api/mail/prefs")) as? [String: Any] ?? [:]
+    }
+
+    /// Changes some shared settings and keeps the rest: the server saves
+    /// the whole object, so the current one is read first. nil removes one.
+    func setPrefs(_ change: [String: Any?]) async throws {
+        var p = try await prefs()
+        for (k, v) in change { p[k] = v }
+        let data = try JSONSerialization.data(withJSONObject: p)
+        _ = try await request("api/mail/prefs", method: "POST", raw: (data, "application/json"))
+    }
+
     /// The labels the user made in the web app.
     func labels() async throws -> [MailLabel] {
         struct Prefs: Decodable { let labels: [MailLabel]? }

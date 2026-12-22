@@ -28,6 +28,17 @@ final class MailModel {
     var muted: Set<String> = []
     /// Sent messages waiting for a reply, due ones first.
     var followUps: [FollowUp] = []
+    /// Settings shared with the web app.
+    var shared = Shared()
+
+    struct Shared {
+        /// Messages of a conversation together, as Gmail shows them.
+        var threads = true
+        /// The main mailbox: new messages start there when no other was used.
+        var primary: Int?
+        /// The mailbox last written from, on any device.
+        var lastAccount: Int?
+    }
     /// Messages waiting to be sent later, soonest first.
     var scheduled: [ScheduledMail] = []
     /// Unread, starred or with attachments only.
@@ -188,6 +199,9 @@ final class MailModel {
         if let m = try? await api.muted() { muted = Set(m) }
         if let l = try? await api.labels() { labels = l }
         if let f = try? await api.followUps(recheck: recheck) { followUps = f }
+        if let p = try? await api.prefs() {
+            shared = Shared(threads: p["threads"] as? Bool ?? true, primary: p["primary"] as? Int, lastAccount: p["lastAccount"] as? Int)
+        }
         if let s = try? await api.scheduled() { scheduled = s.sorted { $0.sendAt < $1.sendAt } }
     }
 
@@ -342,11 +356,35 @@ final class MailModel {
         }
     }
 
+    /// The mailbox a new message starts in: the one last written from (on
+    /// any device), else the main one, else the first.
+    var defaultAccount: Int {
+        let ids = Set(accounts.map(\.id))
+        let local = UserDefaults.standard.integer(forKey: "lastAccount")
+        return [shared.lastAccount, local, shared.primary].compactMap { $0 }.first { ids.contains($0) } ?? accounts.first?.id ?? 0
+    }
+
+    /// Saves a shared setting, here at once and for the web app.
+    func setShared(_ key: String, _ value: Any?, _ change: (inout Shared) -> Void) {
+        change(&shared)
+        Task {
+            do { try await api?.setPrefs([key: value]) } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    /// Remembers the mailbox just written from, here and for the web app.
+    func wroteFrom(_ account: Int) {
+        UserDefaults.standard.set(account, forKey: "lastAccount")
+        guard shared.lastAccount != account else { return }
+        setShared("lastAccount", account) { $0.lastAccount = account }
+    }
+
     // MARK: Conversations
 
     /// The list as conversations, as Gmail groups them: the messages of a
     /// thread together, oldest first, in the order the list has them.
     var threads: [[Summary]] {
+        if !shared.threads { return messages.map { [$0] } }
         var order: [String] = []
         var groups: [String: [Summary]] = [:]
         for m in messages {
@@ -359,6 +397,7 @@ final class MailModel {
     /// The conversation a message is in, oldest first.
     func thread(of id: Summary.ID) -> [Summary] {
         guard let m = messages.first(where: { $0.id == id }) else { return [] }
+        if !shared.threads { return [m] }
         return messages.filter { $0.threadId == m.threadId }.sorted { $0.date < $1.date }
     }
 

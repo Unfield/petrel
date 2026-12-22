@@ -73,10 +73,7 @@ struct VacationView: View {
                 }
             }
             .task(id: account) { await load() }
-            .onAppear { if account == 0 {
-                    let last = UserDefaults.standard.integer(forKey: "lastAccount")
-                    account = model.accounts.contains { $0.id == last } ? last : (model.accounts.first?.id ?? 0)
-                } }
+            .onAppear { if account == 0 { account = model.defaultAccount } }
         }
         #if os(macOS)
         .frame(minWidth: 440, minHeight: 420)

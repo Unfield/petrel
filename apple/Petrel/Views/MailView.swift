@@ -87,6 +87,7 @@ struct Sidebar: View {
     @State private var showFollowUps = false
     @State private var showVacation = false
     @State private var showScheduled = false
+    @State private var showSettings = false
 
     var body: some View {
         @Bindable var model = model
@@ -145,6 +146,7 @@ struct Sidebar: View {
             }
             Section {
                 Button("Out of Office", systemImage: "airplane.departure") { showVacation = true }
+                Button("Settings", systemImage: "gearshape") { showSettings = true }
                 Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right") {
                     Task { await model.signOut() }
                 }
@@ -154,6 +156,7 @@ struct Sidebar: View {
         .sheet(isPresented: $showFollowUps) { FollowUpsView() }
         .sheet(isPresented: $showVacation) { VacationView() }
         .sheet(isPresented: $showScheduled) { ScheduledView() }
+        .sheet(isPresented: $showSettings) { SettingsView() }
     }
 }
 
@@ -257,6 +260,8 @@ struct ScheduledView: View {
 
 struct MessageList: View {
     @Environment(MailModel.self) private var model
+    /// A full swipe to the left archives instead of deleting.
+    @AppStorage("swipeArchive") var swipeArchive = false
     @State private var confirmEmpty = false
     @State private var searched = ""
     /// Choosing several messages for one action, as Mail's Select does.
@@ -418,9 +423,16 @@ extension MessageList {
             MessageRow(message: m, count: t.count, unread: unread)
                 .tag(m.id)
                 .swipeActions(edge: .trailing) {
-                    Button("Trash", systemImage: "trash", role: .destructive) { model.remove(ids, action: "trash") }
-                    Button("Archive", systemImage: "archivebox") { model.remove(ids, action: "archive") }
-                        .tint(.indigo)
+                    // The first button is the one a full swipe takes.
+                    if swipeArchive {
+                        Button("Archive", systemImage: "archivebox") { model.remove(ids, action: "archive") }
+                            .tint(.indigo)
+                        Button("Trash", systemImage: "trash", role: .destructive) { model.remove(ids, action: "trash") }
+                    } else {
+                        Button("Trash", systemImage: "trash", role: .destructive) { model.remove(ids, action: "trash") }
+                        Button("Archive", systemImage: "archivebox") { model.remove(ids, action: "archive") }
+                            .tint(.indigo)
+                    }
                 }
                 .swipeActions(edge: .leading) {
                     Button(unread ? "Read" : "Unread", systemImage: unread ? "envelope.open" : "envelope.badge") { model.markSeen(ids, unread) }

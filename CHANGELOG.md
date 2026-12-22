@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app: Settings in the sidebar. Conversation view and the main mailbox are shared with the web app, and the mailbox you last wrote from is remembered across devices; a full swipe left can archive instead of delete.
 - Native app: new mail and changes from other devices show up live while the app is open, as on the web, without pulling to refresh.
 - Native app: the sidebar shows Snoozed, and Scheduled lists messages waiting to be sent later; swipe one to send it now or put it back in Drafts.
 - Native app: Out of Office in the sidebar sets a mailbox's automatic reply: on or off, an optional date span, subject and text, as on the mailbox's settings page. New API `GET/POST /api/mail/vacation` for it.
