@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Manage subscriptions, as in Gmail: from the Newsletters tab, every newsletter sender in the inbox with how many they sent, most first; unsubscribe in one click (it stays marked), or Delete all to put what they sent in the trash.
 - Native app: the inbox's Primary, Newsletters and Updates tabs, as on the web; turning them off on the web turns them off here too.
 - Inbox categories, as Gmail's tabs: Primary, Newsletters and Notifications above the inbox, sorted by the messages' headers (List-Unsubscribe, Precedence, Auto-Submitted, no-reply senders) and filtered on the server, so each tab fills up. Search with category:newsletters (or promotions, updates, primary) anywhere; turn the tabs off in Settings.
 - Native app: the new message window looks like Mail now. Plain labelled lines for To, Cc, From and Subject with suggestions right under them, the text straight below, attachments as chips, and photo, file, template and signature/quote options in a bar over the keyboard.
@@ -116,6 +117,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Undo Send's delay, where the reader goes after archiving, recent searches and the inbox tabs setting now survive reloading the mail page; the page dropped them before.
 - Native app: Cancel on a reply, forward or draft nobody changed closes it without asking to save a draft.
 - Native app: Reply in a conversation that ends with an emoji reaction answers the message reacted to, as the web does.
 - Native app: a task's Open Message opens the message in whatever folder it is now, not only in the inbox.

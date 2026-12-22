@@ -124,6 +124,9 @@
 		</div>
 	{/if}
 	<div class="chips">
+		{#if store.tabbed && store.tab === 'newsletters'}
+			<button class="chip" onclick={() => (store.ui.subscriptions = true)} data-testid="manage-subs"><Icon name="ban" size={14} />{t('m.sub.title')}</button>
+		{/if}
 		{#if store.search.trim() && !['trash', 'junk', 'drafts', 'scheduled'].includes(store.folder)}
 			<button class="chip" class:on={store.searchHere} onclick={() => ((store.searchHere = !store.searchHere), store.loadList())} title={store.searchHere ? t('m.f.hereOn') : t('m.f.hereOff')}
 				>{#if store.searchHere}<Icon name="check" size={14} />{/if}{t('m.f.here', { f: store.folderName() })}</button

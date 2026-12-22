@@ -80,8 +80,12 @@ export type Prefs = {
 	undoSend?: number; // seconds a sent message waits, so Undo can still stop it (default 5)
 	advance?: 'older' | 'newer' | 'list'; // where the reader goes after a conversation is archived or deleted (default older)
 	recentSearches?: string[]; // the last searches, newest first, shown under an empty search box
+	unsubscribed?: string[]; // senders left from Manage subscriptions, so the list says so
 	tabs?: boolean; // the inbox in tabs as Gmail sorts it: primary, newsletters, notifications (default on)
 };
+
+/** A newsletter sender, as Manage subscriptions lists them. */
+export type Subscription = { name: string; email: string; count: number; unread: number; latest: string; subject: string; message: string; ids: string[] };
 
 /** An inbox tab: what people wrote, the lists one is on, what machines send. */
 export type Category = 'primary' | 'newsletters' | 'notifications';

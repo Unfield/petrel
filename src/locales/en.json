@@ -512,6 +512,17 @@
 			"primary": "Primary",
 			"newsletters": "Newsletters",
 			"notifications": "Notifications"
+		},
+		"sub": {
+			"title": "Manage subscriptions",
+			"lead": "The newsletters in your inbox by sender, those writing most first. Unsubscribe in one click; Delete all puts what they sent in the trash.",
+			"loading": "Looking through your inbox…",
+			"none": "No newsletters in your inbox.",
+			"count": "{n, plural, one {# message} other {# messages}}",
+			"leave": "Unsubscribe",
+			"left": "Unsubscribed",
+			"clear": "Delete all",
+			"clearHint": "Put all {n} in the trash"
 		}
 	},
 	"e": {

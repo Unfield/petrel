@@ -512,6 +512,17 @@
 			"primary": "Allgemein",
 			"newsletters": "Newsletter",
 			"notifications": "Benachrichtigungen"
+		},
+		"sub": {
+			"title": "Abos verwalten",
+			"lead": "Die Newsletter in deinem Posteingang nach Absender, die häufigsten zuerst. Mit einem Klick abmelden; „Alle löschen“ legt alles von ihnen in den Papierkorb.",
+			"loading": "Posteingang wird durchsucht …",
+			"none": "Keine Newsletter im Posteingang.",
+			"count": "{n, plural, one {# E-Mail} other {# E-Mails}}",
+			"leave": "Abmelden",
+			"left": "Abgemeldet",
+			"clear": "Alle löschen",
+			"clearHint": "Alle {n} in den Papierkorb legen"
 		}
 	},
 	"e": {

@@ -9,6 +9,7 @@
 	import ScheduledList from './ScheduledList.svelte';
 	import FollowUpList from './FollowUpList.svelte';
 	import TaskList from './TaskList.svelte';
+	import SubscriptionList from './SubscriptionList.svelte';
 	import Icon from './Icon.svelte';
 	import MessageList from './MessageList.svelte';
 	import Palette from './Palette.svelte';
@@ -452,6 +453,7 @@
 	{#if store.ui.scheduled}<ScheduledList {store} />{/if}
 	{#if store.ui.followUps}<FollowUpList {store} />{/if}
 	{#if store.ui.tasks}<TaskList {store} />{/if}
+	{#if store.ui.subscriptions}<SubscriptionList {store} />{/if}
 
 	<div class="composes">
 		{#each store.composes as c (c.key)}<Compose {store} {c} />{/each}

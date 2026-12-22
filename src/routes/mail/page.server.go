@@ -42,6 +42,15 @@ type Prefs struct {
 	// The main mailbox, and the folders kept at the top of the sidebar.
 	Primary   int64      `json:"primary,omitempty"`
 	Favorites []Favorite `json:"favorites,omitempty"`
+	// Seconds Undo can still stop a sent message; where the reader goes
+	// after a conversation is archived; the last searches.
+	UndoSend       *int     `json:"undoSend,omitempty"`
+	Advance        string   `json:"advance,omitempty"`
+	RecentSearches []string `json:"recentSearches,omitempty"`
+	// The inbox in tabs (on unless turned off), and the newsletters left
+	// from Manage subscriptions.
+	Tabs         *bool    `json:"tabs,omitempty"`
+	Unsubscribed []string `json:"unsubscribed,omitempty"`
 }
 
 // Favorite is a folder kept in Favorites: F a role, label or folder ID, A a

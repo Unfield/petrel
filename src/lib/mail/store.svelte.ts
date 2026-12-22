@@ -1,6 +1,6 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
-import type { Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, Scheduled, Summary, Task, Template, Toast, Category } from './types';
+import type { Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, Scheduled, Summary, Task, Template, Toast, Category, Subscription } from './types';
 import { dataURL, display, escapeHTML, quoteHeader, signatureBlock } from './util';
 import { findWhen } from './when';
 import type { PushState } from '$lib/push';
@@ -94,7 +94,7 @@ export class MailStore {
 	shownImages = new SvelteSet<string>();
 	composes = $state<Compose[]>([]);
 	toast = $state<Toast | null>(null);
-	ui = $state({ settings: false, palette: false, help: false, drawer: false, share: '', scheduled: false, followUps: false, tasks: false });
+	ui = $state({ settings: false, palette: false, help: false, drawer: false, share: '', scheduled: false, followUps: false, tasks: false, subscriptions: false });
 	tasks = $state<Task[]>([]);
 	scheduled = $state<Scheduled[]>([]);
 	followUps = $state<FollowUp[]>([]);
@@ -706,7 +706,13 @@ export class MailStore {
 		}
 	}
 
-	async unsubscribe(id: string) {
+	/** The newsletters in the inbox by sender, for Manage subscriptions. */
+	subscriptions() {
+		return api<Subscription[]>('/api/mail/subscriptions');
+	}
+
+	/** Leaves a message's list; says whether it went (or its page opened). */
+	async unsubscribe(id: string): Promise<boolean> {
 		try {
 			const res = await post<{ done: boolean; url?: string }>('/api/mail/unsubscribe', { id });
 			if (res.done) this.notify(t('m.r.unsubscribed'));
@@ -714,8 +720,10 @@ export class MailStore {
 				window.open(res.url, '_blank', 'noopener,noreferrer');
 				this.notify(t('m.r.unsubPage'));
 			}
+			return res.done || !!res.url;
 		} catch (e) {
 			this.#failed(e);
+			return false;
 		}
 	}
 
@@ -1526,7 +1534,7 @@ export class MailStore {
 	/** Keeps preferences in a cookie (for the first paint) and on the server
 	 * (to follow the user to other browsers). */
 	savePrefs() {
-		const { images: _images, labels: _labels, lastAccount: _account, lastCalendar: _calendar, primary: _primary, favorites: _favorites, ...look } = this.prefs;
+		const { images: _images, labels: _labels, lastAccount: _account, lastCalendar: _calendar, primary: _primary, favorites: _favorites, recentSearches: _searches, unsubscribed: _left, ...look } = this.prefs;
 		document.cookie = `petrel_prefs=${encodeURIComponent(JSON.stringify(look))}; path=/; max-age=31536000; samesite=lax`;
 		clearTimeout(this.#prefsTimer);
 		this.#prefsTimer = setTimeout(() => post('/api/mail/prefs', this.prefs).catch(() => {}), 800);
