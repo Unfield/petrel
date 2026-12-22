@@ -11,7 +11,18 @@ struct ReaderView: View {
     @State private var remote = false
     @State private var composing: Composing?
 
-    enum Composing: Identifiable { case reply, forward; var id: Self { self } }
+    enum Composing: Identifiable { case reply, replyAll, forward; var id: Self { self } }
+
+    /// The row as the list has it now, for its star.
+    private var current: Summary { model.messages.first { $0.id == summary.id } ?? summary }
+
+    /// More than one other person on the message: Reply All is worth offering.
+    private var many: Bool {
+        guard let m = message else { return false }
+        let me = Set(model.accounts.map { $0.email.lowercased() })
+        let others = Set(((m.from ?? []) + (m.to ?? []) + (m.cc ?? [])).map { $0.email.lowercased() }).subtracting(me)
+        return others.count > 1
+    }
 
     var body: some View {
         ScrollView {
@@ -48,14 +59,29 @@ struct ReaderView: View {
             ToolbarItemGroup {
                 Button("Reply", systemImage: "arrowshape.turn.up.left") { composing = .reply }
                     .disabled(message == nil)
+                if many {
+                    Button("Reply All", systemImage: "arrowshape.turn.up.left.2") { composing = .replyAll }
+                }
                 Button("Forward", systemImage: "arrowshape.turn.up.right") { composing = .forward }
                     .disabled(message == nil)
                 Button("Archive", systemImage: "archivebox") { model.archive(summary.id) }
                 Button("Trash", systemImage: "trash") { model.delete(summary.id) }
+                Menu("More", systemImage: "ellipsis.circle") {
+                    Button(current.flagged ? "Unstar" : "Star", systemImage: current.flagged ? "star.slash" : "star") { model.toggleFlag(summary.id) }
+                    Button("Mark as Unread", systemImage: "envelope.badge") { model.markSeen(summary.id, false) }
+                    Divider()
+                    Button("Move to Spam", systemImage: "xmark.bin") { model.junk(summary.id) }
+                }
             }
         }
         .sheet(item: $composing) { kind in
-            if let message { ComposeView(mode: kind == .reply ? .reply(message) : .forward(message)) }
+            if let message {
+                switch kind {
+                case .reply: ComposeView(mode: .reply(message))
+                case .replyAll: ComposeView(mode: .replyAll(message))
+                case .forward: ComposeView(mode: .forward(message))
+                }
+            }
         }
         .onAppear(perform: load)
     }

@@ -130,6 +130,7 @@ final class MailModel {
 
     func archive(_ id: Summary.ID) { remove(id, action: "archive") }
     func delete(_ id: Summary.ID) { remove(id, action: "trash") }
+    func junk(_ id: Summary.ID) { remove(id, action: "junk") }
 
     private func remove(_ id: Summary.ID, action: String) {
         if selection == id { selection = nil }

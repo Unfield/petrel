@@ -5,6 +5,7 @@ struct ComposeView: View {
     enum Mode {
         case new
         case reply(Message)
+        case replyAll(Message)
         case forward(Message)
     }
 
@@ -16,6 +17,8 @@ struct ComposeView: View {
     /// The mailbox last written from: new messages start there.
     @AppStorage("lastAccount") private var lastAccount = 0
     @State private var to = ""
+    @State private var cc = ""
+    @State private var showCc = false
     @State private var subject = ""
     @State private var text = ""
     @State private var sending = false
@@ -35,6 +38,14 @@ struct ComposeView: View {
                     .textInputAutocapitalization(.never)
                     .keyboardType(.emailAddress)
                     #endif
+                if showCc {
+                    TextField("Cc", text: $cc)
+                        .autocorrectionDisabled()
+                        #if os(iOS)
+                        .textInputAutocapitalization(.never)
+                        .keyboardType(.emailAddress)
+                        #endif
+                }
                 TextField("Subject", text: $subject)
                 Section {
                     TextEditor(text: $text)
@@ -57,6 +68,11 @@ struct ComposeView: View {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
                 }
+                if !showCc {
+                    ToolbarItem {
+                        Button("Cc") { showCc = true }
+                    }
+                }
                 ToolbarItem(placement: .confirmationAction) {
                     if sending {
                         ProgressView()
@@ -77,6 +93,7 @@ struct ComposeView: View {
         switch mode {
         case .new: "New Message"
         case .reply: "Reply"
+        case .replyAll: "Reply All"
         case .forward: "Forward"
         }
     }
@@ -85,7 +102,7 @@ struct ComposeView: View {
     private var original: Message? {
         switch mode {
         case .new: nil
-        case .reply(let m), .forward(let m): m
+        case .reply(let m), .replyAll(let m), .forward(let m): m
         }
     }
 
@@ -111,10 +128,32 @@ struct ComposeView: View {
         switch mode {
         case .new:
             return
-        case .reply(let m):
+        case .reply(let m), .replyAll(let m):
             let target = (m.replyTo?.isEmpty == false ? m.replyTo : m.from) ?? []
             to = target.map(\.email).joined(separator: ", ")
             subject = "Re: " + Self.bare(m.subject)
+            if case .replyAll = mode {
+                // Everyone else on it, but not me, nor whom To has already.
+                let me = Set(model.accounts.map { $0.email.lowercased() })
+                var seen = Set(target.map { $0.email.lowercased() })
+                if !target.isEmpty && seen.isSubset(of: me) { // my own message
+                    to = ""
+                    seen = []
+                }
+                var rest: [String] = []
+                for a in (m.to ?? []) + (m.cc ?? []) {
+                    let e = a.email.lowercased()
+                    if me.contains(e) || seen.contains(e) { continue }
+                    seen.insert(e)
+                    rest.append(a.email)
+                }
+                if to.isEmpty, let first = rest.first {
+                    to = first // answering my own message: To is who I wrote to
+                    rest.removeFirst()
+                }
+                cc = rest.joined(separator: ", ")
+                showCc = !cc.isEmpty
+            }
         case .forward(let m):
             subject = "Fwd: " + Self.bare(m.subject)
         }
@@ -150,7 +189,7 @@ struct ComposeView: View {
         switch mode {
         case .new:
             break
-        case .reply(let m):
+        case .reply(let m), .replyAll(let m):
             out.replyTo = m.id
         case .forward(let m):
             let from = m.from?.first
@@ -159,6 +198,7 @@ struct ComposeView: View {
             plain += "\n\n" + head.joined(separator: "\n") + "\n\n" + Self.text(of: m.body.html)
             out.attachments = forwardedFiles(m).map { PetrelAPI.FileRef(message: m.id, part: $0.id) }
         }
+        out.cc = cc
         out.html = html
         out.text = plain
         Task {
