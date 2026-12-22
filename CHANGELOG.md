@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app: a filter menu over the list shows only unread, starred or messages with attachments, and marks everything listed as read.
 - Save a whole email to keel Office (or the configured file service) from the reader's ⋯ menu, as an .eml file named after its subject.
 - Native app: attachments open in Quick Look inside the app, to view, share or save to Files. Before, they opened in the browser, which isn't signed in and showed the sign-in page.
 - Mute a conversation (M, or Mute in the ⋯ menu): it's archived, and new replies to it skip the inbox and send no notification. A muted conversation shows a Muted tag, which unmutes it when clicked.

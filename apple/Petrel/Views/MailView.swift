@@ -124,6 +124,21 @@ struct MessageList: View {
         .listStyle(.plain)
         .navigationTitle(model.folder?.title ?? "")
         .searchable(text: $model.search, prompt: "Search")
+        .toolbar {
+            ToolbarItem {
+                Menu {
+                    Picker("Show", selection: $model.filter) {
+                        ForEach(ListFilter.allCases) { f in Label(f.title, systemImage: f.icon).tag(f) }
+                    }
+                    Divider()
+                    Button("Mark All as Read", systemImage: "envelope.open") { model.markAllRead() }
+                        .disabled(!model.messages.contains { !$0.seen })
+                } label: {
+                    Label("Filter", systemImage: model.filter == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                }
+            }
+        }
+        .onChange(of: model.filter) { Task { await model.loadList() } }
         // A pause in typing searches; clearing the field shows the folder again.
         .task(id: model.search) {
             guard model.search != searched else { return } // not on first showing
@@ -141,6 +156,8 @@ struct MessageList: View {
                     ContentUnavailableView("Couldn’t load mail", systemImage: "exclamationmark.triangle", description: Text(error))
                 } else if !model.search.isEmpty {
                     ContentUnavailableView.search(text: model.search)
+                } else if model.filter != .all {
+                    ContentUnavailableView("No Messages", systemImage: model.filter.icon, description: Text("Nothing here matches “\(model.filter.title)”."))
                 } else {
                     ContentUnavailableView("No messages", systemImage: "tray")
                 }

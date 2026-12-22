@@ -79,6 +79,30 @@ struct Message: Codable, Hashable, Identifiable, Sendable {
     var sender: String { from?.first?.display ?? "?" }
 }
 
+/// Which messages of a folder the list shows.
+enum ListFilter: String, CaseIterable, Identifiable, Sendable {
+    case all, unread, flagged, attachments
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .all: "All"
+        case .unread: "Unread"
+        case .flagged: "Starred"
+        case .attachments: "With Attachments"
+        }
+    }
+    var icon: String {
+        switch self {
+        case .all: "tray"
+        case .unread: "envelope.badge"
+        case .flagged: "star"
+        case .attachments: "paperclip"
+        }
+    }
+    /// The list's query parameter, none for all.
+    var query: String? { self == .all ? nil : rawValue }
+}
+
 struct ListResult: Codable, Sendable {
     let messages: [Summary]?
     let total: Int

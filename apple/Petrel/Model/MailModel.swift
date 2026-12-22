@@ -20,6 +20,8 @@ final class MailModel {
     var selection: Summary.ID?
     /// Words to look for in the folder shown; empty shows all of it.
     var search = ""
+    /// Unread, starred or with attachments only.
+    var filter: ListFilter = .all
     var loading = false
     var error: String?
 
@@ -84,9 +86,10 @@ final class MailModel {
         defer { loading = false }
         do {
             let query = search.trimmingCharacters(in: .whitespaces)
-            let res = try await api.messages(in: folder, search: query)
-            // Another folder or search was picked meanwhile.
-            guard folder == self.folder, query == search.trimmingCharacters(in: .whitespaces) else { return }
+            let shown = filter
+            let res = try await api.messages(in: folder, search: query, filter: shown)
+            // Another folder, search or filter was picked meanwhile.
+            guard folder == self.folder, query == search.trimmingCharacters(in: .whitespaces), shown == filter else { return }
             messages = res.messages ?? []
             total = res.total
             error = res.errors?.first
@@ -101,7 +104,7 @@ final class MailModel {
         guard let api, let folder, messages.count < total, !loading else { return }
         loading = true
         defer { loading = false }
-        if let res = try? await api.messages(in: folder, offset: messages.count, search: search.trimmingCharacters(in: .whitespaces)), folder == self.folder {
+        if let res = try? await api.messages(in: folder, offset: messages.count, search: search.trimmingCharacters(in: .whitespaces), filter: filter), folder == self.folder {
             let have = Set(messages.map(\.id))
             messages += (res.messages ?? []).filter { !have.contains($0.id) }
         }
@@ -122,6 +125,19 @@ final class MailModel {
 
     func unread(role: String) -> Int {
         accounts.reduce(0) { n, a in n + (a.mailboxes ?? []).filter { $0.role == role }.reduce(0) { $0 + $1.unread } }
+    }
+
+    /// Marks every unread message the list has as read.
+    func markAllRead() {
+        let ids = messages.filter { !$0.seen }.map(\.id)
+        guard !ids.isEmpty else { return }
+        for i in messages.indices { messages[i].seen = true }
+        if filter == .unread { messages = [] }
+        Task {
+            do { try await api?.act(ids, "read") } catch { self.error = error.localizedDescription }
+            await refreshCounts()
+            updateBadge()
+        }
     }
 
     func markSeen(_ id: Summary.ID, _ seen: Bool = true) {
