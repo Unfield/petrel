@@ -697,7 +697,22 @@
 			"cc": "Kopie",
 			"date": "Datum"
 		},
-		"nudge": "Vor {n} Tagen erhalten. Antworten?"
+		"nudge": "Vor {n} Tagen erhalten. Antworten?",
+		"files": {
+			"title": "Dateien",
+			"search": "Dateien suchen",
+			"k_all": "Alle",
+			"k_docs": "Dokumente",
+			"k_sheets": "Tabellen",
+			"k_slides": "Präsentationen",
+			"k_pdf": "PDFs",
+			"k_pictures": "Bilder",
+			"k_other": "Andere",
+			"showMail": "E-Mail zeigen",
+			"none": "Keine Dateien gefunden",
+			"more": "Mehr laden",
+			"gone": "Diese Datei ist nicht mehr in ihrer E-Mail."
+		}
 	},
 	"e": {
 		"auth": "Der Mailserver hat Benutzername oder Passwort abgelehnt. Prüfe sie unter Einstellungen → Postfächer.",

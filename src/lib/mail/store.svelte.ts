@@ -314,6 +314,7 @@ export class MailStore {
 	href(): string {
 		const p = new URLSearchParams();
 		if (this.view === 'calendar') p.set('view', 'calendar');
+		else if (this.view === 'files') p.set('view', 'files');
 		else {
 			if (this.folder !== 'inbox') p.set('folder', this.folder);
 			// With a main mailbox, a bare /mail opens that one, so All inboxes
@@ -342,7 +343,9 @@ export class MailStore {
 		const q = url.searchParams;
 		// A follow-up notification: the list of messages nobody answered.
 		if (q.get('followups') === '1') this.ui.followUps = true;
-		if (q.get('view') === 'calendar' || url.hash === '#calendar') {
+		if (q.get('view') === 'files') {
+			if (this.view !== 'files') this.showFiles();
+		} else if (q.get('view') === 'calendar' || url.hash === '#calendar') {
 			if (this.view !== 'calendar') this.showCalendar();
 			// A new event asked for from elsewhere, such as keel Chat:
 			// ?view=calendar&new=1&title=…&attendees=a@x,b@y&chat_room=!id
@@ -429,7 +432,7 @@ export class MailStore {
 	// ─── Calendar ──────────────────────────────────────────
 
 	/** Mail, or the calendar. */
-	view = $state<'mail' | 'calendar'>('mail');
+	view = $state<'mail' | 'calendar' | 'files'>('mail');
 	/** A new event to open in the calendar, prefilled from the address. */
 	newEvent = $state<{ title: string; attendees: string[]; room: string; description?: string; start?: Date; allDay?: boolean } | null>(null);
 	/** Push notifications on this device (Settings). */
@@ -466,6 +469,29 @@ export class MailStore {
 			allDay: !!when && !when.timed
 		};
 		if (this.view !== 'calendar') this.showCalendar();
+	}
+
+	/** Every attachment, as Outlook's Files. */
+	showFiles() {
+		this.#push = true;
+		this.view = 'files';
+		this.openId = null;
+		this.ui.drawer = false;
+	}
+
+	/** Messages with attachments in every folder, newest first, for Files. */
+	attachmentMessages(offset = 0) {
+		const p = new URLSearchParams({ mailbox: 'all', attachments: 'true', limit: '100', offset: String(offset), account: String(this.account) });
+		return api<{ messages: Summary[]; total: number; errors: string[] }>('/api/mail/messages?' + p);
+	}
+
+	/** A whole message, kept for the reader. */
+	async fetchMessage(id: string): Promise<Message> {
+		const have = this.full.get(id);
+		if (have) return have;
+		const m = await api<Message>('/api/mail/message?id=' + encodeURIComponent(id));
+		this.full.set(id, m);
+		return m;
 	}
 
 	showCalendar() {

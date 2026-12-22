@@ -190,6 +190,9 @@
 		</button>
 	{/if}
 
+	<button class="nav-item" class:active={store.view === 'files'} title={t('m.files.title')} onclick={() => store.showFiles()} data-testid="nav-files">
+		<Icon name="clip" /><span class="label">{t('m.files.title')}</span>
+	</button>
 	<button class="nav-item" class:active={store.view === 'calendar'} title={t('cal.title')} onclick={() => store.showCalendar()}>
 		<Icon name="calendar" /><span class="label">{t('cal.title')}</span>
 	</button>

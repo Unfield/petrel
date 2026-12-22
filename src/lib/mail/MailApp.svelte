@@ -4,6 +4,7 @@
 	import { onMount } from 'svelte';
 	import { pushState, signOutDevice } from '$lib/push';
 	import CalendarView from './CalendarView.svelte';
+	import FilesView from './FilesView.svelte';
 	import Compose from './Compose.svelte';
 	import Help from './Help.svelte';
 	import ShareCalendar from './ShareCalendar.svelte';
@@ -152,7 +153,7 @@
 	// As Gmail: the inbox's unread count in the tab, and on the icon of
 	// the installed app.
 	const inboxUnread = $derived(hasAccounts ? store.unread('inbox', 'all') : 0);
-	const title = $derived((inboxUnread ? `(${inboxUnread}) ` : '') + (store.view === 'calendar' ? t('cal.title') : store.folderName()));
+	const title = $derived((inboxUnread ? `(${inboxUnread}) ` : '') + (store.view === 'calendar' ? t('cal.title') : store.view === 'files' ? t('m.files.title') : store.folderName()));
 	$effect(() => {
 		const n = navigator as Navigator & { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
 		if (inboxUnread) n.setAppBadge?.(inboxUnread).catch(() => {});
@@ -537,6 +538,8 @@
 		{:else}
 			{#if store.view === 'calendar'}
 				<main class="main" data-layout="off"><CalendarView {store} /></main>
+			{:else if store.view === 'files'}
+				<main class="main" data-layout="off"><FilesView {store} /></main>
 			{:else}
 				<main class="main" class:reading={!!store.openId && !!store.item(store.openId)} data-layout={layout} bind:this={main}>
 					<MessageList {store} />

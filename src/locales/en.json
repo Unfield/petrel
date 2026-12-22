@@ -697,7 +697,22 @@
 			"cc": "Cc",
 			"date": "Date"
 		},
-		"nudge": "Received {n} days ago. Reply?"
+		"nudge": "Received {n} days ago. Reply?",
+		"files": {
+			"title": "Files",
+			"search": "Search files",
+			"k_all": "All",
+			"k_docs": "Documents",
+			"k_sheets": "Spreadsheets",
+			"k_slides": "Presentations",
+			"k_pdf": "PDFs",
+			"k_pictures": "Pictures",
+			"k_other": "Other",
+			"showMail": "Show email",
+			"none": "No files found",
+			"more": "Load more",
+			"gone": "This file is no longer in its email."
+		}
 	},
 	"e": {
 		"auth": "The mail server refused the username or password. Check them in Settings → Mailboxes.",
