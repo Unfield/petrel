@@ -246,7 +246,7 @@ struct EventDetailView: View {
                     }
                 } icon: { Image(systemName: "clock") }
                 if let r = event.`repeat`, !r.isEmpty {
-                    Label(String(localized: "Repeats"), systemImage: "repeat")
+                    Label(Self.repeatText(r), systemImage: "repeat")
                 }
                 if let l = event.location, !l.isEmpty {
                     Label {
@@ -374,6 +374,19 @@ struct EventDetailView: View {
 
 /// A month of days to pick from, with a dot under each day that has events,
 /// as Apple Calendar shows it.
+extension EventDetailView {
+    /// How an event repeats, in words.
+    static func repeatText(_ r: String) -> String {
+        switch r {
+        case "daily": String(localized: "Every Day")
+        case "weekly": String(localized: "Every Week")
+        case "monthly": String(localized: "Every Month")
+        case "yearly": String(localized: "Every Year")
+        default: String(localized: "Repeats")
+        }
+    }
+}
+
 struct MonthGrid: View {
     @Binding var day: Date
     let events: [EventItem]

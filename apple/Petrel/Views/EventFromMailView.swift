@@ -29,6 +29,8 @@ struct EventFromMailView: View {
     @State private var videoCall = false
     /// Answer mail automatically while it runs (keel).
     @State private var away = false
+    /// How it repeats: "", daily, weekly, monthly, yearly, or custom (kept as it is).
+    @State private var repeating = ""
     /// A guest typed in, with suggestions from the address book.
     @State private var guest = ""
     @State private var guestSuggestions: [PetrelAPI.Suggestion] = []
@@ -47,6 +49,14 @@ struct EventFromMailView: View {
                     Toggle("All Day", isOn: $allDay)
                     DatePicker("Starts", selection: $start, displayedComponents: allDay ? .date : [.date, .hourAndMinute])
                     DatePicker("Ends", selection: $end, in: start..., displayedComponents: allDay ? .date : [.date, .hourAndMinute])
+                    Picker("Repeat", selection: $repeating) {
+                        Text("Never").tag("")
+                        Text("Every Day").tag("daily")
+                        Text("Every Week").tag("weekly")
+                        Text("Every Month").tag("monthly")
+                        Text("Every Year").tag("yearly")
+                        if repeating == "custom" { Text("Custom").tag("custom") }
+                    }
                 }
                 if calendars.count > 1 && editing == nil {
                     Picker("Calendar", selection: $calendar) {
@@ -96,16 +106,14 @@ struct EventFromMailView: View {
                         if !invited.isEmpty { Text("Invitations go out by email when you add the event.") }
                     }
                 }
-                if editing == nil {
-                    Section {
-                        if calendars.first(where: { $0.id == calendar })?.meetings == true {
+                Section {
+                        if editing == nil, calendars.first(where: { $0.id == calendar })?.meetings == true {
                             Toggle(isOn: $videoCall) { Label("Video Call", systemImage: "video") }
                         }
                         Toggle(isOn: $away) { Label("Away", systemImage: "airplane") }
                     } footer: {
                         if videoCall { Text("The call gets a keel Chat room with the people invited; its link goes into the event.") }
                         else if away { Text("While the event runs, your mailbox answers mail automatically if the server supports it (keel). The reply is the notes, or else a short note with the day you are back.") }
-                    }
                 }
                 Section("Notes") {
                     TextEditor(text: $notes).frame(minHeight: 120)
@@ -148,6 +156,8 @@ struct EventFromMailView: View {
             length = max(0, last.timeIntervalSince(start))
             end = last
             calendar = e.calendar ?? ""
+            repeating = e.`repeat` ?? ""
+            away = e.away ?? false
             return
         }
         guard let message else {
@@ -192,7 +202,7 @@ struct EventFromMailView: View {
         Task {
             do {
                 if let e = editing {
-                    _ = try await model.api?.createEvent(id: e.id, calendar: calendar, title: title.trimmingCharacters(in: .whitespaces), start: start, end: max(end, start), allDay: allDay, location: location, description: notes, repeating: e.`repeat` ?? "", url: e.url ?? "", away: e.away ?? false)
+                    _ = try await model.api?.createEvent(id: e.id, calendar: calendar, title: title.trimmingCharacters(in: .whitespaces), start: start, end: max(end, start), allDay: allDay, location: location, description: notes, repeating: repeating, url: e.url ?? "", away: away)
                     model.undo = MailModel.Undo(text: String(localized: "Event saved"), restore: nil)
                     dismiss()
                     return
@@ -208,7 +218,7 @@ struct EventFromMailView: View {
                     let line = String(localized: "Video call") + ": " + m.callUrl
                     text = text.isEmpty ? line : text + "\n\n" + line
                 }
-                try await model.api?.createEvent(calendar: calendar, title: name, start: start, end: max(end, start), allDay: allDay, location: location, description: text, attendees: guests, url: url, away: away, uid: uid)
+                try await model.api?.createEvent(calendar: calendar, title: name, start: start, end: max(end, start), allDay: allDay, location: location, description: text, attendees: guests, repeating: repeating, url: url, away: away, uid: uid)
                 model.setShared("lastCalendar", calendar) { $0.lastCalendar = calendar }
                 model.undo = MailModel.Undo(text: guests.isEmpty ? String(localized: "Event added") : String(localized: "Event added, \(guests.count) invited"), restore: nil)
                 dismiss()

@@ -1169,6 +1169,16 @@
         }
       }
     },
+    "Custom": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Benutzerdefiniert"
+          }
+        }
+      }
+    },
     "Date": {
       "localizations": {
         "de": {
@@ -1605,6 +1615,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Termine aus deinen Kalendern erscheinen hier, auch die aus keel."
+          }
+        }
+      }
+    },
+    "Every Day": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeden Tag"
+          }
+        }
+      }
+    },
+    "Every Month": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jeden Monat"
+          }
+        }
+      }
+    },
+    "Every Week": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jede Woche"
+          }
+        }
+      }
+    },
+    "Every Year": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jedes Jahr"
           }
         }
       }
@@ -3485,6 +3535,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Umbenennen …"
+          }
+        }
+      }
+    },
+    "Repeat": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiederholung"
           }
         }
       }

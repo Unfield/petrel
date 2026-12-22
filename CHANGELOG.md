@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- iOS/macOS app: events can repeat every day, week, month or year (Repeat in the event editor, also when editing), the event shows how it repeats, and Away can be turned on or off on existing events too.
 - iOS/macOS app: a new event can invite anyone (Add Guest, with suggestions from your contacts and groups), get a keel Chat video call for calendars whose workspace has keel Chat, and be marked Away so the mailbox answers automatically while it runs, as on the web.
 - iOS/macOS app: create, edit, reorder and delete Quick Steps in Settings › Quick Steps, shared with the web app.
 - iOS/macOS app: save a whole message to keel Office as an .eml file (More › Save Message to keel Office), as the web app can.
