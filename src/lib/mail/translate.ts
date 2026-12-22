@@ -10,7 +10,8 @@ type Api<T> = {
 };
 type Summarizer = { summarize(text: string, o?: { context?: string }): Promise<string> };
 type Writer = { write(task: string, o?: { context?: string }): Promise<string> };
-const g = globalThis as unknown as { Translator?: Api<Translator>; LanguageDetector?: Api<Detector>; Summarizer?: Api<Summarizer>; Writer?: Api<Writer> };
+type Model = { prompt(text: string, o?: { responseConstraint?: object }): Promise<string>; destroy?(): void };
+const g = globalThis as unknown as { Translator?: Api<Translator>; LanguageDetector?: Api<Detector>; Summarizer?: Api<Summarizer>; Writer?: Api<Writer>; LanguageModel?: Api<Model> };
 
 export const canSummarize = () => typeof g.Summarizer !== 'undefined';
 
@@ -51,6 +52,43 @@ export async function writeMail(task: string, quoted: string, draft: string, to:
 		if ((await g.Translator!.availability(opts)) !== 'unavailable') text = await (await g.Translator!.create(opts)).translate(text);
 	}
 	return text;
+}
+
+export const canSuggest = () => typeof g.LanguageModel !== 'undefined';
+
+/** Three short answers to a message, as Gmail's Smart Reply, from the
+ * browser's on-device model (Chrome's Prompt API). Only when the model is
+ * on the device already: it isn't downloaded for this. */
+export async function suggestReplies(from: string, subject: string, text: string, to: string): Promise<string[]> {
+	const lang = to.split('-')[0];
+	const opts = (out: string) => ({ expectedInputs: [{ type: 'text', languages: [...new Set(['en', lang])] }], expectedOutputs: [{ type: 'text', languages: [out] }] });
+	let out = lang;
+	let state = await g.LanguageModel!.availability(opts(out)).catch(() => 'unavailable' as const);
+	if (state !== 'available' && out !== 'en') {
+		out = 'en';
+		state = await g.LanguageModel!.availability(opts(out)).catch(() => 'unavailable' as const);
+	}
+	if (state !== 'available') return [];
+	const m = await g.LanguageModel!.create(opts(out));
+	try {
+		const name = new Intl.DisplayNames(['en'], { type: 'language' }).of(out) ?? out;
+		const prompt =
+			`Suggest three short replies the user could send to this email, in ${name}, at most six words each. ` +
+			'Make them differ in meaning (for example agree, decline, ask something). No greeting, no name, no signature.\n\n' +
+			`From: ${from}\nSubject: ${subject}\n\n${text.slice(0, 4000)}`;
+		const schema = { type: 'object', properties: { replies: { type: 'array', items: { type: 'string' }, minItems: 3, maxItems: 3 } }, required: ['replies'] };
+		const res = JSON.parse(await m.prompt(prompt, { responseConstraint: schema })) as { replies?: unknown };
+		let replies = (Array.isArray(res.replies) ? res.replies : []).filter((r): r is string => typeof r === 'string').map((r) => r.trim()).filter((r) => r && r.length <= 80).slice(0, 3);
+		if (out !== lang && replies.length && canTranslate()) {
+			const t = { sourceLanguage: out, targetLanguage: lang };
+			if ((await g.Translator!.availability(t)) !== 'available') return [];
+			const tr = await g.Translator!.create(t);
+			replies = await Promise.all(replies.map((r) => tr.translate(r)));
+		} else if (out !== lang) return [];
+		return [...new Set(replies)];
+	} finally {
+		m.destroy?.();
+	}
 }
 
 export const canTranslate = () => typeof g.Translator !== 'undefined' && typeof g.LanguageDetector !== 'undefined';

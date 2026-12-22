@@ -1145,7 +1145,8 @@ export class MailStore {
 	isMe = (email?: string) => this.accounts.some((a) => a.email === email?.toLowerCase());
 
 	/** Opens a reply, reply-all or forward of a message, quoting it. */
-	async reply(m: Summary, mode: 'reply' | 'replyAll' | 'forward') {
+	/** `above` is HTML put first in the reply, above the signature: a Smart Reply. */
+	async reply(m: Summary, mode: 'reply' | 'replyAll' | 'forward', above = '') {
 		await this.load(m.id);
 		const full = this.full.get(m.id);
 		const body = full ? await this.#withImages(m.id, full.body.html, full.attachments) : escapeHTML(m.preview);
@@ -1168,7 +1169,7 @@ export class MailStore {
 			subject: 'Re: ' + subj,
 			replyTo: m.id,
 			html: `<br><br><blockquote>${escapeHTML(quoteHeader(m.date, display(from)))}<br>${body}</blockquote>`
-		});
+		}, above);
 	}
 
 	/** Reacts to a message with an emoji, as Gmail does: a short reply to

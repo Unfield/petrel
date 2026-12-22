@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { t, type MessageKey } from '@ternkit/tern';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
-	import { canSummarize, canTranslate, summarizeHtml, translateHtml } from './translate';
+	import { canSuggest, canSummarize, canTranslate, plainText, suggestReplies, summarizeHtml, translateHtml } from './translate';
 	import { filePicker, openPicker } from './filepicker.svelte';
 	import Icon from './Icon.svelte';
 	import Lightbox from './Lightbox.svelte';
@@ -11,7 +11,7 @@
 	import SnoozeMenu from './SnoozeMenu.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Attachment, Summary } from './types';
-	import { display, fmtLong, fmtShort, fmtSize, hue, initials, locale } from './util';
+	import { display, escapeHTML, fmtLong, fmtShort, fmtSize, hue, initials, locale } from './util';
 
 	// Messages shown with their own light colors in dark mode.
 	const original = new SvelteSet<string>();
@@ -33,6 +33,19 @@
 			translatingId = '';
 		}
 	}
+	// Smart Reply: short answers to the message replies go to, written on
+	// the device (Chrome's Prompt API); not for newsletters or my own mail.
+	const smart = new SvelteMap<string, string[]>();
+	$effect(() => {
+		const a = answer ?? last;
+		if (!a || smart.has(a.id) || !canSuggest() || isMe(a.from[0]?.email) || a.mailboxRole === 'drafts' || a.mailboxRole === 'sent') return;
+		const full = store.full.get(a.id);
+		if (!full || full.unsubscribe || full.pgp?.encrypted) return;
+		smart.set(a.id, []);
+		suggestReplies(display(a.from[0]), full.subject, plainText(full.body.html), locale())
+			.then((r) => smart.set(a.id, r))
+			.catch(() => {});
+	});
 	// Key points written on the device (Chrome's Summarizer).
 	const summaries = new SvelteMap<string, { text?: string; error?: string }>();
 	async function summarize(id: string) {
@@ -505,6 +518,13 @@
 
 				{#if last}
 					{@const a = answer ?? last}
+					{#if smart.get(a.id)?.length}
+						<div class="smart-replies" data-testid="smart-replies">
+							{#each smart.get(a.id) ?? [] as s (s)}
+								<button class="smart" onclick={() => store.reply(a, 'reply', `<div>${escapeHTML(s)}</div>`)}>{s}</button>
+							{/each}
+						</div>
+					{/if}
 					<div class="reply-bar">
 						<button class="btn" onclick={() => reply(a, 'reply')}><Icon name="reply" size={16} />{t('m.a.reply')}</button>
 						{#if a.to.length + a.cc.length > 1}<button class="btn" onclick={() => reply(a, 'replyAll')}><Icon name="replyAll" size={16} />{t('m.a.replyAll')}</button>{/if}
