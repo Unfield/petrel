@@ -124,7 +124,7 @@ struct ReaderView: View {
                     Text(email).font(.caption).foregroundStyle(.secondary)
                 }
                 if let to = message?.to, !to.isEmpty {
-                    Text("To: " + to.map(\.display).joined(separator: ", "))
+                    Text("To: \(to.map(\.display).joined(separator: ", "))")
                         .font(.caption)
                         .foregroundStyle(.secondary)
                         .lineLimit(2)

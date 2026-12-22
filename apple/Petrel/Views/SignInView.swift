@@ -68,7 +68,7 @@ struct SignInView: View {
             do {
                 let back = try await webAuth.authenticate(using: start, callbackURLScheme: "petrel", preferredBrowserSession: .shared)
                 let code = URLComponents(url: back, resolvingAgainstBaseURL: false)?.queryItems?.first { $0.name == "code" }?.value
-                guard let code else { model.error = "The server sent no sign-in code."; return }
+                guard let code else { model.error = String(localized: "The server sent no sign-in code."); return }
                 await model.signedIn(code: code, verifier: pkce.verifier)
             } catch ASWebAuthenticationSessionError.canceledLogin {
                 // closed by the user: nothing to say

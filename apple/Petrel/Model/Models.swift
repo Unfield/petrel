@@ -98,10 +98,10 @@ enum ListFilter: String, CaseIterable, Identifiable, Sendable {
     var id: Self { self }
     var title: String {
         switch self {
-        case .all: "All"
-        case .unread: "Unread"
-        case .flagged: "Starred"
-        case .attachments: "With Attachments"
+        case .all: String(localized: "All")
+        case .unread: String(localized: "Unread")
+        case .flagged: String(localized: "Starred")
+        case .attachments: String(localized: "With Attachments")
         }
     }
     var icon: String {
@@ -127,15 +127,15 @@ enum Folder: Hashable, Sendable {
     case role(String)
     case mailbox(account: Int, id: String, name: String)
 
-    static let roles: [(role: String, title: String, icon: String)] = [
-        ("inbox", "Inbox", "tray"),
-        ("starred", "Starred", "star"),
-        ("drafts", "Drafts", "doc"),
-        ("sent", "Sent", "paperplane"),
-        ("archive", "Archive", "archivebox"),
-        ("junk", "Junk", "xmark.bin"),
-        ("trash", "Trash", "trash"),
-    ]
+    static var roles: [(role: String, title: String, icon: String)] { [
+        ("inbox", String(localized: "Inbox"), "tray"),
+        ("starred", String(localized: "Starred"), "star"),
+        ("drafts", String(localized: "Drafts"), "doc"),
+        ("sent", String(localized: "Sent"), "paperplane"),
+        ("archive", String(localized: "Archive"), "archivebox"),
+        ("junk", String(localized: "Junk"), "xmark.bin"),
+        ("trash", String(localized: "Trash"), "trash"),
+    ] }
 
     var title: String {
         switch self {

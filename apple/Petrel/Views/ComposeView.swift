@@ -262,7 +262,7 @@ struct ComposeView: View {
                     VStack(alignment: .leading) {
                         Text(s.members == nil ? (s.name?.isEmpty == false ? s.name! : s.email) : (s.name ?? ""))
                             .foregroundStyle(.primary)
-                        Text(s.members.map { "Group · \($0.count) \($0.count == 1 ? "person" : "people")" } ?? (s.name?.isEmpty == false ? s.email : ""))
+                        Text(s.members.map { $0.count == 1 ? String(localized: "Group · 1 person") : String(localized: "Group · \($0.count) people") } ?? (s.name?.isEmpty == false ? s.email : ""))
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -308,12 +308,12 @@ struct ComposeView: View {
     /// Starts uploading a picked file; it shows in the list right away.
     private func add(name: String, type: String, data: Data?) {
         guard let data else {
-            files.append(Pending(name: name, size: 0, failed: "Couldn't read the file"))
+            files.append(Pending(name: name, size: 0, failed: String(localized: "Couldn’t read the file")))
             return
         }
         var p = Pending(name: name, size: Int64(data.count))
         if p.size > Self.maxUpload {
-            p.failed = "Larger than 25 MB"
+            p.failed = String(localized: "Larger than 25 MB")
             files.append(p)
             return
         }
@@ -322,7 +322,7 @@ struct ComposeView: View {
         Task {
             do {
                 let up = try await model.api?.upload(name: name, type: type, data: data)
-                if let i = files.firstIndex(where: { $0.id == id }) { files[i].upload = up; if up == nil { files[i].failed = "Not signed in" } }
+                if let i = files.firstIndex(where: { $0.id == id }) { files[i].upload = up; if up == nil { files[i].failed = String(localized: "Not signed in") } }
             } catch {
                 if let i = files.firstIndex(where: { $0.id == id }) { files[i].failed = error.localizedDescription }
             }
@@ -343,11 +343,11 @@ struct ComposeView: View {
 
     private var title: String {
         switch mode {
-        case .new: "New Message"
-        case .reply: "Reply"
-        case .replyAll: "Reply All"
-        case .forward: "Forward"
-        case .draft: "Draft"
+        case .new: String(localized: "New Message")
+        case .reply: String(localized: "Reply")
+        case .replyAll: String(localized: "Reply All")
+        case .forward: String(localized: "Forward")
+        case .draft: String(localized: "Draft")
         }
     }
 
@@ -375,7 +375,11 @@ struct ComposeView: View {
 
     private func forwardNote(_ m: Message) -> String {
         let n = forwardedFiles(m).count
-        return n == 0 ? "The forwarded message goes below your text." : "The forwarded message goes below your text, with \(n) attachment\(n == 1 ? "" : "s")."
+        switch n {
+        case 0: return String(localized: "The forwarded message goes below your text.")
+        case 1: return String(localized: "The forwarded message goes below your text, with 1 attachment.")
+        default: return String(localized: "The forwarded message goes below your text, with \(n) attachments.")
+        }
     }
 
     /// The subject without Re:, Fwd:, AW: or WG: in front.
@@ -467,7 +471,7 @@ struct ComposeView: View {
             out.replyTo = m.id
             if quote {
                 // As the web app quotes: a line saying who wrote it, then the message.
-                let head = "On \(m.date.formatted(date: .abbreviated, time: .shortened)), \(m.sender) wrote:"
+                let head = String(localized: "On \(m.date.formatted(date: .abbreviated, time: .shortened)), \(m.sender) wrote:")
                 html += "<br><br><blockquote>\(Self.escape(head))<br>\(m.body.html)</blockquote>"
                 plain += "\n\n" + head + "\n" + Self.text(of: m.body.html).split(separator: "\n", omittingEmptySubsequences: false).map { "> " + $0 }.joined(separator: "\n")
             }
@@ -541,12 +545,12 @@ struct ComposeView: View {
         let cal = Calendar.current
         let tomorrow = cal.startOfDay(for: cal.date(byAdding: .day, value: 1, to: .now)!)
         var list: [(String, Date)] = [
-            ("Tomorrow Morning", cal.date(byAdding: .hour, value: 8, to: tomorrow)!),
-            ("Tomorrow Afternoon", cal.date(byAdding: .hour, value: 13, to: tomorrow)!),
+            (String(localized: "Tomorrow Morning"), cal.date(byAdding: .hour, value: 8, to: tomorrow)!),
+            (String(localized: "Tomorrow Afternoon"), cal.date(byAdding: .hour, value: 13, to: tomorrow)!),
         ]
         if let monday = cal.nextDate(after: .now, matching: DateComponents(hour: 8, minute: 0, weekday: 2), matchingPolicy: .nextTime),
            !cal.isDate(monday, inSameDayAs: tomorrow) {
-            list.append(("Monday Morning", monday))
+            list.append((String(localized: "Monday Morning"), monday))
         }
         return list
     }

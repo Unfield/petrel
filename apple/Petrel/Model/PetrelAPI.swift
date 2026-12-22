@@ -12,7 +12,7 @@ struct PetrelAPI: Sendable {
 
         var errorDescription: String? {
             switch self {
-            case .signedOut: "Signed out"
+            case .signedOut: String(localized: "Signed out")
             case .server(let msg): msg
             }
         }
@@ -51,7 +51,7 @@ struct PetrelAPI: Sendable {
             req.httpBody = raw.data
         }
         let (data, res) = try await Self.session.data(for: req)
-        guard let http = res as? HTTPURLResponse else { throw Failure.server("No answer") }
+        guard let http = res as? HTTPURLResponse else { throw Failure.server(String(localized: "No answer")) }
         if http.statusCode == 401 || http.statusCode == 403 { throw Failure.signedOut }
         guard (200..<300).contains(http.statusCode) else {
             struct ErrorBody: Decodable { let message: String?; let error: String? }

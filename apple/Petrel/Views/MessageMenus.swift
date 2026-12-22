@@ -7,10 +7,10 @@ enum SnoozeTime: CaseIterable, Identifiable {
 
     var label: String {
         switch self {
-        case .laterToday: "Later Today"
-        case .tomorrow: "Tomorrow"
-        case .weekend: "This Weekend"
-        case .nextWeek: "Next Week"
+        case .laterToday: String(localized: "Later Today")
+        case .tomorrow: String(localized: "Tomorrow")
+        case .weekend: String(localized: "This Weekend")
+        case .nextWeek: String(localized: "Next Week")
         }
     }
 
