@@ -667,6 +667,16 @@
         }
       }
     },
+    "Contact…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kontakt …"
+          }
+        }
+      }
+    },
     "Continue": {
       "localizations": {
         "de": {
@@ -683,6 +693,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Unterhaltungsansicht"
+          }
+        }
+      }
+    },
+    "Copy Address": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Adresse kopieren"
           }
         }
       }
@@ -2667,6 +2687,16 @@
         }
       }
     },
+    "Search Mail from Sender": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mails von Absender suchen"
+          }
+        }
+      }
+    },
     "Search mail in ${applicationName}": {
       "localizations": {
         "de": {
@@ -2923,6 +2953,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zeigt die ganze E-Mail"
+          }
+        }
+      }
+    },
+    "Shows what you can do with the sender": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt, was du mit dem Absender tun kannst"
           }
         }
       }

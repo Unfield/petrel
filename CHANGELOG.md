@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app: tapping the sender's name in a message opens a menu — New Email, Contact… (save or edit them in your address book), Search Mail from Sender, Copy Address.
 - Native app: Contacts in the sidebar — the address book with search, people saved and people learned from your mail, a card per person to write to, call, save, edit (name, phone, company, groups, notes) or delete them. Backed by a new JSON endpoint, `/api/contacts/list`.
 - Native app: Send & Archive in the Send button's menu for a reply, as on the web: the answered conversation leaves the inbox once the reply has gone.
 - Native app: HTML mail turns dark in dark mode too, with Show Original Colors above the message.

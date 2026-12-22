@@ -34,6 +34,9 @@ struct ReaderView: View {
     @State private var emlFile: URL?
     @State private var savingEml = false
     @State private var eventing = false
+    /// The sender's card, to save or change them as a contact.
+    @State private var contact: PetrelAPI.Contact?
+    @State private var writingTo: String?
     @Environment(\.openURL) private var openURL
 
     enum Composing: Identifiable { case reply, replyAll, forward, draft; var id: Self { self } }
@@ -203,6 +206,12 @@ struct ReaderView: View {
             act.webpageURL = url
             act.isEligibleForHandoff = true
         }
+        .sheet(item: $contact) { c in
+            ContactEditor(contact: c) {}
+        }
+        .sheet(item: Binding(get: { writingTo.map(Recipient.init) }, set: { writingTo = $0?.to })) { r in
+            ComposeView(initialTo: r.to)
+        }
         .sheet(isPresented: $eventing) {
             if let message { EventFromMailView(message: message) }
         }
@@ -290,6 +299,51 @@ struct ReaderView: View {
         }
     }
 
+    private struct Recipient: Identifiable { let to: String; var id: String { to } }
+
+    /// The sender's name, a menu as in Mail: write to them, keep them as a
+    /// contact, find their mail, or copy the address.
+    @ViewBuilder private var senderMenu: some View {
+        if let from = summary.from?.first {
+            Menu {
+                Section(from.email) {
+                    Button("New Email", systemImage: "square.and.pencil") {
+                        let name = from.name ?? ""
+                        writingTo = name.isEmpty ? from.email : "\(name.replacingOccurrences(of: #"[",<>]"#, with: "", options: .regularExpression)) <\(from.email)>"
+                    }
+                    Button("Contact…", systemImage: "person.crop.circle") { openContact(from) }
+                    Button("Search Mail from Sender", systemImage: "magnifyingglass") {
+                        model.search = "from:\(from.email)"
+                    }
+                    Button("Copy Address", systemImage: "doc.on.doc") {
+                        #if os(iOS)
+                        UIPasteboard.general.string = from.email
+                        #else
+                        NSPasteboard.general.clearContents()
+                        NSPasteboard.general.setString(from.email, forType: .string)
+                        #endif
+                    }
+                }
+            } label: {
+                Text(summary.sender).font(.headline).foregroundStyle(.primary)
+            }
+            .menuStyle(.button)
+            .buttonStyle(.plain)
+            .accessibilityHint(Text("Shows what you can do with the sender"))
+        } else {
+            Text(summary.sender).font(.headline)
+        }
+    }
+
+    /// The saved contact for an address, or a new one with its name.
+    private func openContact(_ a: Address) {
+        Task {
+            let found = try? await model.api?.contacts(a.email)
+            let saved = found?.saved.first { $0.email.lowercased() == a.email.lowercased() }
+            contact = saved ?? PetrelAPI.Contact(email: a.email, name: a.name ?? "", phone: "", company: "", notes: "", groups: [], saved: false, uses: 0)
+        }
+    }
+
     private var header: some View {
         HStack(alignment: .top, spacing: 10) {
             Text(String(summary.sender.prefix(1)).uppercased())
@@ -299,7 +353,7 @@ struct ReaderView: View {
                 .background(Color.accentColor.gradient, in: .circle)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
-                    Text(summary.sender).font(.headline)
+                    senderMenu
                     if message?.important == true || summary.important == true {
                         Label("Important", systemImage: "exclamationmark")
                             .labelStyle(.titleAndIcon)
