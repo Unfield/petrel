@@ -1,8 +1,10 @@
 // Package contacts suggests addresses while writing: contact groups whose
-// name matches first, then people.
+// name matches first, then people, then the accounts' address books.
 package contacts
 
 import (
+	"strings"
+
 	"github.com/Unfield/Tern/kit"
 
 	"petrel/internal/app"
@@ -51,8 +53,17 @@ func GET(ctx *kit.Ctx, in In) ([]Suggestion, error) {
 	if err != nil {
 		return nil, err
 	}
+	have := map[string]bool{}
 	for _, p := range people {
+		have[strings.ToLower(p.Email)] = true
 		out = append(out, Suggestion{Name: p.Name, Email: p.Email})
+	}
+	// Then colleagues and contacts from the accounts' address books (keel's
+	// team directory), as Outlook suggests from the global address list.
+	for _, p := range app.Current.Mail.DirectorySuggest(ctx, user, in.Q, 8-len(people)) {
+		if !have[p.Email] {
+			out = append(out, Suggestion{Name: p.Name, Email: p.Email})
+		}
 	}
 	return out, nil
 }

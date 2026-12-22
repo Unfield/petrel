@@ -278,3 +278,51 @@ func (c *Client) do(ctx context.Context, method, path, depth, contentType string
 func clean(s string) string {
 	return strings.NewReplacer("\r", "", "\n", "", ",", "", ";", "", ":", "").Replace(strings.TrimSpace(s))
 }
+
+// People lists everyone with an email address in the account's address
+// books (a team directory included), one entry per address. Rooms,
+// equipment and groups are left out.
+func (c *Client) People(ctx context.Context) ([]Person, error) {
+	cc, err := carddav.NewClient(c.raw, c.base)
+	if err != nil {
+		return nil, err
+	}
+	home, err := cc.FindAddressBookHomeSet(ctx, c.principal)
+	if err != nil {
+		return nil, err
+	}
+	books, err := cc.FindAddressBooks(ctx, home)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	out := []Person{}
+	for _, book := range books {
+		objs, err := cc.QueryAddressBook(ctx, book.Path, &carddav.AddressBookQuery{
+			DataRequest: carddav.AddressDataRequest{Props: []string{vcard.FieldKind, vcard.FieldFormattedName, vcard.FieldEmail}},
+			PropFilters: []carddav.PropFilter{{Name: vcard.FieldEmail}},
+		})
+		if err != nil {
+			continue
+		}
+		for _, o := range objs {
+			switch strings.ToLower(o.Card.Value(vcard.FieldKind)) {
+			case "location", "device", "group":
+				continue
+			}
+			name := strings.TrimSpace(o.Card.Value(vcard.FieldFormattedName))
+			for _, f := range o.Card[vcard.FieldEmail] {
+				email := strings.ToLower(strings.TrimSpace(f.Value))
+				if email == "" || !strings.Contains(email, "@") || seen[email] {
+					continue
+				}
+				seen[email] = true
+				out = append(out, Person{Name: name, Email: email})
+				if len(out) == 5000 {
+					return out, nil
+				}
+			}
+		}
+	}
+	return out, nil
+}
