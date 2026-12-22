@@ -201,7 +201,10 @@
 			"sigAdd": "Signatur einfügen",
 			"sigRemove": "Signatur entfernen",
 			"attachFrom": "Aus {x} anhängen",
-			"popupBlocked": "Der Browser hat das Fenster blockiert. Erlaube Pop-ups für diese Seite."
+			"popupBlocked": "Der Browser hat das Fenster blockiert. Erlaube Pop-ups für diese Seite.",
+			"forgot": "Du erwähnst einen Anhang, aber es ist nichts angehängt.",
+			"forgotAttach": "Datei anhängen",
+			"forgotSend": "Ohne Anhang senden"
 		},
 		"s": {
 			"title": "Einstellungen",

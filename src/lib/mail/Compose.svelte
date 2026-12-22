@@ -95,8 +95,33 @@
 		}
 	}
 
-	/** Whether the message can go: recipients, keys, uploads. */
-	function ready(): boolean {
+	// The text says there's a file, but none is attached: ask first, as
+	// Gmail does. retry is what to do once the user says send anyway.
+	let forgot = $state<(() => void) | null>(null);
+	let sendBare = false;
+	const FILE_WORDS = /(^|[^\p{L}])(anbei|anhang|angehängt|beigefügt|beiliegend|attached|attachments?|enclosed|pièce jointe|adjunto)(?!\p{L})/iu;
+	function mentionsFile(): boolean {
+		if (!body) return false;
+		const copy = body.cloneNode(true) as HTMLElement;
+		copy.querySelectorAll('[data-signature], blockquote').forEach((n) => n.remove());
+		return FILE_WORDS.test(`${c.subject}\n${copy.textContent ?? ''}`);
+	}
+	$effect(() => {
+		if (c.attachments.length) forgot = null;
+	});
+	function attachInstead() {
+		forgot = null;
+		fileInput?.click();
+	}
+	function sendAnyway() {
+		const go = forgot;
+		forgot = null;
+		sendBare = true;
+		go?.();
+	}
+
+	/** Whether the message can go: recipients, keys, uploads, files. */
+	function ready(retry?: () => void): boolean {
 		if (c.encrypt && (missing.length || checking)) {
 			store.notify(checking ? t('m.pgp.checking') : t('m.pgp.missing', { emails: missing.join(', ') }), undefined, true);
 			return false;
@@ -116,11 +141,15 @@
 			store.notify(t('m.c.uploading'));
 			return false;
 		}
+		if (retry && !sendBare && !c.attachments.length && mentionsFile()) {
+			forgot = retry;
+			return false;
+		}
 		return true;
 	}
 
 	function send() {
-		if (!ready()) return;
+		if (!ready(send)) return;
 		clearTimeout(saveTimer);
 		store.send({ ...c, attachments: c.attachments.filter((a) => !a.error) }, html(), text());
 	}
@@ -225,12 +254,12 @@
 	}
 	function openLater() {
 		if (laterOpen) return void (laterOpen = false);
-		if (!ready()) return;
+		if (!ready(openLater)) return;
 		pickAt = local(at(1, 8));
 		laterOpen = true;
 	}
 	function later(when: Date) {
-		if (!(when > new Date()) || !ready()) return;
+		if (!(when > new Date()) || !ready(() => later(when))) return;
 		laterOpen = false;
 		clearTimeout(saveTimer);
 		store.schedule({ ...c, attachments: c.attachments.filter((a) => !a.error) }, html(), text(), when);
@@ -633,6 +662,13 @@
 		</div>
 	{/if}
 	{#if dragging}<div class="c-drop"><Icon name="clip" size={22} />{t('m.c.attachDrop')}</div>{/if}
+	{#if forgot}
+		<div class="pgp-line warn" role="alert">
+			<Icon name="clip" size={15} /><span>{t('m.c.forgot')}</span>
+			<button class="btn sm" onclick={attachInstead}>{t('m.c.forgotAttach')}</button>
+			<button class="btn sm" onclick={sendAnyway}>{t('m.c.forgotSend')}</button>
+		</div>
+	{/if}
 	{#if c.encrypt || needPass}
 		<div class="pgp-line" class:warn={c.encrypt && missing.length}>
 			{#if needPass}
@@ -751,6 +787,7 @@
 <style>
 	.pgp-line {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
 		gap: 8px;
 		padding: 6px 14px;
@@ -764,7 +801,7 @@
 		color: var(--text);
 	}
 	.pgp-line span {
-		flex: 1;
+		flex: 1 1 12em;
 		min-width: 0;
 	}
 	.pgp-line input {

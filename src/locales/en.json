@@ -201,7 +201,10 @@
 			"sigAdd": "Add signature",
 			"sigRemove": "Remove signature",
 			"attachFrom": "Attach from {x}",
-			"popupBlocked": "The browser blocked the window. Allow pop-ups for this site."
+			"popupBlocked": "The browser blocked the window. Allow pop-ups for this site.",
+			"forgot": "You mention an attachment, but nothing is attached.",
+			"forgotAttach": "Attach a file",
+			"forgotSend": "Send without"
 		},
 		"s": {
 			"title": "Settings",
