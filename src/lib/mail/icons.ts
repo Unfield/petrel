@@ -38,6 +38,8 @@ export const ICONS: Record<string, string> = {
   back: '<path d="M19 12H5M11 6l-6 6 6 6"/>',
   up: '<path d="M6 15l6-6 6 6"/>',
   down: '<path d="M6 9l6 6 6-6"/>',
+  left: '<path d="M15 6l-6 6 6 6"/>',
+  right: '<path d="M9 6l6 6-6 6"/>',
   layers: '<path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/>',
   square: '<rect x="4.5" y="4.5" width="15" height="15" rx="4"/>',
   checkSquare: '<rect x="4.5" y="4.5" width="15" height="15" rx="4"/><path d="M8.5 12l2.5 2.5 4.5-5"/>',

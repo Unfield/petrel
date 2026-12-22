@@ -619,6 +619,11 @@
 			"write": "Write",
 			"writing": "Writing…",
 			"failed": "Couldn’t write it. Try saying it another way."
+		},
+		"lb": {
+			"close": "Close",
+			"prev": "Previous",
+			"next": "Next"
 		}
 	},
 	"e": {

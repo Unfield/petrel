@@ -4,12 +4,13 @@
 	import { canSummarize, canTranslate, summarizeHtml, translateHtml } from './translate';
 	import { filePicker, openPicker } from './filepicker.svelte';
 	import Icon from './Icon.svelte';
+	import Lightbox from './Lightbox.svelte';
 	import LabelMenu from './LabelMenu.svelte';
 	import MessageBody from './MessageBody.svelte';
 	import PersonCard from './PersonCard.svelte';
 	import SnoozeMenu from './SnoozeMenu.svelte';
 	import type { MailStore } from './store.svelte';
-	import type { Summary } from './types';
+	import type { Attachment, Summary } from './types';
 	import { display, fmtLong, fmtShort, fmtSize, hue, initials, locale } from './util';
 
 	// Messages shown with their own light colors in dark mode.
@@ -68,6 +69,44 @@
 	const EMOJI = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 	let pass = $state('');
 	let savingAtts = $state(false);
+	// Pictures large in the lightbox; PDFs and text in a tab of their own,
+	// as the browser shows them; anything else is downloaded.
+	let lightbox = $state<{ files: Attachment[]; index: number } | null>(null);
+	const PICTURE = /^image\/(png|jpe?g|gif|webp)$/;
+	const TAB = /^(application\/pdf|text\/plain)$/;
+	function show(a: Attachment, files: Attachment[], e?: MouseEvent) {
+		if (e && (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0)) return;
+		const pics = files.filter((f) => PICTURE.test(f.type));
+		if (PICTURE.test(a.type)) {
+			e?.preventDefault();
+			lightbox = { files: pics, index: pics.indexOf(a) };
+		} else if (TAB.test(a.type)) {
+			e?.preventDefault();
+			window.open(a.url, '_blank', 'noopener');
+		}
+	}
+	// A file chip clicked in the list: its file, once the message is here.
+	$effect(() => {
+		const want = store.wantFile;
+		if (!want || !it) return;
+		for (const m of [...it.msgs].reverse()) {
+			const full = store.full.get(m.id);
+			if (!full) continue;
+			const files = full.attachments.filter((x) => !x.inline || !x.cid);
+			const a = files.find((x) => x.name === want);
+			if (!a) continue;
+			store.wantFile = null;
+			// A tab can only open on a click: other files are shown in place.
+			if (PICTURE.test(a.type)) show(a, files);
+			else
+				requestAnimationFrame(() => {
+					const el = document.querySelector<HTMLElement>(`[data-att="${CSS.escape(a.id)}"]`);
+					el?.scrollIntoView({ block: 'center' });
+					el?.focus({ preventScroll: true });
+				});
+			return;
+		}
+	});
 
 	// Saves attachments to the provider's file picker (keel Office).
 	async function saveToPicker(files: { name: string; type: string; url: string }[]) {
@@ -439,7 +478,7 @@
 									<div class="atts">
 										{#each files as a (a.id)}
 											{@const ext = a.name.split('.').pop()?.toUpperCase() ?? ''}
-											<a class="att" href={a.url + '&download=1'} download={a.name} title="{t('m.a.download')} {a.name}">
+											<a class="att" href={a.url + '&download=1'} download={a.name} title={PICTURE.test(a.type) || TAB.test(a.type) ? a.name : `${t('m.a.download')} ${a.name}`} onclick={(e) => show(a, files, e)} data-att={a.id}>
 												<span class="att-ic" class:img={a.type.startsWith('image/')} class:doc={!a.type.startsWith('image/') && a.type !== 'application/pdf'}>{ext.slice(0, 4)}</span>
 												<span style="min-width:0"><div class="att-name">{a.name}</div><div class="att-size">{fmtSize(a.size)}</div></span>
 											</a>
@@ -476,6 +515,9 @@
 		</div>
 	{/if}
 </section>
+
+
+{#if lightbox}<Lightbox files={lightbox.files} bind:index={lightbox.index} close={() => (lightbox = null)} />{/if}
 
 <style>
 	.emoji-pop {

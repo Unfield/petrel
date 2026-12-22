@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Attachment preview, as Gmail: pictures open large in the message, with arrows and arrow keys between them and Esc to close; PDFs and text files open in a new tab instead of downloading. A file chip in the list opens its message and shows that file.
 - Help me write on the web, as Gmail: in browsers with an on-device writing model (Chrome's Writer API), the sparkles button writes the email from a few words, as an answer to the quoted message; what was written so far is its starting point and is replaced.
 - Native app: Help Me Write, as Gmail: say what the email should say and Apple Intelligence writes it on the device, as an answer to the message replied to, building on what is already written. Needs iOS or macOS 26 with Apple Intelligence.
 - Native app: attachment chips in the message list too.

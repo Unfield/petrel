@@ -90,6 +90,8 @@ export class MailStore {
 	/** The open item as it was when opened, so it stays while the list changes. */
 	opened = $state<Item | null>(null);
 	full = new SvelteMap<string, Message>();
+	/** A file to show once its message is open: a file chip in the list was clicked. */
+	wantFile = $state<string | null>(null);
 	failed = new SvelteMap<string, string>();
 	expanded = new SvelteSet<string>();
 	shownImages = new SvelteSet<string>();

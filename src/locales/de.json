@@ -619,6 +619,11 @@
 			"write": "Schreiben",
 			"writing": "Schreibe …",
 			"failed": "Das ging nicht. Versuch es anders zu formulieren."
+		},
+		"lb": {
+			"close": "Schließen",
+			"prev": "Zurück",
+			"next": "Weiter"
 		}
 	},
 	"e": {

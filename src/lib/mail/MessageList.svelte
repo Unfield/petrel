@@ -212,7 +212,7 @@
 						</div>
 						{#if store.prefs.density !== 'compact' && filesOf(it).length}
 							<div class="r-files" data-testid="row-files">
-								{#each filesOf(it).slice(0, 2) as f, i (i)}<span class="fchip" title={f}><Icon name={fileIcon(f)} size={13} /><span>{f}</span></span>{/each}
+								{#each filesOf(it).slice(0, 2) as f, i (i)}<button class="fchip" title={f} onclick={(e) => (e.stopPropagation(), (store.wantFile = f), store.open(it.id))} data-testid="file-chip"><Icon name={fileIcon(f)} size={13} /><span>{f}</span></button>{/each}
 								{#if filesOf(it).length > 2}<span class="fchip more">+{filesOf(it).length - 2}</span>{/if}
 							</div>
 						{/if}
