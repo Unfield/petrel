@@ -897,6 +897,16 @@
         }
       }
     },
+    "Couldn’t write it. Try saying it another way.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das ging nicht. Versuch es anders zu formulieren."
+          }
+        }
+      }
+    },
     "Create Event…": {
       "localizations": {
         "de": {
@@ -1347,6 +1357,26 @@
         }
       }
     },
+    "For example: invite the team to a planning meeting on Friday": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Beispiel: Lade das Team am Freitag zu einem Planungstreffen ein"
+          }
+        }
+      }
+    },
+    "For example: say yes and ask when to arrive": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Beispiel: Sag zu und frag, wann ich da sein soll"
+          }
+        }
+      }
+    },
     "Forward": {
       "localizations": {
         "de": {
@@ -1493,6 +1523,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mit Anhang"
+          }
+        }
+      }
+    },
+    "Help Me Write": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schreibhilfe"
           }
         }
       }
@@ -2343,6 +2383,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nichts geplant"
+          }
+        }
+      }
+    },
+    "Nothing came back. Try saying it another way.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Es kam nichts zurück. Versuch es anders zu formulieren."
           }
         }
       }
@@ -3927,12 +3977,32 @@
         }
       }
     },
+    "Write": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schreiben"
+          }
+        }
+      }
+    },
     "Write an email with ${applicationName}": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Schreib eine E-Mail mit ${applicationName}"
+          }
+        }
+      }
+    },
+    "Written on this device by Apple Intelligence. Read it before sending.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Auf diesem Gerät von Apple Intelligence geschrieben. Lies es vor dem Senden."
           }
         }
       }

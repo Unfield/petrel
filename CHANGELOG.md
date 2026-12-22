@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app: Help Me Write, as Gmail: say what the email should say and Apple Intelligence writes it on the device, as an answer to the message replied to, building on what is already written. Needs iOS or macOS 26 with Apple Intelligence.
 - Native app: attachment chips in the message list too.
 - The message list shows attachments as chips under the preview, as Gmail: up to two file names and how many more (not in the compact density). The paperclip now also shows for attachments in messages that aren't multipart/mixed, and no longer for those that only carry inline pictures.
 - Working hours in Settings, on the web and in the app and the same on every device: Share availability offers free times within them.

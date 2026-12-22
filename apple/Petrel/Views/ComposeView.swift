@@ -42,6 +42,7 @@ struct ComposeView: View {
     @State private var importing = false
     @State private var scanning = false
     @State private var sharingTimes = false
+    @State private var helping = false
     /// The text mentions a file, but none is attached: asks first.
     @State private var forgot = false
     /// Send later: when, once picked; the custom time's sheet.
@@ -245,6 +246,12 @@ struct ComposeView: View {
         #if os(macOS)
         .frame(minWidth: 560, minHeight: 480)
         #endif
+        .sheet(isPresented: $helping) {
+            HelpMeWriteView(me: model.accounts.first(where: { $0.id == accountId })?.displayName ?? "", reply: answered, draft: text) { subj, body in
+                text = body + "\n"
+                if subject.trimmingCharacters(in: .whitespaces).isEmpty, !subj.isEmpty { subject = subj }
+            }
+        }
         .sheet(isPresented: $sharingTimes) {
             AvailabilityView { block in
                 // After what is written so far; signature and quote stay apart.
@@ -417,6 +424,9 @@ struct ComposeView: View {
             Button("Scan Document", systemImage: "doc.viewfinder") { scanning = true }
         }
         #endif
+        if MailSummary.available {
+            Button("Help Me Write", systemImage: "sparkles") { helping = true }
+        }
         Button("Share Availability", systemImage: "calendar.badge.clock") { sharingTimes = true }
         if !templates.isEmpty {
             Menu {
