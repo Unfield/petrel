@@ -1111,7 +1111,8 @@
 			"noMatch": "Niemand passt dazu.",
 			"groups": "Gruppen",
 			"groupsHint": "Durch Kommas getrennt, z. B. Team, Familie",
-			"writeGroup": "An {x} schreiben"
+			"writeGroup": "An {x} schreiben",
+			"directory": "Aus deinen Adressbüchern"
 		},
 		"pgp": {
 			"title": "Verschlüsselung",

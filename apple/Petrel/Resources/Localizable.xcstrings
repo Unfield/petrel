@@ -2145,6 +2145,16 @@
         }
       }
     },
+    "From Your Address Books": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus deinen Adressbüchern"
+          }
+        }
+      }
+    },
     "From Your Mail": {
       "localizations": {
         "de": {

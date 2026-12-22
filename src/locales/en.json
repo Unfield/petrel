@@ -1111,7 +1111,8 @@
 			"noMatch": "No one matches that.",
 			"groups": "Groups",
 			"groupsHint": "Comma-separated, e.g. Team, Family",
-			"writeGroup": "Write to {x}"
+			"writeGroup": "Write to {x}",
+			"directory": "From your address books"
 		},
 		"pgp": {
 			"title": "Encryption",

@@ -124,11 +124,31 @@
 			</li>
 		{/each}
 	</ul>
-{:else}
+{:else if !data.directory?.length}
 	<p class="muted">{q ? t('acc.c.noMatch') : tab === 'saved' ? t('acc.c.none') : t('acc.c.noneLearned')}</p>
 {/if}
 
+{#if data.directory?.length}
+	<h3 class="dir">{t('acc.c.directory')}</h3>
+	<ul class="people">
+		{#each data.directory as c (c.email)}
+			<li>
+				<Avatar name={c.name || c.email} size="2.25rem" />
+				<div class="who">
+					<b>{c.name || c.email}</b>
+					<span>{c.name ? c.email : ''}</span>
+				</div>
+				<div class="acts">
+					<Button size="sm" variant="ghost" href="/mail?to={encodeURIComponent(c.name ? `${c.name} <${c.email}>` : c.email)}">{t('acc.c.write')}</Button>
+					<Button size="sm" variant="ghost" onclick={() => (editing = { email: c.email, name: c.name ?? '', phone: '', company: '', notes: '', groups: [], saved: false, uses: 0 })}>{t('acc.c.keep')}</Button>
+				</div>
+			</li>
+		{/each}
+	</ul>
+{/if}
+
 <style>
+	.dir { margin: 1.5rem 0 0.25rem; font-size: 0.8125rem; font-weight: 600; color: var(--tern-muted); text-transform: none; }
 	.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
 	.tools { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
 	.file { position: relative; box-sizing: border-box; display: inline-flex; align-items: center; height: calc(var(--tern-control-height) - 0.5rem); padding-inline: 0.7rem; border-radius: var(--tern-radius-sm, 8px); border: 1px solid var(--tern-border-strong); background: var(--tern-surface); box-shadow: var(--tern-shadow); font-size: 0.8125rem; font-weight: 550; line-height: 1; cursor: pointer; }

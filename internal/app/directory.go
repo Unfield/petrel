@@ -73,6 +73,27 @@ func isClosed(c chan struct{}) bool {
 	}
 }
 
+// DirectoryOthers finds people in the address books whose name or address
+// contains q and who aren't among the contacts already listed.
+func (m *MailAccounts) DirectoryOthers(ctx context.Context, userID int64, q string, listed ...[]Contact) []mail.Address {
+	if strings.TrimSpace(q) == "" {
+		return []mail.Address{}
+	}
+	have := map[string]bool{}
+	for _, l := range listed {
+		for _, c := range l {
+			have[strings.ToLower(c.Email)] = true
+		}
+	}
+	out := []mail.Address{}
+	for _, p := range m.DirectorySuggest(ctx, userID, q, 50) {
+		if !have[p.Email] {
+			out = append(out, p)
+		}
+	}
+	return out
+}
+
 // DirectorySuggest finds people in the address books of all the user's
 // accounts whose name or address contains q.
 func (m *MailAccounts) DirectorySuggest(ctx context.Context, userID int64, q string, limit int) []mail.Address {

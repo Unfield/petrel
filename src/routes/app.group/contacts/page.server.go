@@ -7,6 +7,7 @@ import (
 	"github.com/Unfield/Tern/kit"
 
 	"petrel/internal/app"
+	"petrel/internal/mail"
 )
 
 type Page struct {
@@ -14,6 +15,9 @@ type Page struct {
 	Learned []app.Contact `json:"learned"`
 	Groups  []app.Group   `json:"groups"`
 	Q       string        `json:"q"`
+	// Directory is who else matches the search in the accounts' address
+	// books (keel's team directory).
+	Directory []mail.Address `json:"directory"`
 }
 
 func Load(ctx *kit.Ctx) (Page, error) {
@@ -31,7 +35,7 @@ func Load(ctx *kit.Ctx) (Page, error) {
 	if err != nil {
 		return Page{}, err
 	}
-	return Page{Saved: saved, Learned: learned, Groups: groups, Q: q}, nil
+	return Page{Saved: saved, Learned: learned, Groups: groups, Q: q, Directory: app.Current.Mail.DirectoryOthers(ctx, user, q, saved, learned)}, nil
 }
 
 type ContactForm struct {

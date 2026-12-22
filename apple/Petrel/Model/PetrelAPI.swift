@@ -595,10 +595,13 @@ struct PetrelAPI: Sendable {
     }
 
     /// The address book: people saved, then people learned from mail.
-    func contacts(_ q: String = "") async throws -> (saved: [Contact], learned: [Contact]) {
-        struct Answer: Decodable { let saved: [Contact]?; let learned: [Contact]? }
+    /// The address book; with a search, also who else matches in the
+    /// accounts' address books (keel's team directory).
+    func contacts(_ q: String = "") async throws -> (saved: [Contact], learned: [Contact], directory: [Contact]) {
+        struct Answer: Decodable { let saved: [Contact]?; let learned: [Contact]?; let directory: [Address]? }
         let a: Answer = try await get("api/contacts/list", query: q.isEmpty ? [] : [.init(name: "q", value: q)])
-        return (a.saved ?? [], a.learned ?? [])
+        let dir = (a.directory ?? []).map { Contact(email: $0.email, name: $0.name ?? "", phone: "", company: "", notes: "", groups: [], saved: false, uses: 0) }
+        return (a.saved ?? [], a.learned ?? [], dir)
     }
 
     /// Saves a contact (was: its address before, if it changed), or removes it.

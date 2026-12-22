@@ -7,6 +7,7 @@ struct ContactsView: View {
     @Environment(\.dismiss) private var dismiss
     @State private var saved: [PetrelAPI.Contact] = []
     @State private var learned: [PetrelAPI.Contact] = []
+    @State private var directory: [PetrelAPI.Contact] = []
     @State private var query = ""
     @State private var loading = true
     @State private var error: String?
@@ -28,13 +29,16 @@ struct ContactsView: View {
                         Text("People you wrote with. Save one to keep their details.")
                     }
                 }
+                if !directory.isEmpty {
+                    Section("From Your Address Books") { ForEach(directory) { row($0) } }
+                }
             }
             .overlay {
-                if loading && saved.isEmpty && learned.isEmpty {
+                if loading && saved.isEmpty && learned.isEmpty && directory.isEmpty {
                     ProgressView()
                 } else if let error {
                     ContentUnavailableView("Couldn’t Load Contacts", systemImage: "exclamationmark.triangle", description: Text(error))
-                } else if saved.isEmpty && learned.isEmpty {
+                } else if saved.isEmpty && learned.isEmpty && directory.isEmpty {
                     if query.isEmpty {
                         ContentUnavailableView("No Contacts", systemImage: "person.2", description: Text("People you write with show here."))
                     } else {
@@ -92,7 +96,7 @@ struct ContactsView: View {
         guard let api = model.api else { return }
         loading = true
         do {
-            (saved, learned) = try await api.contacts(query)
+            (saved, learned, directory) = try await api.contacts(query)
             error = nil
         } catch is CancellationError {
         } catch {

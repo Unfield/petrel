@@ -7,6 +7,7 @@ import (
 	"github.com/Unfield/Tern/kit"
 
 	"petrel/internal/app"
+	"petrel/internal/mail"
 )
 
 var Access = kit.SignedIn
@@ -18,6 +19,9 @@ type In struct {
 type Out struct {
 	Saved   []app.Contact `json:"saved"`
 	Learned []app.Contact `json:"learned"`
+	// Directory is who else matches the search in the accounts' address
+	// books (keel's team directory).
+	Directory []mail.Address `json:"directory"`
 }
 
 func GET(ctx *kit.Ctx, in In) (Out, error) {
@@ -30,7 +34,7 @@ func GET(ctx *kit.Ctx, in In) (Out, error) {
 	if err != nil {
 		return Out{}, err
 	}
-	return Out{Saved: saved, Learned: learned}, nil
+	return Out{Saved: saved, Learned: learned, Directory: app.Current.Mail.DirectoryOthers(ctx, user, in.Q, saved, learned)}, nil
 }
 
 // Save is a contact to save, Was the address it had before (when it
