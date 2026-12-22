@@ -37,3 +37,19 @@ func TestAttachmentNames(t *testing.T) {
 		t.Fatalf("plain text: %q", n)
 	}
 }
+
+func TestJMAPSummaryFiles(t *testing.T) {
+	e := jmapEmail{ID: "m1", Attachments: []jmapPart{
+		{Name: "Rechnung.pdf", Type: "application/pdf", Disposition: "attachment"},
+		{Name: "logo.png", Type: "image/png", Disposition: "inline", CID: "<logo>"},
+		{Name: "pic.png", Type: "image/png", CID: "<pic>"},
+		{Type: "text/calendar", Disposition: "attachment"},
+		{Type: "message/disposition-notification"},
+		{Name: "photo.jpg", Type: "image/jpeg"},
+	}}
+	got := e.summary().Files
+	want := []string{"Rechnung.pdf", "text/calendar", "photo.jpg"}
+	if !slices.Equal(got, want) {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}

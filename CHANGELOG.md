@@ -11,7 +11,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Help me write on the web, as Gmail: in browsers with an on-device writing model (Chrome's Writer API), the sparkles button writes the email from a few words, as an answer to the quoted message; what was written so far is its starting point and is replaced.
 - Native app: Help Me Write, as Gmail: say what the email should say and Apple Intelligence writes it on the device, as an answer to the message replied to, building on what is already written. Needs iOS or macOS 26 with Apple Intelligence.
 - Native app: attachment chips in the message list too.
-- The message list shows attachments as chips under the preview, as Gmail: up to two file names and how many more (not in the compact density). The paperclip now also shows for attachments in messages that aren't multipart/mixed, and no longer for those that only carry inline pictures.
+- The message list shows attachments as chips under the preview, as Gmail: up to two file names and how many more (not in the compact density), for IMAP and JMAP mailboxes. The paperclip now also shows for attachments in messages that aren't multipart/mixed, and no longer for those that only carry inline pictures.
 - Working hours in Settings, on the web and in the app and the same on every device: Share availability offers free times within them.
 - Native app: Share Availability in a new message, as on the web: pick free times from your calendar and they go into the text.
 - Share availability in a new message, as Outlook: the calendar button shows your free times in working hours on the next five workdays, for 30- or 60-minute meetings; the times you pick go into the text, with your time zone.

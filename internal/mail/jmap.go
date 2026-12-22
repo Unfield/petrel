@@ -379,6 +379,19 @@ func (e *jmapEmail) summary() Summary {
 	if e.SentAt != nil && !e.SentAt.IsZero() {
 		s.Date = *e.SentAt
 	}
+	for _, a := range e.Attachments {
+		inline := a.Disposition == "inline" || (a.CID != "" && a.Disposition != "attachment")
+		if inline || strings.HasPrefix(a.Type, "message/disposition-notification") || strings.HasPrefix(a.Type, "message/global-disposition-notification") || strings.HasPrefix(a.Type, ReactionType) {
+			continue
+		}
+		name := strings.TrimSpace(a.Name)
+		if name == "" {
+			name = a.Type
+		}
+		if len(s.Files) < 20 {
+			s.Files = append(s.Files, name)
+		}
+	}
 	str := func(p *string) string {
 		if p == nil {
 			return ""
@@ -483,8 +496,10 @@ func (p *jmapProvider) Query(ctx context.Context, q Query) (Page, error) {
 	res, err := p.call(ctx, nil,
 		invocation{"Email/query", args, "q"},
 		invocation{"Email/get", map[string]any{
-			"accountId": acc, "properties": summaryProps,
-			"#ids": map[string]any{"resultOf": "q", "name": "Email/query", "path": "/ids"},
+			"accountId": acc, "properties": append(append([]string{}, summaryProps...), "attachments"),
+			// Only what the list's file chips need of each attachment.
+			"bodyProperties": []string{"name", "type", "disposition", "cid"},
+			"#ids":           map[string]any{"resultOf": "q", "name": "Email/query", "path": "/ids"},
 		}, "g"},
 	)
 	if err != nil {

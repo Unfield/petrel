@@ -114,6 +114,9 @@ func TestJMAP(t *testing.T) {
 	if got.Subject != subject || got.Seen || !got.HasAttachment || got.From[0].Email != user1 || got.Preview == "" {
 		t.Errorf("summary: %+v", got)
 	}
+	if len(got.Files) != 1 || got.Files[0] != "plan.txt" {
+		t.Errorf("files in the list: %q", got.Files)
+	}
 	select {
 	case <-pushed:
 	case <-time.After(5 * time.Second):
