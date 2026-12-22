@@ -43,6 +43,8 @@ struct ComposeView: View {
     @State private var followUp = 0
     /// Sent as high importance, as Outlook marks it.
     @State private var important = false
+    /// Asks the recipient for a read receipt.
+    @State private var receipt = false
     /// Cancel with something written: keep it as a draft, or not.
     @State private var leaving = false
     /// The draft this message replaces when saved or sent.
@@ -177,6 +179,7 @@ struct ComposeView: View {
                                 Button("Pick Date & Time…", systemImage: "calendar") { picking = true }
                             }
                             Toggle("High Importance", systemImage: "exclamationmark", isOn: $important)
+                            Toggle("Request Read Receipt", systemImage: "checkmark.message", isOn: $receipt)
                             Picker("Remind If No Reply", systemImage: "bell", selection: $followUp) {
                                 Text("Off").tag(0)
                                 Text("After 1 Day").tag(1)
@@ -487,6 +490,7 @@ struct ComposeView: View {
             out.attachments = forwardedFiles(m).map { PetrelAPI.FileRef(message: m.id, part: $0.id) }
         }
         out.important = important
+        out.receipt = receipt
         if case .draft(let m) = mode {
             out.attachments = kept.map { PetrelAPI.FileRef(message: m.id, part: $0.id) }
         }

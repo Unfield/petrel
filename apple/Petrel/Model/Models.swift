@@ -79,6 +79,10 @@ struct Message: Codable, Hashable, Identifiable, Sendable {
     let attachments: [Attachment]?
     /// The sender marked it high importance.
     var important: Bool? = nil
+    /// The sender asks for a read receipt, not answered yet.
+    var receipt: Receipt? = nil
+
+    struct Receipt: Codable, Hashable, Sendable { let to: String }
 
     var sender: String { from?.first?.display ?? "?" }
 }

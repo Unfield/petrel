@@ -123,6 +123,12 @@ struct PetrelAPI: Sendable {
         try await get("api/mail/followups", query: recheck ? [.init(name: "recheck", value: "true")] : [])
     }
 
+    /// Sends the read receipt a message asks for, or ignores it.
+    func answerReceipt(_ id: String, send: Bool) async throws {
+        struct Body: Encodable { let id: String; let send: Bool }
+        _ = try await request("api/mail/receipt", method: "POST", body: Body(id: id, send: send))
+    }
+
     func dismissFollowUp(_ id: Int) async throws {
         struct Body: Encodable { let id: Int }
         _ = try await request("api/mail/followups", method: "POST", body: Body(id: id))
@@ -174,6 +180,8 @@ struct PetrelAPI: Sendable {
         var followUp = 0
         /// Sent as high importance.
         var important = false
+        /// Asks for a read receipt.
+        var receipt = false
         /// When to send it, for /api/mail/schedule (ISO 8601).
         var sendAt: String?
     }

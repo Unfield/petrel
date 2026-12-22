@@ -49,6 +49,19 @@ struct ReaderView: View {
                         .padding(10)
                         .background(.quaternary, in: .rect(cornerRadius: 8))
                     }
+                    if message.receipt != nil {
+                        HStack {
+                            Image(systemName: "checkmark.message")
+                            Text("\(summary.sender) asks for a read receipt.")
+                            Spacer()
+                            Button("Ignore") { answerReceipt(send: false) }
+                            Button("Send Receipt") { answerReceipt(send: true) }
+                                .bold()
+                        }
+                        .font(.footnote)
+                        .padding(10)
+                        .background(.quaternary, in: .rect(cornerRadius: 8))
+                    }
                     MessageBodyView(html: message.body.html, server: server, remote: remote, height: $height)
                         .frame(height: height)
                     attachments(message)
@@ -100,6 +113,17 @@ struct ReaderView: View {
 
     /// Not a .task: SwiftUI cancels those when the sidebar's counts change
     /// under the open message on iPhone, and the message would never load.
+    private func answerReceipt(send: Bool) {
+        guard let api = model.api, let m = message else { return }
+        message?.receipt = nil
+        Task {
+            do { try await api.answerReceipt(m.id, send: send) } catch {
+                message?.receipt = m.receipt
+                fileError = error.localizedDescription
+            }
+        }
+    }
+
     private func load() {
         guard message == nil, let api = model.api else { return }
         let id = summary.id

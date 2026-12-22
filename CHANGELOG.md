@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app: Request Read Receipt in the Send menu, and Send Receipt / Ignore on messages that ask for one.
 - Read receipts, as in Outlook: the ✓✓ button while writing asks for one (Disposition-Notification-To); a received message that asks for one shows “… asks for a read receipt” with Send receipt and Ignore, asked once per message, never for your own mail.
 - Important messages show a red “!” in the message list too, on the web and in the native app (IMAP, JMAP and POP3).
 - Native app: High Importance in the Send menu, kept in drafts, and an “Important” tag on received messages marked so.
