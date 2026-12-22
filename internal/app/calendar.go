@@ -244,6 +244,9 @@ type EventInput struct {
 	Description string    `json:"description" validate:"max=10000"`
 	Repeat      string    `json:"repeat" validate:"omitempty,oneof=daily|weekly|monthly|yearly|custom"`
 	Away        bool      `json:"away"`
+	// Reminder is minutes before the start (up to a week), -1 for none;
+	// left out, the event keeps its reminder.
+	Reminder *int `json:"reminder" validate:"omitempty,min=-1,max=10080"`
 	// Invite sets the attendees (I become the organizer); without it the
 	// attendees stay as they are.
 	// UID of a new event (so its video call can be made before saving).
@@ -291,7 +294,7 @@ func (m *MailAccounts) SaveEvent(ctx context.Context, userID int64, in EventInpu
 		return "", calError(ctx, err)
 	}
 	ci := cal.Input{Href: href, Calendar: path, Title: in.Title, Start: in.Start, End: in.End, AllDay: in.AllDay,
-		Location: in.Location, Description: in.Description, Repeat: in.Repeat, Away: in.Away, UID: in.UID, URL: in.URL}
+		Location: in.Location, Description: in.Description, Repeat: in.Repeat, Away: in.Away, UID: in.UID, URL: in.URL, Reminder: in.Reminder}
 	if in.Invite {
 		// Someone else's shared calendar: no invitations in its owner's name.
 		if cal.IsShared(path) && len(in.Attendees) > 0 {

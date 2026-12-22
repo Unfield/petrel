@@ -1155,7 +1155,18 @@
 		"addCall": "Add a video call",
 		"join": "Join",
 		"removeCall": "Remove the video call",
-		"going": "Going?"
+		"going": "Going?",
+		"reminder": "Reminder",
+		"noReminder": "No reminder",
+		"rem": {
+			"atStart": "At start",
+			"minutes": "{n} min before",
+			"hours": "{n, plural, one {# hour} other {# hours}} before",
+			"days": "{n, plural, one {# day} other {# days}} before",
+			"toast": "Reminder: {x} at {t}",
+			"today": "today",
+			"toastDay": "Reminder: {x} today"
+		}
 	},
 	"native": {
 		"title": "Signed in. Back to the app…",

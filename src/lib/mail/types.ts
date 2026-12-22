@@ -168,6 +168,8 @@ export type CalEvent = {
 	away?: boolean;
 	/** The event's link, such as its video call in keel Chat. */
 	url?: string;
+	/** Minutes before the start a reminder goes off (VALARM). */
+	reminder?: number;
 	organizer?: Person;
 	attendees?: Person[];
 };

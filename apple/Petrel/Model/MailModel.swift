@@ -287,6 +287,7 @@ final class MailModel {
             updateBadge()
             Task { await loadExtras() }
             Task { await sendWaiting() }
+            Task { await EventReminders.refresh(api) }
             await loadList()
         } catch PetrelAPI.Failure.signedOut {
             phase = .signedOut

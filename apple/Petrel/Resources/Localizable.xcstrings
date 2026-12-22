@@ -101,6 +101,50 @@
         }
       }
     },
+    "%lld days before": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Tag vorher"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Tage vorher"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld hours before": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Stunde vorher"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Stunden vorher"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld messages": {
       "localizations": {
         "de": {
@@ -197,6 +241,28 @@
           "stringUnit": {
             "state": "translated",
             "value": "%lld E-Mails warten auf Versand"
+          }
+        }
+      }
+    },
+    "%lld minutes before": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Minute vorher"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Minuten vorher"
+                }
+              }
+            }
           }
         }
       }
@@ -665,6 +731,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 von %@ archiviert"
+          }
+        }
+      }
+    },
+    "At Start": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zu Beginn"
           }
         }
       }
@@ -3475,6 +3551,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Erinnern, wenn keine Antwort kommt"
+          }
+        }
+      }
+    },
+    "Reminder": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erinnerung"
           }
         }
       }

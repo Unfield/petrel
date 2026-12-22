@@ -1474,7 +1474,18 @@
 		"addCall": "Videokonferenz hinzufügen",
 		"join": "Beitreten",
 		"removeCall": "Videokonferenz entfernen",
-		"going": "Teilnehmen?"
+		"going": "Teilnehmen?",
+		"reminder": "Erinnerung",
+		"noReminder": "Keine Erinnerung",
+		"rem": {
+			"atStart": "Zu Beginn",
+			"minutes": "{n} Min. vorher",
+			"hours": "{n, plural, one {# Stunde} other {# Stunden}} vorher",
+			"days": "{n, plural, one {# Tag} other {# Tage}} vorher",
+			"toast": "Erinnerung: {x} um {t}",
+			"today": "heute",
+			"toastDay": "Erinnerung: {x} heute"
+		}
 	},
 	"native": {
 		"title": "Angemeldet. Zurück zur App …",

@@ -76,6 +76,7 @@ enum NewMail {
     static func check() async {
         guard let server = UserDefaults.standard.string(forKey: "server").flatMap(URL.init(string:)) else { return }
         let api = PetrelAPI(server: server)
+        await EventReminders.refresh(api)
         guard let res = try? await api.messages(in: .role("inbox"), filter: .unread) else { return }
         let center = UNUserNotificationCenter.current()
         try? await center.setBadgeCount(res.total)
@@ -116,6 +117,39 @@ enum NewMail {
 }
 
 /// Taps on notifications: open the message, or run its action.
+/// Event reminders as local notifications, so they come on time even with
+/// the app closed: the next week's events with a reminder, refreshed when
+/// the app comes to the front, wakes in the background or saves an event.
+enum EventReminders {
+    static let prefix = "event-reminder-"
+
+    static func refresh(_ api: PetrelAPI) async {
+        let now = Date()
+        guard let events = try? await api.events(from: now.addingTimeInterval(-3600), to: now.addingTimeInterval(8 * 86400)) else { return }
+        let center = UNUserNotificationCenter.current()
+        let pending = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(prefix) }
+        center.removePendingNotificationRequests(withIdentifiers: pending)
+        // iOS keeps 64 at most, and new mail needs some too.
+        let due = events.compactMap { e -> (EventItem, Date)? in
+            guard let m = e.reminder else { return nil }
+            let at = (e.allDay ? e.day : e.start).addingTimeInterval(-Double(m) * 60)
+            return at > now ? (e, at) : nil
+        }.sorted { $0.1 < $1.1 }.prefix(40)
+        let time = Date.FormatStyle(date: .omitted, time: .shortened)
+        for (e, at) in due {
+            let c = UNMutableNotificationContent()
+            c.title = e.title.isEmpty ? String(localized: "Event") : e.title
+            let when = e.allDay ? String(localized: "Today") : e.start.formatted(time)
+            c.body = [when, e.location ?? ""].filter { !$0.isEmpty }.joined(separator: " · ")
+            c.sound = .default
+            c.interruptionLevel = .timeSensitive
+            let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at)
+            let id = prefix + e.id + "@" + String(Int(e.start.timeIntervalSince1970))
+            try? await center.add(UNNotificationRequest(identifier: id, content: c, trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
+        }
+    }
+}
+
 final class NotificationHandler: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
     static let shared = NotificationHandler()
     /// Set by the app: shows a message.

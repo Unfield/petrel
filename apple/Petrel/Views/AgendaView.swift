@@ -248,6 +248,9 @@ struct EventDetailView: View {
                 if let r = event.`repeat`, !r.isEmpty {
                     Label(Self.repeatText(r), systemImage: "repeat")
                 }
+                if let m = event.reminder {
+                    Label(EventFromMailView.reminderText(m), systemImage: "bell")
+                }
                 if let l = event.location, !l.isEmpty {
                     Label {
                         if let u = URL(string: l), u.scheme?.hasPrefix("http") == true {

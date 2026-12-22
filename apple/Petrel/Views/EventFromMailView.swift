@@ -31,6 +31,9 @@ struct EventFromMailView: View {
     @State private var away = false
     /// How it repeats: "", daily, weekly, monthly, yearly, or custom (kept as it is).
     @State private var repeating = ""
+    /// Minutes before the start; -1 for none.
+    @State private var reminder = -1
+    static let reminders = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080]
     /// A guest typed in, with suggestions from the address book.
     @State private var guest = ""
     @State private var guestSuggestions: [PetrelAPI.Suggestion] = []
@@ -56,6 +59,12 @@ struct EventFromMailView: View {
                         Text("Every Month").tag("monthly")
                         Text("Every Year").tag("yearly")
                         if repeating == "custom" { Text("Custom").tag("custom") }
+                    }
+                    Picker("Reminder", selection: $reminder) {
+                        Text("None").tag(-1)
+                        ForEach(Self.reminders + (Self.reminders.contains(reminder) || reminder < 0 ? [] : [reminder]), id: \.self) { m in
+                            Text(Self.reminderText(m)).tag(m)
+                        }
                     }
                 }
                 if calendars.count > 1 && editing == nil {
@@ -158,12 +167,14 @@ struct EventFromMailView: View {
             calendar = e.calendar ?? ""
             repeating = e.`repeat` ?? ""
             away = e.away ?? false
+            reminder = e.reminder ?? -1
             return
         }
         guard let message else {
             let hour = Calendar.current.nextDate(after: .now, matching: DateComponents(minute: 0), matchingPolicy: .nextTime) ?? .now
             start = hour
             length = 3600
+            reminder = 15
             end = start.addingTimeInterval(length)
             await loadCalendars(account: nil)
             return
@@ -174,6 +185,7 @@ struct EventFromMailView: View {
         let hour = Calendar.current.nextDate(after: .now, matching: DateComponents(minute: 0), matchingPolicy: .nextTime) ?? .now
         start = when?.date ?? hour
         allDay = when?.allDay ?? false
+        reminder = allDay ? -1 : 15
         length = allDay ? 0 : 3600
         end = start.addingTimeInterval(length)
         var seen = Set<String>()
@@ -202,8 +214,9 @@ struct EventFromMailView: View {
         Task {
             do {
                 if let e = editing {
-                    _ = try await model.api?.createEvent(id: e.id, calendar: calendar, title: title.trimmingCharacters(in: .whitespaces), start: start, end: max(end, start), allDay: allDay, location: location, description: notes, repeating: repeating, url: e.url ?? "", away: away)
+                    _ = try await model.api?.createEvent(id: e.id, calendar: calendar, title: title.trimmingCharacters(in: .whitespaces), start: start, end: max(end, start), allDay: allDay, location: location, description: notes, repeating: repeating, url: e.url ?? "", away: away, reminder: reminder)
                     model.undo = MailModel.Undo(text: String(localized: "Event saved"), restore: nil)
+                    if let api = model.api { Task { await EventReminders.refresh(api) } }
                     dismiss()
                     return
                 }
@@ -218,15 +231,24 @@ struct EventFromMailView: View {
                     let line = String(localized: "Video call") + ": " + m.callUrl
                     text = text.isEmpty ? line : text + "\n\n" + line
                 }
-                try await model.api?.createEvent(calendar: calendar, title: name, start: start, end: max(end, start), allDay: allDay, location: location, description: text, attendees: guests, repeating: repeating, url: url, away: away, uid: uid)
+                try await model.api?.createEvent(calendar: calendar, title: name, start: start, end: max(end, start), allDay: allDay, location: location, description: text, attendees: guests, repeating: repeating, url: url, away: away, uid: uid, reminder: reminder)
                 model.setShared("lastCalendar", calendar) { $0.lastCalendar = calendar }
                 model.undo = MailModel.Undo(text: guests.isEmpty ? String(localized: "Event added") : String(localized: "Event added, \(guests.count) invited"), restore: nil)
+                if let api = model.api { Task { await EventReminders.refresh(api) } }
                 dismiss()
             } catch {
                 self.error = error.localizedDescription
                 saving = false
             }
         }
+    }
+
+    /// "15 minutes before", "1 day before", "At start".
+    static func reminderText(_ m: Int) -> String {
+        if m == 0 { return String(localized: "At Start") }
+        if m % 1440 == 0 { return String(localized: "\(m / 1440) days before") }
+        if m % 60 == 0 { return String(localized: "\(m / 60) hours before") }
+        return String(localized: "\(m) minutes before")
     }
 
     private func addGuest(_ a: Address) {

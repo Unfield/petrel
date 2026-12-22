@@ -33,6 +33,8 @@
 		description: string;
 		repeat: string;
 		away: boolean;
+		/** Minutes before the start, -1 for none. */
+		reminder: number;
 		uid: string;
 		url: string;
 		organizer?: CalEvent['organizer'];
@@ -176,18 +178,27 @@
 		else cursor = addDays(cursor, n * (view === 'week' ? 7 : view === 'agenda' ? 30 : 1));
 	}
 
+	const REMINDERS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
+	/** "15 minutes before", "1 day before", "At start". */
+	function reminderText(m: number) {
+		if (m === 0) return t('cal.rem.atStart');
+		if (m % 1440 === 0) return t('cal.rem.days', { n: m / 1440 });
+		if (m % 60 === 0) return t('cal.rem.hours', { n: m / 60 });
+		return t('cal.rem.minutes', { n: m });
+	}
+
 	function create(start: Date, allDay = false) {
 		const cal = store.defaultCalendar();
 		if (!cal) return store.notify(t('cal.noCalendars'), undefined, true);
 		const end = allDay ? start : new Date(+start + 3600e3);
-		editing = { id: '', calendar: cal.id, title: '', date: ymd(start), start: hm(start), endDate: ymd(end), end: hm(end), allDay, location: '', description: '', repeat: '', away: false, uid: crypto.randomUUID(), url: '', attendees: [] };
+		editing = { id: '', calendar: cal.id, title: '', date: ymd(start), start: hm(start), endDate: ymd(end), end: hm(end), allDay, location: '', description: '', repeat: '', away: false, reminder: allDay ? -1 : 15, uid: crypto.randomUUID(), url: '', attendees: [] };
 	}
 
 	function open(e: CalEvent) {
 		const s = new Date(e.start);
 		// All-day events end at the start of the day after.
 		const en = e.allDay ? addDays(new Date(e.end), -1) : new Date(e.end);
-		editing = { id: e.id, calendar: e.calendar, title: e.title, date: ymd(s), start: hm(s), endDate: ymd(en), end: hm(en), allDay: e.allDay, location: e.location ?? '', description: e.description ?? '', repeat: e.repeat ?? '', away: !!e.away, uid: e.uid, url: e.url ?? '', organizer: e.organizer, attendees: e.attendees ?? [] };
+		editing = { id: e.id, calendar: e.calendar, title: e.title, date: ymd(s), start: hm(s), endDate: ymd(en), end: hm(en), allDay: e.allDay, location: e.location ?? '', description: e.description ?? '', repeat: e.repeat ?? '', away: !!e.away, reminder: e.reminder ?? -1, uid: e.uid, url: e.url ?? '', organizer: e.organizer, attendees: e.attendees ?? [] };
 	}
 
 	async function save() {
@@ -198,7 +209,7 @@
 		if (end <= start) end = ed.allDay ? addDays(start, 1) : new Date(+start + 3600e3);
 		saving = true;
 		const invite = mayInvite(ed);
-		const ok = await store.saveEvent({ id: ed.id, calendar: ed.calendar, title: ed.title, start: start.toISOString(), end: end.toISOString(), allDay: ed.allDay, location: ed.location, description: ed.description, repeat: ed.repeat, away: ed.away, uid: ed.id ? undefined : ed.uid, url: ed.url, invite, attendees: invite ? ed.attendees : undefined });
+		const ok = await store.saveEvent({ id: ed.id, calendar: ed.calendar, title: ed.title, start: start.toISOString(), end: end.toISOString(), allDay: ed.allDay, location: ed.location, description: ed.description, repeat: ed.repeat, away: ed.away, reminder: ed.reminder, uid: ed.id ? undefined : ed.uid, url: ed.url, invite, attendees: invite ? ed.attendees : undefined });
 		// New colleagues on the list join the event's chat room too.
 		if (ok && invite && ed.url && calOf(ed.calendar)?.meetings) {
 			void store.meeting({ calendar: ed.calendar, uid: ed.uid, title: ed.title, start: start.toISOString(), end: end.toISOString(), attendees: ed.attendees.filter((a) => !a.kind).map((a) => a.email) });
@@ -388,6 +399,11 @@
 				<option value="">{t('cal.once')}</option>
 				{#each ['daily', 'weekly', 'monthly', 'yearly'] as r (r)}<option value={r}>{t(`cal.r.${r}` as MessageKey)}</option>{/each}
 				{#if editing.repeat === 'custom'}<option value="custom">{t('cal.r.custom')}</option>{/if}
+			</select>
+			<select bind:value={editing.reminder} aria-label={t('cal.reminder')} data-testid="ev-reminder">
+				<option value={-1}>{t('cal.noReminder')}</option>
+				{#each REMINDERS as m (m)}<option value={m}>{reminderText(m)}</option>{/each}
+				{#if editing.reminder >= 0 && !REMINDERS.includes(editing.reminder)}<option value={editing.reminder}>{reminderText(editing.reminder)}</option>{/if}
 			</select>
 		</div>
 		<div class="ev-row">

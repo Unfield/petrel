@@ -19,7 +19,8 @@
 	import Settings from './Settings.svelte';
 	import Sidebar from './Sidebar.svelte';
 	import { MailStore } from './store.svelte';
-	import type { Account, Prefs } from './types';
+	import type { Account, CalEvent, Prefs } from './types';
+	import { locale } from './util';
 	import { accentFg, hue, initials, isMac } from './util';
 	import { filePicker } from './filepicker.svelte';
 	import { shared } from '$lib/shared.svelte';
@@ -181,6 +182,53 @@
 			n.close();
 		};
 	}
+
+	// Event reminders while Petrel is open, as calendar apps give them:
+	// the next day's events every ten minutes, checked each minute. Each
+	// reminder shows once, in this tab or another (kept in localStorage).
+	let upcoming: CalEvent[] = [];
+	let upcomingAt = 0;
+	async function remind() {
+		if (!hasAccounts) return;
+		const now = Date.now();
+		if (now - upcomingAt > 10 * 60e3) {
+			upcomingAt = now;
+			upcoming = await store.loadEvents(new Date(now - 3600e3), new Date(now + 8 * 86400e3)).catch(() => upcoming);
+		}
+		let seen: Record<string, number> = {};
+		try {
+			seen = JSON.parse(localStorage.getItem('petrel-reminded') ?? '{}');
+		} catch {}
+		for (const [k, at] of Object.entries(seen)) if (at < now - 86400e3) delete seen[k];
+		for (const e of upcoming) {
+			if (e.reminder === undefined) continue;
+			const start = +new Date(e.start);
+			const key = `${e.uid}@${e.start}`;
+			// Due, and not more than 15 minutes late (the event still to come or just begun).
+			if (now < start - e.reminder * 60e3 || now > start + 15 * 60e3 || seen[key]) continue;
+			seen[key] = now;
+			const when = e.allDay ? t('cal.rem.today') : new Date(e.start).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' });
+			const title = e.title || t('cal.untitled');
+			store.notify(e.allDay ? t('cal.rem.toastDay', { x: title }) : t('cal.rem.toast', { x: title, t: when }), undefined, false, 10000);
+			if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.hidden) {
+				const n = new Notification(e.title || t('cal.untitled'), { body: [when, e.location].filter(Boolean).join(' · '), icon: '/favicon.svg', tag: 'petrel-reminder-' + key });
+				n.onclick = () => {
+					window.focus();
+					store.showCalendar();
+					n.close();
+				};
+			}
+		}
+		localStorage.setItem('petrel-reminded', JSON.stringify(seen));
+	}
+	onMount(() => {
+		const first = setTimeout(remind, 5000);
+		const every = setInterval(remind, 60e3);
+		return () => {
+			clearTimeout(first);
+			clearInterval(every);
+		};
+	});
 
 	// Search as you type, a moment after the last key.
 	let searchTimer: ReturnType<typeof setTimeout>;

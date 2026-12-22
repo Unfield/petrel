@@ -226,6 +226,8 @@ struct EventItem: Codable, Hashable, Identifiable, Sendable {
     /// The calendar it is in (account~path), and whether it marks me away.
     var calendar: String? = nil
     var away: Bool? = nil
+    /// Minutes before the start a reminder goes off.
+    var reminder: Int? = nil
 
     struct Attendee: Codable, Hashable, Sendable {
         var name: String?

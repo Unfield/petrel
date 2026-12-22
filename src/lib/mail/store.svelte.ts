@@ -558,7 +558,7 @@ export class MailStore {
 		return list.map((e) => (e.allDay ? { ...e, start: local(e.start), end: local(e.end) } : e));
 	}
 
-	async saveEvent(e: { id: string; calendar: string; title: string; start: string; end: string; allDay: boolean; location: string; description: string; repeat: string; away: boolean; uid?: string; url?: string; invite?: boolean; attendees?: Person[] }): Promise<boolean> {
+	async saveEvent(e: { id: string; calendar: string; title: string; start: string; end: string; allDay: boolean; location: string; description: string; repeat: string; away: boolean; reminder?: number; uid?: string; url?: string; invite?: boolean; attendees?: Person[] }): Promise<boolean> {
 		try {
 			await post('/api/cal/event', e);
 			this.notify(t('cal.saved'));

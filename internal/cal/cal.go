@@ -59,7 +59,9 @@ type Event struct {
 	// mailbox's vacation reply for the event's time.
 	Away bool `json:"away,omitempty"`
 	// URL is the event's link, such as its video call (keel Chat).
-	URL       string   `json:"url,omitempty"`
+	URL string `json:"url,omitempty"`
+	// Reminder is how many minutes before the start a reminder goes off.
+	Reminder  *int     `json:"reminder,omitempty"`
 	Organizer *Person  `json:"organizer,omitempty"`
 	Attendees []Person `json:"attendees,omitempty"`
 }
@@ -173,6 +175,7 @@ func read(comp *ical.Component) Event {
 	e.Location, _ = comp.Props.Text(ical.PropLocation)
 	e.Description, _ = comp.Props.Text(ical.PropDescription)
 	e.Away = IsAway(comp)
+	e.Reminder = Reminder(comp)
 	if p := comp.Props.Get(ical.PropURL); p != nil {
 		e.URL = p.Value
 	}
@@ -318,6 +321,9 @@ type Input struct {
 	Away        bool   // out of office
 	UID         string // for a new event: its UID ("" makes one)
 	URL         string // the event's link (video call); "" removes it
+	// Reminder: minutes before the start; NoReminder removes it, nil keeps
+	// what the event has.
+	Reminder *int
 	// Invite: set the attendees to Attendees, with Organizer as organizer
 	// (the server sends the invitations). Without it they stay as they are.
 	Invite    bool
@@ -371,6 +377,9 @@ func (c *Client) Save(ctx context.Context, in Input) (string, error) {
 		comp.Props.Set(up)
 	}
 	SetAway(comp, in.Away)
+	if in.Reminder != nil {
+		SetReminder(comp, *in.Reminder, in.Title)
+	}
 	if in.Invite {
 		SetAttendees(comp, in.Organizer, in.Attendees)
 	}
