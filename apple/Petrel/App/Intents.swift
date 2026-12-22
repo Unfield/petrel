@@ -6,7 +6,7 @@ import SwiftUI
 @MainActor
 final class AppRoute {
     static let shared = AppRoute()
-    enum Action { case compose, search(String) }
+    enum Action { case compose, search(String), calendar }
     /// Runs an action; set when the mail view is showing.
     var run: ((Action) -> Void)?
     /// An action asked for before the window was ready.

@@ -1,12 +1,42 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    "%lld more": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld weitere"
+          }
+        }
+      }
+    },
     "%lld unread": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "%lld ungelesen"
+          }
+        }
+      }
+    },
+    "All day": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ganztägig"
+          }
+        }
+      }
+    },
+    "Event": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termin"
           }
         }
       }
@@ -31,12 +61,62 @@
         }
       }
     },
+    "No events": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Termine"
+          }
+        }
+      }
+    },
+    "No events in the next week": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Termine in der nächsten Woche"
+          }
+        }
+      }
+    },
     "No unread mail": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Keine ungelesenen E-Mails"
+          }
+        }
+      }
+    },
+    "Nothing in the next week": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nichts in der nächsten Woche"
+          }
+        }
+      }
+    },
+    "Now, until %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jetzt, bis %@"
+          }
+        }
+      }
+    },
+    "Open Petrel to show your calendar here.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffne Petrel, um hier deinen Kalender zu sehen."
           }
         }
       }
@@ -61,12 +141,52 @@
         }
       }
     },
+    "Today": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heute"
+          }
+        }
+      }
+    },
+    "Tomorrow": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Morgen"
+          }
+        }
+      }
+    },
     "Unread": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Ungelesen"
+          }
+        }
+      }
+    },
+    "Up Next": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als Nächstes"
+          }
+        }
+      }
+    },
+    "Your next events from your keel calendars.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine nächsten Termine aus deinen keel-Kalendern."
           }
         }
       }

@@ -36,6 +36,8 @@ struct PetrelApp: App {
                 .onOpenURL { url in
                     // The Control Center button: petrel://compose.
                     if url.scheme == "petrel", url.host == "compose" { AppRoute.shared.perform(.compose); return }
+                    // The Up Next widget: petrel://calendar.
+                    if url.scheme == "petrel", url.host == "calendar" { AppRoute.shared.perform(.calendar); return }
                     // Back from picking files in the browser: compose takes them.
                     if url.scheme == "petrel", url.host == "picked" { NotificationCenter.default.post(name: .petrelPicked, object: nil); return }
                     guard url.scheme == "petrel", url.host == "open",

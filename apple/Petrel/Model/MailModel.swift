@@ -144,6 +144,8 @@ final class MailModel {
     var filter: ListFilter = .all
     /// The inbox tab shown, when the inbox is in tabs.
     var tab: InboxTab = .primary
+    /// The calendar sheet, also opened from the Up Next widget.
+    var calendarShown = false
     /// The inbox is sorted into tabs: the setting is on and nothing is searched.
     var tabbed: Bool { folder == .role("inbox") && shared.tabs && search.trimmingCharacters(in: .whitespaces).isEmpty }
     var loading = false

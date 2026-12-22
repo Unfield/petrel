@@ -128,6 +128,10 @@ enum EventReminders {
     static func refresh(_ api: PetrelAPI) async {
         let now = Date()
         guard let events = try? await api.events(from: now.addingTimeInterval(-3600), to: now.addingTimeInterval(8 * 86400)) else { return }
+        // The Up Next widget: what's still to come this week.
+        AgendaSnapshot(items: events.map {
+            AgendaSnapshot.Item(id: $0.id, title: $0.title, start: $0.start, end: $0.end, allDay: $0.allDay, location: $0.location, color: $0.color)
+        }.filter { $0.over > now }.sorted { ($0.allDay ? $0.day : $0.start) < ($1.allDay ? $1.day : $1.start) }.prefix(16).map { $0 }, updated: now).save()
         let center = UNUserNotificationCenter.current()
         let pending = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(prefix) || $0.hasPrefix(taskPrefix) }
         center.removePendingNotificationRequests(withIdentifiers: pending)

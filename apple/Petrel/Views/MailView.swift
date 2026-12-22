@@ -59,6 +59,7 @@ struct MailView: View {
             route.run = { action in
                 switch action {
                 case .compose: composing = true
+                case .calendar: model.calendarShown = true
                 case .search(let q):
                     if model.folder != .role("inbox") { model.folder = .role("inbox") }
                     model.search = q
@@ -133,7 +134,6 @@ struct Sidebar: View {
     @Environment(MailModel.self) private var model
     @State private var showFollowUps = false
     @State private var showTasks = false
-    @State private var showCalendar = false
     @State private var showContacts = false
     @State private var showVacation = false
     @State private var showScheduled = false
@@ -196,7 +196,7 @@ struct Sidebar: View {
                 }
                 .foregroundStyle(model.scheduled.contains { $0.error != nil } ? .red : .primary)
             }
-            Button { showCalendar = true } label: {
+            Button { model.calendarShown = true } label: {
                 Label("Calendar", systemImage: "calendar")
             }
             .foregroundStyle(.primary)
@@ -289,7 +289,7 @@ struct Sidebar: View {
         .refreshable { await model.reload() }
         .sheet(isPresented: $showFollowUps) { FollowUpsView() }
         .sheet(isPresented: $showTasks) { TasksView() }
-        .sheet(isPresented: $showCalendar) { AgendaView() }
+        .sheet(isPresented: Binding(get: { model.calendarShown }, set: { model.calendarShown = $0 })) { AgendaView() }
         .sheet(isPresented: $showContacts) { ContactsView() }
         .sheet(isPresented: $showVacation) { VacationView() }
         .sheet(isPresented: $showScheduled) { ScheduledView() }
