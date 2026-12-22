@@ -388,7 +388,10 @@
 			"receiptAsk": "{name} asks for a read receipt.",
 			"receiptSend": "Send receipt",
 			"receiptIgnore": "Ignore",
-			"receiptSent": "Read receipt sent"
+			"receiptSent": "Read receipt sent",
+			"addContacts": "Add to Contacts",
+			"contactsAdded": "{n, plural, one {Added # contact} other {Added # contacts}}",
+			"contactsNone": "No contacts found in this card"
 		},
 		"fo": {
 			"new": "New folder",

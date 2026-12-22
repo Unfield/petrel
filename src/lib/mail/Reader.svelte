@@ -368,6 +368,9 @@
 											{#if filePicker.url && OFFICE.test(a.name)}
 												<button class="btn sm" onclick={() => editInPicker(a)} title={t('m.r.editCopyHint')} data-testid="edit-in-picker"><Icon name="edit" size={14} />{t('m.r.editCopy', { x: filePicker.name })}</button>
 											{/if}
+											{#if /^text\/(x-)?vcard/.test(a.type) || /\.vcf$/i.test(a.name)}
+												<button class="btn sm" onclick={() => store.importContacts(m.id, a.id)} data-testid="add-contacts"><Icon name="userPlus" size={14} />{t('m.r.addContacts')}</button>
+											{/if}
 											{#if a.type === 'application/pgp-keys' || a.name.endsWith('.asc') && a.name.includes('key')}
 												<button class="btn sm" onclick={() => store.importKey(m.id, a.id)}><Icon name="lock" size={14} />{t('m.pgp.importKey')}</button>
 											{/if}

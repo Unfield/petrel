@@ -261,6 +261,46 @@
         }
       }
     },
+    "Added %lld contacts": {
+      "localizations": {
+        "en": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Added %lld contact"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "Added %lld contacts"
+                }
+              }
+            }
+          }
+        },
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Kontakt hinzugefügt"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Kontakte hinzugefügt"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "Added to Tasks": {
       "localizations": {
         "de": {
@@ -1793,6 +1833,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keine Verbindung: Die E-Mail geht raus, sobald du online bist"
+          }
+        }
+      }
+    },
+    "No contacts found in this card": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Kontakte in dieser Karte gefunden"
           }
         }
       }

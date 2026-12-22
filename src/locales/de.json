@@ -388,7 +388,10 @@
 			"receiptAsk": "{name} bittet um eine Lesebestätigung.",
 			"receiptSend": "Bestätigung senden",
 			"receiptIgnore": "Ignorieren",
-			"receiptSent": "Lesebestätigung gesendet"
+			"receiptSent": "Lesebestätigung gesendet",
+			"addContacts": "Zu Kontakten hinzufügen",
+			"contactsAdded": "{n, plural, one {# Kontakt hinzugefügt} other {# Kontakte hinzugefügt}}",
+			"contactsNone": "Keine Kontakte in dieser Karte gefunden"
 		},
 		"fo": {
 			"new": "Neuer Ordner",

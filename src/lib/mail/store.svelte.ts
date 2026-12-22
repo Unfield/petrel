@@ -612,6 +612,16 @@ export class MailStore {
 		return api<Record<string, boolean>>('/api/pgp/recipients?lookup=1&emails=' + encodeURIComponent(emails.join(',')));
 	}
 
+	/** Saves the people in an attached vCard to the address book. */
+	async importContacts(id: string, part: string) {
+		try {
+			const res = await post<{ added: number }>('/api/mail/contacts/attached', { id, part });
+			this.notify(res.added ? t('m.r.contactsAdded', { n: res.added }) : t('m.r.contactsNone'));
+		} catch (e) {
+			this.#failed(e);
+		}
+	}
+
 	async importKey(id: string, part: string) {
 		try {
 			const res = await post<{ emails: string[] }>('/api/pgp/keyfile', { id, part });

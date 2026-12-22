@@ -451,6 +451,14 @@ struct PetrelAPI: Sendable {
         return url.absoluteURL
     }
 
+    /// Saves the people in a vCard attached to a message; how many.
+    func addContacts(message: String, part: String) async throws -> Int {
+        struct Body: Encodable { let id, part: String }
+        struct Answer: Decodable { let added: Int }
+        let data = try await request("api/mail/contacts/attached", method: "POST", body: Body(id: message, part: part))
+        return try Self.decoder.decode(Answer.self, from: data).added
+    }
+
     func download(_ file: Attachment) async throws -> URL {
         guard let url = url(file.url) else { throw URLError(.badURL) }
         let (data, res) = try await Self.session.data(from: url)

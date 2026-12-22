@@ -312,3 +312,22 @@ func (m *MailAccounts) ImportContacts(ctx context.Context, userID int64, r io.Re
 	}
 	return n, sc.Err()
 }
+
+// ImportAttachedContacts saves the people in a vCard attached to a
+// message, as Gmail's "Add to contacts" for a .vcf: it returns how many.
+func (m *MailAccounts) ImportAttachedContacts(ctx context.Context, userID int64, message, part string) (int, error) {
+	account, id, ok := SplitID(message)
+	if !ok {
+		return 0, kit.NotFound()
+	}
+	p, _, err := m.Provider(ctx, userID, account)
+	if err != nil {
+		return 0, MailError(ctx, err)
+	}
+	_, body, err := p.Attachment(ctx, id, part)
+	if err != nil {
+		return 0, MailError(ctx, err)
+	}
+	defer body.Close()
+	return m.ImportContacts(ctx, userID, body)
+}

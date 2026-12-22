@@ -20,6 +20,8 @@ struct ReaderView: View {
     @State private var preview: URL?
     @State private var fetching: String?
     @State private var fileError: String?
+    /// What the last action on an attachment did, such as contacts added.
+    @State private var fileNote: String?
     @State private var askUnsubscribe = false
     @State private var unsubscribed = false
     @State private var askBlock = false
@@ -354,15 +356,21 @@ struct ReaderView: View {
                         }
                         .buttonStyle(.borderless)
                         .disabled(fetching != nil)
-                        if !model.picker.isEmpty {
+                        let card = Self.isCard(file)
+                        if !model.picker.isEmpty || card {
                             Spacer(minLength: 4)
                             // Into keel Office, through the browser where
                             // the user is signed in there.
                             Menu {
-                                if Self.office.contains((file.name as NSString).pathExtension.lowercased()) {
-                                    Button(String(localized: "Open a Copy in \(model.picker)"), systemImage: "square.and.pencil") { handOff(file, message: message, mode: "edit") }
+                                if card {
+                                    Button("Add to Contacts", systemImage: "person.crop.circle.badge.plus") { addContacts(file, message: message) }
                                 }
-                                Button(String(localized: "Save to \(model.picker)"), systemImage: "folder.badge.plus") { handOff(file, message: message, mode: "save") }
+                                if !model.picker.isEmpty {
+                                    if Self.office.contains((file.name as NSString).pathExtension.lowercased()) {
+                                        Button(String(localized: "Open a Copy in \(model.picker)"), systemImage: "square.and.pencil") { handOff(file, message: message, mode: "edit") }
+                                    }
+                                    Button(String(localized: "Save to \(model.picker)"), systemImage: "folder.badge.plus") { handOff(file, message: message, mode: "save") }
+                                }
                             } label: {
                                 Image(systemName: "ellipsis.circle").imageScale(.large)
                             }
@@ -386,6 +394,8 @@ struct ReaderView: View {
                 }
                 if let fileError {
                     Text(fileError).font(.footnote).foregroundStyle(.red)
+                } else if let fileNote {
+                    Label(fileNote, systemImage: "checkmark.circle").font(.footnote).foregroundStyle(.secondary)
                 }
             }
         }
@@ -393,6 +403,27 @@ struct ReaderView: View {
 
     /// Office documents keel Office can open a copy of.
     static let office: Set<String> = ["doc", "docx", "xls", "xlsx", "ppt", "pptx", "odt", "ods", "odp", "rtf", "csv"]
+
+    /// A vCard: its people can go to the address book.
+    static func isCard(_ file: Attachment) -> Bool {
+        file.type.lowercased().hasPrefix("text/vcard") || file.type.lowercased().hasPrefix("text/x-vcard")
+            || (file.name as NSString).pathExtension.lowercased() == "vcf"
+    }
+
+    /// Saves the people in an attached vCard to the address book.
+    private func addContacts(_ file: Attachment, message: Message) {
+        guard let api = model.api else { return }
+        fileError = nil
+        fileNote = nil
+        Task {
+            do {
+                let n = try await api.addContacts(message: message.id, part: file.id)
+                fileNote = n == 0 ? String(localized: "No contacts found in this card") : String(localized: "Added \(n) contacts")
+            } catch {
+                fileError = error.localizedDescription
+            }
+        }
+    }
 
     /// Sends an attachment to the file picker in the browser.
     private func handOff(_ file: Attachment, message: Message, mode: String) {

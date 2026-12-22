@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Add to Contacts for a vCard (.vcf) attached to a message, as in Gmail and Outlook: on the web beside the attachment, in the app in its menu.
 - Native app: @mentions while writing, as on the web: typing @ and a name suggests people, and choosing one writes their name and adds them to To.
 - Native app: choose what a full swipe to the right does (Mark as Read, Star, Archive, Trash or none) in Settings, beside the swipe to the left.
 - Theme and language shared with other apps on a parent domain (PETREL_SHARED_THEME_COOKIE, PETREL_SHARED_LANG_COOKIE, PETREL_SHARED_COOKIE_DOMAIN), such as keel's console: they apply from the first byte, changes in Petrel go to the other apps, and an open tab follows changes made there. Off by default.
