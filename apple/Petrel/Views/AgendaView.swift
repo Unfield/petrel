@@ -37,8 +37,11 @@ struct AgendaView: View {
         }
     }
 
+    /// Where the calendar has gone: an event opened from the timeline.
+    @State private var path = NavigationPath()
+
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             Group {
                 if !query.trimmingCharacters(in: .whitespaces).isEmpty { found }
                 else if mode == "day" { dayPage } else if mode == "week" { weekPage } else if monthView { month } else { agenda }
@@ -180,9 +183,7 @@ struct AgendaView: View {
                 .padding(.bottom, 8)
             }
             Divider()
-            DayTimeline(day: day, events: monthEvents, zone2: model.zone2) { at in
-                adding = NewEvent(at: at)
-            }
+            DayTimeline(day: day, events: monthEvents, zone2: model.zone2, add: { adding = NewEvent(at: $0) }, canMove: canMove, move: move, open: { path.append($0) })
                 // A sideways swipe turns the day, as in Apple Calendar;
                 // scrolling up and down stays the timeline's.
                 .simultaneousGesture(
@@ -279,9 +280,7 @@ struct AgendaView: View {
             }
             .padding(.bottom, 6)
             Divider()
-            DayTimeline(day: start, events: monthEvents, zone2: model.zone2, days: span) { at in
-                adding = NewEvent(at: at)
-            }
+            DayTimeline(day: start, events: monthEvents, zone2: model.zone2, days: span, add: { adding = NewEvent(at: $0) }, canMove: canMove, move: move, open: { path.append($0) })
                 .simultaneousGesture(
                     DragGesture(minimumDistance: 30)
                         .onEnded { g in
@@ -295,6 +294,41 @@ struct AgendaView: View {
             if loading && monthEvents.isEmpty { ProgressView() }
         }
         .task(id: cal.dateInterval(of: .month, for: day)?.start) { await loadMonth() }
+    }
+
+    /// Only my own single, timed events move by dragging; a series or
+    /// someone else's invitation opens in its editor instead, as on the web.
+    private func canMove(_ e: EventItem) -> Bool {
+        !e.allDay && (e.repeat ?? "").isEmpty && e.calendar != nil && (e.organizer.map { model.isMine($0.email) } ?? true)
+    }
+
+    /// Saves an event dragged to a new time; Undo puts it back.
+    private func move(_ e: EventItem, _ s: Date, _ en: Date) {
+        guard let api = model.api else { return }
+        func at(_ s: Date, _ en: Date, id: String) -> EventItem {
+            EventItem(id: id, account: e.account, title: e.title, start: s, end: en, allDay: false, location: e.location, description: e.description,
+                      color: e.color, url: e.url, repeat: e.repeat, organizer: e.organizer, attendees: e.attendees, calendar: e.calendar, away: e.away, reminder: e.reminder)
+        }
+        func save(_ id: String, _ s: Date, _ en: Date) async throws -> String {
+            let new = try await api.createEvent(id: id, calendar: e.calendar ?? "", title: e.title, start: s, end: en, allDay: false,
+                                                location: e.location ?? "", description: e.description ?? "", url: e.url ?? "", away: e.away ?? false, reminder: e.reminder)
+            return new.isEmpty ? id : new
+        }
+        // There at once; the calendar's answer follows.
+        if let i = monthEvents.firstIndex(where: { $0.id == e.id && $0.start == e.start }) { monthEvents[i] = at(s, en, id: e.id) }
+        Task {
+            do {
+                let id = try await save(e.id, s, en)
+                model.undo = MailModel.Undo(text: String(localized: "Event moved")) {
+                    _ = try? await save(id, e.start, e.end)
+                    await loadMonth(force: true)
+                }
+                if let r = model.api { Task { await EventReminders.refresh(r) } }
+            } catch {
+                model.error = error.localizedDescription
+            }
+            await loadMonth(force: true)
+        }
     }
 
     private func shiftDay(_ n: Int) {
@@ -752,9 +786,17 @@ struct DayTimeline: View {
     var days = 1
     /// A free slot tapped: a new event there, on the half hour.
     var add: (Date) -> Void = { _ in }
+    /// Which events a long press may drag, and where one was dropped (its
+    /// new start and end), as in Apple Calendar.
+    var canMove: (EventItem) -> Bool = { _ in false }
+    var move: (EventItem, Date, Date) -> Void = { _, _, _ in }
+    /// An event tapped: open it.
+    var open: (EventItem) -> Void = { _ in }
     private let hour: CGFloat = 52
     private let cal = Calendar.current
     @State private var width: CGFloat = 0
+    /// The event being dragged: how far, in quarter hours and days.
+    @State private var dragging: (id: String, quarters: Int, days: Int)?
 
     private var dates: [Date] {
         let start = cal.startOfDay(for: day)
@@ -870,10 +912,17 @@ struct DayTimeline: View {
                             }
                             ForEach(placed(on: date)) { p in
                                 let w = colWidth / CGFloat(p.cols)
-                                NavigationLink(value: p.e) { block(p) }
-                                    .buttonStyle(.plain)
+                                let d = dragging?.id == p.id ? dragging : nil
+                                // A tap, not a button: releasing a dragged event mustn't open it.
+                                block(p, moving: d.map { ($0.quarters, $0.days) })
+                                    .onTapGesture { open(p.e) }
+                                    .accessibilityAddTraits(.isButton)
+                                    .accessibilityAction { open(p.e) }
                                     .frame(width: max(w - 2, 10), height: p.height)
-                                    .offset(x: x0 + CGFloat(p.col) * w, y: p.top + 1)
+                                    .offset(x: x0 + CGFloat(p.col) * w + CGFloat(d?.days ?? 0) * colWidth,
+                                            y: p.top + 1 + CGFloat(d?.quarters ?? 0) * hour / 4)
+                                    .zIndex(d == nil ? 0 : 1)
+                                    .simultaneousGesture(canMove(p.e) ? drag(p, day: i, colWidth: colWidth) : nil)
                             }
                             if cal.isDateInToday(date) {
                                 let y = CGFloat(Date.now.timeIntervalSince(date) / 3600) * hour
@@ -891,6 +940,7 @@ struct DayTimeline: View {
                 .padding(.top, 10)
                 .padding(.bottom, 20)
             }
+            .scrollDisabled(dragging != nil)
             .onAppear { scroll(proxy) }
             .onChange(of: day) { scroll(proxy) }
             .onChange(of: events) { scroll(proxy) }
@@ -905,7 +955,29 @@ struct DayTimeline: View {
         proxy.scrollTo(max(0, min(first ?? 8, now ?? 8) - 1), anchor: .top)
     }
 
-    private func block(_ p: Placed) -> some View {
+    /// Long press, then drag: moves the event in quarter hours, and to
+    /// another day shown beside it.
+    private func drag(_ p: Placed, day i: Int, colWidth: CGFloat) -> some Gesture {
+        LongPressGesture(minimumDuration: 0.35)
+            .sequenced(before: DragGesture(minimumDistance: 0))
+            .onChanged { v in
+                guard case .second(true, let g) = v else { return }
+                let q = Int(((g?.translation.height ?? 0) / (hour / 4)).rounded()).clamped(-96, 96)
+                let dd = colWidth > 0 ? Int(((g?.translation.width ?? 0) / colWidth).rounded()).clamped(-i, dates.count - 1 - i) : 0
+                if dragging?.id != p.id || dragging?.quarters != q || dragging?.days != dd { dragging = (p.id, q, dd) }
+            }
+            .onEnded { _ in
+                guard let d = dragging, d.id == p.id else { return }
+                dragging = nil
+                guard d.quarters != 0 || d.days != 0 else { return }
+                let shift = TimeInterval(d.quarters * 15 * 60)
+                guard let s = cal.date(byAdding: .day, value: d.days, to: p.e.start.addingTimeInterval(shift)),
+                      let e = cal.date(byAdding: .day, value: d.days, to: p.e.end.addingTimeInterval(shift)) else { return }
+                move(p.e, s, e)
+            }
+    }
+
+    private func block(_ p: Placed, moving: (quarters: Int, days: Int)? = nil) -> some View {
         let color = p.e.color.map { Color(hex: $0) } ?? .accentColor
         return HStack(spacing: 0) {
             Rectangle().fill(color).frame(width: 3)
@@ -913,7 +985,15 @@ struct DayTimeline: View {
                 Text(p.e.title)
                     .font(.caption.weight(.semibold))
                     .lineLimit(p.height > 40 ? 2 : 1)
-                if p.height > 34 {
+                if let m = moving {
+                    // Where it lands, while dragged.
+                    let shift = TimeInterval(m.quarters * 15 * 60)
+                    let s = cal.date(byAdding: .day, value: m.days, to: p.e.start.addingTimeInterval(shift)) ?? p.e.start
+                    let e = cal.date(byAdding: .day, value: m.days, to: p.e.end.addingTimeInterval(shift)) ?? p.e.end
+                    Text(s.formatted(date: .omitted, time: .shortened) + " – " + e.formatted(date: .omitted, time: .shortened))
+                        .font(.caption2.weight(.semibold).monospacedDigit())
+                        .lineLimit(1)
+                } else if p.height > 34 {
                     Text(AgendaView.time(p.e) + (p.e.location.map { $0.isEmpty ? "" : " · " + $0 } ?? ""))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
@@ -925,9 +1005,16 @@ struct DayTimeline: View {
             Spacer(minLength: 0)
         }
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(color.opacity(0.18))
+        .background(color.opacity(moving == nil ? 0.18 : 0.4))
+        .background(moving == nil ? AnyShapeStyle(Color.clear) : AnyShapeStyle(.background))
         .clipShape(RoundedRectangle(cornerRadius: 5))
+        .shadow(color: .black.opacity(moving == nil ? 0 : 0.25), radius: 6, y: 3)
+        .sensoryFeedback(.selection, trigger: moving == nil)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
+}
+
+private extension Int {
+    func clamped(_ lo: Int, _ hi: Int) -> Int { Swift.min(Swift.max(self, lo), hi) }
 }

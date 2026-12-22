@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- App: move an event by long-pressing it in Calendar's Day or Week view and dragging it to another time or day, in quarter hours, as in Apple Calendar and on the web. Your own single events only; Undo puts it back.
 - App: a Week view in Calendar, as Outlook and Apple Calendar have it: seven days side by side on iPad and Mac, three on iPhone, with all-day events above. Tap a free slot to add an event there, a day's name to open it alone, or swipe to the next days.
 - Address suggestions while writing now include colleagues and contacts from the accounts' address books (keel's team directory and your keel contacts over CardDAV), after your own contacts, as Outlook suggests from the global address list. Searching Contacts shows them too, under "From your address books", to write to or keep. Works on the web and in the app.
 - App: “Import Key” in the menu of an attached OpenPGP public key, as on the web, so mail to that person can go encrypted.

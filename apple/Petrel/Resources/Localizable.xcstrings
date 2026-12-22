@@ -1895,6 +1895,16 @@
         }
       }
     },
+    "Event moved": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termin verschoben"
+          }
+        }
+      }
+    },
     "Event saved": {
       "localizations": {
         "de": {
