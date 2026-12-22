@@ -74,6 +74,8 @@ export class MailStore {
 	loading = $state(false);
 	errors = $state<string[]>([]);
 	search = $state('');
+	/** Keeps a search to the folder shown, instead of all of them. */
+	searchHere = $state(false);
 	filters = new SvelteSet<string>();
 	checked = new SvelteSet<string>();
 	openId = $state<string | null>(null);
@@ -148,6 +150,22 @@ export class MailStore {
 	/** Whether the folder shown is where deleting is forever. */
 	inTrash = $derived(this.folder === 'trash' || this.folder === 'junk' || this.boxRole(this.folder) === 'trash');
 
+	/** Whether a search looks in all folders, or only the one shown. */
+	get searchEverywhere(): boolean {
+		return !this.searchHere && !['trash', 'junk', 'drafts', 'scheduled'].includes(this.folder) && !['trash', 'junk'].includes(this.boxRole(this.folder));
+	}
+
+	/** The name of the folder a message is in, for search results. */
+	boxName(id: string): string {
+		for (const a of this.accounts)
+			for (const b of a.mailboxes)
+				if (b.id === id) {
+					const role = ROLE_FOLDERS.find((f) => f.id === b.role);
+					return role ? t(`m.${role.id}` as MessageKey) : b.name;
+				}
+		return '';
+	}
+
 	boxRole(id: string): string {
 		for (const a of this.accounts) for (const b of a.mailboxes) if (b.id === id) return b.role;
 		return '';
@@ -192,7 +210,15 @@ export class MailStore {
 		p.set('account', String(this.account));
 		p.set('mailbox', this.folder);
 		if (!role) p.set('account', 'all');
-		if (this.search.trim()) p.set('q', this.search.trim());
+		if (this.search.trim()) {
+			p.set('q', this.search.trim());
+			// A search looks in every folder but Trash and Spam, as Gmail's
+			// does, unless it's kept to the folder shown.
+			if (this.searchEverywhere) {
+				p.set('mailbox', 'all');
+				if (!role) p.set('account', String(this.accounts.find((a) => a.mailboxes.some((b) => b.id === this.folder))?.id ?? 'all'));
+			}
+		}
 		if (this.filters.has('unread')) p.set('unread', 'true');
 		if (this.filters.has('starred')) p.set('flagged', 'true');
 		if (this.filters.has('att')) p.set('attachments', 'true');

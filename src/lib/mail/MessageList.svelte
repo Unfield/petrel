@@ -104,6 +104,11 @@
 		</div>
 	{/if}
 	<div class="chips">
+		{#if store.search.trim() && !['trash', 'junk', 'drafts', 'scheduled'].includes(store.folder)}
+			<button class="chip" class:on={store.searchHere} onclick={() => ((store.searchHere = !store.searchHere), store.loadList())} title={store.searchHere ? t('m.f.hereOn') : t('m.f.hereOff')}
+				>{#if store.searchHere}<Icon name="check" size={14} />{/if}{t('m.f.here', { f: store.folderName() })}</button
+			>
+		{/if}
 		{#each ['unread', 'att', 'starred', 'week'] as f (f)}
 			<button
 				class="chip"
@@ -135,6 +140,7 @@
 				{@const flagged = it.msgs.some((m) => m.flagged)}
 				{@const p = who(it)}
 				{@const account = store.accountById(it.latest.accountId)}
+				{@const where = store.search.trim() && store.searchEverywhere && it.latest.mailboxRole !== 'inbox' ? store.boxName(it.latest.mailboxId) : ''}
 				<div
 					class="row"
 					class:unread
@@ -170,8 +176,11 @@
 						<div class="r-text">
 							<span class="r-subj">{it.latest.subject || t('m.noSubject')}</span><span class="r-sep"> — </span><span class="r-snip">{it.latest.preview}</span>
 						</div>
-						{#if kwsOf(it).length}
-							<div class="r-labels">{#each kwsOf(it) as k (k)}<span class="lchip" style:--c={store.labelColor(k)}>{store.labelName(k)}</span>{/each}</div>
+						{#if kwsOf(it).length || where}
+							<div class="r-labels">
+								{#if where}<span class="lchip box">{where}</span>{/if}
+								{#each kwsOf(it) as k (k)}<span class="lchip" style:--c={store.labelColor(k)}>{store.labelName(k)}</span>{/each}
+							</div>
 						{/if}
 					</div>
 					<div class="r-actions">

@@ -68,7 +68,10 @@
 			"unread": "Unread",
 			"att": "Has attachment",
 			"starred": "Starred",
-			"week": "Last 7 days"
+			"week": "Last 7 days",
+			"here": "Only in {f}",
+			"hereOn": "Searching only this folder. Click to search all folders.",
+			"hereOff": "Searching all folders but Trash and Spam. Click to search only this one."
 		},
 		"a": {
 			"collapse": "Collapse",

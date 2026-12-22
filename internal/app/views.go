@@ -306,12 +306,17 @@ func (m *MailAccounts) Query(ctx context.Context, userID int64, in ListQuery) (L
 				tq.MailboxID = t.box
 			case in.Mailbox == "starred":
 				tq.Flagged = true
-			case strings.HasPrefix(in.Mailbox, "label:"):
-				tq.Keyword = strings.TrimPrefix(in.Mailbox, "label:")
-				// Labels span the inbox and the archive, like starred.
+			case strings.HasPrefix(in.Mailbox, "label:"), in.Mailbox == "all":
+				// Labels span the inbox, the archive and Sent, like starred;
+				// "all" is every folder but Trash and Spam, as Gmail's All Mail.
+				everywhere := in.Mailbox == "all"
+				if !everywhere {
+					tq.Keyword = strings.TrimPrefix(in.Mailbox, "label:")
+				}
 				ids := []string{}
 				for _, b := range boxes {
-					if b.Role == mail.RoleInbox || b.Role == mail.RoleArchive || b.Role == mail.RoleSent {
+					if everywhere && b.Role != mail.RoleTrash && b.Role != mail.RoleJunk ||
+						b.Role == mail.RoleInbox || b.Role == mail.RoleArchive || b.Role == mail.RoleSent {
 						ids = append(ids, b.ID)
 					}
 				}

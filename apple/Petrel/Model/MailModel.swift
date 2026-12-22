@@ -24,6 +24,9 @@ final class MailModel {
     private var pendingOpen: Summary.ID?
     /// Words to look for in the folder shown; empty shows all of it.
     var search = ""
+    /// Keeps a search to the folder shown; otherwise it looks in every
+    /// folder but Trash and Spam, as Gmail's does.
+    var searchHere = false
     /// Muted conversations, by thread ID: new replies skip the inbox.
     var muted: Set<String> = []
     /// Sent messages waiting for a reply, due ones first.
@@ -219,7 +222,7 @@ final class MailModel {
         do {
             let query = search.trimmingCharacters(in: .whitespaces)
             let shown = filter
-            let res = try await api.messages(in: folder, search: query, filter: shown)
+            let res = try await api.messages(in: folder, search: query, filter: shown, everywhere: !searchHere)
             // Another folder, search or filter was picked meanwhile.
             guard folder == self.folder, query == search.trimmingCharacters(in: .whitespaces), shown == filter else { return }
             messages = res.messages ?? []
@@ -240,7 +243,7 @@ final class MailModel {
         guard let api, let folder, messages.count < total, !loading else { return }
         loading = true
         defer { loading = false }
-        if let res = try? await api.messages(in: folder, offset: messages.count, search: search.trimmingCharacters(in: .whitespaces), filter: filter), folder == self.folder {
+        if let res = try? await api.messages(in: folder, offset: messages.count, search: search.trimmingCharacters(in: .whitespaces), filter: filter, everywhere: !searchHere), folder == self.folder {
             let have = Set(messages.map(\.id))
             messages += (res.messages ?? []).filter { !have.contains($0.id) }
         }

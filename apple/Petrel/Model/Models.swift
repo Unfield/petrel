@@ -238,4 +238,18 @@ enum Folder: Hashable, Sendable {
         case .label(_, let k): [.init(name: "account", value: "all"), .init(name: "mailbox", value: "label:" + k)]
         }
     }
+
+    /// Whether a search here may look in all folders: not from Trash, Spam
+    /// or Drafts, whose searches stay there.
+    var searchesEverywhere: Bool {
+        if case .role(let r) = self { return !["trash", "junk", "drafts"].contains(r) }
+        return true
+    }
+
+    /// The query for a search in every folder but Trash and Spam, of this
+    /// folder's mailbox (or all of them).
+    var everywhereQuery: [URLQueryItem] {
+        if case .mailbox(let a, _, _) = self { return [.init(name: "account", value: String(a)), .init(name: "mailbox", value: "all")] }
+        return [.init(name: "account", value: "all"), .init(name: "mailbox", value: "all")]
+    }
 }

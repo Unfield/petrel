@@ -141,6 +141,16 @@
         }
       }
     },
+    "All Folders": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle Ordner"
+          }
+        }
+      }
+    },
     "All Mailboxes": {
       "localizations": {
         "de": {

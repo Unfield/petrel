@@ -413,6 +413,12 @@ struct MessageList: View {
             }
         }
         .onSubmit(of: .search) { model.rememberSearch() }
+        .searchScopes(Binding(get: { model.searchHere }, set: { model.searchHere = $0; Task { await model.loadList() } }), activation: .onSearchPresentation) {
+            if model.folder?.searchesEverywhere ?? false {
+                Text("All Folders").tag(false)
+                Text(model.folder?.title ?? "").tag(true)
+            }
+        }
         .navigationTitle(selecting ? (picked.isEmpty ? String(localized: "Select Messages") : String(localized: "\(picked.count) Selected")) : (model.folder?.title ?? ""))
         .toolbar {
             if selecting { selectionBar }

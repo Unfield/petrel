@@ -96,8 +96,9 @@ struct PetrelAPI: Sendable {
         try await get("api/mail/accounts")
     }
 
-    func messages(in folder: Folder, offset: Int = 0, search: String = "", filter: ListFilter = .all) async throws -> ListResult {
-        var query = folder.query + [.init(name: "limit", value: "50"), .init(name: "offset", value: String(offset))]
+    func messages(in folder: Folder, offset: Int = 0, search: String = "", filter: ListFilter = .all, everywhere: Bool = false) async throws -> ListResult {
+        let all = everywhere && !search.isEmpty && folder.searchesEverywhere
+        var query = (all ? folder.everywhereQuery : folder.query) + [.init(name: "limit", value: "50"), .init(name: "offset", value: String(offset))]
         if !search.isEmpty { query.append(.init(name: "q", value: search)) }
         if let name = filter.query { query.append(.init(name: name, value: "true")) }
         return try await get("api/mail/messages", query: query)
