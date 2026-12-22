@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Recent searches: an empty search box lists your last searches and search words like is:unread or has:attachment; the list is shared between the web and the app, and Clear empties it.
 - A renamed label keeps its messages: Petrel moves the label to the new name on every message in all your mailboxes, and a favorite of it follows (web and app).
 - Native app: make, rename, recolour and delete labels in the sidebar (New Label, or long-press a label); they are the same labels as in the web app.
 - Native app: make, rename and delete a mailbox's own folders from the sidebar (New Folder under each mailbox, long-press a folder for the rest); the main mailbox's folders come first.

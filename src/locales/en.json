@@ -43,6 +43,9 @@
 	"m": {
 		"compose": "Compose",
 		"search": "Search mail",
+		"recent": "Recent searches",
+		"recentClear": "Clear",
+		"searchHints": "Search for",
 		"allInboxes": "All inboxes",
 		"accounts": "Accounts",
 		"folders": "Folders",

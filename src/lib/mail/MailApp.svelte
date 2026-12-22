@@ -155,6 +155,17 @@
 
 	// Search as you type, a moment after the last key.
 	let searchTimer: ReturnType<typeof setTimeout>;
+	// Under an empty, focused search box: recent searches and search words.
+	let searchFocus = $state(false);
+	const searchHints = ['is:unread', 'has:attachment', 'is:starred', 'from:'];
+	function searchFor(q: string, run = true) {
+		store.search = q;
+		searchInput?.focus();
+		if (!run) return;
+		store.checked.clear();
+		store.loadList();
+		store.rememberSearch();
+	}
 	function searched() {
 		clearTimeout(searchTimer);
 		searchTimer = setTimeout(() => {
@@ -350,7 +361,22 @@
 		</a>
 		<label class="search">
 			<Icon name="search" />
-			<input bind:this={searchInput} type="search" bind:value={store.search} oninput={searched} onkeydown={(e) => e.key === 'Escape' && ((store.search = ''), store.loadList(), searchInput?.blur())} placeholder={t('m.search')} autocomplete="off" spellcheck="false" disabled={!hasAccounts} />
+			<input bind:this={searchInput} type="search" bind:value={store.search} oninput={searched} onfocus={() => (searchFocus = true)} onblur={() => (searchFocus = false)} onkeydown={(e) => (e.key === 'Escape' ? ((store.search = ''), store.loadList(), searchInput?.blur()) : e.key === 'Enter' && store.rememberSearch())} placeholder={t('m.search')} autocomplete="off" spellcheck="false" disabled={!hasAccounts} />
+			{#if searchFocus && !store.search}
+				<!-- svelte-ignore a11y_no_static_element_interactions -->
+				<div class="pop search-pop" onmousedown={(e) => e.preventDefault()}>
+					{#if store.prefs.recentSearches?.length}
+						<div class="pop-title search-pop-head">{t('m.recent')}<button class="cc-toggle" onclick={() => store.setPref('recentSearches', [])}>{t('m.recentClear')}</button></div>
+						{#each store.prefs.recentSearches as q (q)}
+							<button role="menuitem" onclick={() => searchFor(q)}><Icon name="clock" size={16} /><span class="search-q">{q}</span></button>
+						{/each}
+					{/if}
+					<div class="pop-title">{t('m.searchHints')}</div>
+					<div class="search-hints">
+						{#each searchHints as h (h)}<button class="chip" onclick={() => searchFor(h === 'from:' ? h : h + ' ', h !== 'from:')}>{h}</button>{/each}
+					</div>
+				</div>
+			{/if}
 			{#if store.search}<button class="icon-btn sm" onclick={() => ((store.search = ''), store.loadList())} aria-label={t('m.a.clear')}><Icon name="x" /></button>{/if}
 			<kbd class="kbd">/</kbd>
 		</label>

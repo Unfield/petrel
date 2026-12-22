@@ -42,6 +42,8 @@ final class MailModel {
         var undoSend = 5
         /// Folders kept at the top of the sidebar, in order, as the web keeps them.
         var favorites: [Favorite] = []
+        /// The last searches, newest first, as the web keeps them.
+        var recentSearches: [String] = []
     }
 
     /// A favorite: a role, "label:" keyword or folder ID, in one mailbox
@@ -274,7 +276,8 @@ final class MailModel {
                             favorites: (p["favorites"] as? [[String: Any]] ?? []).compactMap { d in
                                 guard let f = d["f"] as? String else { return nil }
                                 return Favorite(f: f, a: d["a"] as? Int)
-                            })
+                            },
+                            recentSearches: p["recentSearches"] as? [String] ?? [])
         }
         if let s = try? await api.scheduled() { scheduled = s.sorted { $0.sendAt < $1.sendAt } }
     }
@@ -439,6 +442,19 @@ final class MailModel {
     }
 
     /// Saves a shared setting, here at once and for the web app.
+    /// Keeps the search shown among the recent ones, newest first.
+    func rememberSearch() {
+        let q = search.trimmingCharacters(in: .whitespaces)
+        guard !q.isEmpty else { return }
+        let list = Array(([q] + shared.recentSearches.filter { $0 != q }).prefix(8))
+        guard list != shared.recentSearches else { return }
+        setShared("recentSearches", list) { $0.recentSearches = list }
+    }
+
+    func clearRecentSearches() {
+        setShared("recentSearches", [String]()) { $0.recentSearches = [] }
+    }
+
     func setShared(_ key: String, _ value: Any?, _ change: (inout Shared) -> Void) {
         change(&shared)
         Task {

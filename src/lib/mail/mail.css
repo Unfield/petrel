@@ -93,6 +93,14 @@
   flex: 1; min-width: 0; border: 0; background: none; outline: none; font: inherit; font-size: 15px; color: var(--text);
 }
 .search input::-webkit-search-cancel-button { display: none; }
+.search { position: relative; }
+.search-pop { inset-inline: 0; min-width: 0; top: calc(100% + 6px); }
+.search-q { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pop-title.search-pop-head { display: flex; align-items: center; justify-content: space-between; }
+.search-pop-head .cc-toggle { background: none; padding: 2px 6px; font-size: 12px; text-transform: none; letter-spacing: 0; }
+.search-hints { display: flex; flex-wrap: wrap; gap: 6px; padding: 0 10px 8px; }
+.search-hints .chip { border: 1px solid var(--border); background: var(--surface-2); color: var(--text-2); border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 12.5px; font-family: var(--mono, ui-monospace, monospace); cursor: pointer; }
+.search-hints .chip:hover { background: var(--surface-3); color: var(--text); }
 .top-actions { margin-inline-start: auto; display: flex; align-items: center; gap: 2px; }
 .cmdk { height: 34px; padding-inline: 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface); display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); cursor: pointer; font-size: 12.5px; font-weight: 600; margin-inline-end: 6px; }
 .cmdk:hover { background: var(--surface-2); }

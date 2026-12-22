@@ -287,6 +287,16 @@
         }
       }
     },
+    "Clear Recent Searches": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letzte Suchen löschen"
+          }
+        }
+      }
+    },
     "Color": {
       "localizations": {
         "de": {
@@ -1267,6 +1277,16 @@
         }
       }
     },
+    "Recent Searches": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letzte Suchen"
+          }
+        }
+      }
+    },
     "Refresh": {
       "localizations": {
         "de": {
@@ -1453,6 +1473,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Suchen"
+          }
+        }
+      }
+    },
+    "Search For": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suchen nach"
           }
         }
       }

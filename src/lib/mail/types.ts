@@ -74,6 +74,7 @@ export type Prefs = {
 	primary?: number; // the main mailbox: Petrel opens there, and it's listed first
 	favorites?: Favorite[]; // folders kept at the top of the sidebar, in order
 	undoSend?: number; // seconds a sent message waits, so Undo can still stop it (default 5)
+	recentSearches?: string[]; // the last searches, newest first, shown under an empty search box
 };
 
 /** A folder kept in Favorites: a role, label or folder ID, in one mailbox or all. */

@@ -337,9 +337,18 @@ export class MailStore {
 
 	/** Opens a conversation. Opening one from the list adds a history entry;
 	 * switching from one to the next replaces it. */
+	/** Keeps the search in the box among the recent ones, newest first. */
+	rememberSearch() {
+		const q = this.search.trim();
+		if (!q) return;
+		const list = [q, ...(this.prefs.recentSearches ?? []).filter((x) => x !== q)].slice(0, 8);
+		if (list.join('\n') !== (this.prefs.recentSearches ?? []).join('\n')) this.setPref('recentSearches', list);
+	}
+
 	open(id: string, push = !this.openId) {
 		const it = this.item(id);
 		if (!it) return;
+		this.rememberSearch();
 		// A draft opens in the compose window, to finish writing it.
 		if (it.latest.mailboxRole === 'drafts') {
 			this.editDraft(it.latest);

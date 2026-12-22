@@ -43,6 +43,9 @@
 	"m": {
 		"compose": "Schreiben",
 		"search": "In E-Mails suchen",
+		"recent": "Letzte Suchen",
+		"recentClear": "Leeren",
+		"searchHints": "Suchen nach",
 		"allInboxes": "Alle Posteingänge",
 		"accounts": "Konten",
 		"folders": "Ordner",

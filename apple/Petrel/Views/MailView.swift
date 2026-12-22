@@ -57,7 +57,10 @@ struct MailView: View {
             Task { await model.loadList() }
         }
         .onChange(of: model.selection) { _, id in
-            if let id { model.markSeen(model.expand([id]), true) }
+            if let id {
+                model.markSeen(model.expand([id]), true)
+                model.rememberSearch()
+            }
         }
     }
 }
@@ -392,6 +395,24 @@ struct MessageList: View {
         }
         .listStyle(.plain)
         .searchable(text: $model.search, prompt: "Search")
+        .searchSuggestions {
+            if model.search.isEmpty {
+                if !model.shared.recentSearches.isEmpty {
+                    Section {
+                        ForEach(model.shared.recentSearches, id: \.self) { q in
+                            Label(q, systemImage: "clock.arrow.circlepath").searchCompletion(q)
+                        }
+                        Button("Clear Recent Searches", role: .destructive) { model.clearRecentSearches() }
+                    } header: { Text("Recent Searches") }
+                }
+                Section {
+                    ForEach(["is:unread", "has:attachment", "is:starred"], id: \.self) { h in
+                        Label { Text(verbatim: h) } icon: { Image(systemName: "line.3.horizontal.decrease.circle") }.searchCompletion(h + " ")
+                    }
+                } header: { Text("Search For") }
+            }
+        }
+        .onSubmit(of: .search) { model.rememberSearch() }
         .navigationTitle(selecting ? (picked.isEmpty ? String(localized: "Select Messages") : String(localized: "\(picked.count) Selected")) : (model.folder?.title ?? ""))
         .toolbar {
             if selecting { selectionBar }
