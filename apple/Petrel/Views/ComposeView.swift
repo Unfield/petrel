@@ -18,6 +18,8 @@ struct ComposeView: View {
     var mode: Mode = .new
     /// For a new message: who it goes to, such as a contact's address.
     var initialTo = ""
+    /// For a reply: its text to start with, such as a suggested reply.
+    var initialText = ""
 
     @State private var accountId = 0
     /// Who it's from in that mailbox: 0 for its default sender.
@@ -641,6 +643,7 @@ struct ComposeView: View {
     }
 
     private func fill() {
+        defer { if !initialText.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { text = initialText + "\n\n" } }
         accountId = original?.accountId ?? model.defaultAccount
         identityId = defaultIdentity(accountId)
         // A draft's text has its signature already.

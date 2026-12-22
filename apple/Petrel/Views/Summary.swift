@@ -28,6 +28,31 @@ enum MailSummary {
     }
 }
 
+@available(iOS 26, macOS 26, *)
+@Generable
+struct SuggestedReplies {
+    @Guide(description: "Three different short replies the reader could send, each one to two sentences, most likely first", .count(3))
+    var replies: [String]
+}
+
+extension MailSummary {
+    /// Gmail's Smart Reply: three short answers to a message, written on
+    /// the device in the reader's language.
+    static func replies(subject: String, from: String, me: String, text: String) async throws -> [String] {
+        guard #available(iOS 26, macOS 26, *) else { return [] }
+        let lang = Locale.current.localizedString(forLanguageCode: Locale.current.language.languageCode?.identifier ?? "en") ?? "English"
+        let session = LanguageModelSession(instructions: """
+            You suggest replies to an email for its reader\(me.isEmpty ? "" : ", " + me). Write in \(lang), \
+            in the tone of the email (formal or casual, as it addresses the reader). Each reply is complete \
+            and could be sent as is: a short answer such as agreeing, declining, thanking or asking a question. \
+            No subject line, no signature, no placeholders in brackets.
+            """)
+        let prompt = "From: \(from)\nSubject: \(subject)\n\n\(text.prefix(4000))"
+        return try await session.respond(to: prompt, generating: SuggestedReplies.self).content.replies
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }.filter { !$0.isEmpty }
+    }
+}
+
 /// The summary above the message, as Gmail's "Summary" card.
 struct SummaryCard: View {
     let text: String?

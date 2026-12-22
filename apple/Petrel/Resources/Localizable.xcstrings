@@ -3297,6 +3297,16 @@
         }
       }
     },
+    "Suggested Replies": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antwortvorschläge"
+          }
+        }
+      }
+    },
     "Summarize": {
       "localizations": {
         "de": {

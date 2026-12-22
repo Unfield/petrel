@@ -41,13 +41,17 @@ struct ReaderView: View {
     @State private var summarizing = false
     @State private var summaryText: String?
     @State private var summaryError: String?
+    /// Short replies written on the device, as Gmail's Smart Reply; the
+    /// one picked starts the reply.
+    @State private var suggestions: [String] = []
     @State private var eventing = false
     /// The sender's card, to save or change them as a contact.
     @State private var contact: PetrelAPI.Contact?
     @State private var writingTo: String?
     @Environment(\.openURL) private var openURL
 
-    enum Composing: Identifiable { case reply, replyAll, forward, draft; var id: Self { self } }
+    /// suggested: a reply that starts with a suggested text.
+    enum Composing: Identifiable, Hashable { case reply, replyAll, forward, draft, suggested(String); var id: Self { self } }
 
     /// The row as the list has it now, for its star.
     private var current: Summary { model.messages.first { $0.id == summary.id } ?? summary }
@@ -58,6 +62,17 @@ struct ReaderView: View {
         let me = Set(model.accounts.map { $0.email.lowercased() })
         let others = Set(((m.from ?? []) + (m.to ?? []) + (m.cc ?? [])).map { $0.email.lowercased() }).subtracting(me)
         return others.count > 1
+    }
+
+    /// Suggestions for mail from a person: not my own, a list's, spam or sent mail.
+    private func suggestReplies(_ m: Message) async {
+        suggestions = []
+        guard MailSummary.available, m.unsubscribe == nil, m.reaction == nil,
+              !["junk", "sent", "drafts", "trash"].contains(m.mailboxRole ?? summary.mailboxRole),
+              let from = m.from?.first, !model.isMine(from.email),
+              !from.email.lowercased().contains("noreply"), !from.email.lowercased().contains("no-reply") else { return }
+        let me = model.accounts.first { $0.id == m.accountId }?.displayName ?? ""
+        suggestions = (try? await MailSummary.replies(subject: m.subject, from: from.name ?? from.email, me: me, text: ComposeView.text(of: m.body.html))) ?? []
     }
 
     private func summarize() {
@@ -173,6 +188,21 @@ struct ReaderView: View {
                         MessageBodyView(html: message.body.html, server: server, remote: remote, invert: darkable && !original, height: $height)
                             .frame(height: height)
                         attachments(message)
+                        if !suggestions.isEmpty {
+                            ScrollView(.horizontal, showsIndicators: false) {
+                                HStack(spacing: 8) {
+                                    ForEach(suggestions, id: \.self) { s in
+                                        Button { composing = .suggested(s) } label: {
+                                            Text(s).lineLimit(2).multilineTextAlignment(.leading).font(.subheadline)
+                                                .frame(maxWidth: 240, alignment: .leading)
+                                        }
+                                        .buttonStyle(.bordered)
+                                        .buttonBorderShape(.roundedRectangle(radius: 14))
+                                    }
+                                }
+                            }
+                            .accessibilityLabel(Text("Suggested Replies"))
+                        }
                         if !(message.from ?? []).contains(where: { model.isMine($0.email) }) {
                             Menu {
                                 // Side by side, as a palette of emoji.
@@ -249,6 +279,7 @@ struct ReaderView: View {
             if let message {
                 switch kind {
                 case .reply: ComposeView(mode: .reply(target ?? message))
+                case .suggested(let s): ComposeView(mode: .reply(target ?? message), initialText: s)
                 case .replyAll: ComposeView(mode: .replyAll(target ?? message))
                 case .forward: ComposeView(mode: .forward(message))
                 case .draft: ComposeView(mode: .draft(message))
@@ -270,6 +301,7 @@ struct ReaderView: View {
             SourceView(id: summary.id, subject: summary.subject)
         }
         .translationPresentation(isPresented: $translating, text: translationText)
+        .task(id: message?.id) { if let message { await suggestReplies(message) } }
         .sheet(item: $contact) { c in
             ContactEditor(contact: c) {}
         }
