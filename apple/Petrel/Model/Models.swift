@@ -150,6 +150,18 @@ struct Message: Codable, Hashable, Identifiable, Sendable {
     var spoofed: Bool? = nil
     /// The sender looks like someone else, or is new.
     var caution: Caution? = nil
+    /// The sender asks to vote between these (Outlook's voting buttons).
+    var vote: [String]? = nil
+    /// The votes so far, on a message I sent that asks for them.
+    var poll: Poll? = nil
+
+    struct Poll: Codable, Hashable, Sendable {
+        let choices: [Choice]
+        struct Choice: Codable, Hashable, Sendable {
+            let name: String
+            let voters: [Address]?
+        }
+    }
 
     struct Caution: Codable, Hashable, Sendable {
         /// impersonation, nameEmail, lookalike or first.

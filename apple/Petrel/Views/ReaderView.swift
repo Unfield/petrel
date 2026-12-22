@@ -129,6 +129,11 @@ struct ReaderView: View {
                 if let caution = message?.caution, message?.spoofed != true {
                     CautionBanner(caution: caution, email: summary.from?.first?.email ?? summary.sender, junk: summary.mailboxRole == "junk" ? nil : { model.junk(summary.id) })
                 }
+                if let message, let poll = message.poll {
+                    PollCard(poll: poll)
+                } else if let message, let choices = message.vote, !choices.isEmpty {
+                    VoteBar(message: message, choices: choices)
+                }
                 if message?.spoofed == true {
                     // Gmail's "Be careful with this message".
                     HStack(alignment: .top, spacing: 10) {
@@ -1190,5 +1195,79 @@ private struct CautionBanner: View {
             .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.red.opacity(0.35)))
             .accessibilityElement(children: .contain)
         }
+    }
+}
+
+/// Outlook's voting buttons: each sends a reply whose subject is the choice.
+private struct VoteBar: View {
+    @Environment(MailModel.self) private var model
+    let message: Message
+    let choices: [String]
+    @State private var voted: String?
+    @State private var sending = false
+    @State private var failed: String?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Label(voted.map { String(localized: "You voted “\($0)”.") } ?? String(localized: "The sender asks you to vote."), systemImage: "checklist")
+                .font(.footnote)
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(choices, id: \.self) { c in
+                        if voted == c {
+                            Button(c) { vote(c) }.buttonStyle(.borderedProminent)
+                        } else {
+                            Button(c) { vote(c) }.buttonStyle(.bordered)
+                        }
+                    }
+                }
+            }
+            .disabled(sending)
+            if let failed { Text(failed).font(.caption).foregroundStyle(.red) }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.fill.tertiary, in: .rect(cornerRadius: 10))
+    }
+
+    private func vote(_ choice: String) {
+        guard let api = model.api, let to = (message.replyTo?.first ?? message.from?.first)?.email else { return }
+        sending = true
+        failed = nil
+        Task {
+            defer { sending = false }
+            do {
+                let html = "<p>" + choice.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;") + "</p>"
+                try await api.send(PetrelAPI.Outgoing(accountId: message.accountId, to: to, subject: choice + ": " + message.subject.trimmingCharacters(in: .whitespaces), html: html, text: choice, replyTo: message.id))
+                voted = choice
+            } catch {
+                failed = error.localizedDescription
+            }
+        }
+    }
+}
+
+/// How the recipients voted on a message I sent.
+private struct PollCard: View {
+    let poll: Message.Poll
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Label("Votes", systemImage: "checklist").font(.footnote.bold())
+            ForEach(poll.choices, id: \.name) { c in
+                let voters = c.voters ?? []
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(c.name).bold()
+                    Text(voters.count, format: .number).monospacedDigit().foregroundStyle(.tint)
+                    Text(voters.map(\.display).joined(separator: ", "))
+                        .foregroundStyle(.secondary)
+                        .lineLimit(2)
+                }
+                .font(.footnote)
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.fill.tertiary, in: .rect(cornerRadius: 10))
     }
 }

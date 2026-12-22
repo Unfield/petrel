@@ -57,6 +57,10 @@ export type Message = Summary & {
 	readReceipt?: boolean; // says the message it answers was read
 	spoofed?: boolean; // the receiving server's DMARC or SPF check failed: the sender may be forged
 	/** The sender looks like someone else (impersonation, nameEmail, lookalike) or is new (first). */
+	/** The sender asks to vote between these (Outlook's voting buttons). */
+	vote?: string[];
+	/** The votes so far, on a message I sent that asks for them. */
+	poll?: { choices: { name: string; voters: Person[] }[] };
 	caution?: { kind: 'impersonation' | 'nameEmail' | 'lookalike' | 'first'; known?: string };
 	invite?: { method: string; part: string; status?: string; event: CalEvent; checked?: boolean; conflicts?: string[] };
 	pgp?: { encrypted: boolean; decrypted: boolean; locked: boolean; error?: string; signature?: { status: 'good' | 'bad' | 'unknown'; email?: string; fingerprint?: string } };
@@ -140,6 +144,7 @@ export type Compose = {
 	important?: boolean; // sent as high importance
 	receipt?: boolean; // asks for a read receipt
 	separately?: boolean; // one copy to each To recipient, as Gmail's multi-send
+	vote?: string; // choices to vote between, separated by ";" (Outlook's voting buttons)
 	attachments: OutFile[];
 	min: boolean;
 	max: boolean;

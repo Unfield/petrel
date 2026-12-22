@@ -31,6 +31,7 @@ type Draft struct {
 	Receipt     bool      `json:"receipt"`     // asks for a read receipt
 	Reaction    string    `json:"reaction"`    // sends an emoji reaction to ReplyTo
 	Separately  bool      `json:"separately"`  // one copy to each To recipient, placeholders filled in
+	Vote        []string  `json:"vote"`        // choices to vote between, as Outlook's voting buttons
 }
 
 // maxSeparately is how many copies one message may go out as.
@@ -102,6 +103,19 @@ func (m *MailAccounts) Outgoing(ctx *kit.Ctx, userID int64, d Draft, strict bool
 		if out.Reaction = mail.Reaction(d.Reaction); out.Reaction == "" || out.InReplyTo == "" {
 			return nil, out, kit.Error(http.StatusBadRequest, tr(ctx, "e.reaction", nil))
 		}
+	}
+	if len(d.Vote) > 0 {
+		choices := mail.ParseVote(strings.Join(d.Vote, ";"))
+		if choices == nil {
+			return nil, out, kit.Error(http.StatusBadRequest, tr(ctx, "e.vote", map[string]any{"n": mail.MaxVote}))
+		}
+		if out.Headers == nil {
+			out.Headers = map[string]string{}
+		}
+		out.Headers[mail.VoteHeader] = strings.Join(choices, "; ")
+		h, t := mail.VoteLinks(tr(ctx, "vote.label"), tr(ctx, "vote.hint"), out.From.Email, out.Subject, choices)
+		out.HTML += h
+		out.Text += t
 	}
 	if out.Attachments, err = m.Files(ctx, userID, d.Attachments); err != nil {
 		return nil, out, MailError(ctx, err)

@@ -72,6 +72,8 @@ struct ComposeView: View {
     @State private var receipt = false
     /// One copy to each recipient, with @firstname and the like filled in.
     @State private var separately = false
+    /// Voting buttons: the choices, separated by ";", or "" for none.
+    @State private var vote = ""
     /// Cancel with something written: keep it as a draft, or not.
     @State private var leaving = false
     /// The draft this message replaces when saved or sent.
@@ -255,6 +257,10 @@ struct ComposeView: View {
                             Toggle("High Importance", systemImage: "exclamationmark", isOn: $important)
                             Toggle("Request Read Receipt", systemImage: "checkmark.message", isOn: $receipt)
                             Toggle("Send Separately", systemImage: "person.2", isOn: $separately)
+                            Picker("Voting Buttons", systemImage: "checklist", selection: $vote) {
+                                Text("Off").tag("")
+                                ForEach([String(localized: "Yes; No"), String(localized: "Yes; No; Maybe"), String(localized: "Approve; Reject")], id: \.self) { Text($0).tag($0) }
+                            }
                             Picker("Remind If No Reply", systemImage: "bell", selection: $followUp) {
                                 Text("Off").tag(0)
                                 Text("After 1 Day").tag(1)
@@ -912,6 +918,7 @@ struct ComposeView: View {
         out.important = important
         out.receipt = receipt
         out.separately = separately
+        out.vote = vote.split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         if case .draft(let m) = mode {
             out.attachments = kept.map { PetrelAPI.FileRef(message: m.id, part: $0.id) }
         }

@@ -334,8 +334,12 @@ func (m *MailAccounts) Message(ctx context.Context, userID int64, message string
 	if caution == nil || caution.Kind == "first" {
 		m.Remember(ctx, userID, msg.From, 1)
 	}
+	// The vote links are for mail programs without buttons: Petrel has its own.
+	if len(msg.Vote) > 0 {
+		msg.HTML = mail.StripVoteLinks(msg.HTML)
+	}
 	v := &MessageView{
-		SummaryView: sv, Caution: caution,
+		SummaryView: sv, Caution: caution, Vote: msg.Vote,
 		ReplyTo: msg.ReplyTo, Bcc: msg.Bcc, Body: mail.Clean(msg), Attachments: []AttachmentView{},
 		Unsubscribe: msg.Unsubscribe, Reaction: msg.Reaction, ReadReceipt: msg.ReadReceipt, Spoofed: msg.Spoofed,
 	}
@@ -353,6 +357,14 @@ func (m *MailAccounts) Message(ctx context.Context, userID int64, message string
 		}
 	}
 	v.Receipt = m.receiptPending(ctx, userID, account, msg, me, v.MailboxRole)
+	if len(msg.Vote) > 0 && len(msg.From) > 0 {
+		for _, e := range me {
+			if strings.EqualFold(e, msg.From[0].Email) {
+				v.Poll = poll(ctx, p, boxes, msg)
+				break
+			}
+		}
+	}
 	if v.Invite == nil {
 		v.Invite = m.invite(ctx, p, id, msg.Attachments, me)
 		if v.Invite != nil {

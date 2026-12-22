@@ -1101,6 +1101,25 @@ export class MailStore {
 		if (this.inTrash) this.move(ids, 'delete', 'm.t.deleted');
 		else this.move(ids, 'trash', 'm.t.trashed');
 	}
+	/** My votes, by message, as sent from here. */
+	votes = new SvelteMap<string, string>();
+
+	/** Votes on a message: a reply whose subject is the choice, as Outlook's. */
+	async vote(m: Message, choice: string) {
+		const to = m.replyTo?.[0]?.email || m.from[0]?.email;
+		if (!to) return;
+		try {
+			await post('/api/mail/send', {
+				accountId: m.accountId, identityId: 0, to, cc: '', bcc: '', subject: `${choice}: ${m.subject.trim()}`,
+				html: `<p>${escapeHTML(choice)}</p>`, text: choice, replyTo: m.id, attachments: [], draftId: ''
+			});
+			this.votes.set(m.id, choice);
+			this.notify(t('m.vote.sent', { x: choice }));
+		} catch (e) {
+			this.#failed(e);
+		}
+	}
+
 	junk(ids: string[]) {
 		if (this.folder === 'junk') this.move(ids, 'inbox', 'm.t.restored');
 		else this.move(ids, 'junk', 'm.t.junked');
@@ -1336,7 +1355,7 @@ export class MailStore {
 
 	#payload(c: Compose, html: string, text: string) {
 		return {
-			accountId: c.accountId, identityId: c.identityId ?? 0, followUp: c.followUp ?? 0, important: !!c.important, receipt: !!c.receipt, separately: !!c.separately, encrypt: !!c.encrypt, sign: !!c.sign, to: c.to, cc: c.cc, bcc: c.bcc, subject: c.subject, html, text, replyTo: c.replyTo ?? '', draftId: c.draftId ?? '',
+			accountId: c.accountId, identityId: c.identityId ?? 0, followUp: c.followUp ?? 0, important: !!c.important, receipt: !!c.receipt, separately: !!c.separately, vote: (c.vote ?? '').split(';').map((x) => x.trim()).filter(Boolean), encrypt: !!c.encrypt, sign: !!c.sign, to: c.to, cc: c.cc, bcc: c.bcc, subject: c.subject, html, text, replyTo: c.replyTo ?? '', draftId: c.draftId ?? '',
 			attachments: c.attachments.filter((a) => a.upload || a.message).map((a) => ({ upload: a.upload, message: a.message, part: a.part }))
 		};
 	}

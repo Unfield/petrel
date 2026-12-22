@@ -320,6 +320,7 @@ func (p *pop3Provider) Get(ctx context.Context, id string) (*Message, error) {
 	}
 	m.Unsubscribe = unsubscribeOf(pr.header)
 	m.Autocrypt = pr.header.Get("Autocrypt")
+	m.Vote = ParseVote(pr.header.Get(VoteHeader))
 	m.ReceiptTo = receiptOf(pr.header.Get("Disposition-Notification-To"))
 	m.Reaction, m.ReadReceipt = pr.reaction, pr.receipt
 	m.Important = importantOf(pr.header.Get("Importance"), pr.header.Get("X-Priority"), pr.header.Get("Priority"))

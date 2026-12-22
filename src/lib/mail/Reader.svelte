@@ -458,6 +458,26 @@
 										{#if role !== 'junk'}<button class="btn" onclick={() => store.junk(items)}>{t('m.a.junk')}</button>{/if}
 									</div>
 								{/if}
+								{#if full.poll}
+									<div class="img-banner poll" data-testid="poll">
+										<Icon name="list" size={16} />
+										<div class="poll-rows">
+											<strong>{t('m.vote.results')}</strong>
+											{#each full.poll.choices as c (c.name)}
+												<div class="poll-row"><b>{c.name}</b><span class="poll-n">{c.voters.length}</span><span class="poll-who">{c.voters.map((v) => display(v)).join(', ')}</span></div>
+											{/each}
+										</div>
+									</div>
+								{:else if full.vote?.length}
+									{@const mine = store.votes.get(full.id)}
+									<div class="img-banner poll" data-testid="vote">
+										<Icon name="list" size={16} />
+										<span style="flex:1;min-width:160px">{mine ? t('m.vote.sent', { x: mine }) : t('m.vote.ask')}</span>
+										{#each full.vote as c (c)}
+											<button class="btn" class:primary={mine === c} onclick={() => store.vote(full, c)}>{c}</button>
+										{/each}
+									</div>
+								{/if}
 								{#if full.pgp}
 									{@const g = full.pgp}
 									<div class="pgp" class:bad={g.signature?.status === 'bad' || g.error}>

@@ -431,6 +431,8 @@ struct PetrelAPI: Sendable {
         var receipt = false
         /// One copy to each To recipient, merge fields filled in (Gmail's multi-send).
         var separately = false
+        /// Choices to vote between (Outlook's voting buttons).
+        var vote: [String] = []
         /// Sends it as an emoji reaction to replyTo.
         var reaction = ""
         /// When to send it, for /api/mail/schedule (ISO 8601).

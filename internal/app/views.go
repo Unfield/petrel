@@ -89,6 +89,10 @@ type MessageView struct {
 	Spoofed bool `json:"spoofed,omitempty"`
 	// Caution: the sender looks like someone else, or is new.
 	Caution *CautionView `json:"caution,omitempty"`
+	// Vote: the sender asks to vote between these; Poll: the votes, on a
+	// message the user sent.
+	Vote []string  `json:"vote,omitempty"`
+	Poll *PollView `json:"poll,omitempty"`
 }
 
 // UserID is the signed-in user's ID.

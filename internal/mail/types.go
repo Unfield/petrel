@@ -178,6 +178,9 @@ type Message struct {
 	// who they claim (DMARC failed, or SPF failed with no DKIM pass), as
 	// Gmail's "Be careful with this message".
 	Spoofed bool `json:"spoofed,omitempty"`
+	// Vote is the choices the sender asks to vote between (VoteHeader), as
+	// Outlook's voting buttons.
+	Vote []string `json:"vote,omitempty"`
 }
 
 // Unsubscribe is a message's List-Unsubscribe (RFC 2369): a web address,

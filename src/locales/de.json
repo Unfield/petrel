@@ -725,6 +725,18 @@
 			"none": "Keine Dateien gefunden",
 			"more": "Mehr laden",
 			"gone": "Diese Datei ist nicht mehr in ihrer E-Mail."
+		},
+		"vote": {
+			"ask": "Der Absender bittet dich um eine Abstimmung.",
+			"sent": "Du hast „{x}“ gewählt.",
+			"results": "Abstimmung",
+			"add": "Abstimmungsschaltflächen",
+			"remove": "Abstimmung entfernen",
+			"choices": "Optionen, getrennt durch ;",
+			"yesNo": "Ja; Nein",
+			"yesNoMaybe": "Ja; Nein; Vielleicht",
+			"approve": "Genehmigen; Ablehnen",
+			"hint": "Jeder Empfänger bekommt eine Schaltfläche pro Option; die Antworten werden an deiner gesendeten Nachricht gezählt."
 		}
 	},
 	"e": {
@@ -811,7 +823,8 @@
 		"separatelyPGP": "Verschlüsselte oder signierte Nachrichten können nicht einzeln an jeden Empfänger gehen.",
 		"separatelyCc": "Einzeln senden geht nur an die Empfänger unter „An“: Verschiebe Cc und Bcc nach „An“.",
 		"separatelyMany": "Einzeln senden geht an höchstens {n} Empfänger.",
-		"separatelyPart": "An {n} Empfänger gesendet, dann bei {x} abgebrochen: {err}"
+		"separatelyPart": "An {n} Empfänger gesendet, dann bei {x} abgebrochen: {err}",
+		"vote": "Eine Abstimmung braucht 2 bis {n} Optionen."
 	},
 	"acc": {
 		"settings": {
@@ -1578,5 +1591,9 @@
 	"rcpt": {
 		"subject": "Gelesen: {subject}",
 		"text": "Ihre Nachricht\n\n  Betreff: {subject}\n  Gesendet: {sent}\n\nwurde am {read} gelesen."
+	},
+	"vote": {
+		"label": "Abstimmen:",
+		"hint": "antworte mit einem dieser Betreffe:"
 	}
 }

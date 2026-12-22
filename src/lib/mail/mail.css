@@ -321,6 +321,11 @@
 .img-banner .btn { height: 30px; font-size: 12.5px; }
 .img-banner.spoofed { border-style: solid; border-color: color-mix(in srgb, #dc2626 45%, transparent); background: color-mix(in srgb, #dc2626 10%, var(--surface)); color: var(--text); }
 .img-banner.spoofed > svg { color: #dc2626; }
+.img-banner.poll { border-style: solid; }
+.poll-rows { display: grid; gap: 4px; flex: 1; }
+.poll-row { display: grid; grid-template-columns: minmax(70px, auto) 28px 1fr; gap: 8px; align-items: baseline; }
+.poll-n { font-variant-numeric: tabular-nums; font-weight: 650; color: var(--accent); }
+.poll-who { color: var(--text-3); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .first-contact { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--text-3); margin: -4px 20px 12px; margin-inline-start: 68px; }
 .rimg { height: 150px; border-radius: 12px; margin-bottom: 16px; display: grid; place-items: center; color: #fff; font-weight: 700; font-size: 20px; letter-spacing: -.01em;
   background: linear-gradient(135deg, hsl(var(--h) 75% 55%), hsl(calc(var(--h) + 50) 80% 60%)); }

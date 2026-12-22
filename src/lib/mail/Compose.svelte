@@ -811,6 +811,16 @@
 		{@render address('cc', t('m.c.cc'))}
 		{@render address('bcc', t('m.c.bcc'))}
 	{/if}
+	{#if c.vote !== undefined}
+		<div class="pgp-line vote-line" data-testid="vote-line">
+			<Icon name="list" size={15} />
+			<input value={c.vote} oninput={(e) => update({ vote: e.currentTarget.value })} placeholder={t('m.vote.choices')} aria-label={t('m.vote.choices')} title={t('m.vote.hint')} data-testid="vote-choices" />
+			{#each ['yesNo', 'yesNoMaybe', 'approve'] as const as k (k)}
+				<button class="chip" onclick={() => update({ vote: t(`m.vote.${k}`) })}>{t(`m.vote.${k}`)}</button>
+			{/each}
+			<button class="tb" onclick={() => update({ vote: undefined })} title={t('m.vote.remove')} aria-label={t('m.vote.remove')}><Icon name="x" size={14} /></button>
+		</div>
+	{/if}
 	{#if c.separately}
 		<div class="pgp-line sep-line" class:warn={!!(c.cc + c.bcc).trim() || c.encrypt || c.sign} data-testid="separately-line">
 			<Icon name="user" size={15} />
@@ -978,6 +988,7 @@
 		<button class="tb" onclick={() => fileInput?.click()} title={t('m.c.attach')}><Icon name="clip" size={17} /></button>
 		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => pictureInput?.click()} title={t('m.c.picture')} data-testid="insert-picture"><Icon name="image" size={17} /></button>
 		<button class="tb" class:imp={c.important} aria-pressed={!!c.important} onclick={() => update({ important: !c.important })} title={c.important ? t('m.c.importantOn') : t('m.c.important')} data-testid="important"><Icon name="important" size={17} /></button>
+		<button class="tb" class:on={c.vote !== undefined} aria-pressed={c.vote !== undefined} onclick={() => update({ vote: c.vote === undefined ? t('m.vote.yesNo') : undefined })} title={c.vote === undefined ? t('m.vote.add') : t('m.vote.remove')} data-testid="vote"><Icon name="list" size={17} /></button>
 		<button class="tb" class:on={c.separately} aria-pressed={!!c.separately} onclick={() => update({ separately: !c.separately })} title={c.separately ? t('m.c.separatelyOn') : t('m.c.separately')} data-testid="separately"><Icon name="user" size={17} /></button>
 		<button class="tb" class:on={c.receipt} aria-pressed={!!c.receipt} onclick={() => update({ receipt: !c.receipt })} title={c.receipt ? t('m.c.receiptOn') : t('m.c.receipt')} data-testid="receipt"><Icon name="checkCheck" size={17} /></button>
 		{#if filePicker.url}
@@ -1006,6 +1017,21 @@
 		color: var(--text-2);
 		background: color-mix(in oklab, var(--accent) 10%, transparent);
 		border-top: 1px solid var(--border);
+	}
+	.vote-line input {
+		flex: 1;
+		min-width: 140px;
+		height: 30px;
+		padding: 0 10px;
+		border-radius: 8px;
+		border: 1px solid var(--border);
+		background: var(--surface);
+		color: var(--text);
+		font: inherit;
+	}
+	.vote-line .chip {
+		font-size: 12px;
+		padding: 2px 8px;
 	}
 	.sep-fields {
 		display: flex;

@@ -729,6 +729,16 @@
         }
       }
     },
+    "Approve; Reject": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Genehmigen; Ablehnen"
+          }
+        }
+      }
+    },
     "Archive": {
       "localizations": {
         "de": {
@@ -5075,6 +5085,16 @@
         }
       }
     },
+    "The sender asks you to vote.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Absender bittet dich um eine Abstimmung."
+          }
+        }
+      }
+    },
     "The sender couldn’t be verified, so it may not really be from %@. Don’t open its links or attachments, and don’t reply with personal details.": {
       "localizations": {
         "de": {
@@ -5515,6 +5535,26 @@
         }
       }
     },
+    "Votes": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abstimmung"
+          }
+        }
+      }
+    },
+    "Voting Buttons": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abstimmungsschaltflächen"
+          }
+        }
+      }
+    },
     "Waiting until %@": {
       "localizations": {
         "de": {
@@ -5655,6 +5695,26 @@
         }
       }
     },
+    "Yes; No": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ja; Nein"
+          }
+        }
+      }
+    },
+    "Yes; No; Maybe": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ja; Nein; Vielleicht"
+          }
+        }
+      }
+    },
     "You don’t often get email from %@.": {
       "localizations": {
         "de": {
@@ -5691,6 +5751,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Du hast eine Lesebestätigung gesendet"
+          }
+        }
+      }
+    },
+    "You voted “%@”.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast „%@“ gewählt."
           }
         }
       }
