@@ -1,10 +1,15 @@
 #if os(iOS)
 import UIKit
+#else
+import AppKit
+import WebKit
+#endif
 
 /// Prints a message as Mail does: a header with subject, sender, people
 /// and date over the body. Remote images stay out unless the user loaded
 /// them in the reader.
 enum PrintMessage {
+    #if os(iOS)
     @MainActor
     static func run(_ m: Message, remote: Bool) {
         let info = UIPrintInfo.printInfo()
@@ -17,6 +22,50 @@ enum PrintMessage {
         ctl.printFormatter = f
         ctl.present(animated: true)
     }
+    #else
+    /// The page is laid out in a web view off screen, then printed with
+    /// the system's print panel (which also saves a PDF).
+    @MainActor private static var job: Job?
+
+    @MainActor
+    static func run(_ m: Message, remote: Bool) {
+        job = Job(m, page: page(m, remote: remote))
+    }
+
+    @MainActor
+    final class Job: NSObject, WKNavigationDelegate {
+        let view: WKWebView
+        let title: String
+
+        init(_ m: Message, page: String) {
+            let config = WKWebViewConfiguration()
+            config.defaultWebpagePreferences.allowsContentJavaScript = false
+            view = WKWebView(frame: NSRect(x: 0, y: 0, width: 640, height: 800), configuration: config)
+            title = m.subject
+            super.init()
+            view.navigationDelegate = self
+            view.loadHTMLString(page, baseURL: nil)
+        }
+
+        nonisolated func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            Task { @MainActor in
+                let info = NSPrintInfo.shared.copy() as! NSPrintInfo
+                info.horizontalPagination = .fit
+                info.verticalPagination = .automatic
+                info.topMargin = 36; info.bottomMargin = 36; info.leftMargin = 36; info.rightMargin = 36
+                let op = view.printOperation(with: info)
+                op.jobTitle = title
+                op.view?.frame = view.bounds
+                if let window = NSApp.keyWindow {
+                    op.runModal(for: window, delegate: nil, didRun: nil, contextInfo: nil)
+                } else {
+                    op.run()
+                }
+                PrintMessage.job = nil
+            }
+        }
+    }
+    #endif
 
     static func page(_ m: Message, remote: Bool) -> String {
         func esc(_ s: String) -> String {
@@ -50,4 +99,3 @@ enum PrintMessage {
         """
     }
 }
-#endif

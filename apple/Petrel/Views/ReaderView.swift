@@ -111,10 +111,9 @@ struct ReaderView: View {
                     Button("Mark as Unread", systemImage: "envelope.badge") { model.markSeen(summary.id, false) }
                     MessageMenus(summary: current)
                     Button("Save as File…", systemImage: "square.and.arrow.down") { saveEml() }
-                    #if os(iOS)
                     Button("Print…", systemImage: "printer") { if let message { PrintMessage.run(message, remote: remote) } }
                         .disabled(message == nil)
-                    #endif
+                        .keyboardShortcut("p")
                     Divider()
                     Button("Move to Spam", systemImage: "xmark.bin") { model.junk(summary.id) }
                     Button("Block Sender", systemImage: "hand.raised", role: .destructive) { askBlock = true }
