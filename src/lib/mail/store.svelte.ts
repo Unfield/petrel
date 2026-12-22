@@ -1105,6 +1105,32 @@ export class MailStore {
 		});
 	}
 
+	/** Reacts to a message with an emoji, as Gmail does: a short reply to
+	 * everyone on it that Gmail and Petrel show as a reaction, and other
+	 * mail programs as its text. */
+	async react(m: Summary, emoji: string) {
+		await this.load(m.id);
+		const full = this.full.get(m.id);
+		const from = m.from[0];
+		const replyTo = full?.replyTo?.length ? full.replyTo : m.from;
+		const to = (this.isMe(from?.email) ? m.to : replyTo).map((a) => a.email);
+		const cc = [...m.to, ...m.cc].map((a) => a.email).filter((e) => !this.isMe(e) && !to.includes(e));
+		const me = this.accountById(m.accountId);
+		const who = me?.displayName || me?.email || '';
+		const text = t('m.react.text', { name: who, emoji });
+		try {
+			await post('/api/mail/send', {
+				accountId: m.accountId, identityId: 0, to: to.join(', '), cc: cc.join(', '), bcc: '',
+				subject: 'Re: ' + (m.subject || '').replace(/^((re|aw)\s*:\s*)+/i, ''),
+				html: `<p>${escapeHTML(text)}</p>`, text, replyTo: m.id, reaction: emoji, attachments: [], draftId: ''
+			});
+			this.notify(t('m.react.sent', { emoji }));
+			this.refreshSoon(800);
+		} catch (e) {
+			this.#failed(e);
+		}
+	}
+
 	/** The message replies go to: the open conversation's newest. */
 	replyTarget(): Summary | undefined {
 		const it = this.item(this.openId);

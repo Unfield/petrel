@@ -160,6 +160,9 @@ type Message struct {
 	// PGP: the message is PGP/MIME encrypted or signed, or holds inline
 	// PGP, so Petrel reads its original to open it.
 	PGP bool `json:"-"`
+	// Reaction is the emoji, if the message is an emoji reaction to the
+	// one it answers (see ReactionType).
+	Reaction string `json:"reaction,omitempty"`
 }
 
 // Unsubscribe is a message's List-Unsubscribe (RFC 2369): a web address,
@@ -219,6 +222,9 @@ type Outgoing struct {
 	// sent beside the text with CalendarMethod (REPLY, REQUEST…).
 	Calendar       []byte
 	CalendarMethod string
+	// Reaction, if set, sends the message as an emoji reaction (see
+	// ReactionType), with its text for mail programs that don't know them.
+	Reaction string `json:",omitempty"`
 	// Seal, if set, wraps the message's content (a MIME entity) before
 	// sending, for PGP/MIME: it returns the outer Content-Type and body.
 	Seal Seal `json:"-"`

@@ -567,6 +567,14 @@ func (p *jmapProvider) Get(ctx context.Context, id string) (*Message, error) {
 	}
 	m.Text = text.String()
 	for _, a := range e.Attachments {
+		if strings.HasPrefix(a.Type, ReactionType) && a.Size < 4096 {
+			if rc, err := p.download(ctx, a.BlobID, a.Type, "reaction.json"); err == nil {
+				b, _ := io.ReadAll(io.LimitReader(rc, 4096))
+				rc.Close()
+				m.Reaction = reactionOf(b)
+			}
+			continue
+		}
 		name := a.Name
 		if name == "" {
 			name = "attachment"

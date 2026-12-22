@@ -26,6 +26,7 @@ import (
 type parsed struct {
 	header      gomail.Header
 	text, html  string
+	reaction    string // the emoji, if it is an emoji reaction
 	attachments []Attachment
 	parts       map[string]*partRef
 }
@@ -71,6 +72,10 @@ func parse(r io.Reader, keepBodies bool) (*parsed, error) {
 			} else if ct != "text/html" && p.text == "" {
 				p.text = s
 			}
+			return nil
+		}
+		if ct == ReactionType {
+			p.reaction = reactionOf(body)
 			return nil
 		}
 		if ct == "message/delivery-status" || ct == "application/pgp-signature" && name == "" {
@@ -281,6 +286,13 @@ func writeContent(buf *bytes.Buffer, h gomail.Header, m Outgoing) error {
 	}
 	if m.HTML != "" {
 		if err := writePart(alt, "text/html", m.HTML); err != nil {
+			return err
+		}
+	}
+	if m.Reaction != "" {
+		var ph gomail.InlineHeader
+		ph.SetContentType(ReactionType, map[string]string{"charset": "utf-8"})
+		if err := writeBody(alt, ph.Header, reactionPart(m.Reaction)); err != nil {
 			return err
 		}
 	}

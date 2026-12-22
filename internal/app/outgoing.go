@@ -29,6 +29,7 @@ type Draft struct {
 	FollowUp    int       `json:"followUp"`    // days to wait for a reply before reminding; 0: don't
 	Important   bool      `json:"important"`   // sent as high importance
 	Receipt     bool      `json:"receipt"`     // asks for a read receipt
+	Reaction    string    `json:"reaction"`    // sends an emoji reaction to ReplyTo
 }
 
 func parseList(ctx context.Context, s, field string) ([]mail.Address, error) {
@@ -78,6 +79,11 @@ func (m *MailAccounts) Outgoing(ctx *kit.Ctx, userID int64, d Draft, strict bool
 		if orig, err := p.Get(ctx, id); err == nil && orig.MessageID != "" {
 			out.InReplyTo = orig.MessageID
 			out.References = append(append([]string{}, orig.References...), orig.MessageID)
+		}
+	}
+	if d.Reaction != "" {
+		if out.Reaction = mail.Reaction(d.Reaction); out.Reaction == "" || out.InReplyTo == "" {
+			return nil, out, kit.Error(http.StatusBadRequest, tr(ctx, "e.reaction", nil))
 		}
 	}
 	if out.Attachments, err = m.Files(ctx, userID, d.Attachments); err != nil {

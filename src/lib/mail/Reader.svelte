@@ -22,6 +22,8 @@
 	let labelOpen = $state(false);
 	let snoozeOpen = $state(false);
 	let moreOpen = $state(false);
+	let reactFor = $state(''); // the message whose emoji picker is open
+	const EMOJI = ['👍', '❤️', '😂', '😮', '😢', '🙏', '🎉'];
 	let pass = $state('');
 	let savingAtts = $state(false);
 
@@ -87,7 +89,7 @@
 		if (pass && (await store.unlock(pass))) pass = '';
 	}
 	$effect(() => {
-		const close = () => (moveOpen = labelOpen = snoozeOpen = moreOpen = false);
+		const close = () => ((moveOpen = labelOpen = snoozeOpen = moreOpen = false), (reactFor = ''));
 		window.addEventListener('petrel:closemenus', close);
 		return () => window.removeEventListener('petrel:closemenus', close);
 	});
@@ -231,6 +233,12 @@
 						{#if i === 1}
 							<div class="earlier"><button onclick={() => store.expanded.add(it.id + ':all')}>{t('m.earlier', { n: it.msgs.length - 2 })}</button></div>
 						{/if}
+					{:else if full?.reaction}
+						<div class="reaction-row" data-testid="reaction">
+							<span class="reaction-emoji">{full.reaction}</span>
+							<span>{isMe(s.email) ? t('m.react.you') : t('m.react.reacted', { name: display(s) })}</span>
+							<time datetime={m.date} title={new Date(m.date).toLocaleString()}>{fmtShort(m.date)}</time>
+						</div>
 					{:else if !isOpen(m, i, it.msgs.length)}
 						<article class="msg collapsed">
 							<button class="msg-head" onclick={() => expand(m)}>
@@ -255,6 +263,16 @@
 									<time datetime={m.date} title={new Date(m.date).toLocaleString()}>{fmtLong(m.date)}</time>
 									<button class="tb" onclick={() => reply(m, 'reply')} title={t('m.a.reply')}><Icon name="reply" /></button>
 									<button class="tb" onclick={() => reply(m, 'forward')} title={t('m.a.forward')}><Icon name="forward" /></button>
+									{#if !full?.reaction && !isMe(s.email)}
+										<div class="pop-wrap">
+											<button class="tb" onclick={() => (reactFor = reactFor === m.id ? '' : m.id)} title={t('m.react.add')} aria-expanded={reactFor === m.id} data-testid="react"><Icon name="smile" /></button>
+											{#if reactFor === m.id}
+												<div class="pop pop-end emoji-pop" role="menu">
+													{#each EMOJI as e (e)}<button role="menuitem" onclick={() => ((reactFor = ''), store.react(m, e))} aria-label={e}>{e}</button>{/each}
+												</div>
+											{/if}
+										</div>
+									{/if}
 									{#if it.msgs.length > 1 && i !== it.msgs.length - 1}
 										<button class="tb" onclick={() => store.expanded.delete(m.id)} title={t('m.a.collapse')}><Icon name="up" /></button>
 									{/if}
@@ -369,6 +387,46 @@
 </section>
 
 <style>
+	.emoji-pop {
+		display: flex;
+		gap: 2px;
+		padding: 6px;
+		min-width: 0;
+	}
+	.emoji-pop button {
+		font-size: 22px;
+		line-height: 1;
+		width: 38px;
+		height: 38px;
+		border-radius: 8px;
+		display: grid;
+		place-items: center;
+		padding: 0;
+		background: none;
+		border: 0;
+		cursor: pointer;
+	}
+	.emoji-pop button:hover {
+		background: var(--hover, rgba(127, 127, 127, 0.14));
+		transform: scale(1.12);
+	}
+	.reaction-row {
+		display: flex;
+		align-items: center;
+		gap: 10px;
+		padding: 8px 14px;
+		margin: 6px 0;
+		color: var(--muted, #6b7280);
+		font-size: 13.5px;
+	}
+	.reaction-row .reaction-emoji {
+		font-size: 22px;
+		line-height: 1;
+	}
+	.reaction-row time {
+		margin-left: auto;
+		font-size: 12px;
+	}
 	.inv-conflict {
 		display: inline-flex;
 		align-items: center;

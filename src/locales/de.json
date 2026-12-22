@@ -482,6 +482,13 @@
 			"done": "Erledigt",
 			"stop": "Nicht erinnern",
 			"open": "Öffnen"
+		},
+		"react": {
+			"add": "Reagieren",
+			"text": "{name} hat mit {emoji} reagiert",
+			"sent": "Mit {emoji} reagiert",
+			"reacted": "{name} hat reagiert",
+			"you": "Du hast reagiert"
 		}
 	},
 	"e": {
@@ -561,7 +568,8 @@
 		"templateSize": "Diese Vorlage ist zu groß.",
 		"templateCount": "Du hast zu viele Vorlagen. Lösche zuerst einige.",
 		"followUp": "Eine Erinnerung kann höchstens {n} Tage warten.",
-		"noReceipt": "Diese E-Mail fordert keine Lesebestätigung an."
+		"noReceipt": "Diese E-Mail fordert keine Lesebestätigung an.",
+		"reaction": "Das ist keine Emoji-Reaktion auf eine E-Mail."
 	},
 	"acc": {
 		"settings": {

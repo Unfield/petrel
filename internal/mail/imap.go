@@ -480,7 +480,7 @@ func (p *imapProvider) Get(ctx context.Context, id string) (*Message, error) {
 		}
 		pr, _ := parse(bytes.NewReader(raw), false)
 		msg = &Message{Summary: p.summary(box, buf, pr)}
-		msg.HTML, msg.Text, msg.Attachments = pr.html, pr.text, pr.attachments
+		msg.HTML, msg.Text, msg.Attachments, msg.Reaction = pr.html, pr.text, pr.attachments, pr.reaction
 		msg.ReplyTo, msg.Bcc = addresses(pr.header, "Reply-To"), addresses(pr.header, "Bcc")
 		msg.References = msgIDs(pr.header, "References")
 		if ids := msgIDs(pr.header, "In-Reply-To"); len(ids) > 0 {

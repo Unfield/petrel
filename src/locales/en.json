@@ -482,6 +482,13 @@
 			"done": "Done",
 			"stop": "Don't remind",
 			"open": "Open"
+		},
+		"react": {
+			"add": "React",
+			"text": "{name} reacted with {emoji}",
+			"sent": "Reacted with {emoji}",
+			"reacted": "{name} reacted",
+			"you": "You reacted"
 		}
 	},
 	"e": {
@@ -561,7 +568,8 @@
 		"templateSize": "That template is too large.",
 		"templateCount": "You have too many templates. Delete some first.",
 		"followUp": "A reminder can wait at most {n} days.",
-		"noReceipt": "This message asks for no read receipt."
+		"noReceipt": "This message asks for no read receipt.",
+		"reaction": "That isn’t an emoji reaction to a message."
 	},
 	"acc": {
 		"settings": {

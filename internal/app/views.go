@@ -79,6 +79,8 @@ type MessageView struct {
 	PGP         *PGPView          `json:"pgp,omitempty"`
 	Invite      *InviteView       `json:"invite,omitempty"`
 	Receipt     *ReceiptView      `json:"receipt,omitempty"`
+	// Reaction: the message is an emoji reaction, this one.
+	Reaction string `json:"reaction,omitempty"`
 }
 
 // UserID is the signed-in user's ID.
