@@ -612,7 +612,9 @@ final class MailModel {
 
     /// Sends after a few seconds (Settings: Undo Send), as the web app
     /// does: Undo keeps it as a draft and opens it again to change.
-    func send(_ out: PetrelAPI.Outgoing) {
+    /// Sends, then archives `archive` (Send & Archive: the conversation
+    /// answered leaves the inbox).
+    func send(_ out: PetrelAPI.Outgoing, archive: Set<Summary.ID> = []) {
         guard let api else { return }
         let key = UUID()
         let wait = Double(min(30, max(5, shared.undoSend)))
@@ -625,6 +627,7 @@ final class MailModel {
                 do {
                     try await api.send(out)
                     self?.wroteFrom(out.accountId)
+                    if !archive.isEmpty { self?.remove(archive, action: "archive") }
                     try? await Task.sleep(for: .seconds(1))
                     await self?.reload()
                 } catch where MailModel.isOffline(error) {

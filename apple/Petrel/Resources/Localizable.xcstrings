@@ -2567,6 +2567,16 @@
         }
       }
     },
+    "Send & Archive": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Senden und archivieren"
+          }
+        }
+      }
+    },
     "Send Later": {
       "localizations": {
         "de": {

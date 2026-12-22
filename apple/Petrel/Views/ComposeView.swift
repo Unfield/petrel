@@ -40,6 +40,8 @@ struct ComposeView: View {
     @State private var forgot = false
     /// Send later: when, once picked; the custom time's sheet.
     @State private var sendAt: Date?
+    /// Send & Archive: the conversation answered leaves the inbox once sent.
+    @State private var archiveAfter = false
     @State private var picking = false
     @State private var pickedAt = Calendar.current.date(byAdding: .hour, value: 1, to: .now) ?? .now
     /// A reply quotes the message it answers below the text.
@@ -207,6 +209,13 @@ struct ComposeView: View {
                                     }
                                 }
                                 Button("Pick Date & Time…", systemImage: "calendar") { picking = true }
+                            }
+                            if let m = answered, !inboxThread(m).isEmpty {
+                                Button("Send & Archive", systemImage: "archivebox") {
+                                    sendAt = nil
+                                    archiveAfter = true
+                                    trySend()
+                                }
                             }
                             Toggle("High Importance", systemImage: "exclamationmark", isOn: $important)
                             Toggle("Request Read Receipt", systemImage: "checkmark.message", isOn: $receipt)
@@ -589,6 +598,11 @@ struct ComposeView: View {
     }
 
     /// The message replied to, for its quote.
+    /// The answered message's conversation, as far as it is in the inbox.
+    private func inboxThread(_ m: Message) -> Set<Summary.ID> {
+        Set(model.thread(of: m.id).filter { $0.mailboxRole == "inbox" || (model.folder == .role("inbox") && $0.mailboxRole == nil) }.map(\.id))
+    }
+
     private var answered: Message? {
         switch mode {
         case .reply(let m), .replyAll(let m): m
@@ -807,7 +821,7 @@ struct ComposeView: View {
         out.followUp = followUp
         guard let at = sendAt else {
             // Undo Send: the model waits a few seconds before it goes.
-            model.send(out)
+            model.send(out, archive: archiveAfter ? answered.map(inboxThread) ?? [] : [])
             dismiss()
             return
         }

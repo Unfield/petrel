@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app: Send & Archive in the Send button's menu for a reply, as on the web: the answered conversation leaves the inbox once the reply has gone.
 - Native app: HTML mail turns dark in dark mode too, with Show Original Colors above the message.
 - HTML mail turns dark in dark mode, as in Outlook: its colors are inverted while pictures keep theirs. A sun button in the message's header shows it in its original colors.
 - Native app: the Inbox widget on the Lock Screen too: the unread count round, the count and who wrote last as a rectangle, or one line above the clock.
