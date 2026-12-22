@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app: after archiving, deleting or moving the open message, the older (or newer) message opens instead of the list, following the same "After archiving or deleting" setting as the web; it's in the app's Settings too.
 - Setting "After archiving or deleting", as in Gmail: open the older conversation (as before), the newer one, or go back to the list.
 - Native app: Create Event from a message can invite the message's people, as the web does (Outlook's Reply with Meeting); everyone is picked, and each can be left out.
 - Pictures in the text of a message, as in Gmail and Outlook: paste them, drop them on the text or use the new Insert picture button. Large photos are made smaller (1600 px) and arrive as embedded images.

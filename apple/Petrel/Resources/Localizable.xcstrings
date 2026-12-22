@@ -171,6 +171,16 @@
         }
       }
     },
+    "After Archiving or Deleting": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach Archivieren oder Löschen"
+          }
+        }
+      }
+    },
     "All": {
       "localizations": {
         "de": {
@@ -313,6 +323,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zurück zu Entwürfen"
+          }
+        }
+      }
+    },
+    "Back to List": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zurück zur Liste"
           }
         }
       }
@@ -2023,6 +2043,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Anzeigen"
+          }
+        }
+      }
+    },
+    "Show Newer Message": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuere E-Mail zeigen"
+          }
+        }
+      }
+    },
+    "Show Older Message": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ältere E-Mail zeigen"
           }
         }
       }

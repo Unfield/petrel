@@ -49,6 +49,20 @@ final class MailModel {
         var recentSearches: [String] = []
         /// The calendar last given an event: new events start there.
         var lastCalendar: String?
+        /// Where the reader goes once its message is archived or deleted:
+        /// "older", "newer" or "list", as the web keeps it.
+        var advance = "older"
+    }
+
+    /// The message to show once the open one goes: as Settings say, the
+    /// older or newer conversation, or none (back to the list).
+    private func neighbour(leaving ids: Set<Summary.ID>) -> Summary.ID? {
+        guard let s = selection, ids.contains(s) else { return selection }
+        let list = threads.compactMap { $0.last?.id }
+        guard shared.advance != "list", let i = list.firstIndex(of: s) else { return nil }
+        let older = list[(i + 1)...].first { !ids.contains($0) }
+        let newer = list[..<i].reversed().first { !ids.contains($0) }
+        return shared.advance == "newer" ? (newer ?? older) : (older ?? newer)
     }
 
     /// A favorite: a role, "label:" keyword or folder ID, in one mailbox
@@ -297,7 +311,8 @@ final class MailModel {
                                 return Favorite(f: f, a: d["a"] as? Int)
                             },
                             recentSearches: p["recentSearches"] as? [String] ?? [],
-                            lastCalendar: p["lastCalendar"] as? String)
+                            lastCalendar: p["lastCalendar"] as? String,
+                            advance: p["advance"] as? String ?? "older")
         }
         if let s = try? await api.scheduled() { scheduled = s.sorted { $0.sendAt < $1.sendAt } }
     }
@@ -658,7 +673,7 @@ final class MailModel {
     func remove(_ ids: Set<Summary.ID>, action: String, mailbox: String? = nil, until: Date? = nil) {
         guard !ids.isEmpty else { return }
         let gone = messages.filter { ids.contains($0.id) }
-        if let s = selection, ids.contains(s) { selection = nil }
+        selection = neighbour(leaving: ids)
         messages.removeAll { ids.contains($0.id) }
         let name = mailbox.flatMap { m in accounts.flatMap { $0.mailboxes ?? [] }.first { $0.id == m }?.name }
         let job = Task { () -> [String: String]? in

@@ -21,6 +21,14 @@ struct SettingsView: View {
                     )) {
                         ForEach([5, 10, 20, 30], id: \.self) { s in Text("\(s) seconds").tag(s) }
                     }
+                    Picker("After Archiving or Deleting", selection: Binding(
+                        get: { model.shared.advance },
+                        set: { a in model.setShared("advance", a) { $0.advance = a } }
+                    )) {
+                        Text("Show Older Message").tag("older")
+                        Text("Show Newer Message").tag("newer")
+                        Text("Back to List").tag("list")
+                    }
                     if model.accounts.count > 1 {
                         Picker("Main Mailbox", selection: Binding(
                             get: { model.shared.primary ?? 0 },
