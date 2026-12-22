@@ -55,7 +55,7 @@ struct AgendaView: View {
                 }
             }
             .navigationTitle("Calendar")
-            .navigationDestination(for: EventItem.self) { EventDetailView(event: $0) }
+            .navigationDestination(for: EventItem.self) { EventDetailView(event: $0) { Task { await load() } } }
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
@@ -149,8 +149,22 @@ struct AgendaView: View {
 
 /// One event: when, where, who, and its notes, with links in them live.
 struct EventDetailView: View {
-    let event: EventItem
+    @State var event: EventItem
+    /// Tells the agenda the event changed.
+    var changed: () -> Void = {}
+    @Environment(MailModel.self) private var model
     @Environment(\.openURL) private var openURL
+    @State private var editing = false
+    @State private var answering = false
+
+    /// My place on someone else's invitation, to answer it here.
+    private var mine: EventItem.Attendee? {
+        guard let o = event.organizer, !model.isMine(o.email) else { return nil }
+        return event.attendees?.first { model.isMine($0.email) }
+    }
+
+    /// Mine to change: no organizer, or I organize it.
+    private var editable: Bool { event.organizer.map { model.isMine($0.email) } ?? true }
 
     var body: some View {
         Form {
@@ -177,13 +191,39 @@ struct EventDetailView: View {
                     } icon: { Image(systemName: "mappin.and.ellipse") }
                 }
             }
+            if let me = mine {
+                Section("Going?") {
+                    HStack(spacing: 8) {
+                        ForEach([("ACCEPTED", String(localized: "Yes")), ("TENTATIVE", String(localized: "Maybe")), ("DECLINED", String(localized: "No"))], id: \.0) { code, label in
+                            // The answer given is filled, as in Calendar.
+                            if me.status == code {
+                                Button { answer(code) } label: { Text(label).frame(maxWidth: .infinity) }
+                                    .buttonStyle(.borderedProminent)
+                            } else {
+                                Button { answer(code) } label: { Text(label).frame(maxWidth: .infinity) }
+                                    .buttonStyle(.bordered)
+                            }
+                        }
+                    }
+                    .disabled(answering)
+                }
+            }
             if let people = event.attendees, !people.isEmpty {
                 Section("People") {
-                    if let o = event.organizer {
+                    let organizer = event.organizer?.email.lowercased()
+                    if let o = event.organizer, !people.contains(where: { $0.email.lowercased() == organizer }) {
                         Label(o.display, systemImage: "person.crop.circle.badge.checkmark")
                     }
                     ForEach(people, id: \.email) { p in
-                        Label((p.name?.isEmpty == false ? p.name! : p.email), systemImage: Self.icon(p.status))
+                        Label {
+                            HStack {
+                                Text(p.name?.isEmpty == false ? p.name! : p.email)
+                                if p.email.lowercased() == organizer {
+                                    Spacer()
+                                    Text("Organizer").font(.caption).foregroundStyle(.secondary)
+                                }
+                            }
+                        } icon: { Image(systemName: Self.icon(p.status)) }
                             .foregroundStyle(p.status == "DECLINED" ? .secondary : .primary)
                     }
                 }
@@ -200,6 +240,42 @@ struct EventDetailView: View {
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
         #endif
+        .toolbar {
+            if editable {
+                ToolbarItem(placement: .primaryAction) { Button("Edit") { editing = true } }
+            }
+        }
+        .sheet(isPresented: $editing, onDismiss: reload) { EventFromMailView(editing: event) }
+    }
+
+    /// Shows the event as saved, after Edit.
+    private func reload() {
+        Task {
+            let around = event.start.addingTimeInterval(-86400 * 2)
+            if let list = try? await model.api?.events(from: around, to: around.addingTimeInterval(86400 * 400)),
+               let fresh = list.first(where: { $0.id == event.id }) {
+                event = fresh
+            }
+            changed()
+        }
+    }
+
+    private func answer(_ status: String) {
+        answering = true
+        Task {
+            defer { answering = false }
+            do {
+                try await model.api?.answerEvent(event.id, status: status.lowercased())
+                if var people = event.attendees, let i = people.firstIndex(where: { model.isMine($0.email) }) {
+                    people[i].status = status
+                    event.attendees = people
+                }
+                model.undo = MailModel.Undo(text: status == "DECLINED" ? String(localized: "Declined") : status == "TENTATIVE" ? String(localized: "Answered Maybe") : String(localized: "Accepted"), restore: nil)
+                changed()
+            } catch {
+                model.error = error.localizedDescription
+            }
+        }
     }
 
     static func icon(_ status: String?) -> String {

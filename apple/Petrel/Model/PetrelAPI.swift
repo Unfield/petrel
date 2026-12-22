@@ -248,9 +248,11 @@ struct PetrelAPI: Sendable {
 
     /// Saves a new event; answers its ID.
     @discardableResult
-    func createEvent(calendar: String, title: String, start: Date, end: Date, allDay: Bool, location: String, description: String, attendees: [Address] = []) async throws -> String {
+    /// Adds an event, or with id changes one (keeping how it repeats, its
+    /// link and who is invited).
+    func createEvent(id: String = "", calendar: String, title: String, start: Date, end: Date, allDay: Bool, location: String, description: String, attendees: [Address] = [], repeating: String = "", url: String = "", away: Bool = false) async throws -> String {
         struct Person: Encodable { let email: String; let name: String; let status = "NEEDS-ACTION" }
-        struct Body: Encodable { let id = ""; let calendar, title: String; let start, end: String; let allDay: Bool; let location, description: String; let invite: Bool; let attendees: [Person] }
+        struct Body: Encodable { let id: String; let calendar, title: String; let start, end: String; let allDay: Bool; let location, description: String; let invite: Bool; let attendees: [Person]; let `repeat`: String; let url: String; let away: Bool }
         struct Answer: Decodable { let id: String }
         let iso = ISO8601DateFormatter()
         var s = start, e = end
@@ -264,8 +266,14 @@ struct PetrelAPI: Sendable {
             s = utc.date(from: d) ?? start
             e = (utc.date(from: d2) ?? s).addingTimeInterval(86400)
         }
-        let data = try await request("api/cal/event", method: "POST", body: Body(calendar: calendar, title: title, start: iso.string(from: s), end: iso.string(from: e), allDay: allDay, location: location, description: description, invite: !attendees.isEmpty, attendees: attendees.map { Person(email: $0.email, name: $0.name ?? "") }))
+        let data = try await request("api/cal/event", method: "POST", body: Body(id: id, calendar: calendar, title: title, start: iso.string(from: s), end: iso.string(from: e), allDay: allDay, location: location, description: description, invite: !attendees.isEmpty, attendees: attendees.map { Person(email: $0.email, name: $0.name ?? "") }, repeat: repeating, url: url, away: away))
         return (try? JSONDecoder().decode(Answer.self, from: data).id) ?? ""
+    }
+
+    /// Answers an invitation in the user's calendar; the organizer hears by mail.
+    func answerEvent(_ id: String, status: String) async throws {
+        struct Body: Encodable { let id, status: String }
+        _ = try await request("api/cal/answer", method: "POST", body: Body(id: id, status: status))
     }
 
     /// The labels the user made in the web app.

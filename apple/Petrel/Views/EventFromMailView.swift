@@ -8,6 +8,8 @@ struct EventFromMailView: View {
     @Environment(\.dismiss) private var dismiss
     /// The message it is made from; none for a new, blank event.
     var message: Message? = nil
+    /// The event to change, instead of making a new one.
+    var editing: EventItem? = nil
 
     @State private var calendars: [PetrelAPI.CalendarInfo] = []
     @State private var calendar = ""
@@ -38,7 +40,7 @@ struct EventFromMailView: View {
                     DatePicker("Starts", selection: $start, displayedComponents: allDay ? .date : [.date, .hourAndMinute])
                     DatePicker("Ends", selection: $end, in: start..., displayedComponents: allDay ? .date : [.date, .hourAndMinute])
                 }
-                if calendars.count > 1 {
+                if calendars.count > 1 && editing == nil {
                     Picker("Calendar", selection: $calendar) {
                         ForEach(calendars) { c in
                             Label { Text(c.name) } icon: { Image.dot(c.color) }.tag(c.id)
@@ -70,14 +72,14 @@ struct EventFromMailView: View {
                     Text(error).foregroundStyle(.red)
                 }
             }
-            .navigationTitle("New Event")
+            .navigationTitle(editing == nil ? "New Event" : "Edit Event")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button("Add") { save() }
+                    Button(editing == nil ? "Add" : "Save") { save() }
                         .disabled(saving || calendar.isEmpty || title.trimmingCharacters(in: .whitespaces).isEmpty)
                 }
             }
@@ -90,6 +92,19 @@ struct EventFromMailView: View {
     private func load() async {
         guard !loaded else { return }
         loaded = true
+        if let e = editing {
+            title = e.title
+            location = e.location ?? ""
+            notes = e.description ?? ""
+            allDay = e.allDay
+            start = e.allDay ? e.day : e.start
+            // An all-day event ends at midnight after its last day.
+            let last = e.allDay ? Calendar.current.date(byAdding: .day, value: -1, to: e.day.addingTimeInterval(e.end.timeIntervalSince(e.start))) ?? start : e.end
+            length = max(0, last.timeIntervalSince(start))
+            end = last
+            calendar = e.calendar ?? ""
+            return
+        }
         guard let message else {
             let hour = Calendar.current.nextDate(after: .now, matching: DateComponents(minute: 0), matchingPolicy: .nextTime) ?? .now
             start = hour
@@ -131,6 +146,12 @@ struct EventFromMailView: View {
         error = nil
         Task {
             do {
+                if let e = editing {
+                    _ = try await model.api?.createEvent(id: e.id, calendar: calendar, title: title.trimmingCharacters(in: .whitespaces), start: start, end: max(end, start), allDay: allDay, location: location, description: notes, repeating: e.`repeat` ?? "", url: e.url ?? "", away: e.away ?? false)
+                    model.undo = MailModel.Undo(text: String(localized: "Event saved"), restore: nil)
+                    dismiss()
+                    return
+                }
                 let guests = people.filter { invited.contains($0.email) }
                 try await model.api?.createEvent(calendar: calendar, title: title.trimmingCharacters(in: .whitespaces), start: start, end: max(end, start), allDay: allDay, location: location, description: notes, attendees: guests)
                 model.setShared("lastCalendar", calendar) { $0.lastCalendar = calendar }

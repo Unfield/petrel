@@ -201,6 +201,16 @@
         }
       }
     },
+    "Accepted": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zugesagt"
+          }
+        }
+      }
+    },
     "Add": {
       "localizations": {
         "de": {
@@ -337,6 +347,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Alle Postfächer"
+          }
+        }
+      }
+    },
+    "Answered Maybe": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit Vielleicht geantwortet"
           }
         }
       }
@@ -687,6 +707,16 @@
         }
       }
     },
+    "Declined": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abgesagt"
+          }
+        }
+      }
+    },
     "Delete": {
       "localizations": {
         "de": {
@@ -867,12 +897,32 @@
         }
       }
     },
+    "Edit": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bearbeiten"
+          }
+        }
+      }
+    },
     "Edit Draft": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Entwurf bearbeiten"
+          }
+        }
+      }
+    },
+    "Edit Event": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termin bearbeiten"
           }
         }
       }
@@ -963,6 +1013,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Termin abgesagt"
+          }
+        }
+      }
+    },
+    "Event saved": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termin gespeichert"
           }
         }
       }
@@ -1083,6 +1143,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Neue E-Mails abrufen"
+          }
+        }
+      }
+    },
+    "Going?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teilnehmen?"
           }
         }
       }
@@ -1637,6 +1707,16 @@
         }
       }
     },
+    "No": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nein"
+          }
+        }
+      }
+    },
     "No Due Date": {
       "localizations": {
         "de": {
@@ -1903,6 +1983,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Orange"
+          }
+        }
+      }
+    },
+    "Organizer": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Organisator"
           }
         }
       }
@@ -3043,6 +3133,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Gelb"
+          }
+        }
+      }
+    },
+    "Yes": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ja"
           }
         }
       }

@@ -207,6 +207,9 @@ struct EventItem: Codable, Hashable, Identifiable, Sendable {
     var `repeat`: String? = nil
     var organizer: Address? = nil
     var attendees: [Attendee]? = nil
+    /// The calendar it is in (account~path), and whether it marks me away.
+    var calendar: String? = nil
+    var away: Bool? = nil
 
     struct Attendee: Codable, Hashable, Sendable {
         var name: String?
