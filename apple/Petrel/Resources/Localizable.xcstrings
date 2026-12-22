@@ -3077,6 +3077,16 @@
         }
       }
     },
+    "Pin": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anheften"
+          }
+        }
+      }
+    },
     "Pin to Top": {
       "localizations": {
         "de": {
@@ -4023,6 +4033,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zurückstellen"
+          }
+        }
+      }
+    },
+    "Snooze until …": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zurückstellen bis …"
           }
         }
       }

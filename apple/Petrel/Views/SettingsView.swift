@@ -113,6 +113,8 @@ struct SettingsView: View {
                     Picker("Full Swipe Right", selection: $swipeRight) {
                         Label("Mark as Read", systemImage: "envelope.open").tag("read")
                         Label("Star", systemImage: "star").tag("star")
+                        Label("Pin to Top", systemImage: "pin").tag("pin")
+                        Label("Snooze", systemImage: "clock").tag("snooze")
                         Label("Archive", systemImage: "archivebox").tag("archive")
                         Label("Trash", systemImage: "trash").tag("trash")
                         Text("None").tag("none")

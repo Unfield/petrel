@@ -586,9 +586,12 @@ struct MessageList: View {
     }
     /// A full swipe to the left archives instead of deleting.
     @AppStorage("swipeArchive") var swipeArchive = false
-    /// What a full swipe to the right does: read, star, archive, trash or none.
+    /// What a full swipe to the right does: read, star, pin, snooze,
+    /// archive, trash or none.
     @AppStorage("swipeRight") var swipeRight = "read"
     @State private var confirmEmpty = false
+    /// The conversation a swipe is snoozing, while its times are offered.
+    @State var snoozing: Set<Summary.ID>?
     @State private var searched = ""
     /// People matching the word being typed in search, for "From …".
     @State private var people: [PetrelAPI.Suggestion] = []
@@ -686,6 +689,14 @@ struct MessageList: View {
                     }
                 } label: {
                     Label("Filter", systemImage: model.filter == .all ? "line.3.horizontal.decrease.circle" : "line.3.horizontal.decrease.circle.fill")
+                }
+            }
+        }
+        .confirmationDialog("Snooze until …", isPresented: Binding(get: { snoozing != nil }, set: { if !$0 { snoozing = nil } }), titleVisibility: .visible) {
+            ForEach(SnoozeTime.offered()) { s in
+                Button("\(s.label) – \(s.date().formatted(.dateTime.weekday(.abbreviated).hour().minute()))") {
+                    if let ids = snoozing { model.remove(ids, action: "snooze", until: s.date()) }
+                    snoozing = nil
                 }
             }
         }
@@ -922,6 +933,19 @@ extension MessageList {
                     case "trash":
                         Button("Trash", systemImage: "trash") { model.remove(ids, action: "trash") }
                             .tint(.red)
+                    case "pin":
+                        if model.isPinned(t) {
+                            Button("Unpin", systemImage: "pin.slash") { model.pin(ids, on: false) }
+                                .tint(.orange)
+                        } else if m.mailboxRole == "inbox" {
+                            Button("Pin", systemImage: "pin") { model.pin(ids, on: true) }
+                                .tint(.orange)
+                        }
+                    case "snooze":
+                        if m.mailboxRole != "drafts" {
+                            Button("Snooze", systemImage: "clock") { snoozing = ids }
+                                .tint(.purple)
+                        }
                     default:
                         EmptyView()
                     }
