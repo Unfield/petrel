@@ -11,6 +11,36 @@
         }
       }
     },
+    "%lld messages archived": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld E-Mails archiviert"
+          }
+        }
+      }
+    },
+    "%lld messages moved to Spam": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld E-Mails in Spam verschoben"
+          }
+        }
+      }
+    },
+    "%lld messages moved to Trash": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld E-Mails in den Papierkorb verschoben"
+          }
+        }
+      }
+    },
     "After 1 Day": {
       "localizations": {
         "de": {
@@ -57,6 +87,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Archivieren"
+          }
+        }
+      }
+    },
+    "Archived": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Archiviert"
           }
         }
       }
@@ -427,6 +467,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "In den Papierkorb"
+          }
+        }
+      }
+    },
+    "Moved to %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verschoben nach %@"
+          }
+        }
+      }
+    },
+    "Moved to Spam": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Spam verschoben"
+          }
+        }
+      }
+    },
+    "Moved to Trash": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In den Papierkorb verschoben"
           }
         }
       }
@@ -841,6 +911,16 @@
         }
       }
     },
+    "Snoozed": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zurückgestellt"
+          }
+        }
+      }
+    },
     "Star": {
       "localizations": {
         "de": {
@@ -987,6 +1067,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Papierkorb"
+          }
+        }
+      }
+    },
+    "Undo": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Rückgängig"
           }
         }
       }

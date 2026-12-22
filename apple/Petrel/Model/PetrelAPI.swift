@@ -98,10 +98,14 @@ struct PetrelAPI: Sendable {
     }
 
     /// Changes messages: read, flag, archive, move (to mailbox), snooze (until) and more.
-    func act(_ ids: [String], _ action: String, mailbox: String? = nil, until: Date? = nil) async throws {
+    /// Acts on messages; a move answers each message's ID in its new folder.
+    @discardableResult
+    func act(_ ids: [String], _ action: String, mailbox: String? = nil, until: Date? = nil) async throws -> [String: String] {
         struct Body: Encodable { let ids: [String]; let action: String; let mailbox: String?; let until: Int64? }
+        struct Answer: Decodable { let moved: [String: String]? }
         let ms = until.map { Int64($0.timeIntervalSince1970 * 1000) }
-        _ = try await request("api/mail/actions", method: "POST", body: Body(ids: ids, action: action, mailbox: mailbox, until: ms))
+        let data = try await request("api/mail/actions", method: "POST", body: Body(ids: ids, action: action, mailbox: mailbox, until: ms))
+        return (try? Self.decoder.decode(Answer.self, from: data).moved) ?? [:]
     }
 
     // MARK: Mute and follow-ups

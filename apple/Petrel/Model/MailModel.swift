@@ -28,6 +28,14 @@ final class MailModel {
     var filter: ListFilter = .all
     var loading = false
     var error: String?
+    /// The last move, which Undo can still take back.
+    var undo: Undo?
+
+    struct Undo: Identifiable {
+        let id = UUID()
+        let text: String
+        let restore: @MainActor () async -> Void
+    }
 
     var api: PetrelAPI? { server.map(PetrelAPI.init) }
 
@@ -215,30 +223,50 @@ final class MailModel {
     }
 
     private func remove(_ id: Summary.ID, action: String, mailbox: String? = nil, until: Date? = nil) {
-        if selection == id { selection = nil }
-        messages.removeAll { $0.id == id }
-        Task {
-            do { try await api?.act([id], action, mailbox: mailbox, until: until) } catch {
-                self.error = error.localizedDescription
-                await loadList()
-            }
-            await refreshCounts()
+        remove([id], action: action, mailbox: mailbox, until: until)
+    }
+
+    /// What the bar says after a move, for Undo.
+    private func undoText(_ action: String, _ n: Int, mailbox: String?) -> String {
+        switch action {
+        case "archive": n == 1 ? String(localized: "Archived") : String(localized: "\(n) messages archived")
+        case "trash": n == 1 ? String(localized: "Moved to Trash") : String(localized: "\(n) messages moved to Trash")
+        case "junk": n == 1 ? String(localized: "Moved to Spam") : String(localized: "\(n) messages moved to Spam")
+        case "snooze": String(localized: "Snoozed")
+        default: String(localized: "Moved to \(mailbox ?? "")")
         }
     }
 
     // MARK: Several at once
 
-    /// Archives, trashes or marks spam several messages in one request.
-    func remove(_ ids: Set<Summary.ID>, action: String) {
+    /// Archives, trashes, marks spam, moves or snoozes messages in one
+    /// request; Undo puts each back in the folder it came from.
+    func remove(_ ids: Set<Summary.ID>, action: String, mailbox: String? = nil, until: Date? = nil) {
         guard !ids.isEmpty else { return }
+        let gone = messages.filter { ids.contains($0.id) }
         if let s = selection, ids.contains(s) { selection = nil }
         messages.removeAll { ids.contains($0.id) }
-        Task {
-            do { try await api?.act(Array(ids), action) } catch {
+        let name = mailbox.flatMap { m in accounts.flatMap { $0.mailboxes ?? [] }.first { $0.id == m }?.name }
+        let job = Task { () -> [String: String]? in
+            do {
+                let moved = try await api?.act(Array(ids), action, mailbox: mailbox, until: until) ?? [:]
+                await refreshCounts()
+                return moved
+            } catch {
                 self.error = error.localizedDescription
                 await loadList()
+                return nil
             }
-            await refreshCounts()
+        }
+        undo = Undo(text: undoText(action, ids.count, mailbox: name)) { [weak self] in
+            guard let self, let moved = await job.value else { return }
+            // Each message back to its folder, by its ID where it is now.
+            let byBox = Dictionary(grouping: gone, by: \.mailboxId)
+            for (box, list) in byBox {
+                try? await self.api?.act(list.map { moved[$0.id] ?? $0.id }, "move", mailbox: box)
+            }
+            await self.loadList()
+            await self.refreshCounts()
         }
     }
 

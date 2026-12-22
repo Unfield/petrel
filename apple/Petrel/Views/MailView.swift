@@ -35,6 +35,17 @@ struct MailView: View {
         .sheet(isPresented: $composing) {
             ComposeView()
         }
+        .overlay(alignment: .bottom) {
+            if let undo = model.undo {
+                UndoBar(undo: undo)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .task(id: undo.id) {
+                        try? await Task.sleep(for: .seconds(6))
+                        if model.undo?.id == undo.id { withAnimation { model.undo = nil } }
+                    }
+            }
+        }
+        .animation(.snappy, value: model.undo?.id)
         .onReceive(NotificationCenter.default.publisher(for: .petrelCompose)) { _ in composing = true }
         .onChange(of: model.folder) {
             model.selection = nil
@@ -44,6 +55,29 @@ struct MailView: View {
         .onChange(of: model.selection) { _, id in
             if let id { model.markSeen(id) }
         }
+    }
+}
+
+/// "Archived · Undo" at the bottom after a message leaves the list.
+struct UndoBar: View {
+    @Environment(MailModel.self) private var model
+    let undo: MailModel.Undo
+
+    var body: some View {
+        HStack(spacing: 16) {
+            Text(undo.text)
+                .lineLimit(1)
+            Button("Undo") {
+                model.undo = nil
+                Task { await undo.restore() }
+            }
+            .bold()
+        }
+        .padding(.horizontal, 18)
+        .padding(.vertical, 12)
+        .background(.regularMaterial, in: Capsule())
+        .shadow(color: .black.opacity(0.15), radius: 10, y: 4)
+        .padding(.bottom, 24)
     }
 }
 
