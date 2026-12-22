@@ -147,40 +147,41 @@ struct FollowUpsView: View {
 struct MessageList: View {
     @Environment(MailModel.self) private var model
     @State private var searched = ""
+    /// Choosing several messages for one action, as Mail's Select does.
+    @State private var selecting = false
+    @State private var picked = Set<Summary.ID>()
 
     var body: some View {
         @Bindable var model = model
-        List(selection: changes(\.selection, in: model)) {
-            ForEach(model.messages) { m in
-                MessageRow(message: m)
-                    .tag(m.id)
-                    .swipeActions(edge: .trailing) {
-                        Button("Trash", systemImage: "trash", role: .destructive) { model.delete(m.id) }
-                        Button("Archive", systemImage: "archivebox") { model.archive(m.id) }
-                            .tint(.indigo)
-                    }
-                    .swipeActions(edge: .leading) {
-                        Button(m.seen ? "Unread" : "Read", systemImage: m.seen ? "envelope.badge" : "envelope.open") { model.markSeen(m.id, !m.seen) }
-                            .tint(.accentColor)
-                    }
-                    .contextMenu {
-                        Button(m.seen ? "Mark as Unread" : "Mark as Read") { model.markSeen(m.id, !m.seen) }
-                        Button(m.flagged ? "Unstar" : "Star") { model.toggleFlag(m.id) }
-                        Divider()
-                        Button("Archive") { model.archive(m.id) }
-                        MessageMenus(summary: m)
-                        Button("Move to Spam") { model.junk(m.id) }
-                        Button("Move to Trash", role: .destructive) { model.delete(m.id) }
-                    }
-                    .onAppear {
-                        if m.id == model.messages.last?.id { Task { await model.loadMore() } }
-                    }
+        Group {
+            if selecting {
+                List(selection: $picked) { rows }
+                    #if os(iOS)
+                    .environment(\.editMode, .constant(.active))
+                    #endif
+            } else {
+                List(selection: changes(\.selection, in: model)) { rows }
             }
         }
         .listStyle(.plain)
-        .navigationTitle(model.folder?.title ?? "")
         .searchable(text: $model.search, prompt: "Search")
+        .navigationTitle(selecting ? (picked.isEmpty ? String(localized: "Select Messages") : String(localized: "\(picked.count) Selected")) : (model.folder?.title ?? ""))
         .toolbar {
+            if selecting { selectionBar }
+            ToolbarItem(placement: .cancellationAction) {
+                if selecting {
+                    Button(picked.count == model.messages.count ? "Deselect All" : "Select All") {
+                        picked = picked.count == model.messages.count ? [] : Set(model.messages.map(\.id))
+                    }
+                }
+            }
+            ToolbarItem {
+                Button(selecting ? "Done" : "Select") {
+                    picked = []
+                    selecting.toggle()
+                }
+                .disabled(model.messages.isEmpty && !selecting)
+            }
             ToolbarItem {
                 Menu {
                     Picker("Show", selection: $model.filter) {
@@ -195,6 +196,7 @@ struct MessageList: View {
             }
         }
         .onChange(of: model.filter) { Task { await model.loadList() } }
+        .onChange(of: model.folder) { picked = []; selecting = false }
         // A pause in typing searches; clearing the field shows the folder again.
         .task(id: model.search) {
             guard model.search != searched else { return } // not on first showing
@@ -266,6 +268,70 @@ struct MessageRow: View {
         if cal.isDateInToday(date) { return .dateTime.hour().minute() }
         if cal.isDate(date, equalTo: .now, toGranularity: .year) { return .dateTime.day().month(.abbreviated) }
         return .dateTime.day().month(.abbreviated).year()
+    }
+}
+
+extension MessageList {
+    @ViewBuilder var rows: some View {
+        ForEach(model.messages) { m in
+            MessageRow(message: m)
+                .tag(m.id)
+                .swipeActions(edge: .trailing) {
+                    Button("Trash", systemImage: "trash", role: .destructive) { model.delete(m.id) }
+                    Button("Archive", systemImage: "archivebox") { model.archive(m.id) }
+                        .tint(.indigo)
+                }
+                .swipeActions(edge: .leading) {
+                    Button(m.seen ? "Unread" : "Read", systemImage: m.seen ? "envelope.badge" : "envelope.open") { model.markSeen(m.id, !m.seen) }
+                        .tint(.accentColor)
+                }
+                .contextMenu {
+                    Button(m.seen ? "Mark as Unread" : "Mark as Read") { model.markSeen(m.id, !m.seen) }
+                    Button(m.flagged ? "Unstar" : "Star") { model.toggleFlag(m.id) }
+                    Divider()
+                    Button("Archive") { model.archive(m.id) }
+                    MessageMenus(summary: m)
+                    Button("Move to Spam") { model.junk(m.id) }
+                    Button("Move to Trash", role: .destructive) { model.delete(m.id) }
+                }
+                .onAppear {
+                    if m.id == model.messages.last?.id { Task { await model.loadMore() } }
+                }
+        }
+    }
+
+    private var pickedMessages: [Summary] { model.messages.filter { picked.contains($0.id) } }
+
+    /// The actions for the messages picked, in the bottom bar.
+    @ToolbarContentBuilder var selectionBar: some ToolbarContent {
+        #if os(iOS)
+        let placement = ToolbarItemPlacement.bottomBar
+        #else
+        let placement = ToolbarItemPlacement.automatic
+        #endif
+        ToolbarItemGroup(placement: placement) {
+            let unread = pickedMessages.contains { !$0.seen }
+            Button(unread ? "Read" : "Unread", systemImage: unread ? "envelope.open" : "envelope.badge") {
+                model.markSeen(picked, unread)
+                done()
+            }
+            Spacer()
+            Button("Star", systemImage: "star") {
+                model.flag(picked, pickedMessages.contains { !$0.flagged })
+                done()
+            }
+            Spacer()
+            Button("Archive", systemImage: "archivebox") { model.remove(picked, action: "archive"); done() }
+            Spacer()
+            Button("Move to Spam", systemImage: "xmark.bin") { model.remove(picked, action: "junk"); done() }
+            Spacer()
+            Button("Move to Trash", systemImage: "trash", role: .destructive) { model.remove(picked, action: "trash"); done() }
+        }
+    }
+
+    private func done() {
+        picked = []
+        selecting = false
     }
 }
 

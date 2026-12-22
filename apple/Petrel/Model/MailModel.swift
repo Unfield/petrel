@@ -226,6 +226,44 @@ final class MailModel {
         }
     }
 
+    // MARK: Several at once
+
+    /// Archives, trashes or marks spam several messages in one request.
+    func remove(_ ids: Set<Summary.ID>, action: String) {
+        guard !ids.isEmpty else { return }
+        if let s = selection, ids.contains(s) { selection = nil }
+        messages.removeAll { ids.contains($0.id) }
+        Task {
+            do { try await api?.act(Array(ids), action) } catch {
+                self.error = error.localizedDescription
+                await loadList()
+            }
+            await refreshCounts()
+        }
+    }
+
+    /// Marks several messages read or unread.
+    func markSeen(_ ids: Set<Summary.ID>, _ seen: Bool) {
+        let change = messages.filter { ids.contains($0.id) && $0.seen != seen }.map(\.id)
+        guard !change.isEmpty else { return }
+        for i in messages.indices where ids.contains(messages[i].id) { messages[i].seen = seen }
+        Task {
+            try? await api?.act(change, seen ? "read" : "unread")
+            await refreshCounts()
+        }
+    }
+
+    /// Stars or unstars several messages.
+    func flag(_ ids: Set<Summary.ID>, _ on: Bool) {
+        let change = messages.filter { ids.contains($0.id) && $0.flagged != on }.map(\.id)
+        guard !change.isEmpty else { return }
+        for i in messages.indices where ids.contains(messages[i].id) { messages[i].flagged = on }
+        Task {
+            try? await api?.act(change, on ? "flag" : "unflag")
+            await refreshCounts()
+        }
+    }
+
     /// The folders' unread counts, after something changed them.
     private func refreshCounts() async {
         if let fresh = try? await api?.accounts() { accounts = fresh }
