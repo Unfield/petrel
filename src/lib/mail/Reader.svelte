@@ -164,6 +164,24 @@
 			savingAtts = false;
 		}
 	}
+	// Invoices (PDF, e-invoice XML) go to the provider's invoices (keel), in
+	// the same popup as a save: mode=invoice. Only when the operator turned
+	// it on (PETREL_FILES_INVOICES).
+	const INVOICE = /\.(pdf|xml)$/i;
+	const INVOICE_MAX = 25 * 1024 * 1024;
+	async function fileInvoice(a: { name: string; type: string; url: string }) {
+		const file = fetch(a.url + '&download=1').then(async (res) => {
+			if (!res.ok) throw new Error(res.statusText);
+			return [{ name: a.name, type: a.type, data: await res.blob() }];
+		});
+		let r;
+		try {
+			r = await openPicker('invoice', file);
+		} catch {
+			return store.notify(t('m.c.popupBlocked'), undefined, true);
+		}
+		if (r?.type === 'filepicker.saved') store.notify(t('m.r.invoiceFiled', { x: r.location || filePicker.name }));
+	}
 	// Office documents open as a copy in the provider's editor (keel Office).
 	const OFFICE = /\.(docx?|xlsx?|pptx?|odt|ods|odp|rtf|csv)$/i;
 	async function editInPicker(a: { name: string; type: string; url: string }) {
@@ -575,6 +593,9 @@
 											</a>
 											{#if filePicker.url && OFFICE.test(a.name)}
 												<button class="btn sm" onclick={() => editInPicker(a)} title={t('m.r.editCopyHint')} data-testid="edit-in-picker"><Icon name="edit" size={14} />{t('m.r.editCopy', { x: filePicker.name })}</button>
+											{/if}
+											{#if filePicker.url && filePicker.invoices && INVOICE.test(a.name) && a.size <= INVOICE_MAX}
+												<button class="btn sm" onclick={() => fileInvoice(a)} title={t('m.r.fileInvoiceHint', { x: filePicker.name })} data-testid="file-invoice"><Icon name="receipt" size={14} />{t('m.r.fileInvoice')}</button>
 											{/if}
 											{#if /^text\/(x-)?vcard/.test(a.type) || /\.vcf$/i.test(a.name)}
 												<button class="btn sm" onclick={() => store.importContacts(m.id, a.id)} data-testid="add-contacts"><Icon name="userPlus" size={14} />{t('m.r.addContacts')}</button>

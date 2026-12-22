@@ -38,13 +38,14 @@
 		accounts: Omit<Account, 'mailboxes'>[];
 		prefs: Prefs;
 		apps?: { name: string; url: string }[];
-		files?: { name: string; url: string } | null;
+		files?: { name: string; url: string; invoices?: boolean } | null;
 	} = $props();
 
 	// The provider's file picker for Compose and the reader (PETREL_FILES).
 	$effect.pre(() => {
 		filePicker.name = files?.name ?? '';
 		filePicker.url = files?.url ?? '';
+		filePicker.invoices = !!files?.invoices;
 	});
 
 	// svelte-ignore state_referenced_locally

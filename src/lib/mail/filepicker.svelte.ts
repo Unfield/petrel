@@ -14,7 +14,7 @@
 // and filepicker.cancel when the user closes it. Messages count only from
 // the picker's origin and window.
 
-export const filePicker = $state<{ name: string; url: string }>({ name: '', url: '' });
+export const filePicker = $state<{ name: string; url: string; invoices: boolean }>({ name: '', url: '', invoices: false });
 
 export interface PickedFile {
 	name: string;
@@ -42,7 +42,7 @@ function pickerURL(mode: string): URL {
  * was closed; a save that was asked as edit says edited: false. Throws
  * when the browser blocked the popup.
  */
-export function openPicker(mode: 'open' | 'save' | 'edit', send?: PickedFile[] | Promise<PickedFile[]>): Promise<PickerResult | null> {
+export function openPicker(mode: 'open' | 'save' | 'edit' | 'invoice', send?: PickedFile[] | Promise<PickedFile[]>): Promise<PickerResult | null> {
 	const u = pickerURL(mode);
 	const w = window.open(u.toString(), 'petrel-filepicker', mode === 'edit' ? '' : 'popup,width=720,height=680');
 	if (!w) return Promise.reject(new Error('popup blocked'));

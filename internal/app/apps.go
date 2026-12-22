@@ -11,6 +11,9 @@ import (
 type AppLink struct {
 	Name string `json:"name"`
 	URL  string `json:"url"`
+	// Invoices: the file picker also files invoices (mode=invoice), as
+	// keel's does; PETREL_FILES_INVOICES=true turns the button on.
+	Invoices bool `json:"invoices,omitempty"`
 }
 
 // ParseApps reads PETREL_APPS: "Name=https://…" pairs, comma-separated,
@@ -47,4 +50,10 @@ func ParseFiles(v string) *AppLink {
 	return &l[0]
 }
 
-func filesFromEnv() *AppLink { return ParseFiles(os.Getenv("PETREL_FILES")) }
+func filesFromEnv() *AppLink {
+	f := ParseFiles(os.Getenv("PETREL_FILES"))
+	if f != nil {
+		f.Invoices = os.Getenv("PETREL_FILES_INVOICES") == "true"
+	}
+	return f
+}

@@ -447,7 +447,10 @@
 			"cNameEmail": "Im Absendernamen steht {known}, die Nachricht kommt aber von {email}.",
 			"cLookalike": "{domain} sieht aus wie {known}, ist es aber nicht.",
 			"cFirst": "Du erhältst nicht oft E-Mails von {email}.",
-			"linkWarn": "Vorsicht: Der Link zeigt „{shown}“ an, führt aber zu „{real}“. Trotzdem öffnen?"
+			"linkWarn": "Vorsicht: Der Link zeigt „{shown}“ an, führt aber zu „{real}“. Trotzdem öffnen?",
+			"fileInvoice": "Als Rechnung ablegen",
+			"fileInvoiceHint": "Legt diesen Anhang bei deinen Rechnungen in {x} ab.",
+			"invoiceFiled": "Als Rechnung in {x} abgelegt."
 		},
 		"fo": {
 			"new": "Neuer Ordner",

@@ -87,6 +87,7 @@ Petrel reads its settings from the environment, and `tern dev` also from a `.env
 | `PETREL_KEEL_ISSUER`, `PETREL_KEEL_CLIENT_ID`, `PETREL_KEEL_CLIENT_SECRET`, `PETREL_KEEL_JMAP_URL`, `PETREL_KEEL_CALDAV_URL`, `PETREL_KEEL_ONLY` | sign in with keel, with every mailbox of the account: see [Sign-in with keel](#sign-in-with-keel) |
 | `PETREL_APPS` | The provider's other web apps for the app switcher in the top bar, as `Name=https://…` pairs, comma-separated, e.g. `Office=https://office.keel.run,keel.run=https://app.keel.run`. Empty: no switcher |
 | `PETREL_FILES` | The provider's file picker, as one `Name=https://…` pair, e.g. `keel Office=https://office.keel.run/pick`. Compose gets a button to attach files from it, as attachments or as links, and the reader buttons to save attachments to it and to open a copy of an Office attachment in it. The picker runs in a popup and talks to Petrel with `postMessage` (see “File picker” below). Empty: no buttons |
+| `PETREL_FILES_INVOICES` | `true`: PDF and XML attachments up to 25 MB get a “File as invoice” button that hands them to the file picker in `mode=invoice` (keel's invoices), with the same messages as a save. Needs `PETREL_FILES`. Default off |
 | `PETREL_SHARED_THEME_COOKIE`, `PETREL_SHARED_LANG_COOKIE`, `PETREL_SHARED_COOKIE_DOMAIN` | Theme and language shared with other apps on a parent domain, e.g. `keel_theme`, `keel_lang` and `keel.run`. The theme cookie holds `light`, `dark` or `system`, the language cookie `de` or `en`; while they do, they win over Petrel's own settings from the first byte, Petrel writes them when the user changes either, and an open tab follows a change made elsewhere when it gets focus. Other values are ignored. Empty: off |
 | `PETREL_TEAMS` | `true` shows teams: invitations, roles and a Team page. Off by default; everyone has a team of their own either way |
 | `PETREL_PUSH_CONTACT` | who push services may contact about this instance's notifications, a `mailto:` or `https:` URL. Defaults to `BASE_URL` |
@@ -232,7 +233,7 @@ If your change is something people running Petrel would notice, add a line under
 
 ## File picker
 
-With `PETREL_FILES`, Petrel opens the picker in a popup at `<url>?mode=open|save|edit&origin=<Petrel's origin>`. The picker should accept messages only from that origin and only from its opener, and send its answers to that origin only:
+With `PETREL_FILES`, Petrel opens the picker in a popup at `<url>?mode=open|save|edit|invoice&origin=<Petrel's origin>` (`invoice` only with `PETREL_FILES_INVOICES`; it runs as a save). The picker should accept messages only from that origin and only from its opener, and send its answers to that origin only:
 
 - The picker sends `{type: "filepicker.ready", mode}` once it listens.
 - `mode=open`: it answers `{type: "filepicker.files", files: [{name, type, data: Blob}]}`, which Petrel attaches, or `{type: "filepicker.links", links: [{name, url}]}`, which Petrel puts into the message as links (https only).
