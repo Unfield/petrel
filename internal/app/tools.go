@@ -336,7 +336,7 @@ func (m *MailAccounts) Message(ctx context.Context, userID int64, message string
 	}
 	v := &MessageView{
 		SummaryView: sv, Caution: caution,
-		ReplyTo:     msg.ReplyTo, Bcc: msg.Bcc, Body: mail.Clean(msg), Attachments: []AttachmentView{},
+		ReplyTo: msg.ReplyTo, Bcc: msg.Bcc, Body: mail.Clean(msg), Attachments: []AttachmentView{},
 		Unsubscribe: msg.Unsubscribe, Reaction: msg.Reaction, ReadReceipt: msg.ReadReceipt, Spoofed: msg.Spoofed,
 	}
 	for _, a := range msg.Attachments {
