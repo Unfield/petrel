@@ -24,6 +24,48 @@ struct InboxWidgetView: View {
     private var rows: Int { family == .systemLarge ? 6 : family == .systemMedium ? 2 : 0 }
 
     var body: some View {
+        switch family {
+        case .accessoryCircular, .accessoryRectangular, .accessoryInline:
+            lockScreen
+        default:
+            home
+        }
+    }
+
+    /// On the Lock Screen: the unread count, and who wrote last.
+    @ViewBuilder private var lockScreen: some View {
+        let unread = entry.snapshot?.unread ?? 0
+        switch family {
+        case .accessoryCircular:
+            ZStack {
+                AccessoryWidgetBackground()
+                VStack(spacing: 0) {
+                    Image(systemName: unread > 0 ? "envelope.badge" : "envelope").font(.caption)
+                    Text(unread, format: .number).font(.headline).minimumScaleFactor(0.6)
+                }
+            }
+            .widgetURL(entry.snapshot?.items.first.map { InboxSnapshot.link($0.id) })
+            .containerBackground(.clear, for: .widget)
+            .accessibilityLabel(Text("\(unread) unread"))
+        case .accessoryInline:
+            Label(unread > 0 ? String(localized: "\(unread) unread") : String(localized: "No unread mail"), systemImage: "envelope")
+                .containerBackground(.clear, for: .widget)
+        default:
+            VStack(alignment: .leading, spacing: 1) {
+                Label(unread > 0 ? String(localized: "\(unread) unread") : String(localized: "No unread mail"), systemImage: unread > 0 ? "envelope.badge" : "envelope")
+                    .font(.headline).widgetAccentable()
+                if let first = entry.snapshot?.items.first {
+                    Text(first.sender).font(.caption.weight(.semibold)).lineLimit(1)
+                    Text(first.subject).font(.caption).lineLimit(1)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .widgetURL(entry.snapshot?.items.first.map { InboxSnapshot.link($0.id) })
+            .containerBackground(.clear, for: .widget)
+        }
+    }
+
+    private var home: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(alignment: .firstTextBaseline) {
                 Image(systemName: "tray")
@@ -81,7 +123,7 @@ struct InboxWidget: Widget {
         }
         .configurationDisplayName("Inbox")
         .description("Your unread mail.")
-        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge])
+        .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
     }
 }
 
