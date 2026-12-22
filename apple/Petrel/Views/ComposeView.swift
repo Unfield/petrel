@@ -9,6 +9,8 @@ struct ComposeView: View {
         case reply(Message)
         case replyAll(Message)
         case forward(Message)
+        /// A saved draft, to finish.
+        case draft(Message)
     }
 
     @Environment(MailModel.self) private var model
@@ -31,6 +33,12 @@ struct ComposeView: View {
     @State private var importing = false
     /// The text mentions a file, but none is attached: asks first.
     @State private var forgot = false
+    /// Cancel with something written: keep it as a draft, or not.
+    @State private var leaving = false
+    /// The draft this message replaces when saved or sent.
+    @State private var draftId = ""
+    /// A draft's own attachments, which go along again.
+    @State private var kept: [Attachment] = []
     /// Address suggestions for the field being typed in.
     enum Field { case to, cc }
     @FocusState private var focus: Field?
@@ -74,6 +82,18 @@ struct ComposeView: View {
                 }
                 TextField("Subject", text: $subject)
                 Section {
+                    ForEach(kept) { a in
+                        HStack {
+                            Image(systemName: "doc").foregroundStyle(.secondary)
+                            VStack(alignment: .leading) {
+                                Text(a.name).lineLimit(1).truncationMode(.middle)
+                                Text(ByteCountFormatter.string(fromByteCount: a.size, countStyle: .file)).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Button("Remove", systemImage: "xmark.circle.fill") { kept.removeAll { $0.id == a.id } }
+                                .labelStyle(.iconOnly).foregroundStyle(.secondary).buttonStyle(.borderless)
+                        }
+                    }
                     ForEach(files) { f in
                         HStack {
                             Image(systemName: f.failed == nil ? "doc" : "exclamationmark.triangle")
@@ -115,7 +135,12 @@ struct ComposeView: View {
             #endif
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { if written { leaving = true } else { dismiss() } }
+                        .confirmationDialog("Save this message as a draft?", isPresented: $leaving, titleVisibility: .visible) {
+                            Button("Save Draft") { saveDraft() }
+                            Button(draftId.isEmpty ? "Delete" : "Discard Changes", role: .destructive) { dismiss() }
+                            Button("Keep Writing", role: .cancel) {}
+                        }
                 }
                 if !showCc {
                     ToolbarItem {
@@ -253,7 +278,7 @@ struct ComposeView: View {
     /// Asks first when the text mentions a file but none goes along.
     private func trySend() {
         let forwarding = { if case .forward(let m) = mode { return !forwardedFiles(m).isEmpty }; return false }()
-        if files.allSatisfy({ $0.upload == nil }) && !forwarding && "\(subject)\n\(text)".contains(Self.fileWords) {
+        if files.allSatisfy({ $0.upload == nil }) && kept.isEmpty && !forwarding && "\(subject)\n\(text)".contains(Self.fileWords) {
             forgot = true
         } else {
             send()
@@ -266,6 +291,7 @@ struct ComposeView: View {
         case .reply: "Reply"
         case .replyAll: "Reply All"
         case .forward: "Forward"
+        case .draft: "Draft"
         }
     }
 
@@ -273,7 +299,7 @@ struct ComposeView: View {
     private var original: Message? {
         switch mode {
         case .new: nil
-        case .reply(let m), .replyAll(let m), .forward(let m): m
+        case .reply(let m), .replyAll(let m), .forward(let m), .draft(let m): m
         }
     }
 
@@ -327,6 +353,15 @@ struct ComposeView: View {
             }
         case .forward(let m):
             subject = "Fwd: " + Self.bare(m.subject)
+        case .draft(let m):
+            draftId = m.id
+            to = (m.to ?? []).map(\.email).joined(separator: ", ")
+            cc = (m.cc ?? []).map(\.email).joined(separator: ", ")
+            showCc = !cc.isEmpty
+            subject = m.subject
+            text = Self.text(of: m.body.html)
+            kept = (m.attachments ?? []).filter { !$0.inline }
+            return
         }
         text = "\n\n"
     }
@@ -350,15 +385,19 @@ struct ComposeView: View {
             .replacingOccurrences(of: ">", with: "&gt;")
     }
 
-    private func send() {
-        guard let api = model.api else { return }
-        sending = true
-        error = nil
+    /// Something worth keeping was written.
+    private var written: Bool {
+        let blank = { (s: String) in s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+        return !blank(to) || !blank(cc) || !blank(text) || !files.isEmpty || !kept.isEmpty || (!blank(subject) && { if case .new = mode { return true }; return false }())
+    }
+
+    /// The message as written, to send or to keep as a draft.
+    private func outgoing() -> PetrelAPI.Outgoing {
         var html = "<div>\(Self.escape(text).replacingOccurrences(of: "\n", with: "<br>"))</div>"
         var plain = text
         var out = PetrelAPI.Outgoing(accountId: accountId, to: to, subject: subject, html: "", text: "")
         switch mode {
-        case .new:
+        case .new, .draft:
             break
         case .reply(let m), .replyAll(let m):
             out.replyTo = m.id
@@ -369,10 +408,40 @@ struct ComposeView: View {
             plain += "\n\n" + head.joined(separator: "\n") + "\n\n" + Self.text(of: m.body.html)
             out.attachments = forwardedFiles(m).map { PetrelAPI.FileRef(message: m.id, part: $0.id) }
         }
+        if case .draft(let m) = mode {
+            out.attachments = kept.map { PetrelAPI.FileRef(message: m.id, part: $0.id) }
+        }
         out.attachments += files.compactMap { $0.upload.map { PetrelAPI.FileRef(upload: $0.id) } }
         out.cc = cc
         out.html = html
         out.text = plain
+        // The draft goes once this is sent or saved, in its own mailbox only.
+        if draftId.hasPrefix("\(accountId)~") { out.draftId = draftId }
+        return out
+    }
+
+    private func saveDraft() {
+        guard let api = model.api else { return }
+        sending = true
+        error = nil
+        let out = outgoing()
+        Task {
+            do {
+                _ = try await api.saveDraft(out)
+                Task { await model.reload() }
+                dismiss()
+            } catch {
+                self.error = error.localizedDescription
+            }
+            sending = false
+        }
+    }
+
+    private func send() {
+        guard let api = model.api else { return }
+        sending = true
+        error = nil
+        let out = outgoing()
         Task {
             do {
                 try await api.send(out)

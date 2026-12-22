@@ -11,7 +11,7 @@ struct ReaderView: View {
     @State private var remote = false
     @State private var composing: Composing?
 
-    enum Composing: Identifiable { case reply, replyAll, forward; var id: Self { self } }
+    enum Composing: Identifiable { case reply, replyAll, forward, draft; var id: Self { self } }
 
     /// The row as the list has it now, for its star.
     private var current: Summary { model.messages.first { $0.id == summary.id } ?? summary }
@@ -57,6 +57,10 @@ struct ReaderView: View {
         }
         .toolbar {
             ToolbarItemGroup {
+                if summary.mailboxRole == "drafts" {
+                    Button("Edit Draft", systemImage: "square.and.pencil") { composing = .draft }
+                        .disabled(message == nil)
+                }
                 Button("Reply", systemImage: "arrowshape.turn.up.left") { composing = .reply }
                     .disabled(message == nil)
                 if many {
@@ -81,6 +85,7 @@ struct ReaderView: View {
                 case .reply: ComposeView(mode: .reply(message))
                 case .replyAll: ComposeView(mode: .replyAll(message))
                 case .forward: ComposeView(mode: .forward(message))
+                case .draft: ComposeView(mode: .draft(message))
                 }
             }
         }

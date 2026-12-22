@@ -151,6 +151,14 @@ struct PetrelAPI: Sendable {
         _ = try await request("api/mail/send", method: "POST", body: m)
     }
 
+    private struct Saved: Decodable { let id: String }
+
+    /// Saves a message to its mailbox's Drafts, replacing m.draftId; the
+    /// new draft's ID, or "" where the mailbox keeps no drafts (POP3).
+    func saveDraft(_ m: Outgoing) async throws -> String {
+        try JSONDecoder().decode(Saved.self, from: try await request("api/mail/draft", method: "POST", body: m)).id
+    }
+
     /// An attachment's or inline image's address on the server.
     func url(_ path: String) -> URL? { URL(string: path, relativeTo: server)?.absoluteURL }
 

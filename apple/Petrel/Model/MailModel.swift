@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import UserNotifications
 
 /// The app's state: which server, whether signed in, and the mail shown.
 @MainActor
@@ -57,6 +58,7 @@ final class MailModel {
         messages = []
         selection = nil
         phase = .signedOut
+        updateBadge() // signed out: no count on the icon
     }
 
     // MARK: Mail
@@ -66,6 +68,7 @@ final class MailModel {
         do {
             accounts = try await api.accounts()
             phase = .signedIn
+            updateBadge()
             await loadList()
         } catch PetrelAPI.Failure.signedOut {
             phase = .signedOut
@@ -105,6 +108,18 @@ final class MailModel {
     }
 
     /// Unread messages in a role across mailboxes, for the sidebar.
+    /// The inbox's unread count on the app's icon, as Mail shows it.
+    private func updateBadge() {
+        let n = unread(role: "inbox")
+        Task {
+            let center = UNUserNotificationCenter.current()
+            if await center.notificationSettings().authorizationStatus == .notDetermined {
+                _ = try? await center.requestAuthorization(options: [.badge])
+            }
+            try? await center.setBadgeCount(n)
+        }
+    }
+
     func unread(role: String) -> Int {
         accounts.reduce(0) { n, a in n + (a.mailboxes ?? []).filter { $0.role == role }.reduce(0) { $0 + $1.unread } }
     }
@@ -158,5 +173,6 @@ final class MailModel {
     /// The folders' unread counts, after something changed them.
     private func refreshCounts() async {
         if let fresh = try? await api?.accounts() { accounts = fresh }
+        updateBadge()
     }
 }
