@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app on iPhone and iPad: Scan Document in a new message, as Mail and Outlook: the camera finds the page edges, and the pages are attached as one PDF.
 - Petrel as the browser’s mail handler, as Gmail: Settings › Use Petrel for email links opens mailto: links from other websites in a new message, with To, Cc, Bcc, subject and text filled in. The tab title shows the inbox’s unread count, and the installed app its badge.
 - Native app on iPhone and iPad: a New Email button for Control Center, the Lock Screen and the Action button; and Siri and Shortcuts answer “Unread mail in Petrel” with the count and the newest senders without opening the app. Siri phrases now also work in German.
 - Native app: suggested replies, as Gmail's Smart Reply — under mail from a person, Apple Intelligence writes three short answers in your language on the device; a tap opens the reply with that text. Not for newsletters, no-reply senders, spam or your own mail.

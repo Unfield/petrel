@@ -1,0 +1,16 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSCameraUsageDescription": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Petrel nutzt die Kamera, um Dokumente zu scannen, die du an eine E-Mail anhängst."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

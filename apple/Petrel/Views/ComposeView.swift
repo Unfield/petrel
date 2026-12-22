@@ -40,6 +40,7 @@ struct ComposeView: View {
     @State private var files: [Pending] = []
     @State private var photos: [PhotosPickerItem] = []
     @State private var importing = false
+    @State private var scanning = false
     /// The text mentions a file, but none is attached: asks first.
     @State private var forgot = false
     /// Send later: when, once picked; the custom time's sheet.
@@ -292,6 +293,15 @@ struct ComposeView: View {
                     .background(.bar)
             }
         }
+        #if os(iOS)
+        .fullScreenCover(isPresented: $scanning) {
+            DocumentScanner { pdf in
+                scanning = false
+                if let pdf { add(name: Self.scanName(), type: "application/pdf", data: pdf) }
+            }
+            .ignoresSafeArea()
+        }
+        #endif
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             guard case .success(let urls) = result else { return }
             for url in urls {
@@ -394,6 +404,11 @@ struct ComposeView: View {
             Label("Photo or Video", systemImage: "photo")
         }
         Button("File", systemImage: "paperclip") { importing = true }
+        #if os(iOS)
+        if DocumentScanner.available {
+            Button("Scan Document", systemImage: "doc.viewfinder") { scanning = true }
+        }
+        #endif
         if !templates.isEmpty {
             Menu {
                 ForEach(templates) { tpl in
@@ -510,6 +525,12 @@ struct ComposeView: View {
         if focus == .cc { cc = joined } else { to = joined }
         suggestTask?.cancel()
         suggestions = []
+    }
+
+    /// "Scan 22.12.2026 13:20.pdf", in the user's own date format.
+    static func scanName() -> String {
+        let f = Date.now.formatted(date: .numeric, time: .shortened).replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: ".")
+        return String(localized: "Scan") + " " + f + ".pdf"
     }
 
     /// Starts uploading a picked file; it shows in the list right away.
