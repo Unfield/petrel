@@ -611,6 +611,14 @@
 			"hint": "Wähle die Zeiten, die du anbietest.",
 			"insert": "Einfügen",
 			"intro": "Zu diesen Zeiten habe ich Zeit ({tz}):"
+		},
+		"hw": {
+			"title": "Schreibhilfe",
+			"placeholder": "Zum Beispiel: Bedanke dich bei Lena und sag für Samstag zu",
+			"hint": "Auf diesem Gerät von deinem Browser geschrieben. Lies es vor dem Senden.",
+			"write": "Schreiben",
+			"writing": "Schreibe …",
+			"failed": "Das ging nicht. Versuch es anders zu formulieren."
 		}
 	},
 	"e": {

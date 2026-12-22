@@ -611,6 +611,14 @@
 			"hint": "Pick the times to offer.",
 			"insert": "Insert",
 			"intro": "I’m free at these times ({tz}):"
+		},
+		"hw": {
+			"title": "Help me write",
+			"placeholder": "For example: thank Lena and say yes to Saturday",
+			"hint": "Written on this device by your browser. Read it before sending.",
+			"write": "Write",
+			"writing": "Writing…",
+			"failed": "Couldn’t write it. Try saying it another way."
 		}
 	},
 	"e": {

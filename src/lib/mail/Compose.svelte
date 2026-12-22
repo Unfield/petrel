@@ -3,6 +3,8 @@
 	import { onDestroy, onMount } from 'svelte';
 	import { filePicker, openPicker } from './filepicker.svelte';
 	import Availability from './Availability.svelte';
+	import HelpWrite from './HelpWrite.svelte';
+	import { plainText } from './translate';
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Compose, OutFile } from './types';
@@ -210,6 +212,22 @@
 	function rememberCursor() {
 		const sel = getSelection();
 		avRange = sel?.rangeCount && body?.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
+	}
+	function writeContext() {
+		const q = body?.querySelector('blockquote');
+		return { quoted: q ? plainText(q.innerHTML) : '', draft: plainText(ownText()) };
+	}
+	function insertWritten(text: string) {
+		const html = text.split(/\n{2,}/).map((p) => `<div>${escapeHTML(p).replace(/\n/g, '<br>')}</div><div><br></div>`).join('');
+		// What was written so far was the starting point: the email replaces it.
+		if (body) {
+			const sig = body.querySelector('[data-signature]');
+			const q = body.querySelector('blockquote');
+			const stop = sig ?? q;
+			while (body.firstChild && body.firstChild !== stop && !(stop && body.firstChild.contains(stop))) body.firstChild.remove();
+		}
+		tplRange = null;
+		insertTemplate({ subject: '', html });
 	}
 	function insertAvailability(html: string) {
 		tplRange = avRange;
@@ -930,6 +948,7 @@
 				{#if store.templates?.some((x) => x.name.toLowerCase() === tplName.trim().toLowerCase())}<div class="tpl-hint">{t('m.tpl.replace')}</div>{/if}
 			</div>
 		{/if}
+		<HelpWrite context={writeContext} insert={insertWritten} />
 		<span class="av-wrap" style="display:contents" onmousedown={rememberCursor} role="presentation"><Availability {store} insert={insertAvailability} /></span>
 		<button class="tb" onclick={() => fileInput?.click()} title={t('m.c.attach')}><Icon name="clip" size={17} /></button>
 		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => pictureInput?.click()} title={t('m.c.picture')} data-testid="insert-picture"><Icon name="image" size={17} /></button>

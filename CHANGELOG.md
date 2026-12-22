@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Help me write on the web, as Gmail: in browsers with an on-device writing model (Chrome's Writer API), the sparkles button writes the email from a few words, as an answer to the quoted message; what was written so far is its starting point and is replaced.
 - Native app: Help Me Write, as Gmail: say what the email should say and Apple Intelligence writes it on the device, as an answer to the message replied to, building on what is already written. Needs iOS or macOS 26 with Apple Intelligence.
 - Native app: attachment chips in the message list too.
 - The message list shows attachments as chips under the preview, as Gmail: up to two file names and how many more (not in the compact density). The paperclip now also shows for attachments in messages that aren't multipart/mixed, and no longer for those that only carry inline pictures.

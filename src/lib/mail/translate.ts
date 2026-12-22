@@ -9,7 +9,8 @@ type Api<T> = {
 	create(o: object): Promise<T>;
 };
 type Summarizer = { summarize(text: string, o?: { context?: string }): Promise<string> };
-const g = globalThis as unknown as { Translator?: Api<Translator>; LanguageDetector?: Api<Detector>; Summarizer?: Api<Summarizer> };
+type Writer = { write(task: string, o?: { context?: string }): Promise<string> };
+const g = globalThis as unknown as { Translator?: Api<Translator>; LanguageDetector?: Api<Detector>; Summarizer?: Api<Summarizer>; Writer?: Api<Writer> };
 
 export const canSummarize = () => typeof g.Summarizer !== 'undefined';
 
@@ -29,6 +30,27 @@ export async function summarizeHtml(subject: string, html: string, to: string): 
 		if ((await g.Translator!.availability(opts)) !== 'unavailable') sum = await (await g.Translator!.create(opts)).translate(sum);
 	}
 	return sum;
+}
+
+export const canWrite = () => typeof g.Writer !== 'undefined';
+
+/** Gmail's "Help me write": an email from what the user asks for, by the
+ * browser's on-device model, as an answer to the quoted message if any. */
+export async function writeMail(task: string, quoted: string, draft: string, to: string): Promise<string> {
+	const lang = to.split('-')[0];
+	const base = { tone: 'neutral', format: 'plain-text', length: 'medium', sharedContext: 'An email the user is writing. No signature, no placeholders in brackets.' };
+	let out = lang;
+	if ((await g.Writer!.availability({ ...base, outputLanguage: lang })) === 'unavailable') out = 'en';
+	const w = await g.Writer!.create({ ...base, outputLanguage: out });
+	let context = '';
+	if (quoted) context += 'It answers this email:\n' + quoted.slice(0, 6000);
+	if (draft) context += (context ? '\n\n' : '') + 'What the user has written so far:\n' + draft.slice(0, 3000);
+	let text = (await w.write(task, context ? { context } : undefined)).trim();
+	if (out !== lang && canTranslate()) {
+		const opts = { sourceLanguage: out, targetLanguage: lang };
+		if ((await g.Translator!.availability(opts)) !== 'unavailable') text = await (await g.Translator!.create(opts)).translate(text);
+	}
+	return text;
 }
 
 export const canTranslate = () => typeof g.Translator !== 'undefined' && typeof g.LanguageDetector !== 'undefined';
