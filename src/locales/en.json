@@ -534,7 +534,22 @@
 			"read": "Read by {name}",
 			"youRead": "You sent a read receipt"
 		},
-		"largeMail": "Show large messages"
+		"largeMail": "Show large messages",
+		"o": {
+			"title": "Original message",
+			"id": "Message ID",
+			"date": "Date",
+			"from": "From",
+			"to": "To",
+			"cc": "Cc",
+			"subject": "Subject",
+			"with": "with {domain}",
+			"noChecks": "The receiving server recorded no SPF, DKIM or DMARC results for this message.",
+			"source": "Source",
+			"copy": "Copy to clipboard",
+			"copied": "Copied",
+			"cut": "Only the first 2 MB are shown. Download the message to see all of it."
+		}
 	},
 	"e": {
 		"auth": "The mail server refused the username or password. Check them in Settings → Mailboxes.",

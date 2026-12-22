@@ -534,7 +534,22 @@
 			"read": "Gelesen von {name}",
 			"youRead": "Du hast eine Lesebestätigung gesendet"
 		},
-		"largeMail": "Große E-Mails anzeigen"
+		"largeMail": "Große E-Mails anzeigen",
+		"o": {
+			"title": "Originalnachricht",
+			"id": "Nachrichten-ID",
+			"date": "Datum",
+			"from": "Von",
+			"to": "An",
+			"cc": "Kopie",
+			"subject": "Betreff",
+			"with": "mit {domain}",
+			"noChecks": "Der empfangende Server hat für diese Nachricht keine SPF-, DKIM- oder DMARC-Ergebnisse notiert.",
+			"source": "Quelltext",
+			"copy": "In die Zwischenablage kopieren",
+			"copied": "Kopiert",
+			"cut": "Nur die ersten 2 MB werden angezeigt. Lade die Nachricht herunter, um alles zu sehen."
+		}
 	},
 	"e": {
 		"auth": "Der Mailserver hat Benutzername oder Passwort abgelehnt. Prüfe sie unter Einstellungen → Postfächer.",

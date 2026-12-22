@@ -195,7 +195,7 @@
 						<div class="pop pop-end" role="menu">
 							<button role="menuitem" onclick={() => ((moreOpen = false), store.addTask(answer ?? last))} data-testid="add-task"><Icon name="checkSquare" size={16} />{t('m.tk.add')}</button>
 							<a role="menuitem" href="/mail/print?id={encodeURIComponent(last.id)}{imagesOn(last) ? '&images=1' : ''}" target="_blank" rel="noopener" onclick={() => (moreOpen = false)}><Icon name="printer" size={16} />{t('m.r.print')}</a>
-							<a role="menuitem" href="/api/mail/raw?id={encodeURIComponent(last.id)}" target="_blank" rel="noopener" onclick={() => (moreOpen = false)}><Icon name="code" size={16} />{t('m.r.source')}</a>
+							<a role="menuitem" href="/original?id={encodeURIComponent(last.id)}" target="_blank" rel="noopener" onclick={() => (moreOpen = false)}><Icon name="code" size={16} />{t('m.r.source')}</a>
 							<a role="menuitem" href="/api/mail/raw?id={encodeURIComponent(last.id)}&download=1" download="message.eml" onclick={() => (moreOpen = false)}><Icon name="download" size={16} />{t('m.r.download')}</a>
 							{#if filePicker.url}
 								<button role="menuitem" onclick={() => ((moreOpen = false), saveMessage(last))} data-testid="save-message"><Icon name="folder" size={16} />{t('m.r.saveMessage', { x: filePicker.name })}</button>
