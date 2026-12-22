@@ -369,6 +369,9 @@ func (e *jmapEmail) summary() Summary {
 	if e.SentAt != nil && !e.SentAt.IsZero() {
 		s.Date = *e.SentAt
 	}
+	if len(e.MessageID) > 0 {
+		s.MessageID = e.MessageID[0]
+	}
 	for id := range e.MailboxIDs {
 		s.MailboxID = id
 		break

@@ -117,6 +117,10 @@ func Open(logger *slog.Logger) (*App, error) {
 	if err := q.Schedule("send-scheduled", "@every 1m", a.Mail.SendDue); err != nil {
 		return nil, err
 	}
+	// Sent messages waiting for a reply: answered, or due to follow up.
+	if err := q.Schedule("follow-ups", "@every 5m", a.Mail.CheckFollowUps); err != nil {
+		return nil, err
+	}
 	if err := q.Schedule("drop-uploads", "@every 1h", func(ctx context.Context) error {
 		a.Mail.DropUploads(ctx, 0, nil)
 		return nil

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Remind me if there's no reply: in the send menu, pick 1, 3 or 7 days. If nobody answers by then (in the conversation, or with the same subject from someone it went to), the message shows under Follow up in the sidebar, to open and follow up on, or mark done. Cancelling a message scheduled for later drops its reminder too.
 - Favorites: any folder of any mailbox, a label, or All inboxes can be kept at the top of the sidebar, from its ⋯ menu. Drag them, or use Move up and Move down, to order them. They're saved with your settings, so every browser shows them.
 - A main mailbox: from a mailbox's ⋯ menu, “Make main mailbox”. Petrel opens there instead of All inboxes, and it's listed first.
 - Each mailbox in the sidebar opens with its arrow to show its folders, so any folder of any mailbox is one click away. Which ones are open is kept on the device.

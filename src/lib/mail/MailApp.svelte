@@ -7,6 +7,7 @@
 	import Help from './Help.svelte';
 	import ShareCalendar from './ShareCalendar.svelte';
 	import ScheduledList from './ScheduledList.svelte';
+	import FollowUpList from './FollowUpList.svelte';
 	import Icon from './Icon.svelte';
 	import MessageList from './MessageList.svelte';
 	import Palette from './Palette.svelte';
@@ -377,6 +378,7 @@
 	{#if store.ui.help}<Help {store} />{/if}
 	{#if store.ui.share}<ShareCalendar {store} />{/if}
 	{#if store.ui.scheduled}<ScheduledList {store} />{/if}
+	{#if store.ui.followUps}<FollowUpList {store} />{/if}
 
 	<div class="composes">
 		{#each store.composes as c (c.key)}<Compose {store} {c} />{/each}

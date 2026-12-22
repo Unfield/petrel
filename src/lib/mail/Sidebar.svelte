@@ -171,6 +171,12 @@
 		</div>
 	{/each}
 
+	{#if store.followUps.length}
+		{@const due = store.followUps.filter((f) => f.due).length}
+		<button class="nav-item" class:has-unread={due > 0} title={t('m.fu.title')} onclick={() => ((store.ui.followUps = true), (store.ui.drawer = false))}>
+			<Icon name="bell" /><span class="label">{t('m.fu.title')}</span>{#if due}<span class="count">{due}</span>{/if}
+		</button>
+	{/if}
 	{#if store.scheduled.length}
 		<button class="nav-item" class:has-unread={store.scheduled.some((x) => x.error)} title={t('m.sl.title')} onclick={() => (store.ui.scheduled = true, (store.ui.drawer = false))}>
 			<Icon name="clock" /><span class="label">{t('m.sl.title')}</span><span class="count">{store.scheduled.length}</span>

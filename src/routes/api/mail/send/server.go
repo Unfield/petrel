@@ -4,6 +4,7 @@ package send
 import (
 	"context"
 	"net/http"
+	"time"
 
 	"github.com/Unfield/Tern/kit"
 
@@ -30,10 +31,14 @@ func POST(ctx *kit.Ctx, in app.Draft) (Out, error) {
 	var inline []mail.File
 	m.HTML, inline = mail.InlineImages(m.HTML, m.From.Email)
 	m.Attachments = append(m.Attachments, inline...)
+	if in.FollowUp > 0 {
+		app.PrepareFollowUp(&m)
+	}
 	if err := p.Send(ctx, m); err != nil {
 		return Out{}, app.MailError(ctx, err)
 	}
 	bg := context.WithoutCancel(ctx)
+	_ = app.Current.Mail.AddFollowUp(bg, user, in.AccountID, m, time.Now(), in.FollowUp)
 	if a, id, ok := app.SplitID(in.DraftID); ok && a == in.AccountID {
 		_ = p.Destroy(bg, []string{id}) // sent: the draft goes
 	}

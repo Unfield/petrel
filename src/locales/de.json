@@ -397,6 +397,19 @@
 			"deleted": "Vorlage gelöscht",
 			"replace": "Ersetzt die Vorlage mit demselben Namen.",
 			"store": "Speichern"
+		},
+		"fu": {
+			"title": "Nachfassen",
+			"remind": "Erinnern, wenn keine Antwort kommt",
+			"off": "Aus",
+			"days": "{n, plural, one {1 Tag} other {# Tage}}",
+			"chip": "Erinnerung, wenn in {n, plural, one {1 Tag} other {# Tagen}} keine Antwort kommt",
+			"lead": "Gesendete Mails, auf die du eine Antwort erwartest. Petrel sucht nach Antworten und sagt Bescheid, wenn keine kam.",
+			"noReply": "Keine Antwort, gesendet {when}",
+			"waiting": "Wartet auf Antwort bis {when}",
+			"done": "Erledigt",
+			"stop": "Nicht erinnern",
+			"open": "Öffnen"
 		}
 	},
 	"e": {
@@ -474,7 +487,8 @@
 		"noScheduled": "Diese Nachricht wartet nicht mehr auf den Versand.",
 		"templateName": "Gib der Vorlage einen Namen.",
 		"templateSize": "Diese Vorlage ist zu groß.",
-		"templateCount": "Du hast zu viele Vorlagen. Lösche zuerst einige."
+		"templateCount": "Du hast zu viele Vorlagen. Lösche zuerst einige.",
+		"followUp": "Eine Erinnerung kann höchstens {n} Tage warten."
 	},
 	"acc": {
 		"settings": {

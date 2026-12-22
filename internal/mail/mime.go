@@ -2,6 +2,7 @@ package mail
 
 import (
 	"bytes"
+	"crypto/rand"
 	"crypto/sha1"
 	"encoding/base64"
 	"encoding/hex"
@@ -174,7 +175,9 @@ func build(m Outgoing, hostname string) ([]byte, string, error) {
 	if len(m.Cc) > 0 {
 		h.SetAddressList("Cc", toMail(m.Cc))
 	}
-	if err := h.GenerateMessageIDWithHostname(hostname); err != nil {
+	if id := strings.Trim(m.MessageID, "<> "); id != "" {
+		h.SetMessageID(id)
+	} else if err := h.GenerateMessageIDWithHostname(hostname); err != nil {
 		return nil, "", err
 	}
 	id, _ := h.MessageID()
@@ -436,4 +439,15 @@ func hasPGP(m *Message) bool {
 		}
 	}
 	return false
+}
+
+// NewMessageID makes a Message-ID for a message from an address at domain,
+// without the angle brackets.
+func NewMessageID(domain string) string {
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
+	if domain == "" {
+		domain = "petrel.invalid"
+	}
+	return hex.EncodeToString(b) + "@" + domain
 }

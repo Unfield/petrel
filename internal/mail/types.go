@@ -187,16 +187,19 @@ type Page struct {
 
 // Outgoing is a message to send.
 type Outgoing struct {
-	From        Address
-	ReplyTo     []Address
-	To          []Address
-	Cc          []Address
-	Bcc         []Address
-	Subject     string
-	Text        string
-	HTML        string
-	InReplyTo   string
-	References  []string
+	From       Address
+	ReplyTo    []Address
+	To         []Address
+	Cc         []Address
+	Bcc        []Address
+	Subject    string
+	Text       string
+	HTML       string
+	InReplyTo  string
+	References []string
+	// MessageID, if set, is the Message-ID to send with (<…@…>), so the
+	// sender can know it; otherwise one is made.
+	MessageID   string `json:",omitempty"`
 	Attachments []File
 	// Headers are more header fields, such as Autocrypt.
 	Headers map[string]string

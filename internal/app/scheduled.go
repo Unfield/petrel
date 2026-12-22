@@ -54,6 +54,9 @@ func (m *MailAccounts) Schedule(ctx *kit.Ctx, userID int64, d Draft, sendAt time
 			return 0, err
 		}
 	}
+	if d.FollowUp > 0 {
+		PrepareFollowUp(&msg)
+	}
 	// OpenPGP now, while the key is unlocked.
 	if err := mail.PreSeal(&msg); err != nil {
 		return 0, err
@@ -85,6 +88,9 @@ func (m *MailAccounts) Schedule(ctx *kit.Ctx, userID int64, d Draft, sendAt time
 	}
 	m.Remember(bg, userID, append(append(msg.To, msg.Cc...), msg.Bcc...), 3)
 	m.DropUploads(bg, userID, d.Attachments)
+	if err := m.AddFollowUp(bg, userID, d.AccountID, msg, sendAt, d.FollowUp); err != nil {
+		m.logger.Warn("mail: keeping a follow-up", "err", err)
+	}
 	return res.LastInsertId()
 }
 
@@ -115,8 +121,8 @@ var ErrNoScheduled = errors.New("app: no such scheduled message")
 // returns the draft's ID.
 func (m *MailAccounts) CancelScheduled(ctx context.Context, userID, id int64) (string, error) {
 	var account int64
-	var raw string
-	err := m.db.QueryRowContext(ctx, `SELECT account_id, draft FROM scheduled_sends WHERE id = ? AND user_id = ?`, id, userID).Scan(&account, &raw)
+	var raw, sending string
+	err := m.db.QueryRowContext(ctx, `SELECT account_id, draft, message FROM scheduled_sends WHERE id = ? AND user_id = ?`, id, userID).Scan(&account, &raw, &sending)
 	if err != nil {
 		return "", ErrNoScheduled
 	}
@@ -135,6 +141,11 @@ func (m *MailAccounts) CancelScheduled(ctx context.Context, userID, id int64) (s
 	// Gone already means it was sent meanwhile: then the draft is a copy.
 	if _, err := m.db.ExecContext(ctx, `DELETE FROM scheduled_sends WHERE id = ? AND user_id = ?`, id, userID); err != nil {
 		return "", err
+	}
+	// Not sent: nothing to wait for a reply to.
+	var head struct{ MessageID string }
+	if json.Unmarshal([]byte(sending), &head) == nil && head.MessageID != "" {
+		m.DropFollowUp(ctx, userID, head.MessageID)
 	}
 	m.forgetBoxes(account)
 	_ = m.Hub.Publish("user:"+strconv.FormatInt(userID, 10), Change{AccountID: account})

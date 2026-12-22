@@ -397,6 +397,19 @@
 			"deleted": "Template deleted",
 			"replace": "Replaces the template of the same name.",
 			"store": "Save"
+		},
+		"fu": {
+			"title": "Follow up",
+			"remind": "Remind me if there's no reply",
+			"off": "Off",
+			"days": "{n, plural, one {1 day} other {# days}}",
+			"chip": "Reminder if there's no reply in {n, plural, one {1 day} other {# days}}",
+			"lead": "Messages you sent and want an answer to. Petrel looks for replies and tells you when none came.",
+			"noReply": "No reply, sent {when}",
+			"waiting": "Waiting for a reply until {when}",
+			"done": "Done",
+			"stop": "Don't remind",
+			"open": "Open"
 		}
 	},
 	"e": {
@@ -474,7 +487,8 @@
 		"noScheduled": "That message isn't waiting to be sent any more.",
 		"templateName": "Give the template a name.",
 		"templateSize": "That template is too large.",
-		"templateCount": "You have too many templates. Delete some first."
+		"templateCount": "You have too many templates. Delete some first.",
+		"followUp": "A reminder can wait at most {n} days."
 	},
 	"acc": {
 		"settings": {

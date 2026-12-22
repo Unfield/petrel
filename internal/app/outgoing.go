@@ -26,6 +26,7 @@ type Draft struct {
 	IdentityID  int64     `json:"identityId"`  // who it's from: 0 for the mailbox's default
 	Encrypt     bool      `json:"encrypt"`     // OpenPGP: to every recipient's key
 	Sign        bool      `json:"sign"`        // OpenPGP: with the sender's unlocked key
+	FollowUp    int       `json:"followUp"`    // days to wait for a reply before reminding; 0: don't
 }
 
 func parseList(ctx context.Context, s, field string) ([]mail.Address, error) {
@@ -47,6 +48,9 @@ func parseList(ctx context.Context, s, field string) ([]mail.Address, error) {
 // Outgoing turns a draft into a message to send or save, with its
 // threading headers and attachments.
 func (m *MailAccounts) Outgoing(ctx *kit.Ctx, userID int64, d Draft, strict bool) (mail.Provider, mail.Outgoing, error) {
+	if d.FollowUp < 0 || d.FollowUp > MaxFollowUpDays {
+		return nil, mail.Outgoing{}, kit.Error(http.StatusBadRequest, tr(ctx, "e.followUp", map[string]any{"n": MaxFollowUpDays}))
+	}
 	p, acc, err := m.Provider(ctx, userID, d.AccountID)
 	if err != nil {
 		return nil, mail.Outgoing{}, MailError(ctx, err)

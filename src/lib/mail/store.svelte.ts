@@ -1,6 +1,6 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
-import type { Account, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, Identity, Item, Message, Person, Prefs, Room, Scheduled, Summary, Template, Toast } from './types';
+import type { Account, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, Scheduled, Summary, Template, Toast } from './types';
 import { display, escapeHTML, quoteHeader, signatureBlock } from './util';
 import { findWhen } from './when';
 import type { PushState } from '$lib/push';
@@ -86,8 +86,9 @@ export class MailStore {
 	shownImages = new SvelteSet<string>();
 	composes = $state<Compose[]>([]);
 	toast = $state<Toast | null>(null);
-	ui = $state({ settings: false, palette: false, help: false, drawer: false, share: '', scheduled: false });
+	ui = $state({ settings: false, palette: false, help: false, drawer: false, share: '', scheduled: false, followUps: false });
 	scheduled = $state<Scheduled[]>([]);
+	followUps = $state<FollowUp[]>([]);
 	prefs = $state<Prefs>({ ...DEFAULT_PREFS });
 
 	#seq = 0;
@@ -156,6 +157,7 @@ export class MailStore {
 
 	async loadAccounts() {
 		void this.loadScheduled();
+		void this.loadFollowUps();
 		try {
 			this.accounts = await api<Account[]>('/api/mail/accounts');
 		} catch (e) {
@@ -906,7 +908,7 @@ export class MailStore {
 
 	#payload(c: Compose, html: string, text: string) {
 		return {
-			accountId: c.accountId, identityId: c.identityId ?? 0, encrypt: !!c.encrypt, sign: !!c.sign, to: c.to, cc: c.cc, bcc: c.bcc, subject: c.subject, html, text, replyTo: c.replyTo ?? '', draftId: c.draftId ?? '',
+			accountId: c.accountId, identityId: c.identityId ?? 0, followUp: c.followUp ?? 0, encrypt: !!c.encrypt, sign: !!c.sign, to: c.to, cc: c.cc, bcc: c.bcc, subject: c.subject, html, text, replyTo: c.replyTo ?? '', draftId: c.draftId ?? '',
 			attachments: c.attachments.filter((a) => a.upload || a.message).map((a) => ({ upload: a.upload, message: a.message, part: a.part }))
 		};
 	}
@@ -1015,6 +1017,7 @@ export class MailStore {
 				this.#saved.delete(c.key);
 				this.notify(t('m.t.sent'));
 				this.#used(c.accountId);
+				if (c.followUp) void this.loadFollowUps();
 				if (c.replyTo) this.#patch([c.replyTo], { answered: true });
 				this.refreshSoon(800);
 			} catch (e) {
@@ -1096,6 +1099,7 @@ export class MailStore {
 				this.refreshSoon(400);
 			});
 			await this.loadScheduled();
+			if (c.followUp) void this.loadFollowUps();
 			this.refreshSoon(800);
 		} catch (e) {
 			this.notify(t('m.t.error', { x: (e as Error).message }), undefined, true);
@@ -1115,6 +1119,27 @@ export class MailStore {
 			return `${rel}, ${time}`;
 		}
 		return at.toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+	}
+
+	// ─── Follow-ups ────────────────────────────────────────
+
+	/** Sent messages waiting for a reply; recheck looks again for replies to due ones. */
+	async loadFollowUps(recheck = false) {
+		try {
+			this.followUps = await api<FollowUp[]>('/api/mail/followups' + (recheck ? '?recheck=1' : ''));
+		} catch {
+			// Keeps the last list.
+		}
+	}
+
+	async dismissFollowUp(id: number) {
+		this.followUps = this.followUps.filter((f) => f.id !== id);
+		try {
+			await post('/api/mail/followups', { id });
+		} catch (e) {
+			this.notify(t('m.t.error', { x: (e as Error).message }), undefined, true);
+			await this.loadFollowUps();
+		}
 	}
 
 	async scheduledAction(id: number, action: 'cancel' | 'now') {

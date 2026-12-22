@@ -706,7 +706,16 @@
 					<input type="datetime-local" bind:value={pickAt} min={local(new Date())} aria-label={t('m.sl.pick')} />
 					<button class="btn primary" type="submit" disabled={!pickAt || !(new Date(pickAt) > new Date())}>{t('m.sl.schedule')}</button>
 				</form>
+				<div class="pop-title">{t('m.fu.remind')}</div>
+				<div class="fu-days" role="radiogroup" aria-label={t('m.fu.remind')}>
+					{#each [0, 1, 3, 7] as d (d)}
+						<button role="radio" aria-checked={(c.followUp ?? 0) === d} class:on={(c.followUp ?? 0) === d} onclick={() => update({ followUp: d })}>{d ? t('m.fu.days', { n: d }) : t('m.fu.off')}</button>
+					{/each}
+				</div>
 			</div>
+		{/if}
+		{#if c.followUp}
+			<button class="fu-chip" onclick={openLater} title={t('m.fu.chip', { n: c.followUp })} aria-label={t('m.fu.chip', { n: c.followUp })}><Icon name="bell" size={14} />{c.followUp}</button>
 		{/if}
 		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => fmt('bold')} title={t('m.c.bold')}><Icon name="bold" size={17} /></button>
 		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => fmt('italic')} title={t('m.c.italic')}><Icon name="italic" size={17} /></button>
@@ -825,5 +834,43 @@
 	.tb.on {
 		color: var(--accent-ink);
 		background: var(--accent-soft);
+	}
+	.fu-days {
+		display: flex;
+		gap: 4px;
+		padding: 2px 6px 6px;
+	}
+	.fu-days button {
+		flex: 1;
+		border: 1px solid var(--border);
+		background: none;
+		color: var(--text-2);
+		border-radius: 8px;
+		padding: 6px 4px;
+		font: inherit;
+		font-size: 12.5px;
+		cursor: pointer;
+		white-space: nowrap;
+	}
+	.fu-days button.on {
+		background: var(--accent-soft);
+		border-color: transparent;
+		color: var(--text);
+		font-weight: 600;
+	}
+	.fu-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 3px;
+		height: 26px;
+		padding: 0 8px;
+		border: 0;
+		border-radius: 999px;
+		background: var(--accent-soft);
+		color: var(--accent);
+		font: inherit;
+		font-size: 12px;
+		font-weight: 600;
+		cursor: pointer;
 	}
 </style>

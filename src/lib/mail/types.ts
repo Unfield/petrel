@@ -101,11 +101,15 @@ export type Compose = {
 	identityId?: number;
 	encrypt?: boolean; // OpenPGP
 	sign?: boolean;
+	followUp?: number; // days to wait for a reply before a reminder; 0 or none: no reminder
 	attachments: OutFile[];
 	min: boolean;
 	max: boolean;
 	showCc: boolean;
 };
+
+/** A sent message waiting for a reply ("remind me if there's no reply"). */
+export type FollowUp = { id: number; accountId: number; subject: string; recipients: string; sentAt: string; dueAt: string; due: boolean; sentId?: string };
 
 export type Person = { email: string; name?: string; status?: string; kind?: 'room' | 'resource' };
 

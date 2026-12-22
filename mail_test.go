@@ -651,6 +651,99 @@ func TestContactGroups(t *testing.T) {
 	}
 }
 
+// TestFollowUps: "remind me if there's no reply" finds a reply in the
+// thread, and shows the unanswered message as due.
+func TestFollowUps(t *testing.T) {
+	t.Setenv("PETREL_ALLOW_PRIVATE_HOSTS", "true")
+	ip, sp, u := mailServer(t)
+	c := newClient(t)
+	c.PostForm("/signup", url.Values{"name": {"Ada"}, "email": {"ada@petrel.test"}, "password": {"a long enough password"}})
+	c.PostForm("/settings/mailboxes?/connect", url.Values{
+		"email": {"ada@example.test"}, "name": {"Ada"}, "password": {"secret"}, "protocol": {"imap"},
+		"host": {"127.0.0.1"}, "port": {strconv.Itoa(ip)}, "security": {"plain"},
+		"smtpHost": {"127.0.0.1"}, "smtpPort": {strconv.Itoa(sp)}, "smtpSecurity": {"plain"},
+	})
+	var accounts []app.AccountView
+	api(t, c, "GET", "/api/mail/accounts", nil, &accounts)
+	acc := accounts[0].ID
+	send := func(subject, to string, days int) {
+		t.Helper()
+		if s := api(t, c, "POST", "/api/mail/send", map[string]any{"accountId": acc, "to": to, "subject": subject, "html": "<p>Hi</p>", "text": "Hi", "followUp": days}, nil); s != 200 {
+			t.Fatalf("send %s: %d", subject, s)
+		}
+	}
+	send("Angebot", "Bob <bob@other.test>", 3)
+	send("Rechnung", "carol@other.test", 3)
+	send("No reminder", "dan@other.test", 0)
+	if s := api(t, c, "POST", "/api/mail/send", map[string]any{"accountId": acc, "to": "x@other.test", "subject": "x", "html": "x", "followUp": 31}, nil); s != 400 {
+		t.Errorf("31 days: %d", s)
+	}
+	var list []app.FollowUp
+	api(t, c, "GET", "/api/mail/followups", nil, &list)
+	if len(list) != 2 || list[0].Due || list[0].Recipients == "" {
+		t.Fatalf("follow-ups: %+v", list)
+	}
+
+	// Bob answers in the thread, under another subject.
+	var sent struct {
+		Messages []struct{ ID, Subject string }
+	}
+	api(t, c, "GET", "/api/mail/messages?mailbox=sent", nil, &sent)
+	var msgID string
+	for _, m := range sent.Messages {
+		if m.Subject == "Angebot" {
+			raw := c.Get("/api/mail/raw?id=" + url.QueryEscape(m.ID)).Body
+			for _, l := range strings.Split(raw, "\n") {
+				if strings.HasPrefix(strings.ToLower(l), "message-id:") {
+					msgID = strings.TrimSpace(l[len("message-id:"):])
+				}
+			}
+		}
+	}
+	if msgID == "" {
+		t.Fatal("no Message-ID on the sent copy")
+	}
+	reply := "From: Bob <bob@other.test>\r\nTo: ada@example.test\r\nSubject: Kurze Frage\r\nDate: " + time.Now().Format(time.RFC1123Z) +
+		"\r\nMessage-ID: <reply-1@other.test>\r\nIn-Reply-To: " + msgID + "\r\nReferences: " + msgID + "\r\n\r\nPasst!\r\n"
+	if _, err := u.Append("INBOX", lit{bytes.NewReader([]byte(reply)), int64(len(reply))}, &imap.AppendOptions{Time: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	// Ada's own message to herself doesn't count as Carol's answer.
+	send("Re: Rechnung", "ada@example.test", 0)
+
+	if err := app.Current.Mail.CheckFollowUpsAt(context.Background(), time.Now().Add(4*24*time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	list = nil
+	api(t, c, "GET", "/api/mail/followups?recheck=1", nil, &list)
+	if len(list) != 1 || list[0].Subject != "Rechnung" || !list[0].Due || list[0].SentID == "" {
+		t.Fatalf("after checking: %+v", list)
+	}
+	if s := api(t, c, "POST", "/api/mail/followups", map[string]any{"id": list[0].ID}, nil); s != 200 {
+		t.Errorf("dismiss: %d", s)
+	}
+	list = nil
+	api(t, c, "GET", "/api/mail/followups", nil, &list)
+	if len(list) != 0 {
+		t.Errorf("after dismissing: %+v", list)
+	}
+
+	// A scheduled message's follow-up goes when it's cancelled.
+	var sched struct{ ID int64 }
+	api(t, c, "POST", "/api/mail/schedule", map[string]any{"accountId": acc, "to": "eve@other.test", "subject": "Later", "html": "x", "sendAt": time.Now().Add(time.Hour), "followUp": 2}, &sched)
+	list = nil
+	api(t, c, "GET", "/api/mail/followups", nil, &list)
+	if len(list) != 1 || list[0].Subject != "Later" {
+		t.Fatalf("scheduled follow-up: %+v", list)
+	}
+	api(t, c, "POST", "/api/mail/scheduled", map[string]any{"id": sched.ID, "action": "cancel"}, nil)
+	list = nil
+	api(t, c, "GET", "/api/mail/followups", nil, &list)
+	if len(list) != 0 {
+		t.Errorf("after cancelling the scheduled message: %+v", list)
+	}
+}
+
 // TestPGP: making a key, sending encrypted and signed mail, and reading it.
 func TestPGP(t *testing.T) {
 	t.Setenv("PETREL_ALLOW_PRIVATE_HOSTS", "true")
