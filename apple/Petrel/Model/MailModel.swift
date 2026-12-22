@@ -636,6 +636,48 @@ final class MailModel {
         }
     }
 
+    /// Whether an address is one of the user's own mailboxes or identities.
+    func isMine(_ email: String) -> Bool {
+        let e = email.lowercased()
+        return accounts.contains { $0.email.lowercased() == e || ($0.identities ?? []).contains { $0.email.lowercased() == e } }
+    }
+
+    /// Archives or trashes everything in the inboxes from one sender, as
+    /// the web's "Archive all from …" does; Undo puts it all back.
+    func sweep(from email: String, name: String, action: String) {
+        Task {
+            guard let api else { return }
+            do {
+                let res = try await api.messages(in: .role("inbox"), search: "from:" + email)
+                let ids = (res.messages ?? []).filter { $0.from?.contains { $0.email.lowercased() == email.lowercased() } ?? false }.map(\.id)
+                guard !ids.isEmpty else {
+                    undo = Undo(text: String(localized: "No messages from \(name) in the inbox"), restore: {})
+                    return
+                }
+                if let s = selection, ids.contains(s) { selection = nil }
+                messages.removeAll { ids.contains($0.id) }
+                let moved = try await api.act(ids, action)
+                await refreshCounts()
+                let n = ids.count
+                let text = switch (action, n) {
+                case ("archive", 1): String(localized: "Archived 1 from \(name)")
+                case ("archive", _): String(localized: "Archived \(n) from \(name)")
+                case (_, 1): String(localized: "Deleted 1 from \(name)")
+                default: String(localized: "Deleted \(n) from \(name)")
+                }
+                undo = Undo(text: text) { [weak self] in
+                    guard let self else { return }
+                    try? await self.api?.act(ids.map { moved[$0] ?? $0 }, "inbox")
+                    await self.loadList()
+                    await self.refreshCounts()
+                }
+            } catch {
+                self.error = error.localizedDescription
+                await loadList()
+            }
+        }
+    }
+
     /// Marks several messages read or unread.
     func markSeen(_ ids: Set<Summary.ID>, _ seen: Bool) {
         let change = messages.filter { ids.contains($0.id) && $0.seen != seen }.map(\.id)

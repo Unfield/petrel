@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app: a message's menu has "From <sender>" with Archive All or Delete All in the Inbox, as the web has; Undo brings them back.
 - Native app: Apple Mail's keyboard shortcuts on the Mac and on an iPad's keyboard: ⌘R reply, ⇧⌘R reply all, ⇧⌘F forward, ⌃⌘A archive, ⌘⌫ delete, ⇧⌘L star, ⇧⌘U mark as unread, ⇧⌘J spam, ⌘N new message and ⇧⌘N get new mail (was ⌘R).
 - "Filter messages like these" in a message's More menu opens the mailbox's filters with a new filter for that sender, ready to pick what happens to their mail.
 - Native app: search results from other folders show the folder's name, and drafts are marked Draft in the list.

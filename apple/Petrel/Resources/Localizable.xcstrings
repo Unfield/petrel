@@ -171,6 +171,16 @@
         }
       }
     },
+    "Archive All in the Inbox": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle im Posteingang archivieren"
+          }
+        }
+      }
+    },
     "Archive Folder": {
       "localizations": {
         "en": {
@@ -193,6 +203,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Archiviert"
+          }
+        }
+      }
+    },
+    "Archived %lld from %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld von %2$@ archiviert"
+          }
+        }
+      }
+    },
+    "Archived 1 from %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 von %@ archiviert"
           }
         }
       }
@@ -417,6 +447,16 @@
         }
       }
     },
+    "Delete All in the Inbox": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle im Posteingang löschen"
+          }
+        }
+      }
+    },
     "Delete Folder": {
       "localizations": {
         "de": {
@@ -453,6 +493,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "„%@“ löschen?"
+          }
+        }
+      }
+    },
+    "Deleted %lld from %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$lld von %2$@ gelöscht"
+          }
+        }
+      }
+    },
+    "Deleted 1 from %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 von %@ gelöscht"
           }
         }
       }
@@ -633,6 +693,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Von"
+          }
+        }
+      }
+    },
+    "From %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von %@"
           }
         }
       }
@@ -1093,6 +1163,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keine E-Mails"
+          }
+        }
+      }
+    },
+    "No messages from %@ in the inbox": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine E-Mails von %@ im Posteingang"
           }
         }
       }

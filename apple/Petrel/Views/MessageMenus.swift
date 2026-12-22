@@ -87,6 +87,13 @@ struct MessageMenus: View {
                 }
             }
         }
+        if let from = summary.from?.first, !model.isMine(from.email) {
+            let who = from.name?.isEmpty == false ? from.name! : from.email
+            Menu("From \(who)", systemImage: "person.crop.circle") {
+                Button("Archive All in the Inbox", systemImage: "archivebox") { model.sweep(from: from.email, name: who, action: "archive") }
+                Button("Delete All in the Inbox", systemImage: "trash", role: .destructive) { model.sweep(from: from.email, name: who, action: "trash") }
+            }
+        }
     }
 
     static func icon(_ role: String) -> String {
