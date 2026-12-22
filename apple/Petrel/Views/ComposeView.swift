@@ -588,6 +588,16 @@ struct ComposeView: View {
             out.attachments = kept.map { PetrelAPI.FileRef(message: m.id, part: $0.id) }
         }
         out.attachments += files.compactMap { $0.upload.map { PetrelAPI.FileRef(upload: $0.id) } }
+        // The quoted message's pictures go along, or the quote shows them broken.
+        switch mode {
+        case .reply(let m) where quote, .replyAll(let m) where quote, .forward(let m):
+            out.attachments += (m.attachments ?? []).compactMap { a in
+                guard let cid = a.cid, !cid.isEmpty, html.contains("cid:" + cid) else { return nil }
+                return PetrelAPI.FileRef(message: m.id, part: a.id, cid: cid)
+            }
+        default:
+            break
+        }
         out.cc = cc
         out.html = html
         out.text = plain

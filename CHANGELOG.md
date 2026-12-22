@@ -100,6 +100,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `PETREL_EXTRA_PORTS` allows more ports on public addresses, for servers outside the usual ports, such as a calendar server on 8443.
 
 ### Fixed
+- Native app: replies and forwards of a message with pictures in its text now send those pictures along, so the quote no longer shows them broken.
 - Replies, forwards and reopened drafts keep the pictures in the quoted text instead of showing broken images.
 - Native app: notices such as "Event added" no longer offer an Undo that does nothing.
 - All-day events no longer land a day early in time zones east of UTC (such as Germany), and they show on the right day in every time zone, in the calendar and in invitations.

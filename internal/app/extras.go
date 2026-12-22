@@ -47,6 +47,9 @@ type FileRef struct {
 	Upload  string `json:"upload,omitempty"`
 	Message string `json:"message,omitempty"`
 	Part    string `json:"part,omitempty"`
+	// CID makes the file an image in the HTML, which shows it as cid:CID:
+	// a quoted message's pictures, sent along with the quote.
+	CID string `json:"cid,omitempty"`
 }
 
 // Files reads the attachments to send.
@@ -85,6 +88,9 @@ func (m *MailAccounts) Files(ctx context.Context, userID int64, refs []FileRef) 
 			}
 		default:
 			continue
+		}
+		if r.CID != "" && strings.HasPrefix(f.Type, "image/") {
+			f.CID = r.CID
 		}
 		total += int64(len(f.Data))
 		if total > MaxUpload {

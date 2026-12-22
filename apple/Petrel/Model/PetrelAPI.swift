@@ -282,6 +282,8 @@ struct PetrelAPI: Sendable {
         var upload: String? = nil
         var message: String? = nil
         var part: String? = nil
+        /// An image the HTML shows as cid:…, not an attachment.
+        var cid: String? = nil
     }
 
     /// A file kept on the server until the message is sent.
