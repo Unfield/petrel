@@ -68,13 +68,11 @@ struct AgendaView: View {
     private var month: some View {
         let cal = Calendar.current
         let dayEnd = cal.date(byAdding: .day, value: 1, to: day) ?? day
-        let todays = monthEvents.filter { $0.start < dayEnd && ($0.end > day || ($0.allDay && cal.isDate($0.start, inSameDayAs: day))) }
+        let todays = monthEvents.filter { $0.allDay ? MonthGrid.days(of: $0).contains(day) : ($0.start < dayEnd && $0.end > day) }
             .sorted { ($0.allDay ? 0 : 1, $0.start) < ($1.allDay ? 0 : 1, $1.start) }
         return List {
             Section {
-                DatePicker("Day", selection: $day, displayedComponents: .date)
-                    .datePickerStyle(.graphical)
-                    .labelsHidden()
+                MonthGrid(day: $day, events: monthEvents)
             }
             Section {
                 if todays.isEmpty {
@@ -371,5 +369,113 @@ struct EventDetailView: View {
             last = m.range.location + m.range.length
         }
         return out + ns.substring(from: last)
+    }
+}
+
+/// A month of days to pick from, with a dot under each day that has events,
+/// as Apple Calendar shows it.
+struct MonthGrid: View {
+    @Binding var day: Date
+    let events: [EventItem]
+    private let cal = Calendar.current
+
+    private var monthStart: Date { cal.dateInterval(of: .month, for: day)?.start ?? day }
+
+    /// The days on the grid: blanks before the 1st so it starts on the locale's first weekday.
+    private var cells: [Date?] {
+        guard let range = cal.range(of: .day, in: .month, for: monthStart) else { return [] }
+        let lead = (cal.component(.weekday, from: monthStart) - cal.firstWeekday + 7) % 7
+        return Array(repeating: nil, count: lead) + range.compactMap { cal.date(byAdding: .day, value: $0 - 1, to: monthStart) }
+    }
+
+    /// Start of each day that has something on it.
+    private var busy: Set<Date> {
+        events.reduce(into: Set<Date>()) { $0.formUnion(Self.days(of: $1)) }
+    }
+
+    /// The local days an event is on. All-day events are dates, sent as UTC
+    /// midnights with the end the day after: read them as dates, not times,
+    /// or they spill into a day either side away from UTC.
+    static func days(of e: EventItem) -> [Date] {
+        let cal = Calendar.current
+        var first: Date, last: Date
+        if e.allDay {
+            var utc = Calendar(identifier: .gregorian)
+            utc.timeZone = TimeZone(identifier: "UTC")!
+            let local = { (d: Date) in cal.date(from: utc.dateComponents([.year, .month, .day], from: d)) ?? d }
+            first = local(e.start)
+            last = max(first, local(e.end.addingTimeInterval(-86400)))
+        } else {
+            first = cal.startOfDay(for: e.start)
+            // Ending at midnight doesn't put it on the next day.
+            last = cal.startOfDay(for: e.end > e.start ? e.end.addingTimeInterval(-1) : e.start)
+        }
+        var out: [Date] = []
+        var d = first
+        while d <= last && out.count < 62 {
+            out.append(d)
+            guard let n = cal.date(byAdding: .day, value: 1, to: d) else { break }
+            d = n
+        }
+        return out
+    }
+
+    private func move(_ months: Int) {
+        if let d = cal.date(byAdding: .month, value: months, to: monthStart) { day = d }
+    }
+
+    var body: some View {
+        let busy = busy
+        let symbols = cal.veryShortStandaloneWeekdaySymbols
+        let weekdays = (0..<7).map { symbols[(($0 + cal.firstWeekday - 1) % 7)] }
+        VStack(spacing: 8) {
+            HStack {
+                Text(monthStart.formatted(.dateTime.month(.wide).year()))
+                    .font(.headline)
+                Spacer()
+                Button("Today") { day = cal.startOfDay(for: .now) }
+                    .disabled(cal.isDate(day, inSameDayAs: .now))
+                Button("Previous Month", systemImage: "chevron.left") { move(-1) }
+                    .labelStyle(.iconOnly)
+                Button("Next Month", systemImage: "chevron.right") { move(1) }
+                    .labelStyle(.iconOnly)
+            }
+            .buttonStyle(.borderless)
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 0), count: 7), spacing: 4) {
+                ForEach(Array(weekdays.enumerated()), id: \.offset) { _, w in
+                    Text(w).font(.caption2.weight(.semibold)).foregroundStyle(.secondary)
+                }
+                ForEach(Array(cells.enumerated()), id: \.offset) { _, d in
+                    if let d { cell(d, busy: busy.contains(d)) } else { Color.clear.frame(height: 44) }
+                }
+            }
+        }
+        .padding(.vertical, 4)
+        .gesture(DragGesture(minimumDistance: 30).onEnded { v in
+            if abs(v.translation.width) > abs(v.translation.height) { move(v.translation.width < 0 ? 1 : -1) }
+        })
+    }
+
+    private func cell(_ d: Date, busy: Bool) -> some View {
+        let picked = cal.isDate(d, inSameDayAs: day)
+        let today = cal.isDateInToday(d)
+        return Button { day = d } label: {
+            VStack(spacing: 3) {
+                Text(d.formatted(.dateTime.day()))
+                    .font(.body.weight(today || picked ? .semibold : .regular))
+                    .foregroundStyle(picked ? Color.white : today ? Color.accentColor : Color.primary)
+                    .frame(width: 32, height: 32)
+                    .background(picked ? (today ? Color.accentColor : Color.primary) : Color.clear, in: .circle)
+                Circle()
+                    .fill(busy ? Color.secondary : Color.clear)
+                    .frame(width: 5, height: 5)
+            }
+            .frame(maxWidth: .infinity, minHeight: 44)
+            .contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(d.formatted(.dateTime.weekday(.wide).day().month(.wide))))
+        .accessibilityValue(busy ? Text("Has events") : Text(""))
+        .accessibilityAddTraits(picked ? .isSelected : [])
     }
 }
