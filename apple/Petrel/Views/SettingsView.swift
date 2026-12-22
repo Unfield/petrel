@@ -8,6 +8,7 @@ struct SettingsView: View {
     @AppStorage("swipeArchive") private var swipeArchive = false
     @AppStorage("swipeRight") private var swipeRight = "read"
     @AppStorage("previewLines") private var previewLines = 2
+    @AppStorage("showAvatars") private var showAvatars = true
 
     var body: some View {
         NavigationStack {
@@ -88,6 +89,7 @@ struct SettingsView: View {
                         Text("2 Lines").tag(2)
                         Text("3 Lines").tag(3)
                     }
+                    Toggle("Show Sender Initials", isOn: $showAvatars)
                 } footer: {
                     Text("How much of each message the list shows. Only on this device.")
                 }

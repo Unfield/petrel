@@ -746,6 +746,7 @@ struct MessageRow: View {
     var files: [String] = []
     /// Lines of preview text, as Apple Mail's List Preview: 0 shows none.
     @AppStorage("previewLines") private var previewLines = 2
+    @AppStorage("showAvatars") private var showAvatars = true
     private var seen: Bool { !(unread ?? !message.seen) }
 
     var body: some View {
@@ -754,6 +755,12 @@ struct MessageRow: View {
                 .fill(seen ? Color.clear : Color.accentColor)
                 .frame(width: 8, height: 8)
                 .padding(.top, 6)
+            if showAvatars {
+                // Whom it's with: the sender, or in Sent and Drafts the recipient.
+                let who = ["sent", "drafts"].contains(message.mailboxRole) ? (message.to?.first ?? message.from?.first) : message.from?.first
+                SenderAvatar(name: who?.display ?? "?", key: who?.email ?? "?")
+                    .padding(.top, 2)
+            }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline) {
                     if message.mailboxRole == "drafts" {
@@ -961,5 +968,38 @@ extension View {
     /// on iPhone the split view then pushes the open column a second time.
     @MainActor func changes<T: Equatable>(_ path: ReferenceWritableKeyPath<MailModel, T>, in model: MailModel) -> Binding<T> {
         Binding(get: { model[keyPath: path] }, set: { if model[keyPath: path] != $0 { model[keyPath: path] = $0 } })
+    }
+}
+
+/// Someone's initials on a colour of their own, as the web app's list shows
+/// them: the same address gets the same colour there and here.
+struct SenderAvatar: View {
+    let name: String
+    let key: String
+    var size: CGFloat = 40
+    @Environment(\.colorScheme) private var scheme
+
+    static func initials(_ name: String) -> String {
+        let words = name.split(whereSeparator: { " .@_-".contains($0) || $0.isWhitespace }).filter { $0.first?.isLetter == true }
+        let s = words.prefix(2).compactMap(\.first).map(String.init).joined().uppercased()
+        return s.isEmpty ? "?" : s
+    }
+
+    /// The web app's hue(): h = (h * 31 + code) % 360 over UTF-16 code units.
+    static func hue(_ s: String) -> Double {
+        var h = 0
+        for c in s.utf16 { h = (h * 31 + Int(c)) % 360 }
+        return Double(h) / 360
+    }
+
+    var body: some View {
+        let h = Self.hue(key)
+        let dark = scheme == .dark
+        Text(Self.initials(name))
+            .font(.system(size: size * 0.37, weight: .semibold))
+            .foregroundStyle(Color(hue: h, saturation: dark ? 0.35 : 0.6, brightness: dark ? 0.92 : 0.42))
+            .frame(width: size, height: size)
+            .background(Color(hue: h, saturation: dark ? 0.4 : 0.22, brightness: dark ? 0.34 : 0.96), in: .circle)
+            .accessibilityHidden(true)
     }
 }

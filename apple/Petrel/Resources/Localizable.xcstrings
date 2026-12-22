@@ -3457,6 +3457,16 @@
         }
       }
     },
+    "Show Sender Initials": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Initialen der Absender zeigen"
+          }
+        }
+      }
+    },
     "Show in Dark Mode": {
       "localizations": {
         "de": {

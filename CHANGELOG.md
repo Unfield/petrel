@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- App: sender initials in the message list, on the same colour per address as on the web (in Sent and Drafts: the recipient). Settings → Show Sender Initials turns them off.
 - App: List Preview in Settings, as in Apple Mail: none, 1, 2 or 3 lines of each message in the list.
 - Emoji while writing, as in Gmail and Outlook: the smiley button in the compose bar opens a panel by kind, with the recently used first. Picks go in where the cursor was, and the panel stays open for more.
 - App on Mac and iPad: a Mailbox menu with Apple Mail's shortcuts, ⌘1 to ⌘6 for Inbox, Starred, Drafts, Sent, Archive and Trash, and ⌥⌘F to search.
