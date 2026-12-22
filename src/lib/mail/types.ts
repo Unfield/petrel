@@ -53,6 +53,9 @@ export type Message = Summary & {
 	pgp?: { encrypted: boolean; decrypted: boolean; locked: boolean; error?: string; signature?: { status: 'good' | 'bad' | 'unknown'; email?: string; fingerprint?: string } };
 };
 
+/** A to-do (VTODO) in one of the user's calendars, as keel keeps them. */
+export type Task = { id: string; calendar: string; account: number; title: string; note?: string; due?: string; done: boolean; url?: string; message?: string; created: string };
+
 /** A row in the list: a conversation, or one message when threads are off. */
 export type Item = { id: string; msgs: Summary[]; latest: Summary };
 

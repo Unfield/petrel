@@ -178,6 +178,12 @@
 			<Icon name="bell" /><span class="label">{t('m.fu.title')}</span>{#if due}<span class="count">{due}</span>{/if}
 		</button>
 	{/if}
+	{#if store.tasks.length}
+		{@const open = store.tasks.filter((x) => !x.done).length}
+		<button class="nav-item" title={t('m.tk.title')} onclick={() => ((store.ui.tasks = true), (store.ui.drawer = false))} data-testid="tasks-nav">
+			<Icon name="checkSquare" /><span class="label">{t('m.tk.title')}</span>{#if open}<span class="count">{open}</span>{/if}
+		</button>
+	{/if}
 	{#if store.scheduled.length}
 		<button class="nav-item" class:has-unread={store.scheduled.some((x) => x.error)} title={t('m.sl.title')} onclick={() => (store.ui.scheduled = true, (store.ui.drawer = false))}>
 			<Icon name="clock" /><span class="label">{t('m.sl.title')}</span><span class="count">{store.scheduled.length}</span>

@@ -489,6 +489,21 @@
 			"sent": "Mit {emoji} reagiert",
 			"reacted": "{name} hat reagiert",
 			"you": "Du hast reagiert"
+		},
+		"tk": {
+			"title": "Aufgaben",
+			"add": "Zu Aufgaben hinzufügen",
+			"added": "Zu Aufgaben hinzugefügt",
+			"lead": "Sie liegen in deinem Kalender, so zeigen keel und andere Kalender-Apps sie auch.",
+			"new": "Neue Aufgabe",
+			"due": "Fällig",
+			"today": "Heute",
+			"overdue": "Überfällig",
+			"open": "E-Mail öffnen",
+			"delete": "Aufgabe löschen",
+			"done": "Erledigt",
+			"none": "Keine Aufgaben.",
+			"doneTitle": "Erledigt"
 		}
 	},
 	"e": {
@@ -569,7 +584,8 @@
 		"templateCount": "Du hast zu viele Vorlagen. Lösche zuerst einige.",
 		"followUp": "Eine Erinnerung kann höchstens {n} Tage warten.",
 		"noReceipt": "Diese E-Mail fordert keine Lesebestätigung an.",
-		"reaction": "Das ist keine Emoji-Reaktion auf eine E-Mail."
+		"reaction": "Das ist keine Emoji-Reaktion auf eine E-Mail.",
+		"taskTitle": "Eine Aufgabe braucht einen Titel."
 	},
 	"acc": {
 		"settings": {

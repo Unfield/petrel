@@ -489,6 +489,21 @@
 			"sent": "Reacted with {emoji}",
 			"reacted": "{name} reacted",
 			"you": "You reacted"
+		},
+		"tk": {
+			"title": "Tasks",
+			"add": "Add to Tasks",
+			"added": "Added to Tasks",
+			"lead": "Kept in your calendar, so keel and other calendar apps show them too.",
+			"new": "New task",
+			"due": "Due",
+			"today": "Today",
+			"overdue": "Overdue",
+			"open": "Open message",
+			"delete": "Delete task",
+			"done": "Done",
+			"none": "No tasks.",
+			"doneTitle": "Completed"
 		}
 	},
 	"e": {
@@ -569,7 +584,8 @@
 		"templateCount": "You have too many templates. Delete some first.",
 		"followUp": "A reminder can wait at most {n} days.",
 		"noReceipt": "This message asks for no read receipt.",
-		"reaction": "That isn’t an emoji reaction to a message."
+		"reaction": "That isn’t an emoji reaction to a message.",
+		"taskTitle": "A task needs a title."
 	},
 	"acc": {
 		"settings": {

@@ -18,10 +18,11 @@
 		const days = Math.round((Date.now() - +new Date(at)) / 864e5);
 		return new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(-days, 'day');
 	};
-	function open(f: FollowUp) {
+	async function open(f: FollowUp) {
 		if (!f.sentId) return;
 		close();
-		void goto(`/mail?folder=sent&account=${f.accountId}&open=${encodeURIComponent(f.sentId)}`);
+		await goto(`/mail?folder=sent&account=${f.accountId}&open=${encodeURIComponent(f.sentId)}`);
+		store.fromURL(new URL(location.href));
 	}
 </script>
 

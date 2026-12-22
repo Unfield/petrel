@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Tasks, as in Gmail and Outlook: "Add to Tasks" in a message's More menu makes a to-do that links back to it, and Tasks in the sidebar lists them, to add, tick off, give a due date or delete. They are kept as VTODO in your calendar, so keel and other calendar apps show the same list.
 - @mentions while writing, as in Outlook: type @ and a name in the text to pick someone from your contacts; it puts a link to them in the message and adds them to To.
 - Emoji reactions, compatible with Gmail: react to a message with 👍 ❤️ 😂 😮 😢 🙏 from the smiley next to Reply on the web, or React under a message in the app. Reactions you get, from Petrel or Gmail, show as a small line in the conversation instead of a whole message; other mail programs see a short text.
 - Native app: reply to a new mail right from its notification (long-press, Reply); the reply goes from the mailbox it came to and the mail is marked read. If it can't be sent, a notification says so.
@@ -109,6 +110,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `PETREL_EXTRA_PORTS` allows more ports on public addresses, for servers outside the usual ports, such as a calendar server on 8443.
 
 ### Fixed
+- Open in the follow-up reminders list now shows the message; it only changed the address before.
 - Reply in a conversation that ends with an emoji reaction answers the message reacted to, not the reaction.
 - Native app: replies and forwards of a message with pictures in its text now send those pictures along, so the quote no longer shows them broken.
 - Replies, forwards and reopened drafts keep the pictures in the quoted text instead of showing broken images.

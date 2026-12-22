@@ -1,6 +1,6 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
-import type { Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, Scheduled, Summary, Template, Toast } from './types';
+import type { Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, Scheduled, Summary, Task, Template, Toast } from './types';
 import { dataURL, display, escapeHTML, quoteHeader, signatureBlock } from './util';
 import { findWhen } from './when';
 import type { PushState } from '$lib/push';
@@ -88,7 +88,8 @@ export class MailStore {
 	shownImages = new SvelteSet<string>();
 	composes = $state<Compose[]>([]);
 	toast = $state<Toast | null>(null);
-	ui = $state({ settings: false, palette: false, help: false, drawer: false, share: '', scheduled: false, followUps: false });
+	ui = $state({ settings: false, palette: false, help: false, drawer: false, share: '', scheduled: false, followUps: false, tasks: false });
+	tasks = $state<Task[]>([]);
 	scheduled = $state<Scheduled[]>([]);
 	followUps = $state<FollowUp[]>([]);
 	prefs = $state<Prefs>({ ...DEFAULT_PREFS });
@@ -177,6 +178,7 @@ export class MailStore {
 		void this.loadScheduled();
 		void this.loadMuted();
 		void this.loadFollowUps();
+		void this.loadTasks();
 		try {
 			this.accounts = await api<Account[]>('/api/mail/accounts');
 		} catch (e) {
@@ -1415,6 +1417,61 @@ export class MailStore {
 	}
 
 	// ─── Follow-ups ────────────────────────────────────────
+
+	// ─── Tasks ─────────────────────────────────────────────
+	// To-dos in the user's calendars (VTODO), as Gmail's and Outlook's tasks:
+	// keel keeps them beside the events, for the whole suite to see.
+
+	async loadTasks() {
+		try {
+			this.tasks = await api<Task[]>('/api/cal/tasks');
+		} catch {
+			// Keeps the last list.
+		}
+	}
+
+	/** Makes a task of a message: its subject, linking back to it. */
+	async addTask(m: Summary) {
+		try {
+			await post('/api/cal/tasks', { account: m.accountId, title: m.subject || t('m.noSubject'), message: m.id, note: '' });
+			await this.loadTasks();
+			this.notify(t('m.tk.added'));
+		} catch (e) {
+			this.#failed(e);
+		}
+	}
+
+	async newTask(title: string) {
+		const account = this.account !== 'all' ? this.account : this.accounts[0]?.id;
+		if (!title.trim() || !account) return;
+		try {
+			await post('/api/cal/tasks', { account, title });
+			await this.loadTasks();
+		} catch (e) {
+			this.#failed(e);
+		}
+	}
+
+	async saveTask(task: Task, patch: Partial<Pick<Task, 'title' | 'done' | 'due' | 'note'>>) {
+		const next = { ...task, ...patch };
+		this.tasks = this.tasks.map((x) => (x.id === task.id ? next : x));
+		try {
+			await post('/api/cal/tasks', { id: task.id, title: next.title, note: next.note ?? '', due: next.due || null, done: next.done });
+		} catch (e) {
+			this.#failed(e);
+			await this.loadTasks();
+		}
+	}
+
+	async deleteTask(task: Task) {
+		this.tasks = this.tasks.filter((x) => x.id !== task.id);
+		try {
+			await post('/api/cal/delete', { id: task.id });
+		} catch (e) {
+			this.#failed(e);
+			await this.loadTasks();
+		}
+	}
 
 	/** Sent messages waiting for a reply; recheck looks again for replies to due ones. */
 	async loadFollowUps(recheck = false) {
