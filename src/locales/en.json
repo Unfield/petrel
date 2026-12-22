@@ -353,6 +353,7 @@
 			"unsubscribed": "Unsubscribed. The list shouldn’t write again.",
 			"unsubPage": "The list’s page opened in a new tab: finish there.",
 			"saveTo": "Save to {x}",
+			"downloadAll": "Download all (ZIP)",
 			"saveAllTo": "Save all to {x}",
 			"savedTo": "{n, plural, one {1 file} other {# files}} saved to {x}",
 			"saveFailed": "Saving failed: {x}",

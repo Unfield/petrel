@@ -65,10 +65,10 @@ func Load(ctx *kit.Ctx) (Page, error) {
 }
 
 type IdentityForm struct {
-	ID        int64  `form:"id"`
-	Name      string `form:"name" validate:"max=200"`
-	Email     string `form:"email" validate:"required,email,max=254"`
-	ReplyTo   string `form:"replyTo" validate:"max=1000"`
+	ID      int64  `form:"id"`
+	Name    string `form:"name" validate:"max=200"`
+	Email   string `form:"email" validate:"required,email,max=254"`
+	ReplyTo string `form:"replyTo" validate:"max=1000"`
 	// Pasted HTML is long until it is cleaned; the cleaned signature has a
 	// limit of its own.
 	Signature string `form:"signature" validate:"max=1000000"`

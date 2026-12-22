@@ -1657,6 +1657,16 @@
         }
       }
     },
+    "Save All as ZIP…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle als ZIP sichern …"
+          }
+        }
+      }
+    },
     "Save Draft": {
       "localizations": {
         "de": {

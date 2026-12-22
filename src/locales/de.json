@@ -353,6 +353,7 @@
 			"unsubscribed": "Abbestellt. Die Liste sollte nicht mehr schreiben.",
 			"unsubPage": "Die Seite der Liste ist in einem neuen Tab offen: Schließ das dort ab.",
 			"saveTo": "In {x} speichern",
+			"downloadAll": "Alle herunterladen (ZIP)",
 			"saveAllTo": "Alle in {x} speichern",
 			"savedTo": "{n, plural, one {1 Datei} other {# Dateien}} gespeichert in {x}",
 			"saveFailed": "Speichern fehlgeschlagen: {x}",

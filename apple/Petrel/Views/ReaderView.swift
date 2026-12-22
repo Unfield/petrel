@@ -205,6 +205,20 @@ struct ReaderView: View {
         }
     }
 
+    /// All attachments in one ZIP, to keep where the user picks.
+    private func saveZip() {
+        guard let api = model.api else { return }
+        fetching = "zip"
+        fileError = nil
+        Task {
+            defer { fetching = nil }
+            do {
+                emlFile = try await api.attachmentsZip(summary.id, subject: summary.subject)
+                savingEml = true
+            } catch { fileError = error.localizedDescription }
+        }
+    }
+
     private func load() {
         guard message == nil, let api = model.api else { return }
         let id = summary.id
@@ -287,6 +301,18 @@ struct ReaderView: View {
                         HStack {
                             Label("\(file.name) · \(ByteCountFormatter.string(fromByteCount: file.size, countStyle: .file))", systemImage: "paperclip")
                             if fetching == file.id { ProgressView().controlSize(.small) }
+                        }
+                    }
+                    .buttonStyle(.borderless)
+                    .disabled(fetching != nil)
+                }
+                if files.count > 1 {
+                    Button {
+                        saveZip()
+                    } label: {
+                        HStack {
+                            Label("Save All as ZIP…", systemImage: "doc.zipper")
+                            if fetching == "zip" { ProgressView().controlSize(.small) }
                         }
                     }
                     .buttonStyle(.borderless)

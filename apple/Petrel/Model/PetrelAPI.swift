@@ -361,7 +361,16 @@ struct PetrelAPI: Sendable {
 
     /// The whole message as an .eml file in a temporary folder of its own.
     func raw(_ id: String, subject: String) async throws -> URL {
-        var c = URLComponents(url: server.appending(path: "api/mail/raw"), resolvingAgainstBaseURL: false)!
+        try await file("api/mail/raw", id: id, name: subject, fallback: String(localized: "Message"), ext: "eml")
+    }
+
+    /// All of a message's attachments in one ZIP file, named after it.
+    func attachmentsZip(_ id: String, subject: String) async throws -> URL {
+        try await file("api/mail/attachments", id: id, name: subject, fallback: String(localized: "Attachments"), ext: "zip")
+    }
+
+    private func file(_ path: String, id: String, name subject: String, fallback: String, ext: String) async throws -> URL {
+        var c = URLComponents(url: server.appending(path: path), resolvingAgainstBaseURL: false)!
         c.queryItems = [.init(name: "download", value: "1"), .init(name: "id", value: id)]
         let (data, res) = try await Self.session.data(from: c.url!)
         if let http = res as? HTTPURLResponse {
@@ -372,8 +381,8 @@ struct PetrelAPI: Sendable {
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         var name = subject.components(separatedBy: CharacterSet(charactersIn: "\\/:*?\"<>|").union(.controlCharacters)).joined(separator: " ")
             .split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ")
-        if name.isEmpty { name = String(localized: "Message") }
-        let out = dir.appending(path: String(name.prefix(120)) + ".eml")
+        if name.isEmpty { name = fallback }
+        let out = dir.appending(path: String(name.prefix(120)) + "." + ext)
         try data.write(to: out, options: .atomic)
         return out
     }

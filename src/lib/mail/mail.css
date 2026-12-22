@@ -609,5 +609,6 @@ button.lchip:hover { filter: brightness(1.08); }
 .atts-save {
 	display: flex;
 	justify-content: flex-end;
+	gap: 8px;
 	margin: 12px 0 -4px;
 }

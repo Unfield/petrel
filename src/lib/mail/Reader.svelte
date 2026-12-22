@@ -320,9 +320,15 @@
 								{/if}
 								<div class="msg-body"><MessageBody html={full.body.html} plain={full.body.plain} images={imagesOn(m)} messageId={m.id} /></div>
 								{#if files.length}
-									{#if filePicker.url}
+									{@const zip = files.length > 1 && !full.pgp?.encrypted}
+									{#if filePicker.url || zip}
 										<div class="atts-save">
-											<button class="btn sm" onclick={() => saveToPicker(files)} disabled={savingAtts} data-testid="save-to-picker"><Icon name="folder" size={14} />{files.length > 1 ? t('m.r.saveAllTo', { x: filePicker.name }) : t('m.r.saveTo', { x: filePicker.name })}</button>
+											{#if zip}
+												<a class="btn sm" href="/api/mail/attachments?id={encodeURIComponent(m.id)}" download data-testid="download-zip"><Icon name="download" size={14} />{t('m.r.downloadAll')}</a>
+											{/if}
+											{#if filePicker.url}
+												<button class="btn sm" onclick={() => saveToPicker(files)} disabled={savingAtts} data-testid="save-to-picker"><Icon name="folder" size={14} />{files.length > 1 ? t('m.r.saveAllTo', { x: filePicker.name }) : t('m.r.saveTo', { x: filePicker.name })}</button>
+											{/if}
 										</div>
 									{/if}
 									<div class="atts">

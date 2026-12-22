@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Download all of a message's attachments at once as a ZIP file named after the message: "Download all (ZIP)" above the attachments on the web, "Save All as ZIP…" in the app.
 - Native app: an Inbox widget for the Home Screen (small, medium and large) shows your unread mail and its count; tap a message to open it. It updates whenever the app or its background check sees the inbox.
 - Native app: Siri and Shortcuts know "New Email" and "Search Mail" ("Neue E-Mail in Petrel", "Durchsuche Petrel"), and a message you're reading hands off to your other devices: to Petrel there, or to the web app in the browser.
 - Native app: Create Event… in a message's menu makes a calendar event from it, as the web does: the subject as title, the first date and time in the text as its time, the text and a link back as notes. It's saved to your mailbox's calendar (keel's included), the one you used last first.
