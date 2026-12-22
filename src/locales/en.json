@@ -851,7 +851,8 @@
 		"separatelyMany": "Sending separately works for up to {n} recipients.",
 		"separatelyPart": "Sent to {n} recipients, then stopped at {x}: {err}",
 		"vote": "Votes need 2 to {n} choices.",
-		"importFile": "Choose .mbox or .eml files to import."
+		"importFile": "Choose .mbox or .eml files to import.",
+		"importBusy": "Other imports are running on this server right now. Try again in a minute."
 	},
 	"acc": {
 		"settings": {

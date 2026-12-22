@@ -851,7 +851,8 @@
 		"separatelyMany": "Einzeln senden geht an höchstens {n} Empfänger.",
 		"separatelyPart": "An {n} Empfänger gesendet, dann bei {x} abgebrochen: {err}",
 		"vote": "Eine Abstimmung braucht 2 bis {n} Optionen.",
-		"importFile": "Wähle .mbox- oder .eml-Dateien zum Importieren."
+		"importFile": "Wähle .mbox- oder .eml-Dateien zum Importieren.",
+		"importBusy": "Auf diesem Server laufen gerade andere Importe. Versuch es in einer Minute noch einmal."
 	},
 	"acc": {
 		"settings": {

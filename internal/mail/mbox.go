@@ -29,59 +29,98 @@ var fromLine = regexp.MustCompile(`^>*From `)
 // SplitMbox reads an mbox file (mboxo or mboxrd, as Thunderbird, Apple Mail
 // and Gmail's Takeout write them) and hands each message to each, with CRLF
 // line ends. A file without a "From " line is one message (an .eml).
+//
+// It reads in pieces of at most 64 KiB, so a file without line breaks
+// takes no more memory than one message: a message over MaxImportMessage
+// is skipped as it is read and handed on as nil (counted as failed), and
+// the file goes on with the next one. raw is only valid during each: it is
+// the reader's own buffer, not a copy.
 func SplitMbox(r io.Reader, each func(raw []byte) error) error {
 	br := bufio.NewReaderSize(r, 64<<10)
 	var cur bytes.Buffer
 	started, mbox, first := false, false, true
+	over := false     // the message is too large; the rest of it is skipped
+	atStart := true   // the next piece begins a line
+	skipLine := false // the rest of this line is the "From " separator
+	cr := false       // a CR held back from the end of the last piece
+	write := func(b []byte) {
+		if over {
+			return
+		}
+		if cur.Len()+len(b) > MaxImportMessage {
+			over = true
+			cur.Reset()
+			return
+		}
+		cur.Write(b)
+	}
 	flush := func() error {
 		if !started {
 			return nil
 		}
-		b := bytes.TrimRight(cur.Bytes(), "\r\n")
-		cur.Reset()
 		started = false
-		if len(bytes.TrimSpace(b)) == 0 {
-			return nil
-		}
-		if len(b) > MaxImportMessage {
+		if over {
+			over = false
+			cur.Reset()
 			return each(nil) // too large: counted as failed
 		}
-		return each(append(append([]byte{}, b...), '\r', '\n'))
+		b := bytes.TrimRight(cur.Bytes(), "\r\n")
+		if len(bytes.TrimSpace(b)) == 0 {
+			cur.Reset()
+			return nil
+		}
+		err := each(append(b, '\r', '\n'))
+		cur.Reset()
+		return err
 	}
 	for {
-		line, err := br.ReadBytes('\n')
-		if len(line) > 0 {
-			line = bytes.TrimRight(line, "\r\n")
-			if first {
-				first = false
-				mbox = bytes.HasPrefix(line, []byte("From "))
-				if mbox {
+		piece, err := br.ReadSlice('\n')
+		whole := err == nil || err == io.EOF // the piece ends its line
+		if err != nil && err != io.EOF && err != bufio.ErrBufferFull {
+			return err
+		}
+		if len(piece) > 0 {
+			if atStart {
+				cr = false
+				if first {
+					first = false
+					mbox = bytes.HasPrefix(piece, []byte("From "))
 					started = true
-					goto next
+					skipLine = mbox
+				} else if mbox && bytes.HasPrefix(piece, []byte("From ")) {
+					if e := flush(); e != nil {
+						return e
+					}
+					started = true
+					skipLine = true
+				} else if mbox && fromLine.Match(piece) {
+					piece = piece[1:] // ">From " was "From " (mboxrd)
 				}
-				started = true
 			}
-			if mbox && bytes.HasPrefix(line, []byte("From ")) {
-				if e := flush(); e != nil {
-					return e
+			if !skipLine {
+				text := piece
+				if whole {
+					text = bytes.TrimRight(text, "\r\n")
 				}
-				started = true
-				goto next
+				if cr && !(whole && len(text) == 0) {
+					write([]byte{'\r'})
+				}
+				cr = false
+				if !whole && len(text) > 0 && text[len(text)-1] == '\r' {
+					text, cr = text[:len(text)-1], true
+				}
+				write(text)
+				if whole {
+					write([]byte("\r\n"))
+				}
 			}
-			if mbox && fromLine.Match(line) {
-				line = line[1:] // ">From " was "From " (mboxrd)
-			}
-			if cur.Len() <= MaxImportMessage {
-				cur.Write(line)
-				cur.WriteString("\r\n")
+			if whole {
+				skipLine = false
 			}
 		}
-	next:
+		atStart = whole
 		if err == io.EOF {
 			return flush()
-		}
-		if err != nil {
-			return err
 		}
 	}
 }
