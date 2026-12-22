@@ -2335,6 +2335,16 @@
         }
       }
     },
+    "Import Key": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schlüssel importieren"
+          }
+        }
+      }
+    },
     "Important": {
       "localizations": {
         "de": {
@@ -2481,6 +2491,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weiterschreiben"
+          }
+        }
+      }
+    },
+    "Key imported for %@.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schlüssel für %@ importiert."
           }
         }
       }

@@ -375,6 +375,14 @@ struct PetrelAPI: Sendable {
         try await get("api/pgp/recipients", query: [.init(name: "lookup", value: "1"), .init(name: "emails", value: emails.joined(separator: ","))])
     }
 
+    /// Keeps the public key attached to a message; the addresses it's for.
+    func importKey(message: String, part: String) async throws -> [String] {
+        struct Body: Encodable { let id, part: String }
+        struct Answer: Decodable { let emails: [String] }
+        let data = try await request("api/pgp/keyfile", method: "POST", body: Body(id: message, part: part))
+        return try Self.decoder.decode(Answer.self, from: data).emails
+    }
+
     /// The user's templates, by name.
     func templates() async throws -> [Template] { try await get("api/mail/templates") }
 

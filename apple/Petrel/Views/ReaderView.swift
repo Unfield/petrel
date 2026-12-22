@@ -577,13 +577,18 @@ struct ReaderView: View {
                         .buttonStyle(.borderless)
                         .disabled(fetching != nil)
                         let card = Self.isCard(file)
-                        if !model.picker.isEmpty || card {
+                        let key = Self.isKey(file)
+                        if !model.picker.isEmpty || card || key {
                             Spacer(minLength: 4)
                             // Into keel Office, through the browser where
                             // the user is signed in there.
                             Menu {
                                 if card {
                                     Button("Add to Contacts", systemImage: "person.crop.circle.badge.plus") { addContacts(file, message: message) }
+                                }
+                                // Someone's OpenPGP key, as the web offers it.
+                                if key {
+                                    Button("Import Key", systemImage: "key") { importKey(file, message: message) }
                                 }
                                 if !model.picker.isEmpty {
                                     if Self.office.contains((file.name as NSString).pathExtension.lowercased()) {
@@ -649,6 +654,24 @@ struct ReaderView: View {
     }
 
     /// Sends an attachment to the file picker in the browser.
+    /// Someone's OpenPGP public key, by type or name.
+    static func isKey(_ file: Attachment) -> Bool {
+        let name = file.name.lowercased()
+        return file.type == "application/pgp-keys" || (name.hasSuffix(".asc") && name.contains("key"))
+    }
+
+    private func importKey(_ file: Attachment, message: Message) {
+        guard let api = model.api else { return }
+        Task {
+            do {
+                let emails = try await api.importKey(message: message.id, part: file.id)
+                model.undo = .init(text: String(localized: "Key imported for \(emails.joined(separator: ", "))."))
+            } catch {
+                fileError = error.localizedDescription
+            }
+        }
+    }
+
     private func handOff(_ file: Attachment, message: Message, mode: String) {
         guard let api = model.api else { return }
         fileError = nil
