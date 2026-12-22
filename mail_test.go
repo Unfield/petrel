@@ -1231,3 +1231,45 @@ func TestPin(t *testing.T) {
 		t.Errorf("still pinned: %+v", in.Pinned)
 	}
 }
+
+// TestHandOffMessage: the app hands a whole message to the browser, to
+// save in the file picker as an .eml named after its subject.
+func TestHandOffMessage(t *testing.T) {
+	t.Setenv("PETREL_ALLOW_PRIVATE_HOSTS", "true")
+	t.Setenv("PETREL_FILES", "keel Office=https://office.example/picker")
+	ip, sp, u := mailServer(t)
+	c := newClient(t)
+	c.PostForm("/signup", url.Values{"name": {"Ada"}, "email": {"ada@petrel.test"}, "password": {"a long enough password"}})
+	c.PostForm("/settings/mailboxes?/connect", url.Values{
+		"email": {"ada@example.test"}, "name": {"Ada"}, "password": {"secret"}, "protocol": {"imap"},
+		"host": {"127.0.0.1"}, "port": {strconv.Itoa(ip)}, "security": {"plain"},
+		"smtpHost": {"127.0.0.1"}, "smtpPort": {strconv.Itoa(sp)}, "smtpSecurity": {"plain"},
+	})
+	raw := "From: Bob <bob@other.test>\r\nTo: ada@example.test\r\nSubject: Q1: plan/budget\r\nDate: " + time.Now().Format(time.RFC1123Z) + "\r\nMessage-ID: <h1@other.test>\r\n\r\nThe numbers\r\n"
+	if _, err := u.Append("INBOX", lit{bytes.NewReader([]byte(raw)), int64(len(raw))}, &imap.AppendOptions{Time: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	var in struct {
+		Messages []struct {
+			ID   string
+			Seen bool
+		}
+	}
+	api(t, c, "GET", "/api/mail/messages?mailbox=inbox", nil, &in)
+	var out struct{ Path string }
+	if s := api(t, c, "POST", "/api/native/handoff", map[string]string{"id": in.Messages[0].ID, "part": "raw", "mode": "save", "subject": "Q1: plan/budget"}, &out); s != 200 {
+		t.Fatalf("handoff: %d", s)
+	}
+	tok := strings.TrimPrefix(out.Path, "native/files?t=")
+	file := c.Get("/api/native/file?t=" + tok)
+	if file.Status != 200 || !strings.Contains(file.Body, "The numbers") || !strings.Contains(file.Header.Get("Content-Disposition"), `"Q1 plan budget.eml"`) {
+		t.Fatalf("file: %d %q %q", file.Status, file.Header.Get("Content-Disposition"), file.Body)
+	}
+	api(t, c, "GET", "/api/mail/messages?mailbox=inbox", nil, &in)
+	if in.Messages[0].Seen {
+		t.Errorf("handing off marked it read")
+	}
+	if s := api(t, c, "POST", "/api/native/handoff", map[string]string{"id": in.Messages[0].ID, "part": "raw", "mode": "edit"}, nil); s != 400 {
+		t.Errorf("edit of a message: %d", s)
+	}
+}

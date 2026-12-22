@@ -454,10 +454,11 @@ struct PetrelAPI: Sendable {
 
     /// An address for the browser that puts an attachment into the file
     /// picker: kept there (save), or a copy opened in its editor (edit).
-    func handOff(message: String, part: String, mode: String) async throws -> URL {
-        struct Body: Encodable { let id, part, mode: String }
+    /// Part "raw" hands off the whole message, named after subject.
+    func handOff(message: String, part: String, mode: String, subject: String = "") async throws -> URL {
+        struct Body: Encodable { let id, part, mode, subject: String }
         struct Answer: Decodable { let path: String }
-        let data = try await request("api/native/handoff", method: "POST", body: Body(id: message, part: part, mode: mode))
+        let data = try await request("api/native/handoff", method: "POST", body: Body(id: message, part: part, mode: mode, subject: subject))
         let a = try Self.decoder.decode(Answer.self, from: data)
         guard let url = URL(string: a.path, relativeTo: server.appending(path: "")) else { throw URLError(.badURL) }
         return url.absoluteURL

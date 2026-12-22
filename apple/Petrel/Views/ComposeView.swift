@@ -449,7 +449,7 @@ struct ComposeView: View {
         }
         Button("File", systemImage: "paperclip") { importing = true }
         if !model.picker.isEmpty {
-            Button(String(localized: "From \(model.picker)"), systemImage: "folder") { pickInFiles() }
+            Button(String(localized: "Attach from \(model.picker)"), systemImage: "folder") { pickInFiles() }
         }
         #if os(iOS)
         if DocumentScanner.available {

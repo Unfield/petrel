@@ -647,6 +647,16 @@
         }
       }
     },
+    "Attach from %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aus %@ anhängen"
+          }
+        }
+      }
+    },
     "Attachments": {
       "localizations": {
         "de": {
@@ -1662,7 +1672,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Aus %@"
+            "value": "Von %@"
           }
         }
       }
@@ -3523,6 +3533,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Entwurf sichern"
+          }
+        }
+      }
+    },
+    "Save Message to %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachricht in %@ speichern"
           }
         }
       }

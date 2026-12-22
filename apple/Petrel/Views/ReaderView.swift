@@ -289,6 +289,11 @@ struct ReaderView: View {
                     }
                     Button("Show Original", systemImage: "chevron.left.forwardslash.chevron.right") { showSource = true }
                     Button("Save as File…", systemImage: "square.and.arrow.down") { saveEml() }
+                    if !model.picker.isEmpty {
+                        // The whole message, as the web's "Save to …", through
+                        // the browser where the user is signed in there.
+                        Button(String(localized: "Save Message to \(model.picker)"), systemImage: "folder.badge.plus") { saveToPicker() }
+                    }
                     Button("Print…", systemImage: "printer") { if let message { PrintMessage.run(message, remote: remote) } }
                         .disabled(message == nil)
                         .keyboardShortcut("p")
@@ -387,6 +392,15 @@ struct ReaderView: View {
             do {
                 emlFile = try await api.raw(summary.id, subject: summary.subject)
                 savingEml = true
+            } catch { actionError = error.localizedDescription }
+        }
+    }
+
+    private func saveToPicker() {
+        guard let api = model.api else { return }
+        Task {
+            do {
+                openURL(try await api.handOff(message: summary.id, part: "raw", mode: "save", subject: summary.subject))
             } catch { actionError = error.localizedDescription }
         }
     }

@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"io"
+	"strings"
 	"sync"
 	"time"
 
@@ -41,7 +42,8 @@ var fileHandOffs = struct {
 
 // HandOffFile gives an attachment of the user's a token the browser can
 // fetch it with for a while, without the user's session.
-func (m *MailAccounts) HandOffFile(ctx context.Context, userID int64, message, part, mode string) (string, error) {
+// For RawPart, subject names the .eml file.
+func (m *MailAccounts) HandOffFile(ctx context.Context, userID int64, message, part, mode, subject string) (string, error) {
 	account, id, ok := SplitID(message)
 	if !ok {
 		return "", kit.NotFound()
@@ -50,11 +52,23 @@ func (m *MailAccounts) HandOffFile(ctx context.Context, userID int64, message, p
 	if err != nil {
 		return "", MailError(ctx, err)
 	}
-	att, body, err := p.Attachment(ctx, id, part)
-	if err != nil {
-		return "", MailError(ctx, err)
+	var att mail.Attachment
+	if part == RawPart {
+		// The whole message, as an .eml file named after its subject.
+		r, err := m.Raw(ctx, userID, message)
+		if err != nil {
+			return "", MailError(ctx, err)
+		}
+		r.Close()
+		att = mail.Attachment{Name: EMLName(subject), Type: "message/rfc822"}
+	} else {
+		a, body, err := p.Attachment(ctx, id, part)
+		if err != nil {
+			return "", MailError(ctx, err)
+		}
+		body.Close()
+		att = a
 	}
-	body.Close()
 	b := make([]byte, 24)
 	if _, err := rand.Read(b); err != nil {
 		return "", err
@@ -83,11 +97,37 @@ func HandedOff(token string) (*FileHandOff, bool) {
 	return h, true
 }
 
+// RawPart hands off the whole message rather than an attachment.
+const RawPart = "raw"
+
+// EMLName is a file name for a message: its subject, without what file
+// systems refuse, and .eml.
+func EMLName(subject string) string {
+	name := strings.Map(func(r rune) rune {
+		if r < 0x20 || strings.ContainsRune(`\/:*?"<>|`, r) {
+			return ' '
+		}
+		return r
+	}, subject)
+	name = strings.Join(strings.Fields(name), " ")
+	if r := []rune(name); len(r) > 120 {
+		name = string(r[:120])
+	}
+	if name == "" {
+		name = "message"
+	}
+	return name + ".eml"
+}
+
 // HandedOffBody opens the attachment a token stands for.
 func (m *MailAccounts) HandedOffBody(ctx context.Context, h *FileHandOff) (mail.Attachment, io.ReadCloser, error) {
 	account, id, ok := SplitID(h.Message)
 	if !ok {
 		return mail.Attachment{}, nil, kit.NotFound()
+	}
+	if h.Part == RawPart {
+		r, err := m.Raw(ctx, h.UserID, h.Message)
+		return mail.Attachment{Name: h.Name, Type: h.Type}, r, err
 	}
 	p, _, err := m.Provider(ctx, h.UserID, account)
 	if err != nil {

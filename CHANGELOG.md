@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- iOS/macOS app: save a whole message to keel Office as an .eml file (More › Save Message to keel Office), as the web app can.
 - iOS/macOS app: templates, as Outlook's My Templates. Save what you're writing as a template (Templates › Save as Template…), and add, edit, rename or delete templates under Settings › Templates. They're the same templates as on the web.
 - iOS/macOS app: attach files from keel Office while writing (the folder button). The picker opens in the browser, where you're signed in to keel Office; the picked files come back into the message, and shared links go into the text.
 - iOS app: a full swipe to the right can now pin a conversation to the top or snooze it (Settings › Full Swipe Right), as Outlook and Gmail offer.
@@ -179,6 +180,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- iOS app in German: the sender menu read "Aus …" instead of "Von …" since the keel Office attach button came.
 - The filter list on the web names the usual folders in your language (Archiv instead of Archive).
 - App: the usual folders in "Move to" have their names in the app's language (Archiv, Spam …).
 - Printouts show the full date with the year instead of "an hour ago".

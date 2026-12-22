@@ -19,6 +19,8 @@ type In struct {
 	ID   string `json:"id"`
 	Part string `json:"part"`
 	Mode string `json:"mode" validate:"required,oneof=save|edit|open"`
+	// Subject names the file when Part is "raw": the whole message.
+	Subject string `json:"subject"`
 }
 
 type Out struct {
@@ -49,10 +51,10 @@ func POST(ctx *kit.Ctx, in In) (Out, error) {
 	var err error
 	if in.Mode == "open" {
 		token, err = app.HandOffPick(app.UserID(ctx))
-	} else if in.ID == "" || in.Part == "" {
+	} else if in.ID == "" || in.Part == "" || in.Part == app.RawPart && in.Mode == "edit" {
 		return Out{}, kit.Error(http.StatusBadRequest, ctx.T("native.fileGone"))
 	} else {
-		token, err = app.Current.Mail.HandOffFile(ctx, app.UserID(ctx), in.ID, in.Part, in.Mode)
+		token, err = app.Current.Mail.HandOffFile(ctx, app.UserID(ctx), in.ID, in.Part, in.Mode, in.Subject)
 	}
 	if err != nil {
 		return Out{}, err
