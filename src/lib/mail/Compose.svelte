@@ -125,6 +125,79 @@
 		store.send({ ...c, attachments: c.attachments.filter((a) => !a.error) }, html(), text());
 	}
 
+	// ─── Templates ────────────────────────────────────────
+	let tplOpen = $state(false);
+	let tplBtn = $state<HTMLButtonElement>();
+	let tplPop = $state<HTMLDivElement>();
+	let tplName = $state('');
+	let tplRange: Range | null = null; // where the cursor was in the text
+	function openTemplates() {
+		if (tplOpen) return void (tplOpen = false);
+		const sel = getSelection();
+		tplRange = sel?.rangeCount && body?.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
+		if (store.templates === null) void store.loadTemplates();
+		tplName = c.subject;
+		laterOpen = fmtOpen = false;
+		tplOpen = true;
+	}
+	/** The text without the signature and quoted message, to keep. */
+	function ownText(): string {
+		if (!body) return '';
+		const copy = body.cloneNode(true) as HTMLElement;
+		copy.querySelectorAll('[data-signature], blockquote').forEach((n) => n.remove());
+		return copy.innerHTML.replace(/(<br\s*\/?>|\s)+$/i, '');
+	}
+	function insertTemplate(tpl: { subject: string; html: string }) {
+		tplOpen = false;
+		if (!body) return;
+		body.focus();
+		const sel = getSelection();
+		if (tplRange && body.contains(tplRange.startContainer)) {
+			sel?.removeAllRanges();
+			sel?.addRange(tplRange);
+		} else if (sel) {
+			// No place chosen: at the top, above signature and quote.
+			const r = document.createRange();
+			r.setStart(body, 0);
+			r.collapse(true);
+			sel.removeAllRanges();
+			sel.addRange(r);
+		}
+		document.execCommand('insertHTML', false, tpl.html);
+		if (!c.subject.trim() && tpl.subject) update({ subject: tpl.subject });
+		changed();
+	}
+	async function saveTemplate(e: SubmitEvent) {
+		e.preventDefault();
+		const name = tplName.trim();
+		if (!name || !ownText()) return;
+		if (await store.saveTemplate(name, c.subject, ownText())) tplOpen = false;
+	}
+	$effect(() => {
+		if (!tplOpen || !tplPop || !tplBtn) return;
+		const pop = tplPop, btn = tplBtn;
+		pop.showPopover?.();
+		const place = () => {
+			const b = btn.getBoundingClientRect();
+			pop.style.maxHeight = `${Math.max(200, b.top - 16)}px`;
+			const w = pop.offsetWidth, h = pop.offsetHeight;
+			pop.style.left = `${Math.round(Math.max(8, Math.min(b.left, innerWidth - w - 8)))}px`;
+			pop.style.top = `${Math.round(Math.max(8, b.top - h - 8))}px`;
+		};
+		place();
+		const ro = new ResizeObserver(place);
+		ro.observe(pop);
+		const away = (e: MouseEvent) => !pop.contains(e.target as Node) && !btn.contains(e.target as Node) && (tplOpen = false);
+		addEventListener('resize', place);
+		addEventListener('mousedown', away, true);
+		return () => {
+			ro.disconnect();
+			removeEventListener('resize', place);
+			removeEventListener('mousedown', away, true);
+			if (pop.isConnected) pop.hidePopover?.();
+		};
+	});
+
 	// ─── Send later ───────────────────────────────────────
 	let laterOpen = $state(false);
 	let laterBtn = $state<HTMLButtonElement>();
@@ -448,9 +521,9 @@
 	}
 
 	function keydown(e: KeyboardEvent) {
-		if (e.key === 'Escape' && (fmtOpen || laterOpen)) {
+		if (e.key === 'Escape' && (fmtOpen || laterOpen || tplOpen)) {
 			e.stopPropagation();
-			fmtOpen = laterOpen = false;
+			fmtOpen = laterOpen = tplOpen = false;
 			return;
 		}
 		if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
@@ -635,6 +708,30 @@
 		</div>
 		{#if identity?.signature}
 			<button class="tb" class:on={hasSig} aria-pressed={hasSig} onmousedown={(e) => e.preventDefault()} onclick={toggleSignature} title={hasSig ? t('m.c.sigRemove') : t('m.c.sigAdd')}><Icon name="signature" size={17} /></button>
+		{/if}
+		<button class="tb" bind:this={tplBtn} class:on={tplOpen} onmousedown={(e) => e.preventDefault()} onclick={openTemplates} title={t('m.tpl.title')} aria-label={t('m.tpl.title')} aria-expanded={tplOpen}><Icon name="file" size={17} /></button>
+		{#if tplOpen}
+			<div class="pop tpl-pop" bind:this={tplPop} popover="manual" role="menu" tabindex="-1">
+				<div class="pop-title">{t('m.tpl.insert')}</div>
+				{#if store.templates === null}
+					<div class="tpl-empty">…</div>
+				{:else if !store.templates.length}
+					<div class="tpl-empty">{t('m.tpl.none')}</div>
+				{:else}
+					{#each store.templates as tpl (tpl.id)}
+						<div class="tpl-row">
+							<button role="menuitem" onmousedown={(e) => e.preventDefault()} onclick={() => insertTemplate(tpl)} title={tpl.subject || tpl.name}><Icon name="file" size={16} /><span class="grow">{tpl.name}</span></button>
+							<button class="tpl-del" onclick={() => store.deleteTemplate(tpl.id)} title={t('m.tpl.delete', { name: tpl.name })} aria-label={t('m.tpl.delete', { name: tpl.name })}><Icon name="trash" size={15} /></button>
+						</div>
+					{/each}
+				{/if}
+				<div class="pop-title">{t('m.tpl.save')}</div>
+				<form class="later-pick" onsubmit={saveTemplate}>
+					<input bind:value={tplName} placeholder={t('m.tpl.name')} aria-label={t('m.tpl.name')} maxlength="200" />
+					<button class="btn primary" type="submit" disabled={!tplName.trim()}>{t('m.tpl.store')}</button>
+				</form>
+				{#if store.templates?.some((x) => x.name.toLowerCase() === tplName.trim().toLowerCase())}<div class="tpl-hint">{t('m.tpl.replace')}</div>{/if}
+			</div>
 		{/if}
 		<button class="tb" onclick={() => fileInput?.click()} title={t('m.c.attach')}><Icon name="clip" size={17} /></button>
 		{#if filePicker.url}

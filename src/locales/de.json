@@ -376,6 +376,18 @@
 			"failed": "Senden fehlgeschlagen: {x}",
 			"empty": "Nichts wartet auf den Versand.",
 			"to": "An {x}"
+		},
+		"tpl": {
+			"title": "Vorlagen",
+			"insert": "Vorlage einfügen",
+			"none": "Noch keine Vorlagen. Schreib den Text und speichere ihn hier.",
+			"save": "Als Vorlage speichern",
+			"name": "Name der Vorlage",
+			"saved": "Vorlage „{name}“ gespeichert",
+			"delete": "Vorlage „{name}“ löschen",
+			"deleted": "Vorlage gelöscht",
+			"replace": "Ersetzt die Vorlage mit demselben Namen.",
+			"store": "Speichern"
 		}
 	},
 	"e": {
@@ -450,7 +462,10 @@
 		"calMeeting": "Die Videokonferenz ließ sich gerade nicht anlegen. Versuch es gleich noch einmal.",
 		"people": "Die Profilkarte ließ sich gerade nicht laden.",
 		"sendAt": "Wähle eine Zeit ab jetzt bis zu einem Jahr im Voraus.",
-		"noScheduled": "Diese Nachricht wartet nicht mehr auf den Versand."
+		"noScheduled": "Diese Nachricht wartet nicht mehr auf den Versand.",
+		"templateName": "Gib der Vorlage einen Namen.",
+		"templateSize": "Diese Vorlage ist zu groß.",
+		"templateCount": "Du hast zu viele Vorlagen. Lösche zuerst einige."
 	},
 	"acc": {
 		"settings": {

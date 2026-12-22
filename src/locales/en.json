@@ -376,6 +376,18 @@
 			"failed": "Couldn't send: {x}",
 			"empty": "Nothing waiting to be sent.",
 			"to": "To {x}"
+		},
+		"tpl": {
+			"title": "Templates",
+			"insert": "Insert template",
+			"none": "No templates yet. Write the text, then save it here.",
+			"save": "Save as template",
+			"name": "Template name",
+			"saved": "Template “{name}” saved",
+			"delete": "Delete template “{name}”",
+			"deleted": "Template deleted",
+			"replace": "Replaces the template of the same name.",
+			"store": "Save"
 		}
 	},
 	"e": {
@@ -450,7 +462,10 @@
 		"calMeeting": "The video call couldn't be created just now. Try again in a moment.",
 		"people": "The profile card couldn't be loaded just now.",
 		"sendAt": "Pick a time from now up to a year ahead.",
-		"noScheduled": "That message isn't waiting to be sent any more."
+		"noScheduled": "That message isn't waiting to be sent any more.",
+		"templateName": "Give the template a name.",
+		"templateSize": "That template is too large.",
+		"templateCount": "You have too many templates. Delete some first."
 	},
 	"acc": {
 		"settings": {

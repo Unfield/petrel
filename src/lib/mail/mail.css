@@ -342,7 +342,14 @@
 .c-foot .send-split .btn.primary:first-child { border-start-end-radius: 0; border-end-end-radius: 0; }
 .c-foot .send-split .btn.later { padding-inline: 7px; border-start-start-radius: 0; border-end-start-radius: 0; border-inline-start: 1px solid color-mix(in oklab, var(--accent-fg) 30%, transparent); }
 .pop.later-pop { position: fixed; inset: auto; margin: 0; min-width: 280px; max-height: none; color: inherit; }
-.later-pop .grow { flex: 1; }
+.later-pop .grow, .tpl-pop .grow { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pop.tpl-pop { position: fixed; inset: auto; margin: 0; width: 320px; min-width: 0; color: inherit; overflow-y: auto; }
+.tpl-row { display: flex; align-items: center; gap: 2px; }
+.tpl-row [role=menuitem] { flex: 1; min-width: 0; }
+.tpl-del { flex: none; width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: 8px; background: none; color: var(--text-3); cursor: pointer; }
+.tpl-del:hover { background: var(--surface-2); color: var(--danger); }
+.tpl-empty, .tpl-hint { padding: 4px 10px 8px; color: var(--text-3); font-size: 13px; }
+.tpl-hint { padding-top: 0; font-size: 12.5px; }
 .later-pop .when { color: var(--text-3); font-size: 12.5px; }
 .later-pick { display: flex; gap: 8px; padding: 2px 6px 6px; }
 .later-pick input { flex: 1; min-width: 0; height: 36px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; padding-inline: 8px; }

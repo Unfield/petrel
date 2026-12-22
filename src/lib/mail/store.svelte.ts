@@ -1,6 +1,6 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
-import type { Account, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, Identity, Item, Message, Person, Prefs, Room, Scheduled, Summary, Toast } from './types';
+import type { Account, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, Identity, Item, Message, Person, Prefs, Room, Scheduled, Summary, Template, Toast } from './types';
 import { display, escapeHTML, quoteHeader, signatureBlock } from './util';
 import type { PushState } from '$lib/push';
 
@@ -996,6 +996,43 @@ export class MailStore {
 			clearTimeout(timer);
 			this.composes = [...this.composes, { ...c, draftId: this.#draftOf(c), html, min: false }];
 		});
+	}
+
+	// ─── Templates ─────────────────────────────────────────
+
+	templates = $state<Template[] | null>(null); // null: not loaded yet
+
+	async loadTemplates() {
+		try {
+			this.templates = await api<Template[]>('/api/mail/templates');
+		} catch (e) {
+			this.templates ??= [];
+			this.#failed(e);
+		}
+	}
+
+	async saveTemplate(name: string, subject: string, html: string): Promise<boolean> {
+		try {
+			const saved = await post<Template>('/api/mail/templates', { name, subject, html });
+			this.templates = [...(this.templates ?? []).filter((x) => x.id !== saved.id), saved].sort((a, b) => a.name.localeCompare(b.name));
+			this.notify(t('m.tpl.saved', { name: saved.name }));
+			return true;
+		} catch (e) {
+			this.#failed(e);
+			return false;
+		}
+	}
+
+	async deleteTemplate(id: number) {
+		const before = this.templates;
+		this.templates = (this.templates ?? []).filter((x) => x.id !== id);
+		try {
+			await post('/api/mail/templates', { id, delete: true });
+			this.notify(t('m.tpl.deleted'));
+		} catch (e) {
+			this.templates = before;
+			this.#failed(e);
+		}
 	}
 
 	// ─── Send later ────────────────────────────────────────

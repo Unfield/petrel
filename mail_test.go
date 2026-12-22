@@ -828,3 +828,44 @@ func TestSendLater(t *testing.T) {
 		t.Errorf("still waiting: %+v", waiting)
 	}
 }
+
+// TestTemplates: kept, replaced by name, cleaned, each user's own, deleted.
+func TestTemplates(t *testing.T) {
+	c := newClient(t)
+	c.PostForm("/signup", url.Values{"name": {"Ada"}, "email": {"ada@petrel.test"}, "password": {"a long enough password"}})
+	var got app.Template
+	if s := api(t, c, "POST", "/api/mail/templates", map[string]any{"name": " Thanks ", "subject": "Thank you", "html": `<p>Thanks <b>a lot</b></p><script>x()</script>`}, &got); s != 200 || got.ID == 0 || got.Name != "Thanks" {
+		t.Fatalf("save: %d %+v", s, got)
+	}
+	if strings.Contains(got.HTML, "script") || !strings.Contains(got.HTML, "<b>a lot</b>") {
+		t.Errorf("not cleaned: %q", got.HTML)
+	}
+	if s := api(t, c, "POST", "/api/mail/templates", map[string]any{"name": " ", "html": "x"}, nil); s != 400 {
+		t.Errorf("no name: %d", s)
+	}
+	var again app.Template
+	api(t, c, "POST", "/api/mail/templates", map[string]any{"name": "Thanks", "html": "<p>Many thanks</p>"}, &again)
+	api(t, c, "POST", "/api/mail/templates", map[string]any{"name": "Address", "html": "<p>Main St 1</p>"}, nil)
+	var list []app.Template
+	api(t, c, "GET", "/api/mail/templates", nil, &list)
+	if len(list) != 2 || list[0].Name != "Address" || list[1].ID != got.ID || list[1].HTML != "<p>Many thanks</p>" {
+		t.Fatalf("list: %+v", list)
+	}
+	other := c.Browser()
+	other.PostForm("/signup", url.Values{"name": {"Eve"}, "email": {"eve@petrel.test"}, "password": {"a long enough password"}})
+	api(t, other, "POST", "/api/mail/templates", map[string]any{"id": got.ID, "delete": true}, nil)
+	var theirs []app.Template
+	api(t, other, "GET", "/api/mail/templates", nil, &theirs)
+	if len(theirs) != 0 {
+		t.Errorf("another user sees them: %+v", theirs)
+	}
+	api(t, c, "GET", "/api/mail/templates", nil, &list)
+	if len(list) != 2 {
+		t.Fatalf("another user deleted one: %+v", list)
+	}
+	api(t, c, "POST", "/api/mail/templates", map[string]any{"id": got.ID, "delete": true}, nil)
+	api(t, c, "GET", "/api/mail/templates", nil, &list)
+	if len(list) != 2-1 {
+		t.Errorf("after delete: %+v", list)
+	}
+}
