@@ -3,6 +3,7 @@
 	import { t, type MessageKey } from '@ternkit/tern';
 	import Icon from './Icon.svelte';
 	import LabelMenu from './LabelMenu.svelte';
+	import RowMenu from './RowMenu.svelte';
 	import SnoozeMenu from './SnoozeMenu.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Item } from './types';
@@ -17,6 +18,7 @@
 	const outgoing = $derived(store.folder === 'sent' || store.folder === 'drafts');
 	let spinning = $state(false);
 	let bulkMenu = $state<'' | 'label' | 'snooze'>('');
+	let rowMenu = $state<{ item: Item; x: number; y: number } | null>(null);
 	$effect(() => {
 		const close = () => (bulkMenu = '');
 		window.addEventListener('petrel:closemenus', close);
@@ -186,6 +188,12 @@
 					draggable="true"
 					ondragstart={(e) => startDrag(e, store, it.id)}
 					onclick={() => store.open(it.id)}
+					oncontextmenu={(e) => {
+						if (e.shiftKey) return; // the browser's own menu
+						e.preventDefault();
+						window.dispatchEvent(new CustomEvent('petrel:closemenus'));
+						rowMenu = { item: it, x: e.clientX, y: e.clientY };
+					}}
 					onkeydown={(e) => e.key === 'Enter' && store.open(it.id)}
 				>
 					<button class="av-btn" onclick={(e) => toggle(e, it.id)} title={t('m.h.select')}>
@@ -236,6 +244,9 @@
 		{/if}
 	</div>
 </section>
+
+
+{#each rowMenu ? [rowMenu] : [] as m (m)}<RowMenu {store} item={m.item} x={m.x} y={m.y} close={() => (rowMenu = null)} />{/each}
 
 <style>
 	.empty-btn {

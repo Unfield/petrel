@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Right-click a message in the list for a menu, as in Gmail and Outlook: reply, reply all, forward, archive, delete, read/unread, star, labels, snooze, mute and spam. With several checked it acts on all of them. Shift+right-click still opens the browser's own menu.
 - App: Bcc when writing a message. "Cc/Bcc, From" opens Cc, Bcc and the sender, as in Apple Mail; Bcc suggests contacts and comes back with a saved draft.
 - Attachment preview, as Gmail: pictures open large in the message, with arrows and arrow keys between them and Esc to close; PDFs and text files open in a new tab instead of downloading. A file chip in the list opens its message and shows that file.
 - Help me write on the web, as Gmail: in browsers with an on-device writing model (Chrome's Writer API), the sparkles button writes the email from a few words, as an answer to the quoted message; what was written so far is its starting point and is replaced.
