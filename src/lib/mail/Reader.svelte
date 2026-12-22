@@ -122,6 +122,8 @@
 	const items = $derived(it ? [it.id] : []);
 	const folders = $derived(account?.mailboxes.filter((b) => b.id !== it?.latest.mailboxId) ?? []);
 	const last = $derived(it?.msgs[it.msgs.length - 1]);
+	// Replies answer the newest message that isn't an emoji reaction.
+	const answer = $derived(it ? store.replyTarget(it) : undefined);
 </script>
 
 <section class="pane reader-pane" aria-label="Reading pane">
@@ -375,10 +377,11 @@
 				{/each}
 
 				{#if last}
+					{@const a = answer ?? last}
 					<div class="reply-bar">
-						<button class="btn" onclick={() => reply(last, 'reply')}><Icon name="reply" size={16} />{t('m.a.reply')}</button>
-						{#if last.to.length + last.cc.length > 1}<button class="btn" onclick={() => reply(last, 'replyAll')}><Icon name="replyAll" size={16} />{t('m.a.replyAll')}</button>{/if}
-						<button class="btn" onclick={() => reply(last, 'forward')}><Icon name="forward" size={16} />{t('m.a.forward')}</button>
+						<button class="btn" onclick={() => reply(a, 'reply')}><Icon name="reply" size={16} />{t('m.a.reply')}</button>
+						{#if a.to.length + a.cc.length > 1}<button class="btn" onclick={() => reply(a, 'replyAll')}><Icon name="replyAll" size={16} />{t('m.a.replyAll')}</button>{/if}
+						<button class="btn" onclick={() => reply(a, 'forward')}><Icon name="forward" size={16} />{t('m.a.forward')}</button>
 					</div>
 				{/if}
 			</div>
