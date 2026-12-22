@@ -85,16 +85,24 @@ struct Sidebar: View {
     @Environment(MailModel.self) private var model
     @State private var showFollowUps = false
     @State private var showVacation = false
+    @State private var showScheduled = false
 
     var body: some View {
         @Bindable var model = model
         List(selection: changes(\.folder, in: model)) {
             Section("Mailboxes") {
-                ForEach(Folder.roles, id: \.role) { r in
+                ForEach(Folder.roles.filter { $0.role != "snoozed" || model.accounts.contains { ($0.mailboxes ?? []).contains { $0.role == "snoozed" } } }, id: \.role) { r in
                     Label(r.title, systemImage: r.icon)
                         .badge(r.role == "inbox" || r.role == "junk" ? model.unread(role: r.role) : 0)
                         .tag(Folder.role(r.role))
                 }
+            }
+            if !model.scheduled.isEmpty {
+                Button { showScheduled = true } label: {
+                    Label("Scheduled", systemImage: "clock.badge")
+                        .badge(model.scheduled.count)
+                }
+                .foregroundStyle(model.scheduled.contains { $0.error != nil } ? .red : .primary)
             }
             if !model.followUps.isEmpty {
                 let due = model.followUps.filter(\.due).count
@@ -144,6 +152,7 @@ struct Sidebar: View {
         .refreshable { await model.reload() }
         .sheet(isPresented: $showFollowUps) { FollowUpsView() }
         .sheet(isPresented: $showVacation) { VacationView() }
+        .sheet(isPresented: $showScheduled) { ScheduledView() }
     }
 }
 
@@ -186,6 +195,58 @@ struct FollowUpsView: View {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
             }
             .task { await model.loadExtras(recheck: true) }
+        }
+        #if os(macOS)
+        .frame(minWidth: 480, minHeight: 420)
+        #endif
+    }
+}
+
+/// Messages waiting to be sent at a set time: send one now, or put it
+/// back in Drafts to change it.
+struct ScheduledView: View {
+    @Environment(MailModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(model.scheduled) { s in
+                    VStack(alignment: .leading, spacing: 3) {
+                        Label("Sends \(s.sendAt.formatted(.dateTime.weekday().day().month().hour().minute()))", systemImage: "clock")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        Text(s.subject.isEmpty ? "(no subject)" : s.subject).font(.headline).lineLimit(1)
+                        Text("To \(s.recipients)").font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                        if let e = s.error {
+                            Label(e, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.red)
+                        }
+                    }
+                    .swipeActions {
+                        Button("Send Now", systemImage: "paperplane") { model.scheduled(s, "now") }
+                            .tint(.accentColor)
+                        Button("Back to Drafts", systemImage: "doc") { model.scheduled(s, "cancel") }
+                            .tint(.orange)
+                    }
+                    .contextMenu {
+                        Button("Send Now", systemImage: "paperplane") { model.scheduled(s, "now") }
+                        Button("Back to Drafts", systemImage: "doc") { model.scheduled(s, "cancel") }
+                    }
+                }
+            }
+            .overlay {
+                if model.scheduled.isEmpty {
+                    ContentUnavailableView("Nothing Scheduled", systemImage: "clock", description: Text("Messages you send later wait here until their time."))
+                }
+            }
+            .navigationTitle("Scheduled")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .task { await model.loadExtras() }
         }
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 420)

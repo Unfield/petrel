@@ -155,6 +155,16 @@ struct PetrelAPI: Sendable {
     }
 
     /// Sent messages waiting for a reply; recheck looks again for replies.
+    func scheduled() async throws -> [ScheduledMail] {
+        try await get("api/mail/scheduled")
+    }
+
+    /// "cancel" puts a scheduled message back in Drafts, "now" sends it.
+    func scheduled(_ id: Int, _ action: String) async throws {
+        struct Body: Encodable { let id: Int; let action: String }
+        _ = try await request("api/mail/scheduled", method: "POST", body: Body(id: id, action: action))
+    }
+
     func followUps(recheck: Bool = false) async throws -> [FollowUp] {
         try await get("api/mail/followups", query: recheck ? [.init(name: "recheck", value: "true")] : [])
     }

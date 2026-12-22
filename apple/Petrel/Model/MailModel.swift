@@ -28,6 +28,8 @@ final class MailModel {
     var muted: Set<String> = []
     /// Sent messages waiting for a reply, due ones first.
     var followUps: [FollowUp] = []
+    /// Messages waiting to be sent later, soonest first.
+    var scheduled: [ScheduledMail] = []
     /// Unread, starred or with attachments only.
     var filter: ListFilter = .all
     var loading = false
@@ -186,6 +188,19 @@ final class MailModel {
         if let m = try? await api.muted() { muted = Set(m) }
         if let l = try? await api.labels() { labels = l }
         if let f = try? await api.followUps(recheck: recheck) { followUps = f }
+        if let s = try? await api.scheduled() { scheduled = s.sorted { $0.sendAt < $1.sendAt } }
+    }
+
+    /// Sends a scheduled message now, or puts it back in Drafts.
+    func scheduled(_ s: ScheduledMail, _ action: String) {
+        guard let api else { return }
+        scheduled.removeAll { $0.id == s.id }
+        Task {
+            do { try await api.scheduled(s.id, action) } catch { self.error = error.localizedDescription }
+            await loadExtras()
+            await refreshCounts()
+            if folder == .role("drafts") || folder == .role("sent") { await loadList() }
+        }
     }
 
     func isMuted(_ m: Summary) -> Bool { muted.contains(m.threadId) }

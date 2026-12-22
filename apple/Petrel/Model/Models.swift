@@ -152,6 +152,17 @@ struct Message: Codable, Hashable, Identifiable, Sendable {
 }
 
 /// A sent message waiting for a reply ("remind me if there's no reply").
+/// A message waiting to be sent at a set time.
+struct ScheduledMail: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    let accountId: Int
+    let sendAt: Date
+    let subject: String
+    let recipients: String
+    /// The last try's error, if sending failed.
+    var error: String? = nil
+}
+
 struct FollowUp: Codable, Hashable, Identifiable, Sendable {
     let id: Int
     let accountId: Int
@@ -204,6 +215,7 @@ enum Folder: Hashable, Sendable {
     static var roles: [(role: String, title: String, icon: String)] { [
         ("inbox", String(localized: "Inbox"), "tray"),
         ("starred", String(localized: "Starred"), "star"),
+        ("snoozed", String(localized: "Snoozed"), "clock"),
         ("drafts", String(localized: "Drafts"), "doc"),
         ("sent", String(localized: "Sent"), "paperplane"),
         ("archive", String(localized: "Archive Folder", defaultValue: "Archive"), "archivebox"),

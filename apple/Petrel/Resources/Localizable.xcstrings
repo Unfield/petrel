@@ -187,6 +187,16 @@
         }
       }
     },
+    "Back to Drafts": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zurück zu Entwürfen"
+          }
+        }
+      }
+    },
     "Block %@?": {
       "localizations": {
         "de": {
@@ -707,6 +717,16 @@
         }
       }
     },
+    "Messages you send later wait here until their time.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mails, die du später sendest, warten hier auf ihren Zeitpunkt."
+          }
+        }
+      }
+    },
     "Monday Morning": {
       "localizations": {
         "de": {
@@ -873,6 +893,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nicht angemeldet"
+          }
+        }
+      }
+    },
+    "Nothing Scheduled": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nichts geplant"
           }
         }
       }
@@ -1137,6 +1167,16 @@
         }
       }
     },
+    "Scheduled": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geplant"
+          }
+        }
+      }
+    },
     "Search": {
       "localizations": {
         "de": {
@@ -1197,6 +1237,16 @@
         }
       }
     },
+    "Send Now": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jetzt senden"
+          }
+        }
+      }
+    },
     "Send Receipt": {
       "localizations": {
         "de": {
@@ -1233,6 +1283,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Automatisch antworten"
+          }
+        }
+      }
+    },
+    "Sends %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird gesendet: %@"
           }
         }
       }
