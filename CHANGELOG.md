@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app: Block Sender (their mail goes to the Trash from now on, after a confirmation) and Save as File (the message as .eml) in the reader's More menu.
 - Native app: tapping a new-mail notification opens that message; holding it offers Archive and Mark as Read without opening the app.
 - Native app (iOS): notifications for new mail. iOS wakes the app in the background now and then; new unread inbox mail shows as a notification with sender, subject and preview (more than four at once as one summary), and the icon's badge follows.
 - Native app: Empty Trash and Empty Spam in the folder's menu, after a confirmation.

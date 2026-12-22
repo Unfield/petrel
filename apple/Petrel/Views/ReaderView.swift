@@ -19,6 +19,12 @@ struct ReaderView: View {
     @State private var fileError: String?
     @State private var askUnsubscribe = false
     @State private var unsubscribed = false
+    @State private var askBlock = false
+    /// Why Block Sender or Save as File didn't work, as an alert.
+    @State private var actionError: String?
+    /// The message as an .eml file, being saved where the user picks.
+    @State private var emlFile: URL?
+    @State private var savingEml = false
     @Environment(\.openURL) private var openURL
 
     enum Composing: Identifiable { case reply, replyAll, forward, draft; var id: Self { self } }
@@ -104,8 +110,10 @@ struct ReaderView: View {
                     Button(current.flagged ? "Unstar" : "Star", systemImage: current.flagged ? "star.slash" : "star") { model.toggleFlag(summary.id) }
                     Button("Mark as Unread", systemImage: "envelope.badge") { model.markSeen(summary.id, false) }
                     MessageMenus(summary: current)
+                    Button("Save as File…", systemImage: "square.and.arrow.down") { saveEml() }
                     Divider()
                     Button("Move to Spam", systemImage: "xmark.bin") { model.junk(summary.id) }
+                    Button("Block Sender", systemImage: "hand.raised", role: .destructive) { askBlock = true }
                 }
             }
         }
@@ -120,6 +128,19 @@ struct ReaderView: View {
             }
         }
         .quickLookPreview($preview)
+        .fileMover(isPresented: $savingEml, file: emlFile) { result in
+            if case .failure(let e) = result { actionError = e.localizedDescription }
+        }
+        .alert("Couldn’t Do That", isPresented: Binding(get: { actionError != nil }, set: { if !$0 { actionError = nil } })) {
+            Button("OK") {}
+        } message: {
+            Text(actionError ?? "")
+        }
+        .confirmationDialog("Block \(summary.from?.first?.email ?? summary.sender)?", isPresented: $askBlock, titleVisibility: .visible) {
+            Button("Block Sender", role: .destructive) { block() }
+        } message: {
+            Text("Their mail goes to the Trash from now on, this message too.")
+        }
         .onAppear(perform: load)
     }
 
@@ -133,6 +154,26 @@ struct ReaderView: View {
                 message?.receipt = m.receipt
                 fileError = error.localizedDescription
             }
+        }
+    }
+
+    private func block() {
+        guard let api = model.api else { return }
+        Task {
+            do {
+                _ = try await api.block(summary.id)
+                model.delete(summary.id)
+            } catch { actionError = error.localizedDescription }
+        }
+    }
+
+    private func saveEml() {
+        guard let api = model.api else { return }
+        Task {
+            do {
+                emlFile = try await api.raw(summary.id, subject: summary.subject)
+                savingEml = true
+            } catch { actionError = error.localizedDescription }
         }
     }
 

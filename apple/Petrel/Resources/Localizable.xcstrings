@@ -177,6 +177,26 @@
         }
       }
     },
+    "Block %@?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ blockieren?"
+          }
+        }
+      }
+    },
+    "Block Sender": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Absender blockieren"
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "de": {
@@ -203,6 +223,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weiter"
+          }
+        }
+      }
+    },
+    "Couldn’t Do That": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Das ging nicht"
           }
         }
       }
@@ -617,6 +647,16 @@
         }
       }
     },
+    "Message": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mail"
+          }
+        }
+      }
+    },
     "Messages you asked to be reminded about show here when nobody answers.": {
       "localizations": {
         "de": {
@@ -977,6 +1017,16 @@
         }
       }
     },
+    "Save as File…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als Datei sichern …"
+          }
+        }
+      }
+    },
     "Save this message as a draft?": {
       "localizations": {
         "de": {
@@ -1253,6 +1303,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Der Server hat keinen Anmeldecode geschickt."
+          }
+        }
+      }
+    },
+    "Their mail goes to the Trash from now on, this message too.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mails von dort landen ab jetzt im Papierkorb, diese auch."
           }
         }
       }

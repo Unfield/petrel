@@ -262,6 +262,33 @@ struct PetrelAPI: Sendable {
         return out
     }
 
+    /// The whole message as an .eml file in a temporary folder of its own.
+    func raw(_ id: String, subject: String) async throws -> URL {
+        var c = URLComponents(url: server.appending(path: "api/mail/raw"), resolvingAgainstBaseURL: false)!
+        c.queryItems = [.init(name: "download", value: "1"), .init(name: "id", value: id)]
+        let (data, res) = try await Self.session.data(from: c.url!)
+        if let http = res as? HTTPURLResponse {
+            if http.mimeType == "text/html" { throw Failure.signedOut }
+            guard (200..<300).contains(http.statusCode) else { throw URLError(.badServerResponse) }
+        }
+        let dir = FileManager.default.temporaryDirectory.appending(path: "messages/\(UUID().uuidString)", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+        var name = subject.components(separatedBy: CharacterSet(charactersIn: "\\/:*?\"<>|").union(.controlCharacters)).joined(separator: " ")
+            .split(separator: " ", omittingEmptySubsequences: true).joined(separator: " ")
+        if name.isEmpty { name = String(localized: "Message") }
+        let out = dir.appending(path: String(name.prefix(120)) + ".eml")
+        try data.write(to: out, options: .atomic)
+        return out
+    }
+
+    /// Sends a message's sender to the trash from now on; answers the address.
+    func block(_ id: String) async throws -> String {
+        struct Body: Encodable { let id: String }
+        struct Answer: Decodable { let email: String }
+        let data = try await request("api/mail/block", method: "POST", body: Body(id: id))
+        return try Self.decoder.decode(Answer.self, from: data).email
+    }
+
     /// An attachment's or inline image's address on the server.
     func url(_ path: String) -> URL? { URL(string: path, relativeTo: server)?.absoluteURL }
 
