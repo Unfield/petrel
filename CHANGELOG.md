@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Blocked addresses, as in Gmail: Settings lists every sender you blocked (in each mailbox that runs filters), and Unblock lets their mail reach the inbox again — on the web and in the native app (swipe to unblock).
 - Native app: search suggestions as in Gmail — while you type a name, people from your address book and mail appear and become `from:` with a tap; with an empty field, plain-language filters (Unread, Starred, Has Attachment, Last 7 Days, Larger Than 5 MB) next to recent searches.
 - Search options, as in Gmail: a filter button in the search box opens a form (From, To, Subject, Has the words, Date, Size, Has attachment, Unread, Starred) that writes the search for you, and reads the current search back when opened again.
 - Native app: Signatures in Settings — each sending address's name and signature, written as text (shared with the web app). A signature with formatting, links or a logo is shown first and only replaced with text when you choose Edit as Plain Text. New JSON endpoint `/api/mail/identity`.

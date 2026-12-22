@@ -451,6 +451,23 @@ struct PetrelAPI: Sendable {
         return url.absoluteURL
     }
 
+    struct BlockedSender: Decodable, Hashable, Sendable, Identifiable {
+        let accountId: Int
+        let account: String
+        let email: String
+        var id: String { "\(accountId):\(email)" }
+    }
+
+    /// Senders whose mail goes to the trash, in every mailbox.
+    func blocked() async throws -> [BlockedSender] {
+        try await get("api/mail/blocked")
+    }
+
+    func unblock(_ b: BlockedSender) async throws {
+        struct Body: Encodable { let accountId: Int; let email: String }
+        _ = try await request("api/mail/blocked", method: "POST", body: Body(accountId: b.accountId, email: b.email))
+    }
+
     /// Changes a sending identity's name and signature (HTML).
     func saveIdentity(_ i: Identity, name: String, signature: String) async throws {
         struct Body: Encodable { let id, accountId: Int; let name, signature: String }

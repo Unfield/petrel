@@ -7,6 +7,10 @@
 	import { disablePush, enablePush } from '$lib/push';
 
 	let { store, dark }: { store: MailStore; dark: boolean } = $props();
+	// Fresh each time the drawer opens: a block from a message adds one.
+	$effect(() => {
+		if (store.ui.settings) void store.loadBlocked();
+	});
 
 	const PRESETS: Record<Prefs['preset'], { name: string; light: string[]; dark: string[] }> = {
 		slate: { name: 'Slate', light: ['#eef1f5', '#ffffff', '#e2e6ed', '#7d8798'], dark: ['#0d1015', '#151920', '#252b36', '#747e8d'] },
@@ -187,6 +191,21 @@
 				<div><div class="s-label" style="margin:0">{t('m.s.rtl')}</div><div class="s-hint">{t('m.s.rtlSub')}</div></div>
 				<span class="switch" class:on={store.prefs.rtl}></span>
 			</button>
+		</div>
+		<h3>{t('m.s.blocked')}</h3>
+		<div class="s-row" data-testid="blocked">
+			{#if store.blocked === null}
+				<div class="s-hint">…</div>
+			{:else if !store.blocked.length}
+				<div class="s-hint">{t('m.s.blockedNone')}</div>
+			{:else}
+				{#each store.blocked as b (b.accountId + b.email)}
+					<div class="blocked-row">
+						<div class="blocked-who"><span>{b.email}</span>{#if store.accounts.length > 1}<small>{b.account}</small>{/if}</div>
+						<button class="btn" onclick={() => store.unblock(b)}>{t('m.s.unblock')}</button>
+					</div>
+				{/each}
+			{/if}
 		</div>
 		<h3>{t('m.a.account')}</h3>
 		<div class="s-links">

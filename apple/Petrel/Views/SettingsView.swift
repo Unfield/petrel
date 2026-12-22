@@ -63,6 +63,11 @@ struct SettingsView: View {
                         Text("Added to new messages and replies, on the web and here.")
                     }
                 }
+                Section {
+                    NavigationLink { BlockedView() } label: {
+                        Label("Blocked Addresses", systemImage: "hand.raised")
+                    }
+                }
                 #if os(iOS)
                 Section {
                     Picker("Full Swipe Left", selection: $swipeArchive) {
@@ -102,6 +107,73 @@ struct SettingsView: View {
         #if os(macOS)
         .frame(minWidth: 420, minHeight: 360)
         #endif
+    }
+}
+
+/// Senders whose mail goes to the trash, to unblock: Gmail's Blocked
+/// addresses.
+struct BlockedView: View {
+    @Environment(MailModel.self) private var model
+    @State private var list: [PetrelAPI.BlockedSender]?
+    @State private var error: String?
+
+    var body: some View {
+        List {
+            if let list {
+                Section {
+                    ForEach(list) { b in
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(b.email)
+                            if model.accounts.count > 1 { Text(b.account).font(.caption).foregroundStyle(.secondary) }
+                        }
+                        .swipeActions {
+                            Button("Unblock") { unblock(b) }.tint(.accentColor)
+                        }
+                        .contextMenu {
+                            Button("Unblock", systemImage: "hand.raised.slash") { unblock(b) }
+                        }
+                    }
+                } footer: {
+                    if !list.isEmpty { Text("Swipe left to unblock. Their new mail arrives in the inbox again.") }
+                }
+            }
+        }
+        .overlay {
+            if list?.isEmpty == true {
+                ContentUnavailableView("No One Blocked", systemImage: "hand.raised", description: Text("Block a sender from a message’s menu: their mail goes straight to the Trash."))
+            } else if list == nil {
+                if let error {
+                    ContentUnavailableView("Couldn’t Load", systemImage: "exclamationmark.triangle", description: Text(error))
+                } else {
+                    ProgressView()
+                }
+            }
+        }
+        .navigationTitle("Blocked Addresses")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .task { await load() }
+        .refreshable { await load() }
+    }
+
+    private func load() async {
+        do {
+            list = try await model.api?.blocked() ?? []
+            error = nil
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func unblock(_ b: PetrelAPI.BlockedSender) {
+        list?.removeAll { $0 == b }
+        Task {
+            do { try await model.api?.unblock(b) } catch {
+                self.error = error.localizedDescription
+                await load()
+            }
+        }
     }
 }
 

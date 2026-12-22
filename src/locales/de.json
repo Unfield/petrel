@@ -283,7 +283,11 @@
 			"advanceSub": "Welche Unterhaltung sich öffnet, wenn die gelesene archiviert, gelöscht oder verschoben wird.",
 			"seconds": "{n} s",
 			"tabs": "Posteingangs-Kategorien",
-			"tabsSub": "Den Posteingang in Allgemein, Newsletter und Benachrichtigungen sortieren, wie bei Gmail"
+			"tabsSub": "Den Posteingang in Allgemein, Newsletter und Benachrichtigungen sortieren, wie bei Gmail",
+			"blocked": "Blockierte Adressen",
+			"blockedNone": "Niemand ist blockiert. Blockiere Absender über das Menü einer Nachricht: Ihre Mails landen dann direkt im Papierkorb.",
+			"unblock": "Freigeben",
+			"unblocked": "{email} freigegeben"
 		},
 		"p": {
 			"placeholder": "Befehl eingeben…",

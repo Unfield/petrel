@@ -789,6 +789,25 @@ export class MailStore {
 		}
 	}
 
+	/** Senders whose mail goes to the trash; null until loaded. */
+	blocked = $state<{ accountId: number; account: string; email: string }[] | null>(null);
+	async loadBlocked() {
+		try {
+			this.blocked = await api('/api/mail/blocked');
+		} catch (e) {
+			this.#failed(e);
+		}
+	}
+	async unblock(b: { accountId: number; email: string }) {
+		try {
+			await post('/api/mail/blocked', { accountId: b.accountId, email: b.email });
+			this.blocked = (this.blocked ?? []).filter((x) => !(x.accountId === b.accountId && x.email === b.email));
+			this.notify(t('m.s.unblocked', { email: b.email }));
+		} catch (e) {
+			this.#failed(e);
+		}
+	}
+
 	/** The mailboxes the open folder shows: one, or a role's in each
 	 * account in view (all inboxes). None for Starred and labels. */
 	boxesHere(): string[] {

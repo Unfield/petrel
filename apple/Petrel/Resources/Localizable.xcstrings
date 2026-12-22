@@ -557,6 +557,26 @@
         }
       }
     },
+    "Block a sender from a message’s menu: their mail goes straight to the Trash.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blockiere Absender über das Menü einer Nachricht: Ihre Mails landen dann direkt im Papierkorb."
+          }
+        }
+      }
+    },
+    "Blocked Addresses": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blockierte Adressen"
+          }
+        }
+      }
+    },
     "Blue": {
       "localizations": {
         "de": {
@@ -743,6 +763,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Das ging nicht"
+          }
+        }
+      }
+    },
+    "Couldn’t Load": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Konnte nicht geladen werden"
           }
         }
       }
@@ -2037,6 +2067,16 @@
         }
       }
     },
+    "No One Blocked": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Niemand blockiert"
+          }
+        }
+      }
+    },
     "No Signature": {
       "localizations": {
         "de": {
@@ -3247,6 +3287,16 @@
         }
       }
     },
+    "Swipe left to unblock. Their new mail arrives in the inbox again.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zum Freigeben nach links wischen. Neue Mails kommen dann wieder im Posteingang an."
+          }
+        }
+      }
+    },
     "Tasks": {
       "localizations": {
         "de": {
@@ -3473,6 +3523,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Papierkorb"
+          }
+        }
+      }
+    },
+    "Unblock": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Freigeben"
           }
         }
       }

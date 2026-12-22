@@ -283,7 +283,11 @@
 			"advanceSub": "Which conversation opens once the one you read is archived, deleted or moved.",
 			"seconds": "{n} s",
 			"tabs": "Inbox categories",
-			"tabsSub": "Sort the inbox into Primary, Newsletters and Notifications, like Gmail"
+			"tabsSub": "Sort the inbox into Primary, Newsletters and Notifications, like Gmail",
+			"blocked": "Blocked addresses",
+			"blockedNone": "No one is blocked. Block a sender from a message’s menu: their mail goes straight to the Trash.",
+			"unblock": "Unblock",
+			"unblocked": "{email} unblocked"
 		},
 		"p": {
 			"placeholder": "Type a command…",
