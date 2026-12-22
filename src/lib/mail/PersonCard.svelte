@@ -67,6 +67,14 @@
 		<div class="pc-actions">
 			<button class="btn" onclick={() => store.compose({ accountId, to: email })}><Icon name="pencil" size={16} />{t('card.mail')}</button>
 			<button class="btn" onclick={copy}><Icon name="copy" size={16} />{t('card.copy')}</button>
+			{#if card?.saved}
+				<a class="btn" href="/contacts?q={encodeURIComponent(email)}" data-testid="card-contact"><Icon name="user" size={16} />{t('card.inContacts')}</a>
+			{:else if card}
+				<button class="btn" data-testid="card-add" onclick={async () => {
+					const c = card;
+					if (c && (await store.addContact({ email, name: name === email ? '' : name, company: c.found ? c.company : undefined, phone: c.found ? c.phone || c.mobile : undefined }))) card = { ...c, saved: true };
+				}}><Icon name="userPlus" size={16} />{t('card.addContact')}</button>
+			{/if}
 		</div>
 	</div>
 </HoverCard>

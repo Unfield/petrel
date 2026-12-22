@@ -92,6 +92,8 @@ struct MessageMenus: View {
             Menu("From \(who)", systemImage: "person.crop.circle") {
                 Button("Archive All in the Inbox", systemImage: "archivebox") { model.sweep(from: from.email, name: who, action: "archive") }
                 Button("Delete All in the Inbox", systemImage: "trash", role: .destructive) { model.sweep(from: from.email, name: who, action: "trash") }
+                Divider()
+                Button("Add to Contacts", systemImage: "person.crop.circle.badge.plus") { model.addContact(email: from.email, name: from.name ?? "") }
             }
         }
     }

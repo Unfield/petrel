@@ -957,6 +957,9 @@
 		"reports": "{n} direct reports",
 		"mail": "Send e-mail",
 		"copy": "Copy address",
+		"addContact": "Add to contacts",
+		"inContacts": "Show in contacts",
+		"added": "{x} added to contacts",
 		"copied": "Address copied",
 		"chat": "Message in chat",
 		"external": "Not in your company"

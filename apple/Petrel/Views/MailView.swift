@@ -101,11 +101,13 @@ struct UndoBar: View {
         HStack(spacing: 16) {
             Text(undo.text)
                 .lineLimit(1)
-            Button("Undo") {
-                model.undo = nil
-                Task { await undo.restore() }
+            if let restore = undo.restore {
+                Button("Undo") {
+                    model.undo = nil
+                    Task { await restore() }
+                }
+                .bold()
             }
-            .bold()
         }
         .padding(.horizontal, 18)
         .padding(.vertical, 12)

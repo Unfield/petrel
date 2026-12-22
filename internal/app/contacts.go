@@ -173,6 +173,22 @@ func (m *MailAccounts) SaveContact(ctx context.Context, userID int64, c Contact,
 	return err
 }
 
+// IsSaved tells whether an address is in the user's address book.
+func (m *MailAccounts) IsSaved(ctx context.Context, userID int64, email string) bool {
+	var saved bool
+	err := m.db.QueryRowContext(ctx, `SELECT saved FROM contacts WHERE user_id = ? AND email = ?`, userID, strings.ToLower(strings.TrimSpace(email))).Scan(&saved)
+	return err == nil && saved
+}
+
+// AddContact saves someone met in mail to the address book; one already
+// there keeps what the user wrote down.
+func (m *MailAccounts) AddContact(ctx context.Context, userID int64, c Contact) error {
+	if m.IsSaved(ctx, userID, c.Email) {
+		return nil
+	}
+	return m.SaveContact(ctx, userID, c, "")
+}
+
 // DeleteContact removes someone from the address book and suggestions.
 func (m *MailAccounts) DeleteContact(ctx context.Context, userID int64, email string) error {
 	_, err := m.db.ExecContext(ctx, `DELETE FROM contacts WHERE user_id = ? AND email = ?`, userID, strings.ToLower(strings.TrimSpace(email)))

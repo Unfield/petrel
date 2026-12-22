@@ -155,6 +155,8 @@ export type Toast = { id: number; msg: string; undo?: () => void; error?: boolea
 /** A profile card from keel's company directory (found: false for everyone else). */
 export interface ProfileCard {
 	found: boolean;
+	/** In the user's address book. */
+	saved?: boolean;
 	name?: string;
 	email?: string;
 	company?: string;

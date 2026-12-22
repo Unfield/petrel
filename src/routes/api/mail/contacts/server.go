@@ -22,6 +22,18 @@ type Suggestion struct {
 	Members []mail.Address `json:"members,omitempty"`
 }
 
+// Add is someone to save to the address book from a message.
+type Add struct {
+	Email   string `json:"email" validate:"required,email,max=254"`
+	Name    string `json:"name" validate:"max=200"`
+	Company string `json:"company" validate:"max=200"`
+	Phone   string `json:"phone" validate:"max=50"`
+}
+
+func POST(ctx *kit.Ctx, in Add) (struct{}, error) {
+	return struct{}{}, app.Current.Mail.AddContact(ctx, app.UserID(ctx), app.Contact{Email: in.Email, Name: in.Name, Company: in.Company, Phone: in.Phone})
+}
+
 func GET(ctx *kit.Ctx, in In) ([]Suggestion, error) {
 	user := app.UserID(ctx)
 	out := []Suggestion{}

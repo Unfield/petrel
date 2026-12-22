@@ -93,7 +93,7 @@ struct EventFromMailView: View {
             do {
                 try await model.api?.createEvent(calendar: calendar, title: title.trimmingCharacters(in: .whitespaces), start: start, end: max(end, start), allDay: allDay, location: location, description: notes)
                 model.setShared("lastCalendar", calendar) { $0.lastCalendar = calendar }
-                model.undo = MailModel.Undo(text: String(localized: "Event added"), restore: {})
+                model.undo = MailModel.Undo(text: String(localized: "Event added"), restore: nil)
                 dismiss()
             } catch {
                 self.error = error.localizedDescription

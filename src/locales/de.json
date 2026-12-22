@@ -1276,6 +1276,9 @@
 		"reports": "{n} direkt unterstellt",
 		"mail": "E-Mail schreiben",
 		"copy": "Adresse kopieren",
+		"addContact": "Zu Kontakten hinzufügen",
+		"inContacts": "In Kontakten zeigen",
+		"added": "{x} zu Kontakten hinzugefügt",
 		"copied": "Adresse kopiert",
 		"chat": "Im Chat schreiben",
 		"external": "Nicht in deiner Firma"

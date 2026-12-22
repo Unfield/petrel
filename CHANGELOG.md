@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Add a sender to your contacts from the message: "Add to contacts" on the card that shows when you point at a name (with company and phone from keel's directory), and "Add to Contacts" in the app's From menu. Someone already saved shows "Show in contacts".
 - Download all of a message's attachments at once as a ZIP file named after the message: "Download all (ZIP)" above the attachments on the web, "Save All as ZIP…" in the app.
 - Native app: an Inbox widget for the Home Screen (small, medium and large) shows your unread mail and its count; tap a message to open it. It updates whenever the app or its background check sees the inbox.
 - Native app: Siri and Shortcuts know "New Email" and "Search Mail" ("Neue E-Mail in Petrel", "Durchsuche Petrel"), and a message you're reading hands off to your other devices: to Petrel there, or to the web app in the browser.
@@ -95,6 +96,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `PETREL_EXTRA_PORTS` allows more ports on public addresses, for servers outside the usual ports, such as a calendar server on 8443.
 
 ### Fixed
+- Native app: notices such as "Event added" no longer offer an Undo that does nothing.
 - All-day events no longer land a day early in time zones east of UTC (such as Germany), and they show on the right day in every time zone, in the calendar and in invitations.
 - Native app: newsletters laid out wider than the screen are scaled to fit instead of being cut off at the right.
 - The calendar kept loading forever, without its “no calendars” note, when there were no calendars. A new event asked for then (from a message or keel Chat) says there's no calendar instead of doing nothing.

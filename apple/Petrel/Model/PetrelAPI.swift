@@ -169,6 +169,12 @@ struct PetrelAPI: Sendable {
     }
 
     /// Gives a renamed label's messages the new name; how many changed.
+    /// Saves someone to the user's address book (the web's Contacts).
+    func addContact(email: String, name: String) async throws {
+        struct Body: Encodable { let email: String; let name: String }
+        _ = try await request("api/mail/contacts", method: "POST", body: Body(email: email, name: name))
+    }
+
     func renameLabel(from: String, to: String) async throws -> Int {
         struct Body: Encodable { let from: String; let to: String }
         struct Answer: Decodable { let changed: Int }

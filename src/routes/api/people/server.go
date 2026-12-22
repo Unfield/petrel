@@ -10,5 +10,7 @@ import (
 var Access = kit.SignedIn
 
 func POST(ctx *kit.Ctx, in app.PeopleInput) (app.Card, error) {
-	return app.Current.Mail.People(ctx, app.UserID(ctx), in)
+	card, err := app.Current.Mail.People(ctx, app.UserID(ctx), in)
+	card.Saved = err == nil && app.Current.Mail.IsSaved(ctx, app.UserID(ctx), in.Address)
+	return card, err
 }

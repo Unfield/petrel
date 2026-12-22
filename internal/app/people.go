@@ -35,7 +35,9 @@ type Person struct {
 // address (not a member, not a keel account): the client then shows only
 // what the message says.
 type Card struct {
-	Found         bool    `json:"found"`
+	Found bool `json:"found"`
+	// Saved: the address is in the user's address book.
+	Saved         bool    `json:"saved"`
 	Name          string  `json:"name,omitempty"`
 	Email         string  `json:"email,omitempty"`
 	Company       string  `json:"company,omitempty"`

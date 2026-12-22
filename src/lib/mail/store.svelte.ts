@@ -460,6 +460,19 @@ export class MailStore {
 
 	/** Profile cards from keel's company directory, per account and address (one request each). */
 	#cards = new Map<string, Promise<ProfileCard>>();
+	/** Saves someone from a message to the address book. */
+	async addContact(c: { email: string; name: string; company?: string; phone?: string }): Promise<boolean> {
+		try {
+			await post('/api/mail/contacts', c);
+			for (const [key, p] of this.#cards) if (key.endsWith(' ' + c.email.toLowerCase())) this.#cards.set(key, p.then((x) => ({ ...x, saved: true })));
+			this.notify(t('card.added', { x: c.name || c.email }));
+			return true;
+		} catch (err) {
+			this.#failed(err);
+			return false;
+		}
+	}
+
 	card(accountId: number, address: string): Promise<ProfileCard> {
 		const key = accountId + ' ' + address.toLowerCase();
 		let p = this.#cards.get(key);

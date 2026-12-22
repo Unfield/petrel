@@ -123,7 +123,8 @@ final class MailModel {
         let text: String
         /// How long the bar stays.
         var seconds = 6.0
-        let restore: @MainActor () async -> Void
+        /// Puts things back; nil for a plain notice.
+        var restore: (@MainActor () async -> Void)?
     }
 
     /// A draft to open in a new compose window: a send taken back.
@@ -656,6 +657,16 @@ final class MailModel {
     func isMine(_ email: String) -> Bool {
         let e = email.lowercased()
         return accounts.contains { $0.email.lowercased() == e || ($0.identities ?? []).contains { $0.email.lowercased() == e } }
+    }
+
+    /// Saves a sender to the address book Petrel's web app keeps.
+    func addContact(email: String, name: String) {
+        Task {
+            do {
+                try await api?.addContact(email: email, name: name)
+                undo = Undo(text: String(localized: "\(name.isEmpty ? email : name) added to Contacts"), restore: nil)
+            } catch { self.error = error.localizedDescription }
+        }
     }
 
     /// Archives or trashes everything in the inboxes from one sender, as
