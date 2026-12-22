@@ -417,6 +417,18 @@ func (p *jmapProvider) Query(ctx context.Context, q Query) (Page, error) {
 	if s := strings.TrimSpace(q.Search); s != "" {
 		conds = append(conds, map[string]any{"text": s})
 	}
+	for _, f := range q.From {
+		conds = append(conds, map[string]any{"from": f})
+	}
+	for _, t := range q.To {
+		conds = append(conds, map[string]any{"operator": "OR", "conditions": []any{map[string]any{"to": t}, map[string]any{"cc": t}}})
+	}
+	for _, w := range q.Subject {
+		conds = append(conds, map[string]any{"subject": w})
+	}
+	if !q.Before.IsZero() {
+		conds = append(conds, map[string]any{"before": q.Before.UTC().Format(time.RFC3339)})
+	}
 	if q.Unread {
 		conds = append(conds, map[string]any{"notKeyword": "$seen"})
 	}

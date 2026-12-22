@@ -175,8 +175,14 @@ type Query struct {
 	HasAttachment bool
 	Keyword       string
 	Since         time.Time
-	Offset        int
-	Limit         int
+	// From, To and Subject must each be in that field (any address of To
+	// or Cc for To); Before, a date the message is older than. Phrases are
+	// Search's words and quoted phrases, each to find (see ParseSearch).
+	From, To, Subject []string
+	Phrases           []string
+	Before            time.Time
+	Offset            int
+	Limit             int
 }
 
 // Page is a page of a query's results, newest first.

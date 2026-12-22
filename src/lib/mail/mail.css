@@ -438,7 +438,7 @@
 .help-head { display: flex; align-items: center; padding: 14px 12px; padding-inline-start: 22px; border-bottom: 1px solid var(--border); }
 .help-head h2 { margin: 0; font-size: 17px; flex: 1; }
 .help-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 36px; padding: 18px 22px 24px; }
-.help-grid h3 { grid-column: span 1; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--text-3); margin: 6px 0 4px; }
+.help-grid h3, .help-search h3 { grid-column: span 1; font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--text-3); margin: 6px 0 4px; }
 .hk { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 32px; color: var(--text-2); font-size: 13.5px; border-bottom: 1px solid color-mix(in oklab, var(--border) 50%, transparent); }
 .hk span:last-child { display: flex; gap: 4px; }
 

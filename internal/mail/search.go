@@ -1,0 +1,197 @@
+package mail
+
+import (
+	"strconv"
+	"strings"
+	"time"
+	"unicode"
+)
+
+// Search is a search box's text read the way Gmail reads it: words to find
+// anywhere, and operators such as from:ada, to:bob, subject:"Q3 plan",
+// has:attachment, is:unread, is:starred, before:2026-12-01, after:…,
+// newer_than:7d and older_than:1m. German names work too (von:, an:,
+// betreff:, is:ungelesen, has:anhang …). Quotes keep a phrase together.
+type Search struct {
+	Text     []string // words and phrases to find anywhere
+	From     []string
+	To       []string
+	Subject  []string
+	Unread   bool
+	Flagged  bool
+	Attached bool
+	Since    time.Time // after this
+	Before   time.Time // before this
+}
+
+// tokens splits on spaces, keeping quoted phrases, also after an operator
+// (subject:"a b").
+func tokens(s string) []string {
+	var out []string
+	var b strings.Builder
+	quoted := false
+	flush := func() {
+		if b.Len() > 0 {
+			out = append(out, b.String())
+			b.Reset()
+		}
+	}
+	for _, r := range s {
+		switch {
+		case r == '"':
+			quoted = !quoted
+		case unicode.IsSpace(r) && !quoted:
+			flush()
+		default:
+			b.WriteRune(r)
+		}
+	}
+	flush()
+	return out
+}
+
+func searchDate(s string) (time.Time, bool) {
+	for _, layout := range []string{"2006-01-02", "2006/01/02", "02.01.2006", "2.1.2006", "01/02/2006"} {
+		if t, err := time.ParseInLocation(layout, s, time.Local); err == nil {
+			return t, true
+		}
+	}
+	return time.Time{}, false
+}
+
+// searchAge reads 7d, 2w, 3m, 1y (and German t, j) as a time before now.
+func searchAge(s string, now time.Time) (time.Time, bool) {
+	if len(s) < 2 {
+		return time.Time{}, false
+	}
+	n, err := strconv.Atoi(s[:len(s)-1])
+	if err != nil || n < 0 || n > 10000 {
+		return time.Time{}, false
+	}
+	switch strings.ToLower(s[len(s)-1:]) {
+	case "d", "t":
+		return now.AddDate(0, 0, -n), true
+	case "w":
+		return now.AddDate(0, 0, -7*n), true
+	case "m":
+		return now.AddDate(0, -n, 0), true
+	case "y", "j":
+		return now.AddDate(-n, 0, 0), true
+	}
+	return time.Time{}, false
+}
+
+// ParseSearch reads a search box's text. Anything it doesn't know as an
+// operator is a word to find, so "re:" or "http://x" still searches.
+func ParseSearch(s string, now time.Time) Search {
+	var out Search
+	for _, tok := range tokens(s) {
+		key, val, ok := strings.Cut(tok, ":")
+		if !ok || val == "" {
+			out.Text = append(out.Text, tok)
+			continue
+		}
+		known := true
+		switch strings.ToLower(key) {
+		case "from", "von":
+			out.From = append(out.From, val)
+		case "to", "an":
+			out.To = append(out.To, val)
+		case "subject", "betreff":
+			out.Subject = append(out.Subject, val)
+		case "has", "hat":
+			switch strings.ToLower(val) {
+			case "attachment", "attachments", "anhang", "anhänge":
+				out.Attached = true
+			default:
+				known = false
+			}
+		case "is", "ist":
+			switch strings.ToLower(val) {
+			case "unread", "ungelesen":
+				out.Unread = true
+			case "starred", "flagged", "markiert":
+				out.Flagged = true
+			default:
+				known = false
+			}
+		case "after", "since", "nach", "seit":
+			t, good := searchDate(val)
+			if known = good; good {
+				out.Since = t
+			}
+		case "before", "vor":
+			t, good := searchDate(val)
+			if known = good; good {
+				out.Before = t
+			}
+		case "newer_than", "newer":
+			t, good := searchAge(val, now)
+			if known = good; good {
+				out.Since = t
+			}
+		case "older_than", "older":
+			t, good := searchAge(val, now)
+			if known = good; good {
+				out.Before = t
+			}
+		default:
+			known = false
+		}
+		if !known {
+			out.Text = append(out.Text, tok)
+		}
+	}
+	return out
+}
+
+// Apply puts what was searched for into q.
+func (s Search) Apply(q *Query) {
+	q.Search = strings.Join(s.Text, " ")
+	q.Phrases = s.Text
+	q.From, q.To, q.Subject = s.From, s.To, s.Subject
+	q.Unread = q.Unread || s.Unread
+	q.Flagged = q.Flagged || s.Flagged
+	q.HasAttachment = q.HasAttachment || s.Attached
+	if !s.Since.IsZero() && s.Since.After(q.Since) {
+		q.Since = s.Since
+	}
+	q.Before = s.Before
+}
+
+func containsFold(hay, needle string) bool {
+	return strings.Contains(strings.ToLower(hay), strings.ToLower(needle))
+}
+
+func addressesMatch(list []Address, want string) bool {
+	for _, a := range list {
+		if containsFold(a.Name, want) || containsFold(a.Email, want) {
+			return true
+		}
+	}
+	return false
+}
+
+// Matches says whether a summary meets q's field and date conditions, for
+// providers that filter themselves (POP3), and to check what a server found.
+func (q Query) Matches(s Summary) bool {
+	for _, f := range q.From {
+		if !addressesMatch(s.From, f) {
+			return false
+		}
+	}
+	for _, t := range q.To {
+		if !addressesMatch(s.To, t) && !addressesMatch(s.Cc, t) {
+			return false
+		}
+	}
+	for _, w := range q.Subject {
+		if !containsFold(s.Subject, w) {
+			return false
+		}
+	}
+	if !q.Before.IsZero() && !s.Date.Before(q.Before) {
+		return false
+	}
+	return true
+}

@@ -250,10 +250,11 @@ func (m *MailAccounts) Query(ctx context.Context, userID int64, in ListQuery) (L
 	if in.Limit <= 0 || in.Limit > 100 {
 		in.Limit = 50
 	}
-	q := mail.Query{Search: in.Search, Unread: in.Unread, Flagged: in.Flagged, HasAttachment: in.Attachments, Keyword: in.Label, Limit: in.Offset + in.Limit}
+	q := mail.Query{Unread: in.Unread, Flagged: in.Flagged, HasAttachment: in.Attachments, Keyword: in.Label, Limit: in.Offset + in.Limit}
 	if in.Week {
 		q.Since = time.Now().AddDate(0, 0, -7)
 	}
+	mail.ParseSearch(in.Search, time.Now()).Apply(&q)
 	type target struct {
 		account int64
 		box     string

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Search operators, as in Gmail: `from:`, `to:`, `subject:`, `has:attachment`, `is:unread`, `is:starred`, `before:`, `after:`, `newer_than:7d`, `older_than:1m` and "quoted phrases" (German names such as `von:`, `betreff:` and `is:ungelesen` work too). They reach IMAP and JMAP servers as their own search keys; the shortcuts help (?) lists them.
 - Native app: hold the Send button (or open its menu on the Mac) to send later — tomorrow morning or afternoon, Monday morning, or a date and time you pick — and to be reminded if there's no reply after 1, 3 or 7 days.
 - Send and archive: replies can be sent from the send menu (or with Ctrl/⌘+Shift+Enter) so the conversation leaves the inbox at the same time. Undo puts it back.
 - Native app: a filter menu over the list shows only unread, starred or messages with attachments, and marks everything listed as read.

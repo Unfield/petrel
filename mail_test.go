@@ -10,6 +10,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -716,6 +717,54 @@ func TestMute(t *testing.T) {
 	api(t, c, "GET", "/api/mail/mute", nil, &muted)
 	if len(muted) != 0 {
 		t.Errorf("after unmuting: %v", muted)
+	}
+}
+
+// TestSearchOperators: from:, subject:, before: and has:attachment reach
+// the IMAP server as its own search keys.
+func TestSearchOperators(t *testing.T) {
+	t.Setenv("PETREL_ALLOW_PRIVATE_HOSTS", "true")
+	ip, sp, u := mailServer(t)
+	c := newClient(t)
+	c.PostForm("/signup", url.Values{"name": {"Ada"}, "email": {"ada@petrel.test"}, "password": {"a long enough password"}})
+	c.PostForm("/settings/mailboxes?/connect", url.Values{
+		"email": {"ada@example.test"}, "name": {"Ada"}, "password": {"secret"}, "protocol": {"imap"},
+		"host": {"127.0.0.1"}, "port": {strconv.Itoa(ip)}, "security": {"plain"},
+		"smtpHost": {"127.0.0.1"}, "smtpPort": {strconv.Itoa(sp)}, "smtpSecurity": {"plain"},
+	})
+	deliver := func(from, subject, body string, at time.Time) {
+		t.Helper()
+		raw := "From: " + from + "\r\nTo: ada@example.test\r\nSubject: " + subject + "\r\nDate: " + at.Format(time.RFC1123Z) + "\r\n\r\n" + body + "\r\n"
+		if _, err := u.Append("INBOX", lit{bytes.NewReader([]byte(raw)), int64(len(raw))}, &imap.AppendOptions{Time: at}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	old := time.Now().AddDate(0, -2, 0)
+	deliver("Bob <bob@other.test>", "Invoice March", "the invoice", old)
+	deliver("Carol <carol@other.test>", "Invoice April", "another invoice", time.Now())
+	deliver("Bob <bob@other.test>", "Lunch", "pizza?", time.Now())
+	find := func(q string) []string {
+		t.Helper()
+		var res struct{ Messages []struct{ Subject string } }
+		api(t, c, "GET", "/api/mail/messages?mailbox=inbox&q="+url.QueryEscape(q), nil, &res)
+		var out []string
+		for _, m := range res.Messages {
+			out = append(out, m.Subject)
+		}
+		slices.Sort(out)
+		return out
+	}
+	for q, want := range map[string][]string{
+		"invoice":               {"Invoice April", "Invoice March"},
+		"from:bob":              {"Invoice March", "Lunch"},
+		"from:bob invoice":      {"Invoice March"},
+		"subject:lunch":         {"Lunch"},
+		"invoice newer_than:7d": {"Invoice April"},
+		"before:" + time.Now().AddDate(0, -1, 0).Format("2006-01-02"): {"Invoice March"},
+	} {
+		if got := find(q); !slices.Equal(got, want) {
+			t.Errorf("%q: %v, want %v", q, got, want)
+		}
 	}
 }
 

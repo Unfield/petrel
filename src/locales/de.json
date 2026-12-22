@@ -296,7 +296,17 @@
 			"send": "Senden (beim Schreiben)",
 			"close": "Schließen / zurück",
 			"mute": "Konversation stummschalten",
-			"sendArchive": "Senden und archivieren (Antwort)"
+			"sendArchive": "Senden und archivieren (Antwort)",
+			"searchOps": "Suche",
+			"sFrom": "Von jemandem",
+			"sTo": "An jemanden",
+			"sSubject": "Im Betreff",
+			"sAttach": "Mit Anhängen",
+			"sUnread": "Ungelesen",
+			"sStarred": "Markiert",
+			"sNewer": "Letzte 7 Tage (d, w, m, y)",
+			"sBefore": "Vor einem Datum",
+			"sPhrase": "Genau diese Worte"
 		},
 		"snoozed": "Zurückgestellt",
 		"labels": "Labels",

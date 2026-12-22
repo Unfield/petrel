@@ -296,7 +296,17 @@
 			"send": "Send (in compose)",
 			"close": "Close / go back",
 			"mute": "Mute conversation",
-			"sendArchive": "Send and archive (reply)"
+			"sendArchive": "Send and archive (reply)",
+			"searchOps": "Search",
+			"sFrom": "From someone",
+			"sTo": "To someone",
+			"sSubject": "In the subject",
+			"sAttach": "With attachments",
+			"sUnread": "Unread",
+			"sStarred": "Starred",
+			"sNewer": "Last 7 days (d, w, m, y)",
+			"sBefore": "Before a date",
+			"sPhrase": "Exact phrase"
 		},
 		"snoozed": "Snoozed",
 		"labels": "Labels",

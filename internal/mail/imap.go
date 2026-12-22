@@ -337,8 +337,25 @@ func (p *imapProvider) queryBox(cl *imapclient.Client, name string, q Query, n i
 	if !q.Since.IsZero() {
 		crit.Since = q.Since
 	}
-	for _, w := range strings.Fields(q.Search) {
-		crit.Text = append(crit.Text, w)
+	words := q.Phrases
+	if words == nil {
+		words = strings.Fields(q.Search)
+	}
+	crit.Text = append(crit.Text, words...)
+	for _, f := range q.From {
+		crit.Header = append(crit.Header, imap.SearchCriteriaHeaderField{Key: "From", Value: f})
+	}
+	for _, t := range q.To {
+		crit.Or = append(crit.Or, [2]imap.SearchCriteria{
+			{Header: []imap.SearchCriteriaHeaderField{{Key: "To", Value: t}}},
+			{Header: []imap.SearchCriteriaHeaderField{{Key: "Cc", Value: t}}},
+		})
+	}
+	for _, w := range q.Subject {
+		crit.Header = append(crit.Header, imap.SearchCriteriaHeaderField{Key: "Subject", Value: w})
+	}
+	if !q.Before.IsZero() {
+		crit.Before = q.Before
 	}
 	data, err := cl.UIDSearch(crit, nil).Wait()
 	if err != nil {

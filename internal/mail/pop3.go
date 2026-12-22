@@ -191,7 +191,7 @@ func (p *pop3Provider) Query(ctx context.Context, q Query) (Page, error) {
 			uidls = append(uidls, id.UID)
 		}
 		flags, _ := p.flags(ctx, uidls)
-		filtered := q.Unread || q.Flagged || q.HasAttachment || q.Search != "" || !q.Since.IsZero()
+		filtered := q.Unread || q.Flagged || q.HasAttachment || q.Search != "" || !q.Since.IsZero() || len(q.From)+len(q.To)+len(q.Subject) > 0 || !q.Before.IsZero()
 		for i, id := range ids {
 			f := flags[id.UID]
 			if (q.Unread && f[0]) || (q.Flagged && !f[1]) {
@@ -209,7 +209,7 @@ func (p *pop3Provider) Query(ctx context.Context, q Query) (Page, error) {
 			_ = e.WriteTo(&raw)
 			pr, _ := parse(&raw, false)
 			s := p.summary(id.UID, pr, f)
-			if q.HasAttachment && !s.HasAttachment || !q.Since.IsZero() && s.Date.Before(q.Since) || !matchText(s, q.Search) {
+			if q.HasAttachment && !s.HasAttachment || !q.Since.IsZero() && s.Date.Before(q.Since) || !matchText(s, q.Search) || !q.Matches(s) {
 				continue
 			}
 			page.Messages = append(page.Messages, s)

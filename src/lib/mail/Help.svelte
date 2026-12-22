@@ -8,6 +8,7 @@
 	const mod = isMac() ? '⌘' : 'Ctrl';
 	const nav: [string, string[]][] = [['next', ['J']], ['prev', ['K']], ['open', ['Enter']], ['back', ['U']], ['search', ['/']], ['palette', [mod, 'K']], ['help', ['?']], ['close', ['Esc']]];
 	const acts: [string, string[]][] = [['compose', ['C']], ['reply', ['R']], ['replyAll', ['A']], ['forward', ['F']], ['archive', ['E']], ['delete', ['#']], ['star', ['S']], ['mute', ['M']], ['select', ['X']], ['read', ['Shift', 'I']], ['unread', ['Shift', 'U']], ['send', [mod, 'Enter']], ['sendArchive', [mod, 'Shift', 'Enter']]];
+	const ops: [string, string][] = [['sFrom', 'from:anna'], ['sTo', 'to:bob@firma.de'], ['sSubject', 'subject:"Q3 Plan"'], ['sAttach', 'has:attachment'], ['sUnread', 'is:unread'], ['sStarred', 'is:starred'], ['sNewer', 'newer_than:7d'], ['sBefore', 'before:2026-12-01'], ['sPhrase', '"genau diese Worte"']];
 	const close = () => (store.ui.help = false);
 </script>
 
@@ -25,5 +26,32 @@
 				</div>
 			{/each}
 		</div>
+		<div class="help-search">
+			<h3>{t('m.h.searchOps')}</h3>
+			<div class="help-ops">
+				{#each ops as [k, ex] (k)}
+					<div class="hk"><span>{t(`m.h.${k}` as MessageKey)}</span><code>{ex}</code></div>
+				{/each}
+			</div>
+		</div>
 	</div>
 </div>
+
+<style>
+	.help-search {
+		padding: 0 22px 20px;
+	}
+	.help-ops {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+		column-gap: 28px;
+	}
+	.help-ops code {
+		font-size: 12px;
+		padding: 2px 6px;
+		border-radius: 6px;
+		background: var(--surface-2, var(--hover));
+		color: var(--text-2);
+		white-space: nowrap;
+	}
+</style>
