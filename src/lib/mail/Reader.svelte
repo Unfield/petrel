@@ -198,6 +198,9 @@
 								<button role="menuitem" onclick={() => ((moreOpen = false), store.mute(items))}><Icon name="bellOff" size={16} />{t('m.a.mute')} <kbd>M</kbd></button>
 							{/if}
 							{#if last.from[0] && !isMe(last.from[0].email)}
+								{@const who = last.from[0].name || last.from[0].email}
+								<button role="menuitem" onclick={() => ((moreOpen = false), store.sweep(last.from[0].email, 'archive'))} data-testid="sweep-archive"><Icon name="archive" size={16} />{t('m.r.sweepArchive', { x: who })}</button>
+								<button role="menuitem" onclick={() => ((moreOpen = false), store.sweep(last.from[0].email, 'trash'))}><Icon name="trash" size={16} />{t('m.r.sweepTrash', { x: who })}</button>
 								<button role="menuitem" onclick={() => ((moreOpen = false), store.block(last))}><Icon name="ban" size={16} />{t('m.r.block', { email: last.from[0].email })}</button>
 							{/if}
 						</div>

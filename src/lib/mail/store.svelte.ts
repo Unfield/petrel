@@ -640,6 +640,32 @@ export class MailStore {
 	}
 
 	/** Sends a sender's mail to the trash from now on, and this message too. */
+	/** Sweep, as Outlook has it: everything from one sender leaves the
+	 * inbox (each mailbox's), archived or in the trash; Undo brings it back. */
+	async sweep(email: string, action: 'archive' | 'trash') {
+		try {
+			const res = await api<{ messages: Summary[] }>('/api/mail/messages?account=all&mailbox=inbox&limit=100&q=' + encodeURIComponent('from:' + email));
+			const found = (res.messages ?? []).filter((m) => m.from.some((a) => a.email.toLowerCase() === email.toLowerCase()));
+			if (!found.length) return this.notify(t('m.t.sweptNone'));
+			const ids = found.map((m) => m.id);
+			if (this.openId && this.item(this.openId)?.msgs.some((m) => ids.includes(m.id))) this.close(false);
+			this.messages = this.messages.filter((m) => !ids.includes(m.id));
+			const moved = await this.#act(ids, action);
+			this.notify(t(action === 'archive' ? 'm.t.sweptArchive' : 'm.t.sweptTrash', { n: ids.length, email }), async () => {
+				try {
+					await this.#act(ids.map((id) => moved[id] ?? id), 'inbox');
+				} catch (e) {
+					this.#failed(e);
+				}
+				this.refreshSoon(400);
+			});
+			this.refreshSoon(800);
+		} catch (e) {
+			this.#failed(e);
+			this.refreshSoon(400);
+		}
+	}
+
 	async block(m: Summary) {
 		try {
 			const res = await post<{ email: string }>('/api/mail/block', { id: m.id });

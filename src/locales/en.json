@@ -135,7 +135,10 @@
 			"tooBig": "{x} is over 25 MB",
 			"muted": "{n, plural, one {Conversation muted} other {# conversations muted}}: new replies skip the inbox",
 			"unmuted": "{n, plural, one {Conversation unmuted} other {# conversations unmuted}}",
-			"sentArchived": "Sent and archived"
+			"sentArchived": "Sent and archived",
+			"sweptArchive": "{n, plural, one {1 message} other {# messages}} from {email} archived",
+			"sweptTrash": "{n, plural, one {1 message} other {# messages}} from {email} deleted",
+			"sweptNone": "Nothing from this sender in the inbox"
 		},
 		"undo": "Undo",
 		"empty": {
@@ -335,7 +338,9 @@
 			"fromMail": "From the email",
 			"muted": "Muted",
 			"saveMessage": "Save email to {x}",
-			"messageSaved": "Email saved in {x}"
+			"messageSaved": "Email saved in {x}",
+			"sweepArchive": "Archive all from {x}",
+			"sweepTrash": "Delete all from {x}"
 		},
 		"fo": {
 			"new": "New folder",

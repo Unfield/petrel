@@ -135,7 +135,10 @@
 			"tooBig": "{x} ist größer als 25 MB",
 			"muted": "{n, plural, one {Konversation stummgeschaltet} other {# Konversationen stummgeschaltet}}: neue Antworten landen nicht im Posteingang",
 			"unmuted": "{n, plural, one {Stummschaltung aufgehoben} other {Stummschaltung für # Konversationen aufgehoben}}",
-			"sentArchived": "Gesendet und archiviert"
+			"sentArchived": "Gesendet und archiviert",
+			"sweptArchive": "{n, plural, one {1 E-Mail} other {# E-Mails}} von {email} archiviert",
+			"sweptTrash": "{n, plural, one {1 E-Mail} other {# E-Mails}} von {email} gelöscht",
+			"sweptNone": "Nichts von diesem Absender im Posteingang"
 		},
 		"undo": "Rückgängig",
 		"empty": {
@@ -335,7 +338,9 @@
 			"fromMail": "Aus der E-Mail",
 			"muted": "Stumm",
 			"saveMessage": "E-Mail in {x} speichern",
-			"messageSaved": "E-Mail gespeichert in {x}"
+			"messageSaved": "E-Mail gespeichert in {x}",
+			"sweepArchive": "Alle von {x} archivieren",
+			"sweepTrash": "Alle von {x} löschen"
 		},
 		"fo": {
 			"new": "Neuer Ordner",
