@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app: Tasks too. Add to Tasks in a message's More menu, and Tasks in the sidebar to add, tick off, give a due day (long-press) or delete them, and to open the message one came from.
 - Tasks, as in Gmail and Outlook: "Add to Tasks" in a message's More menu makes a to-do that links back to it, and Tasks in the sidebar lists them, to add, tick off, give a due date or delete. They are kept as VTODO in your calendar, so keel and other calendar apps show the same list.
 - @mentions while writing, as in Outlook: type @ and a name in the text to pick someone from your contacts; it puts a link to them in the message and adds them to To.
 - Emoji reactions, compatible with Gmail: react to a message with 👍 ❤️ 😂 😮 😢 🙏 from the smiley next to Reply on the web, or React under a message in the app. Reactions you get, from Petrel or Gmail, show as a small line in the conversation instead of a whole message; other mail programs see a short text.

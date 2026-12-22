@@ -166,6 +166,29 @@ struct ScheduledMail: Codable, Hashable, Identifiable, Sendable {
     var error: String? = nil
 }
 
+/// A to-do in one of the user's calendars (VTODO), as the web app's
+/// Tasks: keel keeps them beside the events.
+struct TaskItem: Codable, Hashable, Identifiable, Sendable {
+    let id: String
+    let account: Int
+    var title: String
+    var note: String? = nil
+    /// A date: midnight UTC.
+    var due: Date? = nil
+    var done: Bool
+    /// The message it was made from, if any.
+    var message: String? = nil
+
+    /// The due day as the user's calendar shows it.
+    var dueDay: Date? {
+        guard let due else { return nil }
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = TimeZone(identifier: "UTC")!
+        return Calendar.current.date(from: utc.dateComponents([.year, .month, .day], from: due))
+    }
+    var overdue: Bool { !done && (dueDay.map { $0 < Calendar.current.startOfDay(for: .now) } ?? false) }
+}
+
 struct FollowUp: Codable, Hashable, Identifiable, Sendable {
     let id: Int
     let accountId: Int

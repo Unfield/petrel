@@ -181,6 +181,16 @@
         }
       }
     },
+    "Add a message to Tasks from its More menu. They’re kept in your calendar, so keel shows them too.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Füge eine E-Mail über ihr Mehr-Menü zu den Aufgaben hinzu. Sie liegen in deinem Kalender, so zeigt keel sie auch."
+          }
+        }
+      }
+    },
     "Add to Contacts": {
       "localizations": {
         "de": {
@@ -197,6 +207,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zu Favoriten hinzufügen"
+          }
+        }
+      }
+    },
+    "Add to Tasks": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zu Aufgaben hinzufügen"
+          }
+        }
+      }
+    },
+    "Added to Tasks": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zu Aufgaben hinzugefügt"
           }
         }
       }
@@ -487,6 +517,16 @@
         }
       }
     },
+    "Completed": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erledigt"
+          }
+        }
+      }
+    },
     "Continue": {
       "localizations": {
         "de": {
@@ -733,6 +773,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Entwürfe"
+          }
+        }
+      }
+    },
+    "Due": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fällig"
           }
         }
       }
@@ -1397,6 +1447,16 @@
         }
       }
     },
+    "New Task": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Aufgabe"
+          }
+        }
+      }
+    },
     "New email in ${applicationName}": {
       "localizations": {
         "de": {
@@ -1417,12 +1477,32 @@
         }
       }
     },
+    "No Due Date": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein Fälligkeitsdatum"
+          }
+        }
+      }
+    },
     "No Messages": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Keine E-Mails"
+          }
+        }
+      }
+    },
+    "No Tasks": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Aufgaben"
           }
         }
       }
@@ -1503,6 +1583,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keines deiner Postfächer hat einen Kalender."
+          }
+        }
+      }
+    },
+    "Not completed": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nicht erledigt"
           }
         }
       }
@@ -1607,6 +1697,16 @@
         }
       }
     },
+    "Open Message": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mail öffnen"
+          }
+        }
+      }
+    },
     "Orange": {
       "localizations": {
         "de": {
@@ -1633,6 +1733,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abwesenheitsnotiz"
+          }
+        }
+      }
+    },
+    "Overdue · %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Überfällig · %@"
           }
         }
       }
@@ -2307,6 +2417,16 @@
         }
       }
     },
+    "Tasks": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Aufgaben"
+          }
+        }
+      }
+    },
     "Teal": {
       "localizations": {
         "de": {
@@ -2443,6 +2563,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "An: %@"
+          }
+        }
+      }
+    },
+    "Today": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Heute"
           }
         }
       }

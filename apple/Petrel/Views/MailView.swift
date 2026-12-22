@@ -120,6 +120,7 @@ struct UndoBar: View {
 struct Sidebar: View {
     @Environment(MailModel.self) private var model
     @State private var showFollowUps = false
+    @State private var showTasks = false
     @State private var showVacation = false
     @State private var showScheduled = false
     @State private var showSettings = false
@@ -180,6 +181,13 @@ struct Sidebar: View {
                         .badge(model.scheduled.count)
                 }
                 .foregroundStyle(model.scheduled.contains { $0.error != nil } ? .red : .primary)
+            }
+            if !model.tasks.isEmpty {
+                Button { showTasks = true } label: {
+                    Label("Tasks", systemImage: "checklist")
+                        .badge(model.tasks.filter { !$0.done }.count)
+                }
+                .foregroundStyle(.primary)
             }
             if !model.followUps.isEmpty {
                 let due = model.followUps.filter(\.due).count
@@ -258,6 +266,7 @@ struct Sidebar: View {
         }
         .refreshable { await model.reload() }
         .sheet(isPresented: $showFollowUps) { FollowUpsView() }
+        .sheet(isPresented: $showTasks) { TasksView() }
         .sheet(isPresented: $showVacation) { VacationView() }
         .sheet(isPresented: $showScheduled) { ScheduledView() }
         .sheet(isPresented: $showSettings) { SettingsView() }
@@ -292,6 +301,115 @@ struct Sidebar: View {
         } message: {
             Text("Its messages are deleted with it. This can’t be undone.")
         }
+    }
+}
+
+/// To-dos in the user's calendars, as the web's Tasks: tick them off, give
+/// them a day, open the message one was made from.
+struct TasksView: View {
+    @Environment(MailModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var title = ""
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    TextField("New Task", text: $title)
+                        .onSubmit { model.newTask(title); title = "" }
+                        .submitLabel(.done)
+                }
+                Section {
+                    ForEach(model.tasks.filter { !$0.done }) { row($0) }
+                }
+                let done = model.tasks.filter(\.done)
+                if !done.isEmpty {
+                    Section("Completed") {
+                        ForEach(done) { row($0) }
+                    }
+                }
+            }
+            .overlay {
+                if model.tasks.isEmpty {
+                    ContentUnavailableView("No Tasks", systemImage: "checklist", description: Text("Add a message to Tasks from its More menu. They’re kept in your calendar, so keel shows them too."))
+                }
+            }
+            .navigationTitle("Tasks")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .refreshable { await model.loadTasks() }
+            .task { await model.loadTasks() }
+        }
+        #if os(macOS)
+        .frame(minWidth: 480, minHeight: 420)
+        #endif
+    }
+
+    private func row(_ t: TaskItem) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Button {
+                var n = t
+                n.done.toggle()
+                model.update(n)
+            } label: {
+                Image(systemName: t.done ? "checkmark.circle.fill" : "circle")
+                    .font(.title3)
+                    .foregroundStyle(t.done ? Color.accentColor : .secondary)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(t.done ? "Completed" : "Not completed")
+            VStack(alignment: .leading, spacing: 3) {
+                Text(t.title)
+                    .strikethrough(t.done)
+                    .foregroundStyle(t.done ? .secondary : .primary)
+                if let day = t.dueDay {
+                    // Icon and date close together, as a caption.
+                    Text("\(Image(systemName: "calendar")) \(t.overdue ? String(localized: "Overdue · \(day.formatted(.dateTime.day().month()))") : day.formatted(.dateTime.weekday().day().month()))")
+                        .font(.caption)
+                        .foregroundStyle(t.overdue ? .red : .secondary)
+                }
+            }
+            Spacer()
+            if let m = t.message {
+                Button("Open Message", systemImage: "envelope") {
+                    dismiss()
+                    model.open(m)
+                }
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+            }
+        }
+        .swipeActions {
+            Button("Delete", systemImage: "trash", role: .destructive) { model.delete(t) }
+        }
+        .contextMenu {
+            Section("Due") {
+                Button("Today") { due(t, 0) }
+                Button("Tomorrow") { due(t, 1) }
+                Button("Next Week") { due(t, 7) }
+                if t.due != nil { Button("No Due Date") { due(t, nil) } }
+            }
+            Button("Delete", systemImage: "trash", role: .destructive) { model.delete(t) }
+        }
+    }
+
+    private func due(_ t: TaskItem, _ days: Int?) {
+        var n = t
+        if let days {
+            // As UTC midnight of that day, which dueDay reads back.
+            let day = Calendar.current.date(byAdding: .day, value: days, to: .now) ?? .now
+            let d = Calendar.current.dateComponents([.year, .month, .day], from: day)
+            var utc = Calendar(identifier: .gregorian)
+            utc.timeZone = TimeZone(identifier: "UTC")!
+            n.due = utc.date(from: d)
+        } else {
+            n.due = nil
+        }
+        model.update(n)
     }
 }
 

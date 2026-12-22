@@ -301,6 +301,27 @@ struct PetrelAPI: Sendable {
         _ = try await request("api/mail/receipt", method: "POST", body: Body(id: id, send: send))
     }
 
+    /// The to-dos in the user's calendars.
+    func tasks() async throws -> [TaskItem] { try await get("api/cal/tasks") }
+
+    /// Saves a to-do: a new one in the account's calendar when id is "".
+    /// due is a day in the user's calendar.
+    func saveTask(id: String = "", account: Int = 0, title: String, note: String = "", due: Date? = nil, done: Bool = false, message: String = "") async throws {
+        struct Body: Encodable { let id: String; let account: Int; let title, note: String; let due: String?; let done: Bool; let message: String }
+        var dueText: String?
+        if let due {
+            let d = Calendar.current.dateComponents([.year, .month, .day], from: due)
+            dueText = String(format: "%04d-%02d-%02dT00:00:00Z", d.year ?? 0, d.month ?? 0, d.day ?? 0)
+        }
+        _ = try await request("api/cal/tasks", method: "POST", body: Body(id: id, account: account, title: title, note: note, due: dueText, done: done, message: message))
+    }
+
+    /// Deletes an event or a to-do.
+    func deleteCalendarItem(_ id: String) async throws {
+        struct Body: Encodable { let id: String }
+        _ = try await request("api/cal/delete", method: "POST", body: Body(id: id))
+    }
+
     func dismissFollowUp(_ id: Int) async throws {
         struct Body: Encodable { let id: Int }
         _ = try await request("api/mail/followups", method: "POST", body: Body(id: id))

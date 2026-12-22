@@ -144,6 +144,7 @@ struct ReaderView: View {
                     Button("Mark as Unread", systemImage: "envelope.badge") { model.markSeen(summary.id, false) }
                         .keyboardShortcut("u", modifiers: [.command, .shift])
                     MessageMenus(summary: current)
+                    Button("Add to Tasks", systemImage: "checklist") { model.addTask(current) }
                     Button("Create Event…", systemImage: "calendar.badge.plus") { eventing = true }
                         .disabled(message == nil)
                     Button("Save as File…", systemImage: "square.and.arrow.down") { saveEml() }

@@ -31,6 +31,8 @@ final class MailModel {
     var muted: Set<String> = []
     /// Sent messages waiting for a reply, due ones first.
     var followUps: [FollowUp] = []
+    /// To-dos in the user's calendars, open ones first.
+    var tasks: [TaskItem] = []
     /// Settings shared with the web app.
     var shared = Shared()
 
@@ -338,6 +340,7 @@ final class MailModel {
         if let m = try? await api.muted() { muted = Set(m) }
         if let l = try? await api.labels() { labels = l }
         if let f = try? await api.followUps(recheck: recheck) { followUps = f }
+        await loadTasks()
         if let p = try? await api.prefs() {
             shared = Shared(threads: p["threads"] as? Bool ?? true, primary: p["primary"] as? Int, lastAccount: p["lastAccount"] as? Int, undoSend: p["undoSend"] as? Int ?? 5,
                             favorites: (p["favorites"] as? [[String: Any]] ?? []).compactMap { d in
@@ -767,6 +770,57 @@ final class MailModel {
             }
             await self.loadList()
             await self.refreshCounts()
+        }
+    }
+
+    // MARK: Tasks
+
+    func loadTasks() async {
+        if let t = try? await api?.tasks() { tasks = t }
+    }
+
+    /// Makes a to-do of a message: its subject, linking back to it.
+    func addTask(_ s: Summary) {
+        Task {
+            do {
+                try await api?.saveTask(account: s.accountId, title: s.subject.isEmpty ? String(localized: "(no subject)") : s.subject, message: s.id)
+                await loadTasks()
+                undo = Undo(text: String(localized: "Added to Tasks"), restore: nil)
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    func newTask(_ title: String) {
+        let t = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !t.isEmpty, let account = accounts.first?.id else { return }
+        Task {
+            do {
+                try await api?.saveTask(account: shared.lastAccount ?? shared.primary ?? account, title: t)
+                await loadTasks()
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    /// Changes a to-do: ticked off, renamed or given another due day.
+    func update(_ task: TaskItem) {
+        if let i = tasks.firstIndex(where: { $0.id == task.id }) { tasks[i] = task }
+        Task {
+            do {
+                try await api?.saveTask(id: task.id, title: task.title, note: task.note ?? "", due: task.dueDay, done: task.done)
+            } catch {
+                self.error = error.localizedDescription
+                await loadTasks()
+            }
+        }
+    }
+
+    func delete(_ task: TaskItem) {
+        tasks.removeAll { $0.id == task.id }
+        Task {
+            do { try await api?.deleteCalendarItem(task.id) } catch {
+                self.error = error.localizedDescription
+                await loadTasks()
+            }
         }
     }
 
