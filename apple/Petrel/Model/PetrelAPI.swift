@@ -356,6 +356,25 @@ struct PetrelAPI: Sendable {
         try await get("api/mail/followups", query: recheck ? [.init(name: "recheck", value: "true")] : [])
     }
 
+    /// The addresses the user has OpenPGP keys for, and whether they're open.
+    func pgpStatus() async throws -> (keys: [String], unlocked: Bool) {
+        struct Answer: Decodable { let keys: [String]; let unlocked: Bool }
+        let a: Answer = try await get("api/pgp/status")
+        return (a.keys, a.unlocked)
+    }
+
+    /// Opens the user's OpenPGP keys for a while.
+    func unlockKeys(_ passphrase: String) async throws {
+        struct Body: Encodable { let passphrase: String }
+        _ = try await request("api/pgp/unlock", method: "POST", body: Body(passphrase: passphrase))
+    }
+
+    /// Which of these addresses have an OpenPGP key, looking up those
+    /// that don't (WKD, keys.openpgp.org).
+    func recipientKeys(_ emails: [String]) async throws -> [String: Bool] {
+        try await get("api/pgp/recipients", query: [.init(name: "lookup", value: "1"), .init(name: "emails", value: emails.joined(separator: ","))])
+    }
+
     /// The user's templates, by name.
     func templates() async throws -> [Template] { try await get("api/mail/templates") }
 

@@ -154,6 +154,8 @@ struct Message: Codable, Hashable, Identifiable, Sendable {
     var vote: [String]? = nil
     /// The votes so far, on a message I sent that asks for them.
     var poll: Poll? = nil
+    /// OpenPGP: encrypted and read, waiting for the key, or signed.
+    var pgp: PGPInfo? = nil
 
     struct Poll: Codable, Hashable, Sendable {
         let choices: [Choice]
@@ -407,4 +409,20 @@ struct QuickStep: Hashable, Sendable {
     var star = false
     var label: String?
     var move: String?
+}
+
+/// What Petrel made of a message's OpenPGP.
+struct PGPInfo: Codable, Hashable, Sendable {
+    var encrypted = false
+    var decrypted = false
+    /// The user's keys must be unlocked to read it.
+    var locked = false
+    var error: String?
+    var signature: Signature?
+
+    struct Signature: Codable, Hashable, Sendable {
+        /// good, bad, or unknown (a key Petrel doesn't have).
+        let status: String
+        var email: String?
+    }
 }

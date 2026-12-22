@@ -33,6 +33,9 @@ final class MailModel {
     var muted: Set<String> = []
     /// Sent messages waiting for a reply, due ones first.
     var followUps: [FollowUp] = []
+    /// The addresses with the user's own OpenPGP keys, and whether they're open.
+    var pgpKeys: [String] = []
+    var pgpUnlocked = false
     /// To-dos in the user's calendars, open ones first.
     var tasks: [TaskItem] = []
     /// Settings shared with the web app.
@@ -423,6 +426,7 @@ final class MailModel {
         if let f = try? await api.followUps(recheck: recheck) { followUps = f }
         await loadTasks()
         if let p = try? await api.pickerName() { (picker, pickerInvoices) = p }
+        if let s = try? await api.pgpStatus() { (pgpKeys, pgpUnlocked) = s }
         if let p = try? await api.prefs() {
             let tabsBefore = shared.tabs
             shared = Shared(threads: p["threads"] as? Bool ?? true, primary: p["primary"] as? Int, lastAccount: p["lastAccount"] as? Int, undoSend: p["undoSend"] as? Int ?? 5,
@@ -1259,5 +1263,19 @@ final class MailModel {
     private func refreshCounts() async {
         if let fresh = try? await api?.accounts() { accounts = fresh }
         updateBadge()
+    }
+}
+
+extension MailModel {
+    /// Opens the user's OpenPGP keys; the error to show, or nil.
+    func unlockKeys(_ passphrase: String) async -> String? {
+        guard let api else { return nil }
+        do {
+            try await api.unlockKeys(passphrase)
+            pgpUnlocked = true
+            return nil
+        } catch {
+            return error.localizedDescription
+        }
     }
 }

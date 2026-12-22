@@ -134,6 +134,12 @@ struct ReaderView: View {
                 } else if let message, let choices = message.vote, !choices.isEmpty {
                     VoteBar(message: message, choices: choices)
                 }
+                if let g = message?.pgp {
+                    PGPBanner(info: g) {
+                        // Read again with the keys open.
+                        if let api = model.api, let m = try? await api.message(summary.id) { message = m }
+                    }
+                }
                 if message?.spoofed == true {
                     // Gmail's "Be careful with this message".
                     HStack(alignment: .top, spacing: 10) {
@@ -1272,5 +1278,78 @@ private struct PollCard: View {
         .padding(12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(.fill.tertiary, in: .rect(cornerRadius: 10))
+    }
+}
+
+/// A message's OpenPGP, as the web shows it: read with the user's key,
+/// waiting for the passphrase, or signed (and whether that holds).
+struct PGPBanner: View {
+    let info: PGPInfo
+    let unlocked: () async -> Void
+    @Environment(MailModel.self) private var model
+    @State private var pass = ""
+    @State private var error: String?
+    @State private var busy = false
+
+    private var bad: Bool { info.signature?.status == "bad" || (info.error != nil && !info.locked) }
+    /// Red when something's wrong, green when read or signed as it should
+    /// be, grey while it waits for the key or can't be checked.
+    private var tint: Color {
+        if bad { return .red }
+        if info.locked || (!info.decrypted && info.signature?.status != "good") { return .gray }
+        return .green
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            if info.encrypted {
+                Label {
+                    Text(info.decrypted ? String(localized: "Encrypted message: read with your key.") : info.locked ? String(localized: "This message is encrypted. Unlock your key to read it.") : info.error ?? "")
+                } icon: { Image(systemName: "lock.fill") }
+            }
+            if let sig = info.signature {
+                Label {
+                    switch sig.status {
+                    case "good": Text("Signed by \(sig.email ?? "") and unchanged.")
+                    case "unknown": Text("Signed with a key Petrel doesn’t have, so it can’t be checked.")
+                    default: Text("The signature doesn’t match: the message was changed or forged.")
+                    }
+                } icon: {
+                    Image(systemName: sig.status == "good" ? "checkmark.seal.fill" : sig.status == "unknown" ? "seal" : "xmark.seal.fill")
+                }
+            }
+            if info.locked {
+                HStack {
+                    SecureField("Passphrase", text: $pass)
+                        .textFieldStyle(.roundedBorder)
+                        .onSubmit(unlock)
+                    Button("Unlock", action: unlock)
+                        .buttonStyle(.borderedProminent)
+                        .disabled(pass.isEmpty || busy)
+                }
+                if let error {
+                    Text(error).foregroundStyle(.red)
+                }
+            }
+        }
+        .font(.footnote)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(tint.opacity(0.1), in: .rect(cornerRadius: 10))
+        .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(tint.opacity(0.35)))
+        .accessibilityElement(children: .contain)
+    }
+
+    private func unlock() {
+        guard !pass.isEmpty else { return }
+        busy = true
+        Task {
+            error = await model.unlockKeys(pass)
+            if error == nil {
+                pass = ""
+                await unlocked()
+            }
+            busy = false
+        }
     }
 }

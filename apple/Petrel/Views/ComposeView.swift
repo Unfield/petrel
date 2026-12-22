@@ -40,6 +40,12 @@ struct ComposeView: View {
     @State private var text = ""
     @State private var sending = false
     @State private var error: String?
+    /// OpenPGP: encrypted for everyone on it and me; signed with my key.
+    @State private var encrypt = false
+    @State private var sign = false
+    /// Signing waits for the key's passphrase.
+    @State private var askPass = false
+    @State private var pass = ""
     /// Files to go along: uploading (upload nil), uploaded, or failed.
     @State private var files: [Pending] = []
     @State private var photos: [PhotosPickerItem] = []
@@ -254,6 +260,10 @@ struct ComposeView: View {
                                     trySend()
                                 }
                             }
+                            if !model.pgpKeys.isEmpty {
+                                Toggle("Encrypt (OpenPGP)", systemImage: "lock", isOn: $encrypt)
+                                Toggle("Sign (OpenPGP)", systemImage: "signature", isOn: $sign)
+                            }
                             Toggle("High Importance", systemImage: "exclamationmark", isOn: $important)
                             Toggle("Request Read Receipt", systemImage: "checkmark.message", isOn: $receipt)
                             Toggle("Send Separately", systemImage: "person.2", isOn: $separately)
@@ -330,6 +340,17 @@ struct ComposeView: View {
             if focus == nil { focus = to.isEmpty ? .to : .body }
         }
         .task { templates = (try? await model.api?.templates()) ?? [] }
+        .alert("Unlock your key to sign.", isPresented: $askPass) {
+            SecureField("Passphrase", text: $pass)
+            Button("Cancel", role: .cancel) { pass = "" }
+            Button("Unlock") {
+                let p = pass
+                pass = ""
+                Task {
+                    if let e = await model.unlockKeys(p) { error = e } else { trySend() }
+                }
+            }
+        }
         .alert("Save as Template", isPresented: Binding(get: { templateName != nil }, set: { if !$0 { templateName = nil } })) {
             TextField("Name", text: Binding(get: { templateName ?? "" }, set: { templateName = $0 }))
             Button("Cancel", role: .cancel) { templateName = nil }
@@ -679,6 +700,36 @@ struct ComposeView: View {
 
     /// Asks first when the text mentions a file but none goes along.
     private func trySend() {
+        if sign && !model.pgpUnlocked {
+            askPass = true
+            return
+        }
+        if encrypt {
+            // Everyone needs a key, or it can't be encrypted for them.
+            let emails = [to, cc, bcc].joined(separator: ",").split(whereSeparator: { $0 == "," || $0 == ";" }).map {
+                var e = $0.trimmingCharacters(in: .whitespaces).lowercased()
+                if let open = e.lastIndex(of: "<"), let close = e.lastIndex(of: ">"), open < close { e = String(e[e.index(after: open)..<close]) }
+                return e
+            }.filter { $0.contains("@") }
+            if !emails.isEmpty, let api = model.api {
+                sending = true
+                Task {
+                    let has = (try? await api.recipientKeys(emails)) ?? [:]
+                    sending = false
+                    let missing = emails.filter { has[$0] != true }
+                    if missing.isEmpty {
+                        trySendChecked()
+                    } else {
+                        error = String(localized: "No OpenPGP key for \(missing.joined(separator: ", ")). Add one under Settings → Encryption on the web, or send without encryption.")
+                    }
+                }
+                return
+            }
+        }
+        trySendChecked()
+    }
+
+    private func trySendChecked() {
         let forwarding = {
             if case .forward(let m) = mode { return !forwardedFiles(m).isEmpty }
             if case .forwardAttached = mode { return true }
@@ -809,6 +860,8 @@ struct ComposeView: View {
         identityId = defaultIdentity(accountId)
         // A draft's text has its signature already.
         if case .draft = mode { signed = false }
+        // An answer to an encrypted message goes encrypted, as in Thunderbird.
+        if case .draft = mode {} else if original?.pgp?.encrypted == true, !model.pgpKeys.isEmpty { encrypt = true }
         switch mode {
         case .new:
             if to.isEmpty { to = initialTo.isEmpty ? "" : initialTo + ", " }
@@ -916,6 +969,8 @@ struct ComposeView: View {
             out.attachments = [PetrelAPI.FileRef(message: m.id, part: "raw")]
         }
         out.important = important
+        out.encrypt = encrypt
+        out.sign = sign
         out.receipt = receipt
         out.separately = separately
         out.vote = vote.split(separator: ";").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }

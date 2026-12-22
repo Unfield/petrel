@@ -1815,6 +1815,26 @@
         }
       }
     },
+    "Encrypt (OpenPGP)": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verschlüsseln (OpenPGP)"
+          }
+        }
+      }
+    },
+    "Encrypted message: read with your key.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verschlüsselte Nachricht: mit deinem Schlüssel gelesen."
+          }
+        }
+      }
+    },
     "Ends": {
       "localizations": {
         "de": {
@@ -3195,6 +3215,16 @@
         }
       }
     },
+    "No OpenPGP key for %@. Add one under Settings → Encryption on the web, or send without encryption.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein OpenPGP-Schlüssel für %@. Füge einen im Web unter Einstellungen → Verschlüsselung hinzu oder sende unverschlüsselt."
+          }
+        }
+      }
+    },
     "No Quick Steps": {
       "localizations": {
         "de": {
@@ -3691,6 +3721,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "PDFs"
+          }
+        }
+      }
+    },
+    "Passphrase": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Passphrase"
           }
         }
       }
@@ -4915,6 +4955,16 @@
         }
       }
     },
+    "Sign (OpenPGP)": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Signieren (OpenPGP)"
+          }
+        }
+      }
+    },
     "Sign Out": {
       "localizations": {
         "de": {
@@ -4965,12 +5015,32 @@
         }
       }
     },
+    "Signed by %@ and unchanged.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von %@ signiert und unverändert."
+          }
+        }
+      }
+    },
     "Signed out": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Abgemeldet"
+          }
+        }
+      }
+    },
+    "Signed with a key Petrel doesn’t have, so it can’t be checked.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit einem Schlüssel signiert, den Petrel nicht hat: Das lässt sich nicht prüfen."
           }
         }
       }
@@ -5405,6 +5475,16 @@
         }
       }
     },
+    "The signature doesn’t match: the message was changed or forged.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Signatur passt nicht: Die Nachricht wurde verändert oder gefälscht."
+          }
+        }
+      }
+    },
     "The subject and text, to insert into other messages. A template of the same name is replaced.": {
       "localizations": {
         "de": {
@@ -5501,6 +5581,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Der Server dieses Postfachs führt keine Filter aus."
+          }
+        }
+      }
+    },
+    "This message is encrypted. Unlock your key to read it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Diese Nachricht ist verschlüsselt. Entsperre deinen Schlüssel, um sie zu lesen."
           }
         }
       }
@@ -5661,6 +5751,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Senden rückgängig"
+          }
+        }
+      }
+    },
+    "Unlock": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entsperren"
+          }
+        }
+      }
+    },
+    "Unlock your key to sign.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entsperre deinen Schlüssel zum Signieren."
           }
         }
       }
