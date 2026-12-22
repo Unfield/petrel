@@ -17,6 +17,9 @@ settings:
     CODE_SIGN_STYLE: Automatic
     LOCALIZATION_PREFERS_STRING_CATALOGS: YES
     ENABLE_USER_SCRIPT_SANDBOXING: YES
+    # Xcode 27.2: SWBBuildService crashes in the explicit-module scan.
+    SWIFT_ENABLE_EXPLICIT_MODULES: NO
+    CLANG_ENABLE_EXPLICIT_MODULES: NO
 targets:
   Petrel:
     type: application
