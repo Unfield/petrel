@@ -75,6 +75,7 @@ func (m *MailAccounts) AnswerReceipt(ctx *kit.Ctx, userID int64, message string,
 			Subject:   tr(ctx, "rcpt.subject", map[string]any{"subject": msg.Subject}),
 			Text:      tr(ctx, "rcpt.text", map[string]any{"subject": msg.Subject, "sent": msg.Date.Format("02.01.2006 15:04"), "read": read}),
 			InReplyTo: msg.MessageID,
+			Displayed: msg.MessageID,
 			Headers:   map[string]string{"Auto-Submitted": "auto-replied"},
 		}
 		if err := p.Send(ctx, out); err != nil {

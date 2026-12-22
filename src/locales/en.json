@@ -523,6 +523,10 @@
 			"left": "Unsubscribed",
 			"clear": "Delete all",
 			"clearHint": "Put all {n} in the trash"
+		},
+		"rcpt": {
+			"read": "Read by {name}",
+			"youRead": "You sent a read receipt"
 		}
 	},
 	"e": {

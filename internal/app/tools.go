@@ -327,7 +327,7 @@ func (m *MailAccounts) Message(ctx context.Context, userID int64, message string
 	v := &MessageView{
 		SummaryView: View(account, msg.Summary, boxes),
 		ReplyTo:     msg.ReplyTo, Bcc: msg.Bcc, Body: mail.Clean(msg), Attachments: []AttachmentView{},
-		Unsubscribe: msg.Unsubscribe, Reaction: msg.Reaction,
+		Unsubscribe: msg.Unsubscribe, Reaction: msg.Reaction, ReadReceipt: msg.ReadReceipt,
 	}
 	for _, a := range msg.Attachments {
 		v.Attachments = append(v.Attachments, AttachmentView{

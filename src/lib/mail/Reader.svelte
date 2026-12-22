@@ -122,7 +122,7 @@
 	const items = $derived(it ? [it.id] : []);
 	const folders = $derived(account?.mailboxes.filter((b) => b.id !== it?.latest.mailboxId) ?? []);
 	const last = $derived(it?.msgs[it.msgs.length - 1]);
-	// Replies answer the newest message that isn't an emoji reaction.
+	// Replies answer the newest message that isn't an emoji reaction or read receipt.
 	const answer = $derived(it ? store.replyTarget(it) : undefined);
 </script>
 
@@ -218,7 +218,7 @@
 			<div class="reader-inner">
 				<div class="subject-line">
 					<div style="flex:1;min-width:0">
-						<h1>{it.latest.subject || t('m.noSubject')}</h1>
+						<h1>{(answer ?? it.latest).subject || t('m.noSubject')}</h1>
 						{#if (account && store.accounts.length > 1) || keywords.length || store.isMuted(it)}
 							<div class="lchips">
 								{#if account && store.accounts.length > 1}<span class="lchip" style:--c={account.color}>{account.displayName || account.email}</span>{/if}
@@ -240,6 +240,12 @@
 						<div class="reaction-row" data-testid="reaction">
 							<span class="reaction-emoji">{full.reaction}</span>
 							<span>{isMe(s.email) ? t('m.react.you') : t('m.react.reacted', { name: display(s) })}</span>
+							<time datetime={m.date} title={new Date(m.date).toLocaleString()}>{fmtShort(m.date)}</time>
+						</div>
+					{:else if full?.readReceipt}
+						<div class="reaction-row" data-testid="read-receipt">
+							<span class="receipt-tick"><Icon name="check" size={16} /></span>
+							<span>{isMe(s.email) ? t('m.rcpt.youRead') : t('m.rcpt.read', { name: display(s) })}</span>
 							<time datetime={m.date} title={new Date(m.date).toLocaleString()}>{fmtShort(m.date)}</time>
 						</div>
 					{:else if !isOpen(m, i, it.msgs.length)}
@@ -426,6 +432,12 @@
 	.reaction-row .reaction-emoji {
 		font-size: 22px;
 		line-height: 1;
+	}
+	.receipt-tick {
+		display: grid;
+		place-items: center;
+		width: 22px;
+		color: var(--accent);
 	}
 	.reaction-row time {
 		margin-left: auto;

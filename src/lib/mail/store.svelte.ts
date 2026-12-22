@@ -1148,11 +1148,11 @@ export class MailStore {
 		}
 	}
 
-	/** The message replies go to: the conversation's newest that isn't a reaction. */
+	/** The message replies go to: the conversation's newest that isn't a reaction or read receipt. */
 	replyTarget(it = this.item(this.openId)): Summary | undefined {
 		const msgs = it?.msgs ?? [];
 		// Not an emoji reaction: what it reacts to is what's being answered.
-		return msgs.findLast((m) => !this.full.get(m.id)?.reaction) ?? msgs[msgs.length - 1];
+		return msgs.findLast((m) => !this.full.get(m.id)?.reaction && !this.full.get(m.id)?.readReceipt) ?? msgs[msgs.length - 1];
 	}
 
 	closeCompose(key: number) {

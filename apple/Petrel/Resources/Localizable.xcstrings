@@ -2057,6 +2057,16 @@
         }
       }
     },
+    "Read by %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gelesen von %@"
+          }
+        }
+      }
+    },
     "Recent Searches": {
       "localizations": {
         "de": {
@@ -3053,6 +3063,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Du hast reagiert"
+          }
+        }
+      }
+    },
+    "You sent a read receipt": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast eine Lesebestätigung gesendet"
           }
         }
       }

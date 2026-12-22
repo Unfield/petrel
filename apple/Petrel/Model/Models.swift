@@ -126,6 +126,8 @@ struct Message: Codable, Hashable, Identifiable, Sendable {
     var unsubscribe: Unsubscribe? = nil
     /// The message is an emoji reaction (Gmail's kind) to the one it answers.
     var reaction: String? = nil
+    /// The message says the one it answers was read (a read receipt).
+    var readReceipt: Bool? = nil
     /// The folder it is in: its ID, and its role ("" for a folder of the user's).
     var mailboxId: String? = nil
     var mailboxRole: String? = nil

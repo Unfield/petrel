@@ -50,7 +50,9 @@ struct ReaderView: View {
         let target = answer ?? message
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
-                Text(summary.subject.isEmpty ? "(no subject)" : summary.subject)
+                // A reaction or receipt is titled by what it answers.
+                let subject = answer?.subject ?? summary.subject
+                Text(subject.isEmpty ? "(no subject)" : subject)
                     .font(.title2.bold())
                     .textSelection(.enabled)
                 ForEach(earlier) { e in
@@ -87,7 +89,11 @@ struct ReaderView: View {
                         .padding(10)
                         .background(.quaternary, in: .rect(cornerRadius: 8))
                     }
-                    if let emoji = message.reaction {
+                    if message.readReceipt == true {
+                        // A read receipt: who read it, not its form text.
+                        Label(message.from?.contains { model.isMine($0.email) } == true ? String(localized: "You sent a read receipt") : String(localized: "Read by \(summary.sender)"), systemImage: "checkmark.circle")
+                            .foregroundStyle(.secondary)
+                    } else if let emoji = message.reaction {
                         // A reaction: the emoji, not its fallback text.
                         HStack(spacing: 12) {
                             Text(emoji).font(.system(size: 44))
@@ -263,10 +269,10 @@ struct ReaderView: View {
                 if message != nil, MailModel.isOffline(error) { return }
                 self.error = error.localizedDescription
             }
-            if message?.reaction != nil {
+            if message?.reaction != nil || message?.readReceipt == true {
                 for e in earlier.reversed() {
                     guard let m = try? await api.message(e.id) else { continue }
-                            if m.reaction == nil { answer = m; break }
+                            if m.reaction == nil && m.readReceipt != true { answer = m; break }
                 }
             }
         }

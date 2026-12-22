@@ -49,6 +49,7 @@ export type Message = Summary & {
 	unsubscribe?: { url?: string; mailto?: string; oneClick?: boolean };
 	receipt?: { to: string }; // the sender asks for a read receipt, not answered yet
 	reaction?: string; // an emoji reaction (Gmail's kind) to the message it answers
+	readReceipt?: boolean; // says the message it answers was read
 	invite?: { method: string; part: string; status?: string; event: CalEvent; checked?: boolean; conflicts?: string[] };
 	pgp?: { encrypted: boolean; decrypted: boolean; locked: boolean; error?: string; signature?: { status: 'good' | 'bad' | 'unknown'; email?: string; fingerprint?: string } };
 };

@@ -523,6 +523,10 @@
 			"left": "Abgemeldet",
 			"clear": "Alle löschen",
 			"clearHint": "Alle {n} in den Papierkorb legen"
+		},
+		"rcpt": {
+			"read": "Gelesen von {name}",
+			"youRead": "Du hast eine Lesebestätigung gesendet"
 		}
 	},
 	"e": {

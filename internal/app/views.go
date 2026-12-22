@@ -81,6 +81,8 @@ type MessageView struct {
 	Receipt     *ReceiptView      `json:"receipt,omitempty"`
 	// Reaction: the message is an emoji reaction, this one.
 	Reaction string `json:"reaction,omitempty"`
+	// ReadReceipt: the message says the one it answers was read.
+	ReadReceipt bool `json:"readReceipt,omitempty"`
 }
 
 // UserID is the signed-in user's ID.

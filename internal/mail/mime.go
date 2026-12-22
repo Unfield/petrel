@@ -27,6 +27,7 @@ type parsed struct {
 	header      gomail.Header
 	text, html  string
 	reaction    string // the emoji, if it is an emoji reaction
+	receipt     bool   // a read receipt: it says the message was displayed
 	attachments []Attachment
 	parts       map[string]*partRef
 }
@@ -76,6 +77,10 @@ func parse(r io.Reader, keepBodies bool) (*parsed, error) {
 		}
 		if ct == ReactionType {
 			p.reaction = reactionOf(body)
+			return nil
+		}
+		if ct == "message/disposition-notification" || ct == "message/global-disposition-notification" {
+			p.receipt = displayed(body)
 			return nil
 		}
 		if ct == "message/delivery-status" || ct == "application/pgp-signature" && name == "" {
@@ -240,6 +245,9 @@ func PreSeal(m *Outgoing) error {
 }
 
 func writeContent(buf *bytes.Buffer, h gomail.Header, m Outgoing) error {
+	if m.Displayed != "" {
+		return writeReceipt(buf, h, m)
+	}
 	var files, inline []File
 	for _, f := range m.Attachments {
 		if f.CID != "" && m.HTML != "" {

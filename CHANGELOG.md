@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Returned read receipts show in the conversation as a short "Read by …" line under the message, on the web and in the app, instead of as a mail of their own; the conversation keeps the original subject, and Reply skips them. Petrel's own read receipts are now standard (RFC 8098) reports, so Outlook and Thunderbird recognise them too.
 - Native app: Manage Subscriptions in the Newsletters tab: each newsletter sender with how many they sent, Unsubscribe in one tap (marked on every device), and Delete All with Undo.
 - Manage subscriptions, as in Gmail: from the Newsletters tab, every newsletter sender in the inbox with how many they sent, most first; unsubscribe in one click (it stays marked), or Delete all to put what they sent in the trash.
 - Native app: the inbox's Primary, Newsletters and Updates tabs, as on the web; turning them off on the web turns them off here too.

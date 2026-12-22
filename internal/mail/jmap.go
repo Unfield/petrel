@@ -575,6 +575,14 @@ func (p *jmapProvider) Get(ctx context.Context, id string) (*Message, error) {
 	}
 	m.Text = text.String()
 	for _, a := range e.Attachments {
+		if (a.Type == "message/disposition-notification" || a.Type == "message/global-disposition-notification") && a.Size < 16384 {
+			if rc, err := p.download(ctx, a.BlobID, a.Type, "mdn.txt"); err == nil {
+				b, _ := io.ReadAll(io.LimitReader(rc, 16384))
+				rc.Close()
+				m.ReadReceipt = displayed(b)
+			}
+			continue
+		}
 		if strings.HasPrefix(a.Type, ReactionType) && a.Size < 4096 {
 			if rc, err := p.download(ctx, a.BlobID, a.Type, "reaction.json"); err == nil {
 				b, _ := io.ReadAll(io.LimitReader(rc, 4096))

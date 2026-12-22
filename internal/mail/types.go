@@ -166,6 +166,9 @@ type Message struct {
 	// Reaction is the emoji, if the message is an emoji reaction to the
 	// one it answers (see ReactionType).
 	Reaction string `json:"reaction,omitempty"`
+	// ReadReceipt: the message says the one it answers was read (an RFC
+	// 8098 disposition notification, as Outlook and Petrel send them).
+	ReadReceipt bool `json:"readReceipt,omitempty"`
 }
 
 // Unsubscribe is a message's List-Unsubscribe (RFC 2369): a web address,
@@ -230,6 +233,9 @@ type Outgoing struct {
 	// Reaction, if set, sends the message as an emoji reaction (see
 	// ReactionType), with its text for mail programs that don't know them.
 	Reaction string `json:",omitempty"`
+	// Displayed, if set, sends the message as a read receipt (RFC 8098)
+	// for the message with this Message-ID, read by the From address.
+	Displayed string `json:",omitempty"`
 	// Seal, if set, wraps the message's content (a MIME entity) before
 	// sending, for PGP/MIME: it returns the outer Content-Type and body.
 	Seal Seal `json:"-"`
