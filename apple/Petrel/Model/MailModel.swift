@@ -20,6 +20,8 @@ final class MailModel {
     var messages: [Summary] = []
     var total = 0
     var selection: Summary.ID?
+    /// A file chip tapped in the list: the reader opens that file once its message is in.
+    var wantFile: String?
     /// A message to open once the list shows it (a tapped notification).
     private var pendingOpen: Summary.ID?
     /// Words to look for in the folder shown; empty shows all of it.

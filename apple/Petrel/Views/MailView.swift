@@ -799,15 +799,24 @@ struct MessageRow: View {
                 if !files.isEmpty {
                     HStack(spacing: 6) {
                         ForEach(files.prefix(2), id: \.self) { f in
-                            HStack(spacing: 4) {
-                                Image(systemName: Self.fileIcon(f))
-                                Text(f).lineLimit(1).truncationMode(.middle)
-                            }
+                            // Opens the message and shows this file, as Gmail's chips do.
+                            Button {
+                                model.wantFile = f
+                                model.selection = message.id
+                            } label: {
+                                HStack(spacing: 4) {
+                                    Image(systemName: Self.fileIcon(f))
+                                    Text(f).lineLimit(1).truncationMode(.middle)
+                                }
                                 .font(.caption)
                                 .foregroundStyle(.secondary)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
                                 .overlay(Capsule().strokeBorder(.secondary.opacity(0.35)))
+                                .contentShape(Capsule())
+                            }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel(Text("Open \(f)"))
                         }
                         if files.count > 2 {
                             Text("+\(files.count - 2)").font(.caption.weight(.semibold)).foregroundStyle(.secondary)

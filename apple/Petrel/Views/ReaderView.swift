@@ -302,6 +302,8 @@ struct ReaderView: View {
         }
         .translationPresentation(isPresented: $translating, text: translationText)
         .task(id: message?.id) { if let message { await suggestReplies(message) } }
+        .onChange(of: message?.id) { openWanted() }
+        .onChange(of: model.wantFile) { openWanted() }
         .sheet(item: $contact) { c in
             ContactEditor(contact: c) {}
         }
@@ -596,6 +598,13 @@ struct ReaderView: View {
                 fileError = error.localizedDescription
             }
         }
+    }
+
+    /// The file whose chip was tapped in the list, once this message is in.
+    private func openWanted() {
+        guard let want = model.wantFile, let message, model.selection == summary.id else { return }
+        model.wantFile = nil
+        if let file = (message.attachments ?? []).first(where: { $0.name == want && !$0.inline }) { open(file) }
     }
 
     /// Downloads an attachment and shows it in Quick Look, which can also
