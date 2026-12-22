@@ -212,6 +212,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- App: when a message can't go (no key for a recipient, a wrong passphrase, a failed upload), the reason shows as an alert instead of a line at the end of the message, where the bar and the keyboard hid it.
 - Import: files over a few megabytes were refused (the server's request limit applied, not the import's 4 GB). A file without line breaks no longer loads whole into memory: an import reads in 64 KiB pieces and skips a message over 50 MB as it goes (counted as failed). At most two imports run at once per server; another gets “try again in a minute” (429).
 - App: the last line of an HTML message could be cut off (paragraph margins weren't measured), and a message's height wasn't measured again after rotating or when late fonts and images loaded.
 - Turning nudges off on the web lasted only until the page was reloaded.

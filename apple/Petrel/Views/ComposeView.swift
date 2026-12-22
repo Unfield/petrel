@@ -202,9 +202,6 @@ struct ComposeView: View {
                             Label("\(m.sender)’s message is quoted below", systemImage: "quote.opening")
                                 .font(.footnote).foregroundStyle(.secondary)
                         }
-                        if let error {
-                            Text(error).foregroundStyle(.red).font(.footnote)
-                        }
                     }
                     .padding(.horizontal)
                     .padding(.bottom, 24)
@@ -340,6 +337,11 @@ struct ComposeView: View {
             if focus == nil { focus = to.isEmpty ? .to : .body }
         }
         .task { templates = (try? await model.api?.templates()) ?? [] }
+        // What went wrong, in front: text at the end of the message hid
+        // behind the bar and the keyboard.
+        .alert(error ?? "", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
+            Button("OK", role: .cancel) { error = nil }
+        }
         .alert("Unlock your key to sign.", isPresented: $askPass) {
             SecureField("Passphrase", text: $pass)
             Button("Cancel", role: .cancel) { pass = "" }
