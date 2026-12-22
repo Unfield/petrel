@@ -2,6 +2,7 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
 import type { Account, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, Identity, Item, Message, Person, Prefs, Room, Scheduled, Summary, Template, Toast } from './types';
 import { display, escapeHTML, quoteHeader, signatureBlock } from './util';
+import { findWhen } from './when';
 import type { PushState } from '$lib/push';
 
 export const DEFAULT_PREFS: Prefs = {
@@ -353,12 +354,42 @@ export class MailStore {
 	/** Mail, or the calendar. */
 	view = $state<'mail' | 'calendar'>('mail');
 	/** A new event to open in the calendar, prefilled from the address. */
-	newEvent = $state<{ title: string; attendees: string[]; room: string } | null>(null);
+	newEvent = $state<{ title: string; attendees: string[]; room: string; description?: string; start?: Date; allDay?: boolean } | null>(null);
 	/** Push notifications on this device (Settings). */
 	push = $state<PushState>('unsupported');
 	calendars = $state<CalendarInfo[]>([]);
 	/** Calendars the user switched off, kept on this device. */
 	hiddenCalendars = new SvelteSet<string>(typeof localStorage === 'undefined' ? [] : JSON.parse(localStorage.getItem('petrel-hidden-calendars') || '[]'));
+
+	/**
+	 * "Create event" from a message, as in Gmail and Outlook: its subject,
+	 * everyone on it but me, its text with a link back to it, and the first
+	 * date (and time) its subject or text names.
+	 */
+	eventFrom(m: Summary) {
+		const mine = new Set([...this.accounts.map((a) => a.email.toLowerCase()), ...this.identities.map((i) => i.email.toLowerCase())]);
+		const people = [...m.from, ...m.to, ...m.cc].map((a) => a.email.toLowerCase()).filter((e, i, all) => e && !mine.has(e) && all.indexOf(e) === i);
+		const html = this.full.get(m.id)?.body.html ?? '';
+		let text = m.preview;
+		if (html) {
+			const doc = new DOMParser().parseFromString(html, 'text/html');
+			doc.querySelectorAll('style, script, blockquote').forEach((n) => n.remove());
+			doc.querySelectorAll('br').forEach((n) => n.replaceWith('\n'));
+			doc.querySelectorAll('p, div, li, tr, h1, h2, h3, h4').forEach((n) => n.append('\n'));
+			text = doc.body.textContent ?? '';
+		}
+		const when = findWhen(`${m.subject}\n${text}`);
+		const body = text.replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+		this.newEvent = {
+			title: m.subject.replace(/^((re|fwd?|aw|wg)\s*:\s*)+/i, '').slice(0, 200),
+			attendees: people.slice(0, 100),
+			room: '',
+			description: `${body.length > 2000 ? body.slice(0, 2000) + '…' : body}\n\n${t('m.r.fromMail')}: ${location.origin}/mail?open=${encodeURIComponent(m.id)}`.trim(),
+			start: when?.start,
+			allDay: !!when && !when.timed
+		};
+		if (this.view !== 'calendar') this.showCalendar();
+	}
 
 	showCalendar() {
 		this.#push = true;

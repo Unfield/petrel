@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { i18n, t, type MessageKey } from '@ternkit/tern';
 	import EventPeople from './EventPeople.svelte';
 	import Icon from './Icon.svelte';
@@ -132,7 +133,9 @@
 	$effect(() => {
 		void range.from;
 		void range.to;
-		load();
+		// Only the range: load() also reads the calendars, and with none it
+		// set them to a new empty list, ran again, and never finished.
+		untrack(load);
 	});
 	// Start the week and day views at 7:00, or at the first event.
 	$effect(() => {
@@ -143,15 +146,27 @@
 	// next full hour, with the room's people and, when given, its video call.
 	$effect(() => {
 		const req = store.newEvent;
-		if (!req || !store.calendars.length) return;
+		if (!req) return;
+		if (!store.calendars.length) {
+			// Loaded, and there's none to put it in.
+			if (!loading) {
+				store.newEvent = null;
+				store.notify(t('cal.noCalendars'), undefined, true);
+			}
+			return;
+		}
 		store.newEvent = null;
-		const start = new Date();
-		start.setMinutes(0, 0, 0);
-		start.setHours(start.getHours() + 1);
+		let start = req.start;
+		if (!start) {
+			start = new Date();
+			start.setMinutes(0, 0, 0);
+			start.setHours(start.getHours() + 1);
+		}
 		cursor = startOfDay(start);
-		create(start);
+		create(start, !!req.allDay);
 		if (!editing) return;
 		editing.title = req.title;
+		if (req.description) editing.description = req.description;
 		editing.attendees = req.attendees.map((email) => ({ email, status: 'NEEDS-ACTION' }));
 		if (req.room && calOf(editing.calendar)?.meetings) void addMeeting(req.room);
 	});

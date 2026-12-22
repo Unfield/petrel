@@ -312,7 +312,9 @@
 			"saveFailed": "Speichern fehlgeschlagen: {x}",
 			"editCopy": "Kopie in {x} öffnen",
 			"editCopyHint": "Öffnet eine Kopie der Datei zum Bearbeiten. Deine Änderungen ändern den Anhang dieser Nachricht nicht.",
-			"editOpened": "Kopie in {x} geöffnet"
+			"editOpened": "Kopie in {x} geöffnet",
+			"createEvent": "Termin erstellen",
+			"fromMail": "Aus der E-Mail"
 		},
 		"fo": {
 			"new": "Neuer Ordner",

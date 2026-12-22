@@ -172,6 +172,7 @@
 							<a role="menuitem" href="/mail/print?id={encodeURIComponent(last.id)}{imagesOn(last) ? '&images=1' : ''}" target="_blank" rel="noopener" onclick={() => (moreOpen = false)}><Icon name="printer" size={16} />{t('m.r.print')}</a>
 							<a role="menuitem" href="/api/mail/raw?id={encodeURIComponent(last.id)}" target="_blank" rel="noopener" onclick={() => (moreOpen = false)}><Icon name="code" size={16} />{t('m.r.source')}</a>
 							<a role="menuitem" href="/api/mail/raw?id={encodeURIComponent(last.id)}&download=1" download="message.eml" onclick={() => (moreOpen = false)}><Icon name="download" size={16} />{t('m.r.download')}</a>
+							<button role="menuitem" onclick={() => ((moreOpen = false), store.eventFrom(last))}><Icon name="calendar" size={16} />{t('m.r.createEvent')}</button>
 							{#if last.from[0] && !isMe(last.from[0].email)}
 								<button role="menuitem" onclick={() => ((moreOpen = false), store.block(last))}><Icon name="ban" size={16} />{t('m.r.block', { email: last.from[0].email })}</button>
 							{/if}
@@ -434,5 +435,9 @@
 	.pop a[role='menuitem'] {
 		color: inherit;
 		text-decoration: none;
+	}
+	/* Its links and buttons alike. */
+	.pop-end button[role='menuitem'] {
+		color: inherit;
 	}
 </style>

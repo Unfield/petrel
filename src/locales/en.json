@@ -312,7 +312,9 @@
 			"saveFailed": "Saving failed: {x}",
 			"editCopy": "Open a copy in {x}",
 			"editCopyHint": "Opens a copy of the file for editing. Your changes don't change the attachment in this message.",
-			"editOpened": "Copy opened in {x}"
+			"editOpened": "Copy opened in {x}",
+			"createEvent": "Create event",
+			"fromMail": "From the email"
 		},
 		"fo": {
 			"new": "New folder",
