@@ -347,6 +347,7 @@
 			"source": "Original anzeigen",
 			"download": "Herunterladen (.eml)",
 			"block": "{email} blockieren",
+			"filterLike": "Filter für Nachrichten wie diese",
 			"blocked": "{email} blockiert: Mails von dort landen ab jetzt im Papierkorb",
 			"unsubscribe": "Abbestellen",
 			"unsubscribed": "Abbestellt. Die Liste sollte nicht mehr schreiben.",

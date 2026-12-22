@@ -347,6 +347,7 @@
 			"source": "Show original",
 			"download": "Download (.eml)",
 			"block": "Block {email}",
+			"filterLike": "Filter messages like these",
 			"blocked": "Blocked {email}: their mail goes to the trash from now on",
 			"unsubscribe": "Unsubscribe",
 			"unsubscribed": "Unsubscribed. The list shouldn’t write again.",

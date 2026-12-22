@@ -201,6 +201,7 @@
 								{@const who = last.from[0].name || last.from[0].email}
 								<button role="menuitem" onclick={() => ((moreOpen = false), store.sweep(last.from[0].email, 'archive'))} data-testid="sweep-archive"><Icon name="archive" size={16} />{t('m.r.sweepArchive', { x: who })}</button>
 								<button role="menuitem" onclick={() => ((moreOpen = false), store.sweep(last.from[0].email, 'trash'))}><Icon name="trash" size={16} />{t('m.r.sweepTrash', { x: who })}</button>
+								<a role="menuitem" href="/settings/mailboxes/{last.accountId}?filter={encodeURIComponent(last.from[0].email)}" onclick={() => (moreOpen = false)}><Icon name="filter" size={16} />{t('m.r.filterLike')}</a>
 								<button role="menuitem" onclick={() => ((moreOpen = false), store.block(last))}><Icon name="ban" size={16} />{t('m.r.block', { email: last.from[0].email })}</button>
 							{/if}
 						</div>

@@ -7,7 +7,9 @@
 	type Rule = { id: string; name: string; enabled: boolean; any: boolean; if: Condition[]; then: Action[] };
 	type Folder = { path: string; name: string; role: string };
 
-	let { rules, folders, message, saved }: { rules: Rule[]; folders: Folder[]; message?: string; saved: boolean } = $props();
+	// startFrom opens a new filter for that sender, as "Filter messages like
+	// these" in the reading pane asks.
+	let { rules, folders, message, saved, startFrom }: { rules: Rule[]; folders: Folder[]; message?: string; saved: boolean; startFrom?: string } = $props();
 
 	const FIELDS = ['from', 'to', 'subject', 'body', 'list', 'size', 'header'];
 	const TEXT_OPS = ['contains', 'notContains', 'is', 'matches'];
@@ -55,6 +57,16 @@
 			.join(', ');
 		return `${cond} → ${act}`;
 	}
+
+	let editor = $state<HTMLElement>();
+	let started = false;
+	$effect(() => {
+		if (!startFrom || started) return;
+		started = true;
+		editIndex = -1;
+		editing = { ...blank(), name: startFrom, if: [{ field: 'from', op: 'contains', value: startFrom }] };
+		requestAnimationFrame(() => editor?.scrollIntoView({ block: 'center' }));
+	});
 
 	function edit(i: number) {
 		editIndex = i;
@@ -126,7 +138,7 @@
 {/if}
 
 {#if editing}
-	<div class="editor">
+	<div class="editor" bind:this={editor}>
 		<label class="name">{t('acc.f.name')}<input bind:value={editing.name} placeholder={t('acc.f.namePlaceholder')} /></label>
 
 		<div class="when">

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- "Filter messages like these" in a message's More menu opens the mailbox's filters with a new filter for that sender, ready to pick what happens to their mail.
 - Native app: search results from other folders show the folder's name, and drafts are marked Draft in the list.
 - Search looks in all folders but Trash and Spam, as Gmail's does, and results from other folders name theirs; "Only in …" (web) or the search scope (app) keeps it to the folder shown. Searches from Trash, Spam and Drafts stay there.
 - Recent searches: an empty search box lists your last searches and search words like is:unread or has:attachment; the list is shared between the web and the app, and Clear empties it.

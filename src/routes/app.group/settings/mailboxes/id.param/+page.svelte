@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { enhance, t } from '@ternkit/tern';
+	import { enhance, page, t } from '@ternkit/tern';
 	import { Alert, Badge, Button, Card } from '@ternkit/tern/ui';
 	import SignatureEditor from '$lib/SignatureEditor.svelte';
 	import Filters from '$lib/Filters.svelte';
@@ -17,6 +17,8 @@
 	// A refused save of the filters echoes the rules back.
 	const filtersError = $derived(f && !f.done && (form as { values?: { rules?: string } } | null)?.values?.rules !== undefined ? f.message : undefined);
 	const today = new Date().toISOString().slice(0, 10);
+	// ?filter=<sender> comes from "Filter messages like these" in the mail.
+	const filterFrom = $derived(page.url.searchParams.get('filter') ?? undefined);
 </script>
 
 <svelte:head><title>{data.account.email} · Petrel</title></svelte:head>
@@ -118,6 +120,7 @@
 				folders={data.folders}
 				saved={f?.done === 'filters'}
 				message={filtersError}
+				startFrom={filterFrom}
 			/>
 		{/if}
 	</Card>
