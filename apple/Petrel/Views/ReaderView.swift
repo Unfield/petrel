@@ -15,6 +15,9 @@ struct ReaderView: View {
     @State private var error: String?
     @State private var height: CGFloat = 200
     @State private var remote = false
+    @Environment(\.colorScheme) private var scheme
+    /// In dark mode: show HTML mail in its own colors after all.
+    @State private var original = false
     @State private var composing: Composing?
     /// The attachment shown in Quick Look, once downloaded.
     @State private var preview: URL?
@@ -104,7 +107,14 @@ struct ReaderView: View {
                         }
                         .accessibilityElement(children: .combine)
                     } else {
-                        MessageBodyView(html: message.body.html, server: server, remote: remote, height: $height)
+                        let darkable = scheme == .dark && !message.body.plain
+                        if darkable {
+                            Button(original ? "Show in Dark Mode" : "Show Original Colors", systemImage: original ? "moon" : "sun.max") { original.toggle() }
+                                .font(.footnote)
+                                .buttonStyle(.borderless)
+                                .frame(maxWidth: .infinity, alignment: .trailing)
+                        }
+                        MessageBodyView(html: message.body.html, server: server, remote: remote, invert: darkable && !original, height: $height)
                             .frame(height: height)
                         attachments(message)
                         if !(message.from ?? []).contains(where: { model.isMine($0.email) }) {
@@ -458,6 +468,7 @@ struct ReaderView: View {
 /// An earlier message of the conversation: a line with its sender, date
 /// and start, which opens to the whole message.
 struct EarlierMessage: View {
+    @Environment(\.colorScheme) private var scheme
     @Environment(MailModel.self) private var model
     let summary: Summary
     @State private var open = false
@@ -488,7 +499,7 @@ struct EarlierMessage: View {
             .accessibilityHint(open ? "" : String(localized: "Shows the whole message"))
             if open {
                 if let message, let server = model.server {
-                    MessageBodyView(html: message.body.html, server: server, height: $height)
+                    MessageBodyView(html: message.body.html, server: server, invert: scheme == .dark && !message.body.plain, height: $height)
                         .frame(height: height)
                 } else if failed {
                     Text("Couldn’t open the message").font(.footnote).foregroundStyle(.secondary)

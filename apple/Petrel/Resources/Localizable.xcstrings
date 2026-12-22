@@ -2717,6 +2717,26 @@
         }
       }
     },
+    "Show Original Colors": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In Originalfarben anzeigen"
+          }
+        }
+      }
+    },
+    "Show in Dark Mode": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dunkel anzeigen"
+          }
+        }
+      }
+    },
     "Shows the whole message": {
       "localizations": {
         "de": {

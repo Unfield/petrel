@@ -13,6 +13,9 @@ struct MessageBodyView: PlatformViewRepresentable {
     let html: String
     let server: URL
     var remote = false
+    /// Dark mode for HTML mail, as Outlook does it: colors inverted,
+    /// pictures kept as they are.
+    var invert = false
     @Binding var height: CGFloat
 
     func makeCoordinator() -> Coordinator { Coordinator(height: $height) }
@@ -60,13 +63,14 @@ struct MessageBodyView: PlatformViewRepresentable {
         <!doctype html><html><head><meta charset="utf-8">
         <meta name="viewport" content="width=device-width, initial-scale=1">
         <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; \(images); font-src data:">
-        <meta name="color-scheme" content="light dark">
+        <meta name="color-scheme" content="\(invert ? "light" : "light dark")">
         <style>
           html { -webkit-text-size-adjust: 100%; }
           body { margin: 0; font: -apple-system-body; font-family: -apple-system, system-ui; word-wrap: break-word; }
           img { max-width: 100%; height: auto; }
           blockquote { margin: 0 0 0 .6em; padding-left: .8em; border-left: 3px solid rgba(128,128,128,.35); }
           a { color: #3b6cf6; }
+          \(invert ? "html { filter: invert(1) hue-rotate(180deg); } img, picture, video, svg, [style*=\"background-image\"], [background] { filter: invert(1) hue-rotate(180deg); }" : "")
         </style></head><body>\(html)</body></html>
         """
     }
