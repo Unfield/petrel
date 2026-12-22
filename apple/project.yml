@@ -28,6 +28,8 @@ targets:
     dependencies:
       - target: PetrelWidget
         destinationFilters: [iOS]
+      - target: PetrelShare
+        destinationFilters: [iOS]
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: dev.unfield.petrel
@@ -63,6 +65,27 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Petrel
         INFOPLIST_FILE: PetrelWidget/Info.plist
         CODE_SIGN_ENTITLEMENTS: PetrelWidget/PetrelWidget.entitlements
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+  PetrelShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: PetrelShare
+        excludes: [Info.plist]
+      - path: Shared
+      - path: Petrel/Model/PetrelAPI.swift
+      - path: Petrel/Model/Models.swift
+      - path: Petrel/Model/Offline.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.unfield.petrel.share
+        PRODUCT_NAME: PetrelShare
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Petrel
+        INFOPLIST_FILE: PetrelShare/Info.plist
+        CODE_SIGN_ENTITLEMENTS: PetrelShare/PetrelShare.entitlements
         TARGETED_DEVICE_FAMILY: "1,2"
         SKIP_INSTALL: YES
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES

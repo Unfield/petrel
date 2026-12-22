@@ -601,9 +601,11 @@ struct PetrelAPI: Sendable {
 
     /// Gives the message views the app's session, for inline images.
     @MainActor
-    static func shareSession() async {
+    static func shareSession(server: URL?) async {
         let store = WKWebsiteDataStore.default().httpCookieStore
         for c in HTTPCookieStorage.shared.cookies ?? [] { await store.setCookie(c) }
+        // And Share › Petrel, which sends with it.
+        if let server { ShareSession.save(server: server) }
     }
 
     /// Ends the session on the server, as the web app's sign-out does: in
@@ -621,6 +623,7 @@ struct PetrelAPI: Sendable {
     @MainActor
     static func forgetSession() async {
         HTTPCookieStorage.shared.removeCookies(since: .distantPast)
+        ShareSession.clear()
         let store = WKWebsiteDataStore.default()
         let records = await store.dataRecords(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes())
         await store.removeData(ofTypes: WKWebsiteDataStore.allWebsiteDataTypes(), for: records)

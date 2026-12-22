@@ -187,7 +187,7 @@ final class MailModel {
     /// On launch: signed in if the app's session still holds.
     func start() async {
         guard server != nil else { phase = .signedOut; return }
-        await PetrelAPI.shareSession()
+        await PetrelAPI.shareSession(server: server)
         await reload()
     }
 
@@ -200,7 +200,7 @@ final class MailModel {
             self.error = error.localizedDescription
             return
         }
-        await PetrelAPI.shareSession()
+        await PetrelAPI.shareSession(server: server)
         await reload()
     }
 
