@@ -78,6 +78,7 @@ type MessageView struct {
 	Unsubscribe *mail.Unsubscribe `json:"unsubscribe,omitempty"`
 	PGP         *PGPView          `json:"pgp,omitempty"`
 	Invite      *InviteView       `json:"invite,omitempty"`
+	Receipt     *ReceiptView      `json:"receipt,omitempty"`
 }
 
 // UserID is the signed-in user's ID.

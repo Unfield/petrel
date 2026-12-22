@@ -216,7 +216,9 @@
 			"groupOf": "{n, plural, one {Gruppe · 1 Person} other {Gruppe · # Personen}}",
 			"sendArchive": "Senden und archivieren",
 			"important": "Hohe Wichtigkeit",
-			"importantOn": "Hohe Wichtigkeit: an"
+			"importantOn": "Hohe Wichtigkeit: an",
+			"receipt": "Lesebestätigung anfordern",
+			"receiptOn": "Lesebestätigung angefordert"
 		},
 		"s": {
 			"title": "Einstellungen",
@@ -349,7 +351,11 @@
 			"showQuote": "Zitierten Text anzeigen",
 			"hideQuote": "Zitierten Text ausblenden",
 			"important": "Wichtig",
-			"importantSub": "Der Absender hat diese E-Mail als wichtig markiert."
+			"importantSub": "Der Absender hat diese E-Mail als wichtig markiert.",
+			"receiptAsk": "{name} bittet um eine Lesebestätigung.",
+			"receiptSend": "Bestätigung senden",
+			"receiptIgnore": "Ignorieren",
+			"receiptSent": "Lesebestätigung gesendet"
 		},
 		"fo": {
 			"new": "Neuer Ordner",
@@ -523,7 +529,8 @@
 		"templateName": "Gib der Vorlage einen Namen.",
 		"templateSize": "Diese Vorlage ist zu groß.",
 		"templateCount": "Du hast zu viele Vorlagen. Lösche zuerst einige.",
-		"followUp": "Eine Erinnerung kann höchstens {n} Tage warten."
+		"followUp": "Eine Erinnerung kann höchstens {n} Tage warten.",
+		"noReceipt": "Diese E-Mail fordert keine Lesebestätigung an."
 	},
 	"acc": {
 		"settings": {
@@ -1253,5 +1260,9 @@
 		"copied": "Adresse kopiert",
 		"chat": "Im Chat schreiben",
 		"external": "Nicht in deiner Firma"
+	},
+	"rcpt": {
+		"subject": "Gelesen: {subject}",
+		"text": "Ihre Nachricht\n\n  Betreff: {subject}\n  Gesendet: {sent}\n\nwurde am {read} gelesen."
 	}
 }

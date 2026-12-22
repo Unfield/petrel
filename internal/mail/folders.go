@@ -241,6 +241,19 @@ func importantOf(importance, xPriority, priority string) bool {
 	return strings.HasPrefix(x, "1") || strings.HasPrefix(x, "2")
 }
 
+// receiptOf reads Disposition-Notification-To (RFC 8098): the address
+// a read receipt goes to, or "".
+func receiptOf(v string) string {
+	if strings.TrimSpace(v) == "" {
+		return ""
+	}
+	a, err := gomail.ParseAddress(strings.TrimSpace(strings.Split(v, ",")[0]))
+	if err != nil {
+		return ""
+	}
+	return a.Address
+}
+
 // ImportantHeaders are the header fields a high-importance message is sent
 // with, as Outlook, Thunderbird and Apple Mail read them.
 var ImportantHeaders = map[string]string{"Importance": "high", "X-Priority": "1 (Highest)"}

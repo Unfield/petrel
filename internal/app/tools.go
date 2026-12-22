@@ -336,13 +336,14 @@ func (m *MailAccounts) Message(ctx context.Context, userID int64, message string
 		})
 	}
 	m.openPGP(ctx, userID, p, id, msg, v, message)
-	if v.Invite == nil {
-		me := []string{}
-		if ids, err := m.Identities(ctx, userID); err == nil {
-			for _, i := range ids {
-				me = append(me, i.Email)
-			}
+	me := []string{}
+	if ids, err := m.Identities(ctx, userID); err == nil {
+		for _, i := range ids {
+			me = append(me, i.Email)
 		}
+	}
+	v.Receipt = m.receiptPending(ctx, userID, account, msg, me, v.MailboxRole)
+	if v.Invite == nil {
 		v.Invite = m.invite(ctx, p, id, msg.Attachments, me)
 		if v.Invite != nil {
 			m.conflicts(ctx, userID, v.Invite)

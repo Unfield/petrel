@@ -282,6 +282,13 @@
 										<button class="btn" onclick={() => store.setPref('images', [...store.prefs.images, s.email])}>{t('m.alwaysShow')}</button>
 									</div>
 								{/if}
+								{#if full.receipt}
+									<div class="img-banner" data-testid="receipt">
+										<Icon name="check" size={16} /><span style="flex:1;min-width:180px">{t('m.r.receiptAsk', { name: display(s) })}</span>
+										<button class="btn" onclick={() => store.answerReceipt(m.id, true)}>{t('m.r.receiptSend')}</button>
+										<button class="btn" onclick={() => store.answerReceipt(m.id, false)}>{t('m.r.receiptIgnore')}</button>
+									</div>
+								{/if}
 								{#if full.invite}
 									{@const inv = full.invite}
 									{@const ev = inv.event}

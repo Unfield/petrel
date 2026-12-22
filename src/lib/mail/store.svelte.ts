@@ -628,6 +628,20 @@ export class MailStore {
 
 	/** Leaves a message's mailing list: with one click, by email, or on
 	 * the list's own page. */
+	/** Sends the read receipt a message asks for, or ignores it: either
+	 * way Petrel doesn't ask again. */
+	async answerReceipt(id: string, send: boolean) {
+		const f = this.full.get(id);
+		if (f) this.full.set(id, { ...f, receipt: undefined });
+		try {
+			await post('/api/mail/receipt', { id, send });
+			if (send) this.notify(t('m.r.receiptSent'));
+		} catch (e) {
+			if (f) this.full.set(id, f);
+			this.#failed(e);
+		}
+	}
+
 	async unsubscribe(id: string) {
 		try {
 			const res = await post<{ done: boolean; url?: string }>('/api/mail/unsubscribe', { id });
@@ -991,7 +1005,7 @@ export class MailStore {
 
 	#payload(c: Compose, html: string, text: string) {
 		return {
-			accountId: c.accountId, identityId: c.identityId ?? 0, followUp: c.followUp ?? 0, important: !!c.important, encrypt: !!c.encrypt, sign: !!c.sign, to: c.to, cc: c.cc, bcc: c.bcc, subject: c.subject, html, text, replyTo: c.replyTo ?? '', draftId: c.draftId ?? '',
+			accountId: c.accountId, identityId: c.identityId ?? 0, followUp: c.followUp ?? 0, important: !!c.important, receipt: !!c.receipt, encrypt: !!c.encrypt, sign: !!c.sign, to: c.to, cc: c.cc, bcc: c.bcc, subject: c.subject, html, text, replyTo: c.replyTo ?? '', draftId: c.draftId ?? '',
 			attachments: c.attachments.filter((a) => a.upload || a.message).map((a) => ({ upload: a.upload, message: a.message, part: a.part }))
 		};
 	}

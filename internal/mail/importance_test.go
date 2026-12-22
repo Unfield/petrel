@@ -33,3 +33,16 @@ func TestImportantOf(t *testing.T) {
 		}
 	}
 }
+
+func TestReceiptOf(t *testing.T) {
+	for in, want := range map[string]string{
+		"Lena Fischer <lena@x.test>": "lena@x.test",
+		"<a@x.test>, <b@x.test>":     "a@x.test",
+		"":                           "",
+		"not an address":             "",
+	} {
+		if got := receiptOf(in); got != want {
+			t.Errorf("receiptOf(%q) = %q, want %q", in, got, want)
+		}
+	}
+}

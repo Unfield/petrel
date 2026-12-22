@@ -216,7 +216,9 @@
 			"groupOf": "{n, plural, one {Group · 1 person} other {Group · # people}}",
 			"sendArchive": "Send and archive",
 			"important": "High importance",
-			"importantOn": "High importance: on"
+			"importantOn": "High importance: on",
+			"receipt": "Request a read receipt",
+			"receiptOn": "Read receipt requested"
 		},
 		"s": {
 			"title": "Settings",
@@ -349,7 +351,11 @@
 			"showQuote": "Show quoted text",
 			"hideQuote": "Hide quoted text",
 			"important": "Important",
-			"importantSub": "The sender marked this message high importance."
+			"importantSub": "The sender marked this message high importance.",
+			"receiptAsk": "{name} asks for a read receipt.",
+			"receiptSend": "Send receipt",
+			"receiptIgnore": "Ignore",
+			"receiptSent": "Read receipt sent"
 		},
 		"fo": {
 			"new": "New folder",
@@ -523,7 +529,8 @@
 		"templateName": "Give the template a name.",
 		"templateSize": "That template is too large.",
 		"templateCount": "You have too many templates. Delete some first.",
-		"followUp": "A reminder can wait at most {n} days."
+		"followUp": "A reminder can wait at most {n} days.",
+		"noReceipt": "This message asks for no read receipt."
 	},
 	"acc": {
 		"settings": {
@@ -934,5 +941,9 @@
 		"copied": "Address copied",
 		"chat": "Message in chat",
 		"external": "Not in your company"
+	},
+	"rcpt": {
+		"subject": "Read: {subject}",
+		"text": "Your message\n\n  Subject: {subject}\n  Sent: {sent}\n\nwas read on {read}."
 	}
 }

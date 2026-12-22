@@ -154,6 +154,9 @@ type Message struct {
 	Unsubscribe *Unsubscribe `json:"unsubscribe,omitempty"`
 	// Autocrypt is the sender's Autocrypt header, with their OpenPGP key.
 	Autocrypt string `json:"-"`
+	// ReceiptTo is where the sender asks a read receipt to go
+	// (Disposition-Notification-To), if they asked for one.
+	ReceiptTo string `json:"-"`
 	// PGP: the message is PGP/MIME encrypted or signed, or holds inline
 	// PGP, so Petrel reads its original to open it.
 	PGP bool `json:"-"`
