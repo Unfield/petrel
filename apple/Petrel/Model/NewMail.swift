@@ -120,15 +120,18 @@ enum NewMail {
 /// Event reminders as local notifications, so they come on time even with
 /// the app closed: the next week's events with a reminder, refreshed when
 /// the app comes to the front, wakes in the background or saves an event.
+/// Open tasks remind at 9:00 on their due day, as Outlook's tasks do.
 enum EventReminders {
     static let prefix = "event-reminder-"
+    static let taskPrefix = "task-due-"
 
     static func refresh(_ api: PetrelAPI) async {
         let now = Date()
         guard let events = try? await api.events(from: now.addingTimeInterval(-3600), to: now.addingTimeInterval(8 * 86400)) else { return }
         let center = UNUserNotificationCenter.current()
-        let pending = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(prefix) }
+        let pending = await center.pendingNotificationRequests().map(\.identifier).filter { $0.hasPrefix(prefix) || $0.hasPrefix(taskPrefix) }
         center.removePendingNotificationRequests(withIdentifiers: pending)
+        await tasksDue(api, center: center, now: now)
         // iOS keeps 64 at most, and new mail needs some too.
         let due = events.compactMap { e -> (EventItem, Date)? in
             guard let m = e.reminder else { return nil }
@@ -146,6 +149,25 @@ enum EventReminders {
             let parts = Calendar.current.dateComponents([.year, .month, .day, .hour, .minute], from: at)
             let id = prefix + e.id + "@" + String(Int(e.start.timeIntervalSince1970))
             try? await center.add(UNNotificationRequest(identifier: id, content: c, trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
+        }
+    }
+
+    /// Open tasks due in the next week, at 9:00 on the day (ten at most).
+    private static func tasksDue(_ api: PetrelAPI, center: UNUserNotificationCenter, now: Date) async {
+        guard let tasks = try? await api.tasks() else { return }
+        let cal = Calendar.current
+        let due = tasks.compactMap { t -> (TaskItem, Date)? in
+            guard !t.done, let day = t.dueDay, let at = cal.date(bySettingHour: 9, minute: 0, second: 0, of: day),
+                  at > now, at < now.addingTimeInterval(8 * 86400) else { return nil }
+            return (t, at)
+        }.sorted { $0.1 < $1.1 }.prefix(10)
+        for (t, at) in due {
+            let c = UNMutableNotificationContent()
+            c.title = t.title
+            c.body = String(localized: "Task due today")
+            c.sound = .default
+            let parts = cal.dateComponents([.year, .month, .day, .hour, .minute], from: at)
+            try? await center.add(UNNotificationRequest(identifier: taskPrefix + t.id, content: c, trigger: UNCalendarNotificationTrigger(dateMatching: parts, repeats: false)))
         }
     }
 }

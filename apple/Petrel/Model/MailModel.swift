@@ -912,6 +912,7 @@ final class MailModel {
         Task {
             do {
                 try await api?.saveTask(id: task.id, title: task.title, note: task.note ?? "", due: task.dueDay, done: task.done)
+                if let api { await EventReminders.refresh(api) }
             } catch {
                 self.error = error.localizedDescription
                 await loadTasks()
@@ -922,7 +923,10 @@ final class MailModel {
     func delete(_ task: TaskItem) {
         tasks.removeAll { $0.id == task.id }
         Task {
-            do { try await api?.deleteCalendarItem(task.id) } catch {
+            do {
+                try await api?.deleteCalendarItem(task.id)
+                if let api { await EventReminders.refresh(api) }
+            } catch {
                 self.error = error.localizedDescription
                 await loadTasks()
             }

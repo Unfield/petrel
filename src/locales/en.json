@@ -542,7 +542,9 @@
 			"delete": "Delete task",
 			"done": "Done",
 			"none": "No tasks.",
-			"doneTitle": "Completed"
+			"doneTitle": "Completed",
+			"dueOne": "Due today: {x}",
+			"dueMany": "{n} tasks due today"
 		},
 		"cat": {
 			"label": "Inbox categories",

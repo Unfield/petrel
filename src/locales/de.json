@@ -542,7 +542,9 @@
 			"delete": "Aufgabe löschen",
 			"done": "Erledigt",
 			"none": "Keine Aufgaben.",
-			"doneTitle": "Erledigt"
+			"doneTitle": "Erledigt",
+			"dueOne": "Heute fällig: {x}",
+			"dueMany": "{n} Aufgaben heute fällig"
 		},
 		"cat": {
 			"label": "Posteingangs-Kategorien",

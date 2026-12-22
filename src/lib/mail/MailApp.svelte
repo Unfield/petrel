@@ -220,6 +220,24 @@
 			}
 		}
 		localStorage.setItem('petrel-reminded', JSON.stringify(seen));
+		// Open tasks due today: one notice a day, as Outlook's task reminders.
+		const local = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-${String(new Date().getDate()).padStart(2, '0')}`;
+		if (localStorage.getItem('petrel-tasks-due') !== local) {
+			const due = store.tasks.filter((x) => !x.done && x.due?.slice(0, 10) === local);
+			if (due.length) {
+				localStorage.setItem('petrel-tasks-due', local);
+				const msg = due.length === 1 ? t('m.tk.dueOne', { x: due[0].title }) : t('m.tk.dueMany', { n: due.length });
+				store.notify(msg, undefined, false, 10000);
+				if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.hidden) {
+					const n = new Notification(msg, { icon: '/favicon.svg', tag: 'petrel-tasks-due' });
+					n.onclick = () => {
+						window.focus();
+						store.ui.tasks = true;
+						n.close();
+					};
+				}
+			}
+		}
 	}
 	onMount(() => {
 		const first = setTimeout(remind, 5000);

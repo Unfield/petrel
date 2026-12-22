@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Reminders for tasks due today: the web app says so once a day when it's open (“2 tasks due today”, a desktop notification in the background), and the iOS app notifies at 9:00 on a task's due day, even with the app closed.
 - Event reminders, as in Outlook and Gmail: pick one in the event dialog (at start, 5 minutes to 1 week before; new timed events get 15 minutes). They're kept in the event (VALARM), so Apple Calendar, Thunderbird and phones that sync the calendar remind too. The web app reminds while it's open (a notice, and a desktop notification in the background); the iOS app schedules them as notifications that come on time even with the app closed. API: `reminder` on events (minutes, -1 for none).
 - iOS/macOS app: events can repeat every day, week, month or year (Repeat in the event editor, also when editing), the event shows how it repeats, and Away can be turned on or off on existing events too.
 - iOS/macOS app: a new event can invite anyone (Add Guest, with suggestions from your contacts and groups), get a keel Chat video call for calendars whose workspace has keel Chat, and be marked Away so the mailbox answers automatically while it runs, as on the web.
