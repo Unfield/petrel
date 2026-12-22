@@ -8,6 +8,8 @@ struct ReaderView: View {
     let summary: Summary
     /// The conversation's earlier messages, oldest first.
     var earlier: [Summary] = []
+    /// The earlier messages shown in full.
+    @State private var openEarlier: Set<Summary.ID> = []
 
     @State private var message: Message?
     /// What Reply answers when the message is an emoji reaction: the
@@ -108,7 +110,10 @@ struct ReaderView: View {
                     .font(.title2.bold())
                     .textSelection(.enabled)
                 ForEach(earlier) { e in
-                    EarlierMessage(summary: e)
+                    EarlierMessage(summary: e, open: Binding(
+                        get: { openEarlier.contains(e.id) },
+                        set: { if $0 { openEarlier.insert(e.id) } else { openEarlier.remove(e.id) } }
+                    ))
                     Divider()
                 }
                 header
@@ -254,6 +259,19 @@ struct ReaderView: View {
                     Button("Mark as Unread", systemImage: "envelope.badge") { model.markSeen(summary.id, false) }
                         .keyboardShortcut("u", modifiers: [.command, .shift])
                     MessageMenus(summary: current)
+                    if !earlier.isEmpty {
+                        // As Gmail's Expand all and Collapse all.
+                        if openEarlier.count < earlier.count {
+                            Button("Expand All", systemImage: "rectangle.expand.vertical") {
+                                withAnimation(.snappy) { openEarlier = Set(earlier.map(\.id)) }
+                            }
+                        }
+                        if !openEarlier.isEmpty {
+                            Button("Collapse All", systemImage: "rectangle.compress.vertical") {
+                                withAnimation(.snappy) { openEarlier = [] }
+                            }
+                        }
+                    }
                     Button("Add to Tasks", systemImage: "checklist") { model.addTask(current) }
                     Button("Create Event…", systemImage: "calendar.badge.plus") { eventing = true }
                         .disabled(message == nil)
@@ -660,7 +678,7 @@ struct EarlierMessage: View {
     @Environment(\.colorScheme) private var scheme
     @Environment(MailModel.self) private var model
     let summary: Summary
-    @State private var open = false
+    @Binding var open: Bool
     @State private var message: Message?
     @State private var height: CGFloat = 40
     @State private var failed = false

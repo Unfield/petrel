@@ -2,11 +2,13 @@
 	import { t } from '@ternkit/tern';
 	import { onMount } from 'svelte';
 	import MessageBody from '$lib/mail/MessageBody.svelte';
-	import { fmtLong } from '$lib/mail/util';
+	import { locale } from '$lib/mail/util';
 	import type { PageProps } from './$types';
 
 	let { data }: PageProps = $props();
 	const first = $derived(data.messages[0]);
+	// Paper keeps: the full date with the year, never "an hour ago".
+	const onPaper = (iso: string) => new Date(iso).toLocaleString(locale(), { dateStyle: 'full', timeStyle: 'short' });
 	const list = (l: { name?: string; email: string }[]) => l.map((a) => (a.name ? `${a.name} <${a.email}>` : a.email)).join(', ');
 
 	// Print once the body has had a moment to lay out its images.
@@ -27,7 +29,7 @@
 		<dt>{t('m.c.from')}</dt><dd>{list(m.from)}</dd>
 		<dt>{t('m.c.to')}</dt><dd>{list(m.to)}</dd>
 		{#if m.cc.length}<dt>{t('m.c.cc')}</dt><dd>{list(m.cc)}</dd>{/if}
-		<dt>{t('m.r.date')}</dt><dd>{fmtLong(m.date)}</dd>
+		<dt>{t('m.r.date')}</dt><dd>{onPaper(m.date)}</dd>
 		{#if m.attachments.length}<dt>{t('m.r.attachments')}</dt><dd>{m.attachments.map((a) => a.name).join(', ')}</dd>{/if}
 	</dl>
 	<MessageBody html={m.body.html} plain={m.body.plain} images={data.images} messageId={m.id} />
