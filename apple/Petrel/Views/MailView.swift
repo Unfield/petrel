@@ -112,6 +112,7 @@ struct MessageList: View {
                         Button(m.flagged ? "Unstar" : "Star") { model.toggleFlag(m.id) }
                         Divider()
                         Button("Archive") { model.archive(m.id) }
+                        MessageMenus(summary: m)
                         Button("Move to Spam") { model.junk(m.id) }
                         Button("Move to Trash", role: .destructive) { model.delete(m.id) }
                     }

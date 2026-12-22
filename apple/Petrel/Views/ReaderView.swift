@@ -69,6 +69,7 @@ struct ReaderView: View {
                 Menu("More", systemImage: "ellipsis.circle") {
                     Button(current.flagged ? "Unstar" : "Star", systemImage: current.flagged ? "star.slash" : "star") { model.toggleFlag(summary.id) }
                     Button("Mark as Unread", systemImage: "envelope.badge") { model.markSeen(summary.id, false) }
+                    MessageMenus(summary: current)
                     Divider()
                     Button("Move to Spam", systemImage: "xmark.bin") { model.junk(summary.id) }
                 }

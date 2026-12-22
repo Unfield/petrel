@@ -83,9 +83,11 @@ struct PetrelAPI: Sendable {
         try await get("api/mail/message", query: [.init(name: "id", value: id)])
     }
 
-    func act(_ ids: [String], _ action: String) async throws {
-        struct Body: Encodable { let ids: [String]; let action: String }
-        _ = try await request("api/mail/actions", method: "POST", body: Body(ids: ids, action: action))
+    /// Changes messages: read, flag, archive, move (to mailbox), snooze (until) and more.
+    func act(_ ids: [String], _ action: String, mailbox: String? = nil, until: Date? = nil) async throws {
+        struct Body: Encodable { let ids: [String]; let action: String; let mailbox: String?; let until: Int64? }
+        let ms = until.map { Int64($0.timeIntervalSince1970 * 1000) }
+        _ = try await request("api/mail/actions", method: "POST", body: Body(ids: ids, action: action, mailbox: mailbox, until: ms))
     }
 
     /// A file to send: here, a part of a message being forwarded.

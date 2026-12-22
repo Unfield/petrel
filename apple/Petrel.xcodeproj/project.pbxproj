@@ -13,6 +13,7 @@
 		47C81B3A81B96FA49DC181A8 /* ComposeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A4DB46219062F29D589968F /* ComposeView.swift */; };
 		4ACC5D0DFB2C732104E9F94C /* PetrelAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF54A8A922B0745DC1A8834A /* PetrelAPI.swift */; };
 		5DE0491D64ACAE8535022FCC /* ReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95E290576AADA8C6068ADCF9 /* ReaderView.swift */; };
+		8ECEEAA61285C95F38DA4CBE /* MessageMenus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03C31D85A4016148B21A53C2 /* MessageMenus.swift */; };
 		B14043052ECCA18887473F78 /* MailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A82D7B3F55CCCB1F892F1936 /* MailView.swift */; };
 		D697AB6E486F31C108660EEE /* PetrelApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA4728B0EA05756565D627DD /* PetrelApp.swift */; };
 		DD2B9B14C5C4B7A40ACEC3EC /* MailModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 85DA2F167DA7AD5719C8F1A5 /* MailModel.swift */; };
@@ -21,6 +22,7 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		03C31D85A4016148B21A53C2 /* MessageMenus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageMenus.swift; sourceTree = "<group>"; };
 		07156CE9E73B72926FEE8F85 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
 		0FC8F1F862561A7AB05BE70F /* Petrel.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Petrel.entitlements; sourceTree = "<group>"; };
 		2DA1E95C835EF799B5341882 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -59,6 +61,7 @@
 			children = (
 				7A4DB46219062F29D589968F /* ComposeView.swift */,
 				A82D7B3F55CCCB1F892F1936 /* MailView.swift */,
+				03C31D85A4016148B21A53C2 /* MessageMenus.swift */,
 				95E290576AADA8C6068ADCF9 /* ReaderView.swift */,
 				07156CE9E73B72926FEE8F85 /* SignInView.swift */,
 				B4F2C9B6C1FF305680E12479 /* WebView.swift */,
@@ -180,6 +183,7 @@
 				47C81B3A81B96FA49DC181A8 /* ComposeView.swift in Sources */,
 				DD2B9B14C5C4B7A40ACEC3EC /* MailModel.swift in Sources */,
 				B14043052ECCA18887473F78 /* MailView.swift in Sources */,
+				8ECEEAA61285C95F38DA4CBE /* MessageMenus.swift in Sources */,
 				E63A0B38A6862429F8E6EACC /* Models.swift in Sources */,
 				35C7B9F670C9DFED258DE583 /* PKCE.swift in Sources */,
 				4ACC5D0DFB2C732104E9F94C /* PetrelAPI.swift in Sources */,

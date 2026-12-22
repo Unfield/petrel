@@ -132,11 +132,22 @@ final class MailModel {
     func delete(_ id: Summary.ID) { remove(id, action: "trash") }
     func junk(_ id: Summary.ID) { remove(id, action: "junk") }
 
-    private func remove(_ id: Summary.ID, action: String) {
+    /// Moves a message to another folder of its mailbox.
+    func move(_ id: Summary.ID, to mailbox: Mailbox) { remove(id, action: "move", mailbox: mailbox.id) }
+
+    /// Puts a message away until a time; it comes back to the inbox, unread.
+    func snooze(_ id: Summary.ID, until: Date) { remove(id, action: "snooze", until: until) }
+
+    /// The folders a message can move to: its mailbox's others.
+    func folders(for m: Summary) -> [Mailbox] {
+        (accounts.first { $0.id == m.accountId }?.mailboxes ?? []).filter { $0.id != m.mailboxId }
+    }
+
+    private func remove(_ id: Summary.ID, action: String, mailbox: String? = nil, until: Date? = nil) {
         if selection == id { selection = nil }
         messages.removeAll { $0.id == id }
         Task {
-            do { try await api?.act([id], action) } catch {
+            do { try await api?.act([id], action, mailbox: mailbox, until: until) } catch {
                 self.error = error.localizedDescription
                 await loadList()
             }
