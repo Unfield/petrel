@@ -771,13 +771,6 @@ struct FiltersView: View {
                 }
             }
         }
-        // The list's bar sits under this sheet: say the result here.
-        .overlay(alignment: .bottom) {
-            if let undo = model.undo {
-                UndoBar(undo: undo).transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
-        .animation(.snappy, value: model.undo?.id)
         .navigationTitle("Filters")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

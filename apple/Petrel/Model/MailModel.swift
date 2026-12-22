@@ -159,6 +159,8 @@ final class MailModel {
     var error: String?
     /// The last move, which Undo can still take back.
     var undo: Undo?
+    /// Sheets open that show the Undo bar themselves.
+    var sheetBars = 0
     /// One-click actions made in the web's settings, as Outlook's Quick Steps.
     var quickSteps: [QuickStep] = []
     /// Conditional formatting from the web's settings; the first match wins.

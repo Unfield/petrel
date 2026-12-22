@@ -42,7 +42,8 @@ struct MailView: View {
             RuleSheet(start: r)
         }
         // The calendar sheet shows the bar itself, above it.
-        .undoBar(model, hidden: model.calendarShown)
+        // A sheet open shows the bar itself, above it.
+        .undoBar(model, hidden: model.sheetBars > 0)
         .onReceive(NotificationCenter.default.publisher(for: .petrelCompose)) { _ in composing = true }
         // Siri and Shortcuts: a new email, or a search.
         .onAppear {
@@ -100,8 +101,11 @@ extension Sidebar {
 extension View {
     /// The bar after a move or a save, with Undo, at the bottom; it goes
     /// after a few seconds.
-    func undoBar(_ model: MailModel, hidden: Bool = false) -> some View {
-        overlay(alignment: .bottom) {
+    /// In a sheet, it counts itself, so the one behind steps aside.
+    func undoBar(_ model: MailModel, hidden: Bool = false, inSheet: Bool = false) -> some View {
+        onAppear { if inSheet { model.sheetBars += 1 } }
+        .onDisappear { if inSheet { model.sheetBars -= 1 } }
+        .overlay(alignment: .bottom) {
             if let undo = model.undo, !hidden {
                 UndoBar(undo: undo)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -301,14 +305,14 @@ struct Sidebar: View {
             }
         }
         .refreshable { await model.reload() }
-        .sheet(isPresented: $showFollowUps) { FollowUpsView() }
-        .sheet(isPresented: $showTasks) { TasksView() }
-        .sheet(isPresented: $showFiles) { FilesView() }
+        .sheet(isPresented: $showFollowUps) { FollowUpsView().undoBar(model, inSheet: true) }
+        .sheet(isPresented: $showTasks) { TasksView().undoBar(model, inSheet: true) }
+        .sheet(isPresented: $showFiles) { FilesView().undoBar(model, inSheet: true) }
         .sheet(isPresented: Binding(get: { model.calendarShown }, set: { model.calendarShown = $0 })) { AgendaView() }
-        .sheet(isPresented: $showContacts) { ContactsView() }
-        .sheet(isPresented: $showVacation) { VacationView() }
-        .sheet(isPresented: $showScheduled) { ScheduledView() }
-        .sheet(isPresented: $showSettings) { SettingsView() }
+        .sheet(isPresented: $showContacts) { ContactsView().undoBar(model, inSheet: true) }
+        .sheet(isPresented: $showVacation) { VacationView().undoBar(model, inSheet: true) }
+        .sheet(isPresented: $showScheduled) { ScheduledView().undoBar(model, inSheet: true) }
+        .sheet(isPresented: $showSettings) { SettingsView().undoBar(model, inSheet: true) }
         .alert(naming.map {
             switch $0 {
             case .create: String(localized: "New Folder")
