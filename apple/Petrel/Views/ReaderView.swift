@@ -99,16 +99,23 @@ struct ReaderView: View {
                 }
                 Button("Reply", systemImage: "arrowshape.turn.up.left") { composing = .reply }
                     .disabled(message == nil)
+                    .keyboardShortcut("r")
                 if many {
                     Button("Reply All", systemImage: "arrowshape.turn.up.left.2") { composing = .replyAll }
+                        .keyboardShortcut("r", modifiers: [.command, .shift])
                 }
                 Button("Forward", systemImage: "arrowshape.turn.up.right") { composing = .forward }
                     .disabled(message == nil)
+                    .keyboardShortcut("f", modifiers: [.command, .shift])
                 Button("Archive", systemImage: "archivebox") { model.archive(summary.id) }
+                    .keyboardShortcut("a", modifiers: [.command, .control])
                 Button("Trash", systemImage: "trash") { model.delete(summary.id) }
+                    .keyboardShortcut(.delete, modifiers: .command)
                 Menu("More", systemImage: "ellipsis.circle") {
                     Button(current.flagged ? "Unstar" : "Star", systemImage: current.flagged ? "star.slash" : "star") { model.toggleFlag(summary.id) }
+                        .keyboardShortcut("l", modifiers: [.command, .shift])
                     Button("Mark as Unread", systemImage: "envelope.badge") { model.markSeen(summary.id, false) }
+                        .keyboardShortcut("u", modifiers: [.command, .shift])
                     MessageMenus(summary: current)
                     Button("Save as File…", systemImage: "square.and.arrow.down") { saveEml() }
                     Button("Print…", systemImage: "printer") { if let message { PrintMessage.run(message, remote: remote) } }
@@ -116,6 +123,7 @@ struct ReaderView: View {
                         .keyboardShortcut("p")
                     Divider()
                     Button("Move to Spam", systemImage: "xmark.bin") { model.junk(summary.id) }
+                        .keyboardShortcut("j", modifiers: [.command, .shift])
                     Button("Block Sender", systemImage: "hand.raised", role: .destructive) { askBlock = true }
                 }
             }

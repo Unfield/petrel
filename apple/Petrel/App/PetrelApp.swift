@@ -55,17 +55,18 @@ struct PetrelApp: App {
         #endif
         #if os(macOS)
         .defaultSize(width: 1200, height: 760)
+        #endif
+        // The shortcuts of Apple Mail, on the Mac and an iPad's keyboard.
         .commands {
             CommandGroup(after: .newItem) {
                 Button("New Message") { NotificationCenter.default.post(name: .petrelCompose, object: nil) }
                     .keyboardShortcut("n")
             }
             CommandGroup(after: .toolbar) {
-                Button("Refresh") { Task { await model.reload() } }
-                    .keyboardShortcut("r")
+                Button("Get New Mail") { Task { await model.reload() } }
+                    .keyboardShortcut("n", modifiers: [.command, .shift])
             }
         }
-        #endif
     }
 }
 

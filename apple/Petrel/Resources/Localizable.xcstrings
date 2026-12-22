@@ -647,6 +647,16 @@
         }
       }
     },
+    "Get New Mail": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue E-Mails abrufen"
+          }
+        }
+      }
+    },
     "Green": {
       "localizations": {
         "de": {
