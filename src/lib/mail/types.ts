@@ -35,6 +35,7 @@ export type Summary = {
 	flagged: boolean;
 	answered: boolean;
 	hasAttachment: boolean;
+	files?: string[]; // the attachments' names, for chips in the list
 	important?: boolean; // the sender marked it high importance
 	keywords: string[];
 };

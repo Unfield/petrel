@@ -122,6 +122,9 @@ type Summary struct {
 	Flagged       bool      `json:"flagged"`
 	Answered      bool      `json:"answered"`
 	HasAttachment bool      `json:"hasAttachment"`
+	// Files are the attachments' names, as Gmail shows them in the list
+	// (IMAP only, from the body structure).
+	Files []string `json:"files,omitempty"`
 	// Important: the sender marked it high importance (Importance,
 	// X-Priority or Priority headers, as Outlook and others send them).
 	Important bool `json:"important,omitempty"`

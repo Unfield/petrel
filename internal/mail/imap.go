@@ -376,7 +376,8 @@ func (p *imapProvider) queryBox(cl *imapclient.Client, name string, q Query, n i
 	}
 	msgs, err := cl.Fetch(imap.UIDSetNum(uids...), &imap.FetchOptions{
 		UID: true, Flags: true, Envelope: true, InternalDate: true,
-		BodySection: []*imap.FetchItemBodySection{preSection},
+		BodySection:   []*imap.FetchItemBodySection{preSection},
+		BodyStructure: &imap.FetchItemBodyStructure{Extended: true},
 	}).Collect()
 	if err != nil {
 		return nil, 0, err
@@ -429,6 +430,12 @@ func (p *imapProvider) summary(box string, m *imapclient.FetchMessageBuffer, pr 
 		refs = msgIDs(pr.header, "References")
 		s.Preview = preview(pr.text, pr.html, 200)
 		s.HasAttachment = hasAttachments(pr.header)
+	}
+	if m.BodyStructure != nil {
+		s.Files = attachmentNames(m.BodyStructure)
+		s.HasAttachment = len(s.Files) > 0
+	}
+	if pr != nil {
 		s.Important = importantOf(pr.header.Get("Importance"), pr.header.Get("X-Priority"), pr.header.Get("Priority"))
 		s.Category = categoryOf(s.From, pr.header.Get("List-Unsubscribe"), pr.header.Get("Precedence"), pr.header.Get("Auto-Submitted"))
 	}
@@ -905,4 +912,32 @@ func (p *imapProvider) Close() error {
 		p.cl = nil
 	}
 	return nil
+}
+
+// attachmentNames lists the files a message carries, from its body
+// structure: parts given as attachments, or named parts that aren't text
+// or pictures shown in the message.
+func attachmentNames(bs imap.BodyStructure) []string {
+	var out []string
+	bs.Walk(func(path []int, part imap.BodyStructure) bool {
+		sp, ok := part.(*imap.BodyStructureSinglePart)
+		if !ok {
+			return true
+		}
+		name := strings.TrimSpace(sp.Filename())
+		d := sp.Disposition()
+		switch {
+		case d != nil && strings.EqualFold(d.Value, "attachment"):
+			if name == "" {
+				name = sp.MediaType()
+			}
+		case d != nil && strings.EqualFold(d.Value, "inline"), name == "", sp.ID != "", strings.EqualFold(sp.Type, "text"):
+			return true
+		}
+		if len(out) < 20 {
+			out = append(out, name)
+		}
+		return true
+	})
+	return out
 }

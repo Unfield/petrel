@@ -63,6 +63,15 @@
 	const bulk = (fn: (ids: string[]) => void) => () => fn([...store.checked]);
 	const ids = (it: Item) => it.msgs.map((m) => m.id);
 	const kwsOf = (it: Item) => [...new Set(it.msgs.flatMap((m) => m.keywords ?? []))].filter((k) => store.folder !== 'label:' + k);
+	// As Gmail: the files of a conversation's messages, newest first, once each.
+	function filesOf(it: { msgs: { files?: string[] }[] }): string[] {
+		const out: string[] = [];
+		for (const m of [...it.msgs].reverse()) for (const f of m.files ?? []) if (!out.includes(f)) out.push(f);
+		return out;
+	}
+	function fileIcon(name: string): 'image' | 'file' {
+		return /\.(png|jpe?g|gif|webp|heic|svg)$/i.test(name) ? 'image' : 'file';
+	}
 </script>
 
 <section class="pane list-pane" aria-label={store.folderName()}>
@@ -201,6 +210,12 @@
 						<div class="r-text">
 							<span class="r-subj">{it.latest.subject || t('m.noSubject')}</span><span class="r-sep"> — </span><span class="r-snip">{it.latest.preview}</span>
 						</div>
+						{#if store.prefs.density !== 'compact' && filesOf(it).length}
+							<div class="r-files" data-testid="row-files">
+								{#each filesOf(it).slice(0, 2) as f, i (i)}<span class="fchip" title={f}><Icon name={fileIcon(f)} size={13} /><span>{f}</span></span>{/each}
+								{#if filesOf(it).length > 2}<span class="fchip more">+{filesOf(it).length - 2}</span>{/if}
+							</div>
+						{/if}
 						{#if kwsOf(it).length || where}
 							<div class="r-labels">
 								{#if where}<span class="lchip box">{where}</span>{/if}
