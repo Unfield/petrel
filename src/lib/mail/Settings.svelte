@@ -150,7 +150,7 @@
 			{#each store.prefs.labels as l, i (i)}
 				<div class="label-row">
 					<input type="color" value={l.color} onchange={(e) => set('labels', store.prefs.labels.map((x, j) => (j === i ? { ...x, color: e.currentTarget.value } : x)))} aria-label="Color" />
-					<input type="text" value={l.name} onchange={(e) => e.currentTarget.value.trim() && set('labels', store.prefs.labels.map((x, j) => (j === i ? { ...x, name: e.currentTarget.value.trim() } : x)))} />
+					<input type="text" value={l.name} onchange={(e) => store.renameLabel(i, e.currentTarget.value)} />
 					<button class="icon-btn sm" onclick={() => set('labels', store.prefs.labels.filter((_, j) => j !== i))} aria-label={t('m.s.remove')}><Icon name="trash" size={16} /></button>
 				</div>
 			{/each}

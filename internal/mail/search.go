@@ -224,3 +224,6 @@ func (q Query) Matches(s Summary) bool {
 	}
 	return true
 }
+
+// LabelKeyword is a label's keyword on the server, for a label's name.
+func LabelKeyword(name string) string { return labelKeyword(name) }

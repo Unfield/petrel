@@ -167,6 +167,14 @@ struct PetrelAPI: Sendable {
         _ = try await request("api/mail/prefs", method: "POST", raw: (data, "application/json"))
     }
 
+    /// Gives a renamed label's messages the new name; how many changed.
+    func renameLabel(from: String, to: String) async throws -> Int {
+        struct Body: Encodable { let from: String; let to: String }
+        struct Answer: Decodable { let changed: Int }
+        let data = try await request("api/mail/labels", method: "POST", body: Body(from: from, to: to))
+        return (try? JSONDecoder().decode(Answer.self, from: data).changed) ?? 0
+    }
+
     /// The labels the user made in the web app.
     func labels() async throws -> [MailLabel] {
         struct Prefs: Decodable { let labels: [MailLabel]? }

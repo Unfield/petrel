@@ -249,6 +249,7 @@
 			"contrast": "Contrast",
 			"labels": "Labels",
 			"labelsSub": "Labels sync to your mail server as keywords.",
+			"labelRenamed": "{n, plural, one {# message keeps} other {# messages keep}} the label under its new name.",
 			"addLabel": "Add label",
 			"remove": "Remove",
 			"notify": "Desktop notifications",

@@ -503,8 +503,7 @@ final class MailModel {
     static let labelPalette = ["#3b82f6", "#e64980", "#2f9e44", "#f59f00", "#7c5cff", "#0f9d8f", "#e8590c"]
     static let labelColorNames = [String(localized: "Blue"), String(localized: "Pink"), String(localized: "Green"), String(localized: "Yellow"), String(localized: "Purple"), String(localized: "Teal"), String(localized: "Orange")]
 
-    /// Saves the labels, here at once and for the web app. A label keeps
-    /// its messages by its keyword, so a renamed one starts empty, as on the web.
+    /// Saves the labels, here at once and for the web app.
     func saveLabels(_ list: [MailLabel]) {
         labels = list
         let json = list.map { ["name": $0.name, "color": $0.color] }
@@ -520,7 +519,25 @@ final class MailModel {
     }
 
     func editLabel(_ l: MailLabel, name: String? = nil, color: String? = nil) {
-        saveLabels(labels.map { $0 == l ? MailLabel(name: name?.trimmingCharacters(in: .whitespaces) ?? $0.name, color: color ?? $0.color) : $0 })
+        let now = MailLabel(name: name?.trimmingCharacters(in: .whitespaces) ?? l.name, color: color ?? l.color)
+        guard !now.name.isEmpty else { return }
+        guard now.keyword != l.keyword else {
+            saveLabels(labels.map { $0 == l ? now : $0 })
+            return
+        }
+        // Its messages and a favorite of it follow the new name, saved in
+        // one go so neither write undoes the other.
+        labels = labels.map { $0 == l ? now : $0 }
+        let from = "label:" + l.keyword, to = "label:" + now.keyword
+        shared.favorites = shared.favorites.map { $0.f == from ? Favorite(f: to, a: $0.a) : $0 }
+        if case .label(_, l.keyword) = folder { folder = .label(name: now.name, keyword: now.keyword) }
+        Task {
+            do {
+                try await api?.setPrefs(["labels": labels.map { ["name": $0.name, "color": $0.color] }, "favorites": shared.favorites.map(\.json)])
+                _ = try await api?.renameLabel(from: l.name, to: now.name)
+                await loadList()
+            } catch { self.error = error.localizedDescription }
+        }
     }
 
     /// Remembers the mailbox just written from, here and for the web app.

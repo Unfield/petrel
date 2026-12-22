@@ -911,6 +911,31 @@ export class MailStore {
 		this.savePrefs();
 	}
 
+	/** Renames a label; its messages get the new name on the server too,
+	 * and a favorite of it follows. */
+	async renameLabel(i: number, name: string) {
+		const old = this.prefs.labels[i];
+		name = name.trim();
+		if (!old || !name || name === old.name) return;
+		const from = keywordOf(old.name), to = keywordOf(name);
+		this.prefs = {
+			...this.prefs,
+			labels: this.prefs.labels.map((x, j) => (j === i ? { ...x, name } : x)),
+			favorites: this.prefs.favorites?.map((f) => (f.f === 'label:' + from ? { ...f, f: 'label:' + to } : f))
+		};
+		this.savePrefs();
+		if (from === to) return;
+		try {
+			const r = await post<{ changed: number }>('/api/mail/labels', { from: old.name, to: name });
+			if (r.changed) {
+				this.notify(t('m.s.labelRenamed', { n: r.changed }));
+				this.refreshSoon(300);
+			}
+		} catch (e) {
+			this.notify(t('m.t.error', { x: (e as Error).message }), undefined, true);
+		}
+	}
+
 	isFavorite(f: string, a: 'all' | number): boolean {
 		return !!this.prefs.favorites?.some((x) => x.f === f && x.a === a);
 	}

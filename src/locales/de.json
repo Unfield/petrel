@@ -249,6 +249,7 @@
 			"contrast": "Kontrast",
 			"labels": "Labels",
 			"labelsSub": "Labels werden als Schlüsselwörter mit deinem Mailserver synchronisiert.",
+			"labelRenamed": "{n, plural, one {# Nachricht behält} other {# Nachrichten behalten}} das Label unter dem neuen Namen.",
 			"addLabel": "Label hinzufügen",
 			"remove": "Entfernen",
 			"notify": "Desktop-Benachrichtigungen",
