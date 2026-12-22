@@ -1,3 +1,4 @@
+import CoreSpotlight
 import SwiftUI
 import UserNotifications
 
@@ -38,6 +39,10 @@ struct PetrelApp: App {
                     model.open(id)
                 }
                 // Handoff from another device: open that message.
+                // A message found in Spotlight.
+                .onContinueUserActivity(CSSearchableItemActionType) { act in
+                    if let key = act.userInfo?[CSSearchableItemActivityIdentifier] as? String, let t = Spotlight.target(key) { model.open(t.id, role: t.role) }
+                }
                 .onContinueUserActivity("dev.unfield.petrel.message") { act in
                     if let id = act.userInfo?["id"] as? String { model.open(id) }
                 }

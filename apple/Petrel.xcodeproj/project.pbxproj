@@ -15,6 +15,7 @@
 		43B6D5FAF78D58AC89CB0E72 /* InboxSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50814CB64B112C68E6620009 /* InboxSnapshot.swift */; };
 		47C81B3A81B96FA49DC181A8 /* ComposeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A4DB46219062F29D589968F /* ComposeView.swift */; };
 		4ACC5D0DFB2C732104E9F94C /* PetrelAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF54A8A922B0745DC1A8834A /* PetrelAPI.swift */; };
+		5A4684038EF29F5B0319BEA3 /* Spotlight.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0F52E0E87CBF421AF752BC60 /* Spotlight.swift */; };
 		5DE0491D64ACAE8535022FCC /* ReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95E290576AADA8C6068ADCF9 /* ReaderView.swift */; };
 		662D081CCEE6CD9D87921EF3 /* InboxSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 50814CB64B112C68E6620009 /* InboxSnapshot.swift */; };
 		6E5C5C0C383D77078F73D96C /* EventFromMailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAFF4DB479A2118EAD48ECA9 /* EventFromMailView.swift */; };
@@ -61,6 +62,7 @@
 /* Begin PBXFileReference section */
 		03C31D85A4016148B21A53C2 /* MessageMenus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageMenus.swift; sourceTree = "<group>"; };
 		07156CE9E73B72926FEE8F85 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
+		0F52E0E87CBF421AF752BC60 /* Spotlight.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Spotlight.swift; sourceTree = "<group>"; };
 		0FC8F1F862561A7AB05BE70F /* Petrel.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Petrel.entitlements; sourceTree = "<group>"; };
 		1393FD2ACC285F32359D28F2 /* PrintMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrintMessage.swift; sourceTree = "<group>"; };
 		2DA1E95C835EF799B5341882 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
@@ -167,6 +169,7 @@
 				F749DDAA11D025ED63148DB6 /* Offline.swift */,
 				AF54A8A922B0745DC1A8834A /* PetrelAPI.swift */,
 				41C3ACBDB711A0C7ACBF389C /* PKCE.swift */,
+				0F52E0E87CBF421AF752BC60 /* Spotlight.swift */,
 			);
 			path = Model;
 			sourceTree = "<group>";
@@ -311,6 +314,7 @@
 				5DE0491D64ACAE8535022FCC /* ReaderView.swift in Sources */,
 				EABDA20253DD399DAD095ACF /* SettingsView.swift in Sources */,
 				02F143C1B4484A400077710F /* SignInView.swift in Sources */,
+				5A4684038EF29F5B0319BEA3 /* Spotlight.swift in Sources */,
 				395F807C2F3707A259F0C9B3 /* VacationView.swift in Sources */,
 				256B53B446FEC248BED24384 /* WebView.swift in Sources */,
 			);

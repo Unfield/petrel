@@ -121,6 +121,16 @@
         }
       }
     },
+    "(no subject)": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(kein Betreff)"
+          }
+        }
+      }
+    },
     "1 message waiting to send": {
       "localizations": {
         "de": {

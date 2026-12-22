@@ -196,6 +196,7 @@ final class MailModel {
         await api?.signOut()
         await PetrelAPI.forgetSession()
         Offline.clear()
+        Spotlight.clear()
         waiting = []
         accounts = []
         messages = []
@@ -206,15 +207,17 @@ final class MailModel {
 
     // MARK: Mail
 
-    /// Shows a message from the inbox, as from a tapped notification.
-    func open(_ id: Summary.ID) {
+    /// Shows a message, as from a tapped notification or Spotlight: from
+    /// the inbox, or the folder role given.
+    func open(_ id: Summary.ID, role: String = "inbox") {
         pendingOpen = id
         search = ""
         filter = .all
-        if folder == .role("inbox") {
+        let target = Folder.role(Folder.roles.contains { $0.role == role } ? role : "inbox")
+        if folder == target {
             Task { await loadList() }
         } else {
-            folder = .role("inbox") // the folder change loads the list
+            folder = target // the folder change loads the list
         }
     }
 
@@ -263,6 +266,7 @@ final class MailModel {
             messages = res.messages ?? []
             total = res.total
             offline = false
+            if query.isEmpty, shown == .all { Spotlight.index(messages) }
             if !waiting.isEmpty { Task { await sendWaiting() } }
             saveWidget()
             error = res.errors?.first
