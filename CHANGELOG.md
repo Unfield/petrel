@@ -112,6 +112,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Native app: Cancel on a reply, forward or draft nobody changed closes it without asking to save a draft.
 - Native app: Reply in a conversation that ends with an emoji reaction answers the message reacted to, as the web does.
 - Native app: a task's Open Message opens the message in whatever folder it is now, not only in the inbox.
 - Open in the follow-up reminders list now shows the message; it only changed the address before.

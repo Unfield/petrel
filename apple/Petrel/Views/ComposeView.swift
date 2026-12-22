@@ -58,6 +58,8 @@ struct ComposeView: View {
     /// what it held then.
     @State private var autoSaved = false
     @State private var lastSaved = ""
+    /// The message as it opened: a reply nobody typed in goes without asking.
+    @State private var opened = ""
     /// A draft's own attachments, which go along again.
     @State private var kept: [Attachment] = []
     /// Address suggestions for the field being typed in.
@@ -255,6 +257,7 @@ struct ComposeView: View {
         .onAppear {
             fill()
             lastSaved = fingerprint
+            opened = fingerprint
         }
         // As Gmail and Outlook do: a pause in writing keeps it in Drafts.
         .task(id: fingerprint) { await autosave() }
@@ -549,6 +552,9 @@ struct ComposeView: View {
 
     /// Something worth keeping was written.
     private var written: Bool {
+        // Untouched since it opened, as Gmail sees it: a reply or forward
+        // with only its recipients and subject, or a draft as it was.
+        if fingerprint == opened { return false }
         let blank = { (s: String) in s.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
         return !blank(to) || !blank(cc) || !blank(text) || !files.isEmpty || !kept.isEmpty || (!blank(subject) && { if case .new = mode { return true }; return false }())
     }
