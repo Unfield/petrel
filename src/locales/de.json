@@ -747,6 +747,15 @@
 			"importing": "Importiere …",
 			"done": "{n, plural, one {# Nachricht} other {# Nachrichten}} importiert{failed, plural, =0 {} other {, # fehlgeschlagen}}.",
 			"failed": "Der Import ist fehlgeschlagen: {x}"
+		},
+		"hl": {
+			"title": "Bedingte Formatierung",
+			"sub": "Färbe Nachrichten in der Liste ein, wie in Outlook: von einem Absender oder einer Domain, mit Wörtern im Betreff oder direkt an dich. Die erste passende Regel gilt; an den Nachrichten selbst ändert sich nichts.",
+			"color": "Farbe",
+			"from": "Von enthält",
+			"subject": "Betreff enthält",
+			"toMe": "An mich",
+			"add": "Regel hinzufügen"
 		}
 	},
 	"e": {

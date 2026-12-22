@@ -200,6 +200,10 @@
   border-bottom: 1px solid color-mix(in oklab, var(--border) 55%, transparent); transition: background .1s;
 }
 .row:hover { background: var(--surface-2); }
+/* Conditional formatting: the sender in the rule's colour on a faint wash of it. */
+.row.tinted { background: color-mix(in oklab, var(--tint) 9%, transparent); }
+.row.tinted:hover { background: color-mix(in oklab, var(--tint) 15%, transparent); }
+.row.tinted .r-from .name { color: color-mix(in oklab, var(--tint) 80%, var(--text)); }
 .row.checked { background: var(--accent-softer); }
 .row.open { background: var(--accent-soft); }
 .row.open::before, .row.cursor::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: 3px; background: var(--accent); }
@@ -641,7 +645,10 @@
 .blocked-who small { color: var(--text-3); font-size: 12px; }
 .label-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .label-row input[type=text] { flex: 1; min-width: 0; height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; }
-.label-row input[type=color] { width: 34px; height: 34px; border: 1px solid var(--border); border-radius: 8px; padding: 2px; background: var(--surface); cursor: pointer; }
+.hl-rule { display: grid; grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr) auto 34px; align-items: center; gap: 8px; margin-bottom: 8px; }
+.hl-rule input[type=text] { min-width: 0; height: 34px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; }
+.hl-rule label { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; color: var(--text-2); white-space: nowrap; }
+.hl-rule input[type=color], .label-row input[type=color] { width: 34px; height: 34px; border: 1px solid var(--border); border-radius: 8px; padding: 2px; background: var(--surface); cursor: pointer; }
 
 button.lchip { border: 0; cursor: pointer; font-family: inherit; }
 button.lchip:hover { filter: brightness(1.08); }

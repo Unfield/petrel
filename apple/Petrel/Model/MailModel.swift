@@ -156,6 +156,8 @@ final class MailModel {
     var undo: Undo?
     /// One-click actions made in the web's settings, as Outlook's Quick Steps.
     var quickSteps: [QuickStep] = []
+    /// Conditional formatting from the web's settings; the first match wins.
+    var highlights: [Highlight] = []
 
     struct Undo: Identifiable {
         let id = UUID()
@@ -437,6 +439,11 @@ final class MailModel {
                 guard let name = d["name"] as? String, !name.isEmpty else { return nil }
                 return QuickStep(name: name, read: d["read"] as? Bool ?? false, star: d["star"] as? Bool ?? false,
                                  label: (d["label"] as? String).flatMap { $0.isEmpty ? nil : $0 }, move: (d["move"] as? String).flatMap { $0.isEmpty ? nil : $0 })
+            }
+            highlights = (p["highlights"] as? [[String: Any]] ?? []).compactMap { d in
+                guard let color = d["color"] as? String else { return nil }
+                let from = (d["from"] as? String)?.trimmingCharacters(in: .whitespaces).lowercased(), subject = (d["subject"] as? String)?.trimmingCharacters(in: .whitespaces).lowercased()
+                return Highlight(color: color, from: from?.isEmpty == false ? from : nil, subject: subject?.isEmpty == false ? subject : nil, toMe: d["toMe"] as? Bool ?? false)
             }
             // Tabs turned on or off on the web: the inbox shows all again, or the tab.
             if shared.tabs != tabsBefore, folder == .role("inbox") { await loadList() }
@@ -1001,6 +1008,20 @@ final class MailModel {
     }
 
     /// Whether an address is one of the user's own mailboxes or identities.
+    /// The colour conditional formatting gives a conversation: the first
+    /// rule one of its messages matches.
+    func highlight(_ thread: [Summary]) -> String? {
+        for r in highlights where r.from != nil || r.subject != nil || r.toMe {
+            let hit = thread.contains { m in
+                (r.from.map { f in (m.from ?? []).contains { $0.email.lowercased().contains(f) || ($0.name ?? "").lowercased().contains(f) } } ?? true)
+                    && (r.subject.map { m.subject.lowercased().contains($0) } ?? true)
+                    && (!r.toMe || (m.to ?? []).contains { isMine($0.email) })
+            }
+            if hit { return r.color }
+        }
+        return nil
+    }
+
     func isMine(_ email: String) -> Bool {
         let e = email.lowercased()
         return accounts.contains { $0.email.lowercased() == e || ($0.identities ?? []).contains { $0.email.lowercased() == e } }

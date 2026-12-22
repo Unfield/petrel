@@ -3,7 +3,7 @@
 	import { chooseLocale } from '$lib/shared.svelte';
 	import Icon from './Icon.svelte';
 	import { DEFAULT_PREFS, keywordOf, ROLE_FOLDERS, type MailStore } from './store.svelte';
-	import type { Prefs, QuickStep } from './types';
+	import type { Highlight, Prefs, QuickStep } from './types';
 	import { disablePush, enablePush } from '$lib/push';
 	import { registerMailto } from './mailto';
 	const canHandleMail = typeof navigator !== 'undefined' && typeof navigator.registerProtocolHandler === 'function';
@@ -248,6 +248,22 @@
 				</div>
 			{/each}
 			<button class="btn" onclick={() => set('labels', [...store.prefs.labels, { name: `Label ${store.prefs.labels.length + 1}`, color: '#7c5cff' }])}><Icon name="plus" size={16} />{t('m.s.addLabel')}</button>
+		</div>
+
+		<h3>{t('m.hl.title')}</h3>
+		<div class="s-row" data-testid="hl-settings">
+			<div class="s-hint" style="margin:0 0 10px">{t('m.hl.sub')}</div>
+			{#each store.prefs.highlights ?? [] as r, i (i)}
+				{@const put = (patch: Partial<Highlight>) => set('highlights', (store.prefs.highlights ?? []).map((x, j) => (j === i ? { ...x, ...patch } : x)))}
+				<div class="hl-rule">
+					<input type="color" value={r.color} onchange={(e) => put({ color: e.currentTarget.value })} aria-label={t('m.hl.color')} />
+					<input type="text" value={r.from ?? ''} placeholder={t('m.hl.from')} aria-label={t('m.hl.from')} onchange={(e) => put({ from: e.currentTarget.value.trim() || undefined })} />
+					<input type="text" value={r.subject ?? ''} placeholder={t('m.hl.subject')} aria-label={t('m.hl.subject')} onchange={(e) => put({ subject: e.currentTarget.value.trim() || undefined })} />
+					<label><input type="checkbox" checked={!!r.toMe} onchange={(e) => put({ toMe: e.currentTarget.checked || undefined })} />{t('m.hl.toMe')}</label>
+					<button class="icon-btn sm" onclick={() => set('highlights', (store.prefs.highlights ?? []).filter((_, j) => j !== i))} aria-label={t('m.s.remove')}><Icon name="trash" size={16} /></button>
+				</div>
+			{/each}
+			<button class="btn" data-testid="hl-add" onclick={() => set('highlights', [...(store.prefs.highlights ?? []), { color: ['#e5484d', '#3b82f6', '#16a34a', '#d97706', '#9333ea'][(store.prefs.highlights?.length ?? 0) % 5] }])}><Icon name="plus" size={16} />{t('m.hl.add')}</button>
 		</div>
 
 		<h3>{t('m.qs.title')}</h3>

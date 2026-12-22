@@ -174,6 +174,7 @@
 				{@const flagged = it.msgs.some((m) => m.flagged)}
 				{@const p = who(it)}
 				{@const account = store.accountById(it.latest.accountId)}
+				{@const tint = store.highlight(it)}
 				{@const where = store.search.trim() && store.searchEverywhere && it.latest.mailboxRole !== 'inbox' ? store.boxName(it.latest.mailboxId) : ''}
 				<div
 					class="row"
@@ -181,6 +182,8 @@
 					class:open={store.openId === it.id}
 					class:cursor={store.cursorId === it.id && store.openId !== it.id}
 					class:checked={store.checked.has(it.id)}
+					class:tinted={!!tint}
+					style:--tint={tint}
 					data-id={it.id}
 					role="option"
 					aria-selected={store.openId === it.id}

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Conditional formatting, as in Outlook: in Settings, give mail from a sender or domain, with words in the subject, or sent to you directly a colour. Matching conversations show their sender in it on a faint wash, on the web and in the app.
 - The app's event form shows whether each guest is free or busy at the chosen time and books rooms: pick one of your keel rooms (busy ones are marked), and it is invited as a room so it books itself and becomes the location.
 - Import and export in Settings: download any folder as an .mbox file for Thunderbird, Apple Mail and other mail programs, or bring mail over from Gmail (Takeout), Outlook or Thunderbird by uploading .mbox and .eml files into a folder. Imported messages keep their dates, and Gmail's unread ones stay unread. Works with IMAP and JMAP mailboxes.
 - Voting buttons, as in Outlook: add choices such as "Yes; No; Maybe" to a message, and each recipient can vote with one click in Petrel, or with the links in the message in any other mail program. Your sent message shows the votes and who cast them; a recipient's last vote counts. On the web and in the app.
@@ -200,6 +201,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Turning nudges off on the web lasted only until the page was reloaded.
 - iOS app in German: the sender menu read "Aus …" instead of "Von …" since the keel Office attach button came.
 - The filter list on the web names the usual folders in your language (Archiv instead of Archive).
 - App: the usual folders in "Move to" have their names in the app's language (Archiv, Spam …).

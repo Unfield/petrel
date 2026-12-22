@@ -441,6 +441,31 @@ export class MailStore {
 	/** Calendars the user switched off, kept on this device. */
 	hiddenCalendars = new SvelteSet<string>(typeof localStorage === 'undefined' ? [] : JSON.parse(localStorage.getItem('petrel-hidden-calendars') || '[]'));
 
+	/** The colour conditional formatting gives a conversation, if any: the
+	 * first rule one of its messages matches. */
+	highlight(it: { msgs: Summary[] }): string | undefined {
+		const rules = this.prefs.highlights;
+		if (!rules?.length) return undefined;
+		const mine = this.mine;
+		for (const r of rules) {
+			const from = r.from?.trim().toLowerCase(), subject = r.subject?.trim().toLowerCase();
+			if (!from && !subject && !r.toMe) continue;
+			const hit = it.msgs.some(
+				(m) =>
+					(!from || m.from.some((a) => a.email.toLowerCase().includes(from) || (a.name ?? '').toLowerCase().includes(from))) &&
+					(!subject || m.subject.toLowerCase().includes(subject)) &&
+					(!r.toMe || m.to.some((a) => mine.has(a.email.toLowerCase())))
+			);
+			if (hit) return r.color;
+		}
+		return undefined;
+	}
+
+	/** My addresses: every mailbox's and every identity's. */
+	get mine(): Set<string> {
+		return new Set([...this.accounts.map((a) => a.email.toLowerCase()), ...this.identities.map((i) => i.email.toLowerCase())]);
+	}
+
 	/**
 	 * "Create event" from a message, as in Gmail and Outlook: its subject,
 	 * everyone on it but me, its text with a link back to it, and the first
@@ -1734,7 +1759,7 @@ export class MailStore {
 	/** Keeps preferences in a cookie (for the first paint) and on the server
 	 * (to follow the user to other browsers). */
 	savePrefs() {
-		const { images: _images, labels: _labels, lastAccount: _account, lastCalendar: _calendar, primary: _primary, favorites: _favorites, recentSearches: _searches, unsubscribed: _left, ...look } = this.prefs;
+		const { images: _images, labels: _labels, lastAccount: _account, lastCalendar: _calendar, primary: _primary, favorites: _favorites, recentSearches: _searches, unsubscribed: _left, highlights: _highlights, ...look } = this.prefs;
 		document.cookie = `petrel_prefs=${encodeURIComponent(JSON.stringify(look))}; path=/; max-age=31536000; samesite=lax`;
 		clearTimeout(this.#prefsTimer);
 		this.#prefsTimer = setTimeout(() => post('/api/mail/prefs', this.prefs).catch(() => {}), 800);

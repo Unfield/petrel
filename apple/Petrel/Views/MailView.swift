@@ -799,6 +799,8 @@ struct MessageRow: View {
     var pinned = false
     /// Days since it came in, unanswered, as Gmail's nudge: 0 for none.
     var nudge = 0
+    /// Its colour from conditional formatting.
+    var tint: Color? = nil
     /// Lines of preview text, as Apple Mail's List Preview: 0 shows none.
     @AppStorage("previewLines") private var previewLines = 2
     @AppStorage("showAvatars") private var showAvatars = true
@@ -823,6 +825,7 @@ struct MessageRow: View {
                     }
                     Text(message.sender)
                         .fontWeight(seen ? .regular : .semibold)
+                        .foregroundStyle(tint ?? .primary)
                         .lineLimit(1)
                     if count > 1 {
                         Text("\(count)").font(.caption).foregroundStyle(.secondary)
@@ -936,8 +939,10 @@ extension MessageList {
             let m = t.last!
             let ids = Set(t.map(\.id))
             let unread = t.contains { !$0.seen }
-            MessageRow(message: m, count: t.count, unread: unread, files: t.reversed().flatMap { $0.files ?? [] }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }, pinned: model.folder == .role("inbox") && model.isPinned(t), nudge: model.nudge(t))
+            let tint = model.highlight(t).map { Color(hex: $0) }
+            MessageRow(message: m, count: t.count, unread: unread, files: t.reversed().flatMap { $0.files ?? [] }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }, pinned: model.folder == .role("inbox") && model.isPinned(t), nudge: model.nudge(t), tint: tint)
                 .tag(m.id)
+                .listRowBackground(tint.map { $0.opacity(0.1) })
                 // Onto a folder or label in the sidebar: the picked
                 // messages if this one is among them, else its conversation.
                 .draggable((selecting && picked.contains(m.id) ? model.expand(picked) : ids).sorted().joined(separator: "\n")) {

@@ -392,6 +392,15 @@ enum Folder: Hashable, Sendable {
 /// Several actions in one click, as the web's Quick Steps (Outlook's):
 /// mark read, star, label, then move (archive, trash, inbox, junk or a
 /// folder's ID).
+/// A colour for messages in the list, as Outlook's conditional formatting,
+/// set on the web: from a sender, with words in the subject, or to me.
+struct Highlight: Hashable, Sendable {
+    var color: String
+    var from: String?
+    var subject: String?
+    var toMe = false
+}
+
 struct QuickStep: Hashable, Sendable {
     var name: String
     var read = false

@@ -100,7 +100,13 @@ export type Prefs = {
 	markRead?: number; // seconds an open message waits before it's marked read; -1 never, as Outlook offers (default 0)
 	quickSteps?: QuickStep[]; // the user's one-click actions, as Outlook's Quick Steps
 	nudges?: boolean; // "Received 3 days ago. Reply?" on mail from people still unanswered, as Gmail's nudges (default on)
+	highlights?: Highlight[]; // colours for mail in the list, as Outlook's conditional formatting; the first that matches wins
 };
+
+/** A colour for messages in the list: from a sender, with words in the
+ * subject, or sent to me directly. Every condition given must hold; a rule
+ * with none matches nothing. */
+export type Highlight = { color: string; from?: string; subject?: string; toMe?: boolean };
 
 /** Several actions in one click, as Outlook's Quick Steps: mark read, star,
  * label, then move (archive, trash, inbox or a folder's ID). */

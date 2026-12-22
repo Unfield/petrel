@@ -58,6 +58,19 @@ type Prefs struct {
 	MarkRead *int `json:"markRead,omitempty"`
 	// One-click actions, as Outlook's Quick Steps.
 	QuickSteps []QuickStep `json:"quickSteps,omitempty"`
+	// Gmail's nudges on unanswered mail (on unless turned off).
+	Nudges *bool `json:"nudges,omitempty"`
+	// Colours for mail in the list, as Outlook's conditional formatting.
+	Highlights []Highlight `json:"highlights,omitempty"`
+}
+
+// Highlight colours messages from a sender, with words in the subject, or
+// sent to the user directly.
+type Highlight struct {
+	Color   string `json:"color"`
+	From    string `json:"from,omitempty"`
+	Subject string `json:"subject,omitempty"`
+	ToMe    bool   `json:"toMe,omitempty"`
 }
 
 // QuickStep marks conversations read, starred or labelled, then moves them.
@@ -134,6 +147,13 @@ func readPrefs(ctx *kit.Ctx, userID int64) Prefs {
 	if p.Labels == nil {
 		p.Labels = []Label{}
 	}
+	hl := p.Highlights[:0]
+	for _, h := range p.Highlights {
+		if hexColor.MatchString(h.Color) && len(hl) < 50 {
+			hl = append(hl, h)
+		}
+	}
+	p.Highlights = hl
 	for i := range p.Labels {
 		if !hexColor.MatchString(p.Labels[i].Color) {
 			p.Labels[i].Color = "#7d8798"

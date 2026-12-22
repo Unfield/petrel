@@ -747,6 +747,15 @@
 			"importing": "Importing…",
 			"done": "Imported {n, plural, one {# message} other {# messages}}{failed, plural, =0 {} other {, # failed}}.",
 			"failed": "The import failed: {x}"
+		},
+		"hl": {
+			"title": "Conditional formatting",
+			"sub": "Colour messages in the list, as Outlook does: from a sender or domain, with words in the subject, or sent to you directly. The first matching rule wins; nothing about the messages changes.",
+			"color": "Colour",
+			"from": "From contains",
+			"subject": "Subject contains",
+			"toMe": "To me",
+			"add": "Add rule"
 		}
 	},
 	"e": {
