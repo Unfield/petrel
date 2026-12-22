@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app (iOS): Print in the reader's More menu, with subject, sender, people and date over the message; remote images stay out unless shown. The print dialog can also save a PDF.
 - Native app: Block Sender (their mail goes to the Trash from now on, after a confirmation) and Save as File (the message as .eml) in the reader's More menu.
 - Native app: tapping a new-mail notification opens that message; holding it offers Archive and Mark as Read without opening the app.
 - Native app (iOS): notifications for new mail. iOS wakes the app in the background now and then; new unread inbox mail shows as a notification with sender, subject and preview (more than four at once as one summary), and the icon's badge follows.
@@ -109,6 +110,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - **Settings:** the resend-confirmation button sits beside the unconfirmed address, not pressed against the field under it.
   - **Encryption:** "Import private key" sits beside "Create key".
   - **Contacts:** the toolbar buttons have the same height.
+
+### Fixed
+
+- Native app: newsletters laid out wider than the screen are scaled to fit instead of being cut off at the right.
 
 ## [0.1.0] - 2026-11-17
 

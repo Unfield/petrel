@@ -207,6 +207,16 @@
         }
       }
     },
+    "Cc": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopie"
+          }
+        }
+      }
+    },
     "Clashes with %@": {
       "localizations": {
         "de": {
@@ -263,6 +273,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Datei konnte nicht gelesen werden"
+          }
+        }
+      }
+    },
+    "Date": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Datum"
           }
         }
       }
@@ -913,6 +933,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Datum und Uhrzeit wählen …"
+          }
+        }
+      }
+    },
+    "Print…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Drucken …"
           }
         }
       }
