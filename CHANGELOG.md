@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- Native app works offline: the mailboxes, each folder's first page and every message you opened (up to 300, not encrypted ones) are kept on the device, show at once on launch and stay readable without a connection. Signing out removes them.
+- Native app works offline: the mailboxes, each folder's first page and every message you opened (up to 300, not encrypted ones) are kept on the device, show at once on launch and stay readable without a connection; an "Offline" band above the list says so. Signing out removes them.
 - Native app: after archiving, deleting or moving the open message, the older (or newer) message opens instead of the list, following the same "After archiving or deleting" setting as the web; it's in the app's Settings too.
 - Setting "After archiving or deleting", as in Gmail: open the older conversation (as before), the newer one, or go back to the list.
 - Native app: Create Event from a message can invite the message's people, as the web does (Outlook's Reply with Meeting); everyone is picked, and each can be left out.

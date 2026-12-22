@@ -491,6 +491,18 @@ struct MessageList: View {
             await model.loadList()
         }
         .refreshable { await model.reload() }
+        .safeAreaInset(edge: .top) {
+            if model.offline {
+                Label("Offline · mail saved on this device", systemImage: "wifi.slash")
+                    .font(.footnote.weight(.medium))
+                    .padding(.horizontal, 12)
+                    .padding(.vertical, 6)
+                    .background(.thinMaterial, in: Capsule())
+                    .padding(.top, 4)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.snappy, value: model.offline)
         .overlay {
             if model.messages.isEmpty {
                 if model.loading {

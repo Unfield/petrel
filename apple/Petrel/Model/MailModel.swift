@@ -240,6 +240,9 @@ final class MailModel {
         }
     }
 
+    /// No connection: the list shows the mail kept on this device.
+    var offline = false
+
     func loadList() async {
         guard let api, let folder else { return }
         loading = true
@@ -257,6 +260,7 @@ final class MailModel {
             guard folder == self.folder, query == search.trimmingCharacters(in: .whitespaces), shown == filter else { return }
             messages = res.messages ?? []
             total = res.total
+            offline = false
             saveWidget()
             error = res.errors?.first
             if let id = pendingOpen, messages.contains(where: { $0.id == id }) {
@@ -266,7 +270,11 @@ final class MailModel {
         } catch PetrelAPI.Failure.signedOut {
             phase = .signedOut
         } catch {
-            self.error = messages.isEmpty || !Self.isOffline(error) ? error.localizedDescription : String(localized: "You’re offline. This is the mail saved on this device.")
+            if !messages.isEmpty, Self.isOffline(error) {
+                offline = true
+            } else {
+                self.error = error.localizedDescription
+            }
         }
     }
 

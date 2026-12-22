@@ -1487,6 +1487,16 @@
         }
       }
     },
+    "Offline · mail saved on this device": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Offline · auf diesem Gerät gespeicherte Post"
+          }
+        }
+      }
+    },
     "On %@, %@ wrote:": {
       "localizations": {
         "de": {
@@ -2543,16 +2553,6 @@
           "stringUnit": {
             "state": "translated",
             "value": "Du hast zu der Zeit nichts vor"
-          }
-        }
-      }
-    },
-    "You’re offline. This is the mail saved on this device.": {
-      "localizations": {
-        "de": {
-          "stringUnit": {
-            "state": "translated",
-            "value": "Du bist offline. Das ist die auf diesem Gerät gespeicherte Post."
           }
         }
       }
