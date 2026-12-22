@@ -119,6 +119,11 @@
 			"mute": "Mute",
 			"unmute": "Unmute"
 		},
+		"dnd": {
+			"starred": "{n, plural, one {Starred} other {# starred}}",
+			"labeled": "{n, plural, one {Labeled {x}} other {# labeled {x}}}",
+			"otherMailbox": "Messages can only move to folders of their own mailbox"
+		},
 		"t": {
 			"archived": "{n, plural, one {Conversation archived} other {# conversations archived}}",
 			"trashed": "{n, plural, one {Moved to trash} other {# moved to trash}}",

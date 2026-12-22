@@ -119,6 +119,11 @@
 			"mute": "Stummschalten",
 			"unmute": "Stummschaltung aufheben"
 		},
+		"dnd": {
+			"starred": "{n, plural, one {Markiert} other {# markiert}}",
+			"labeled": "{n, plural, one {Label {x} vergeben} other {Label {x} an # vergeben}}",
+			"otherMailbox": "Nachrichten können nur in Ordner ihres eigenen Postfachs verschoben werden"
+		},
 		"t": {
 			"archived": "{n, plural, one {Konversation archiviert} other {# Konversationen archiviert}}",
 			"trashed": "{n, plural, one {In den Papierkorb verschoben} other {# in den Papierkorb verschoben}}",

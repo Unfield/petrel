@@ -827,6 +827,32 @@ export class MailStore {
 		this.notify(t(toast, { n: itemIds.length, when: String(extra.when ?? '') }), undo);
 	}
 
+	/** Messages dropped on a sidebar item: a folder, Starred or a label. */
+	dropOn(itemIds: string[], target: string) {
+		itemIds = itemIds.filter((id) => this.item(id));
+		if (!itemIds.length || target === this.folder) return;
+		if (target === 'starred') {
+			this.setFlag(this.idsOf(itemIds).map((m) => m.id), true);
+			return this.notify(t('m.dnd.starred', { n: itemIds.length }));
+		}
+		if (target.startsWith('label:')) {
+			const kw = target.slice(6);
+			this.label(itemIds, kw, true);
+			const name = this.prefs.labels.find((l) => keywordOf(l.name) === kw)?.name ?? kw;
+			return this.notify(t('m.dnd.labeled', { n: itemIds.length, x: name }));
+		}
+		if (target === 'inbox') return this.move(itemIds, 'inbox', 'm.t.restored');
+		if (target === 'archive') return this.move(itemIds, 'archive', 'm.t.archived');
+		if (target === 'trash') return this.move(itemIds, 'trash', 'm.t.trashed');
+		if (target === 'junk') return this.move(itemIds, 'junk', 'm.t.junked');
+		// A folder of one mailbox takes that mailbox's messages only.
+		const owner = this.accounts.find((a) => a.mailboxes.some((b) => b.id === target));
+		if (!owner) return;
+		const fits = itemIds.filter((id) => this.idsOf([id]).every((m) => m.accountId === owner.id));
+		if (fits.length < itemIds.length) this.notify(t('m.dnd.otherMailbox'), undefined, true);
+		if (fits.length) this.move(fits, 'move', 'm.t.moved', target);
+	}
+
 	label(itemIds: string[], keyword: string, on: boolean) {
 		const msgs = this.idsOf(itemIds);
 		const ids = msgs.map((m) => m.id);

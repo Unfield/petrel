@@ -2,6 +2,7 @@
 	import { t } from '@ternkit/tern';
 	import { SvelteSet } from 'svelte/reactivity';
 	import Icon from './Icon.svelte';
+	import { dropTarget } from './drag';
 	import { fmtSize } from './util';
 	import { keywordOf, ROLE_FOLDERS, type MailStore } from './store.svelte';
 	import type { Account, Favorite } from './types';
@@ -146,7 +147,7 @@
 					ondrop={(e) => drop(e, at)}
 					ondragend={() => ((dragging = null), (dropAt = -1))}
 				>
-					<button class="nav-item" class:active={store.view === 'mail' && store.folder === v.f && store.account === v.a} class:has-unread={v.n > 0} title={v.sub ? `${v.name} · ${v.sub}` : v.name} onclick={() => store.go(v.f, v.a)}>
+					<button use:dropTarget={{ store, target: v.f }} class="nav-item" class:active={store.view === 'mail' && store.folder === v.f && store.account === v.a} class:has-unread={v.n > 0} title={v.sub ? `${v.name} · ${v.sub}` : v.name} onclick={() => store.go(v.f, v.a)}>
 						{#if v.color}<span class="ldot" style:background={v.color} style:margin-inline="4px"></span>{:else}<Icon name={v.icon} />{/if}
 						<span class="label">{v.name}{#if v.sub}<span class="sub">{v.sub}</span>{/if}</span>{#if v.n}<span class="count">{v.n}</span>{/if}
 					</button>
@@ -164,7 +165,7 @@
 	{#each roles as f (f.id)}
 		{@const n = count(f.id)}
 		<div class="folder-row">
-			<button class="nav-item" class:active={store.view === 'mail' && store.folder === f.id} class:has-unread={n > 0} title={t(`m.${f.id}`)} onclick={() => store.go(f.id)}>
+			<button use:dropTarget={{ store, target: f.id }} class="nav-item" class:active={store.view === 'mail' && store.folder === f.id} class:has-unread={n > 0} title={t(`m.${f.id}`)} onclick={() => store.go(f.id)}>
 				<Icon name={f.icon} /><span class="label">{t(`m.${f.id}`)}</span>{#if n}<span class="count">{n}</span>{/if}
 			</button>
 			{@render more('role:' + f.id, [favItem(f.id, store.account)])}
@@ -218,7 +219,7 @@
 				</form>
 			{:else}
 				<div class="folder-row">
-					<button class="nav-item" class:active={store.folder === b.id} class:has-unread={b.unread > 0} title={b.name} onclick={() => store.go(b.id)}>
+					<button use:dropTarget={{ store, target: b.id }} class="nav-item" class:active={store.folder === b.id} class:has-unread={b.unread > 0} title={b.name} onclick={() => store.go(b.id)}>
 						<Icon name="folder" /><span class="label">{b.name}</span>{#if b.unread}<span class="count">{b.unread}</span>{/if}
 					</button>
 					<div class="pop-wrap fmenu">
@@ -248,7 +249,7 @@
 		{#each store.prefs.labels as l (l.name)}
 			{@const id = 'label:' + keywordOf(l.name)}
 			<div class="folder-row">
-				<button class="nav-item" class:active={store.folder === id} title={l.name} onclick={() => store.go(id)}>
+				<button use:dropTarget={{ store, target: id }} class="nav-item" class:active={store.folder === id} title={l.name} onclick={() => store.go(id)}>
 					<span class="ldot" style:background={l.color} style:margin-inline="4px"></span><span class="label">{l.name}</span>
 				</button>
 				{@render more('label:' + id, [favItem(id, store.account)])}
@@ -296,7 +297,7 @@
 				<div class="kids">
 					{#each foldersOf(a) as k (k.id)}
 						<div class="folder-row">
-							<button class="nav-item kid" class:active={store.view === 'mail' && store.folder === k.id && store.account === a.id} class:has-unread={k.n > 0} title="{k.name} · {a.email}" onclick={() => store.go(k.id, a.id)}>
+							<button use:dropTarget={{ store, target: k.id }} class="nav-item kid" class:active={store.view === 'mail' && store.folder === k.id && store.account === a.id} class:has-unread={k.n > 0} title="{k.name} · {a.email}" onclick={() => store.go(k.id, a.id)}>
 								<Icon name={k.icon} size={16} /><span class="label">{k.name}</span>{#if k.n}<span class="count">{k.n}</span>{/if}
 							</button>
 							{@render more(`kid:${a.id}:${k.id}`, [favItem(k.id, a.id)])}

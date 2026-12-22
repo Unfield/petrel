@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { startDrag } from './drag';
 	import { t, type MessageKey } from '@ternkit/tern';
 	import Icon from './Icon.svelte';
 	import LabelMenu from './LabelMenu.svelte';
@@ -151,6 +152,8 @@
 					role="option"
 					aria-selected={store.openId === it.id}
 					tabindex="-1"
+					draggable="true"
+					ondragstart={(e) => startDrag(e, store, it.id)}
 					onclick={() => store.open(it.id)}
 					onkeydown={(e) => e.key === 'Enter' && store.open(it.id)}
 				>
