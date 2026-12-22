@@ -66,6 +66,9 @@ func newServer(logger *slog.Logger) (*kit.App, error) {
 		// Routes with `var Access = kit.SignedIn` send signed-out visitors to
 		// the sign-in page.
 		a.Accounts.Guard(),
+		// The language shared with other apps (PETREL_SHARED_LANG_COOKIE)
+		// comes first.
+		kit.WithHook(a.Shared.Hook),
 	)
 }
 

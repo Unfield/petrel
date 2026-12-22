@@ -19,7 +19,7 @@
 	--tern-radius: 12px;
 }
 @media (prefers-color-scheme: dark) {
-	:root:not([data-theme='light']) {
+	:root:not([data-theme='light']):not(:has([data-shared-theme='light'])) {
 		--tern-bg: #0d1015;
 		--tern-surface: #151920;
 		--tern-surface-2: #1b2029;
@@ -34,7 +34,8 @@
 		--tern-ring: #6b91fa;
 	}
 }
-:root[data-theme='dark'] {
+:root[data-theme='dark'],
+:root:has([data-shared-theme='dark']) {
 	--tern-bg: #0d1015;
 	--tern-surface: #151920;
 	--tern-surface-2: #1b2029;

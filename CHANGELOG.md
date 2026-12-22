@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Theme and language shared with other apps on a parent domain (PETREL_SHARED_THEME_COOKIE, PETREL_SHARED_LANG_COOKIE, PETREL_SHARED_COOKIE_DOMAIN), such as keel's console: they apply from the first byte, changes in Petrel go to the other apps, and an open tab follows changes made there. Off by default.
 - With several mailboxes, a new message starts from the one you last wrote from, and a new event in the calendar you last added one to (else one of that mailbox's calendars). It's remembered with your settings, so it follows you to other browsers. Replies and forwards still go out from the mailbox the message came to. The native app remembers the mailbox too.
 - Profile cards: hover or focus a sender's name to see their card, with a button to write to them and one to copy the address. For keel mailboxes, colleagues in your workspace show their job title, department, company, office, phone numbers and manager from keel's company directory.
 - Open the calendar with a new event already filled in: `/mail?view=calendar&new=1&title=…&attendees=a@example.com,b@example.com`, and with `chat_room=` the event's video call is that keel Chat room. keel Chat's “Termin” button uses it.

@@ -80,6 +80,10 @@ func readPrefs(ctx *kit.Ctx, userID int64) Prefs {
 			_ = json.Unmarshal([]byte(raw), &p)
 		}
 	}
+	// The theme shared with other apps wins (PETREL_SHARED_THEME_COOKIE).
+	if v := app.Current.Shared.Theme(ctx); v != "" {
+		p.Mode = v
+	}
 	p.Mode = oneOf(p.Mode, "system", "light", "dark")
 	p.Preset = oneOf(p.Preset, "slate", "paper", "fjord", "contrast")
 	p.Density = oneOf(p.Density, "comfortable", "compact", "spacious")
