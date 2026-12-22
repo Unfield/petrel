@@ -324,6 +324,7 @@ func (p *pop3Provider) Get(ctx context.Context, id string) (*Message, error) {
 	m.Reaction, m.ReadReceipt = pr.reaction, pr.receipt
 	m.Important = importantOf(pr.header.Get("Importance"), pr.header.Get("X-Priority"), pr.header.Get("Priority"))
 	m.PGP = hasPGP(m)
+	m.Spoofed = Spoofed(pr.header.Get("Authentication-Results"))
 	if m.Attachments == nil {
 		m.Attachments = []Attachment{}
 	}

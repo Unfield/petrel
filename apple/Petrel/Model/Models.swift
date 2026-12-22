@@ -128,6 +128,8 @@ struct Message: Codable, Hashable, Identifiable, Sendable {
     var reaction: String? = nil
     /// The message says the one it answers was read (a read receipt).
     var readReceipt: Bool? = nil
+    /// The receiving server's checks failed: the sender may be forged.
+    var spoofed: Bool? = nil
     /// The folder it is in: its ID, and its role ("" for a folder of the user's).
     var mailboxId: String? = nil
     var mailboxRole: String? = nil

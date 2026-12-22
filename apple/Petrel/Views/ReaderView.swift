@@ -73,6 +73,27 @@ struct ReaderView: View {
                 if let invite = message?.invite {
                     InviteCard(messageId: summary.id, invite: invite)
                 }
+                if message?.spoofed == true {
+                    // Gmail's "Be careful with this message".
+                    HStack(alignment: .top, spacing: 10) {
+                        Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                        VStack(alignment: .leading, spacing: 6) {
+                            Text("Be careful with this message.").bold()
+                            Text("The sender couldn’t be verified, so it may not really be from \(summary.from?.first?.email ?? summary.sender). Don’t open its links or attachments, and don’t reply with personal details.")
+                            if summary.mailboxRole != "junk" {
+                                Button("Move to Spam", systemImage: "xmark.bin") { model.junk(summary.id) }
+                                    .buttonStyle(.bordered)
+                                    .tint(.red)
+                            }
+                        }
+                    }
+                    .font(.footnote)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(12)
+                    .background(.red.opacity(0.1), in: .rect(cornerRadius: 10))
+                    .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.red.opacity(0.35)))
+                    .accessibilityElement(children: .contain)
+                }
                 if let message, let server = model.server {
                     if message.body.hasRemote && !remote {
                         HStack {

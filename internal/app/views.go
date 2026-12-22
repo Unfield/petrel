@@ -83,6 +83,8 @@ type MessageView struct {
 	Reaction string `json:"reaction,omitempty"`
 	// ReadReceipt: the message says the one it answers was read.
 	ReadReceipt bool `json:"readReceipt,omitempty"`
+	// Spoofed: the receiving server's checks failed; the sender may be forged.
+	Spoofed bool `json:"spoofed,omitempty"`
 }
 
 // UserID is the signed-in user's ID.

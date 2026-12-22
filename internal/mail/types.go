@@ -169,6 +169,10 @@ type Message struct {
 	// ReadReceipt: the message says the one it answers was read (an RFC
 	// 8098 disposition notification, as Outlook and Petrel send them).
 	ReadReceipt bool `json:"readReceipt,omitempty"`
+	// Spoofed: the receiving server's checks say the sender may not be
+	// who they claim (DMARC failed, or SPF failed with no DKIM pass), as
+	// Gmail's "Be careful with this message".
+	Spoofed bool `json:"spoofed,omitempty"`
 }
 
 // Unsubscribe is a message's List-Unsubscribe (RFC 2369): a web address,

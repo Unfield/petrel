@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- "Be careful with this message" warning, as in Gmail, on the web and in the app: when the receiving server's DMARC check failed, or SPF failed with no DKIM pass, the reader says the sender may be forged and offers Move to Spam. Read from the topmost Authentication-Results header (IMAP, POP3 and JMAP); softfail and missing results stay quiet.
 - Show Original is now a page, as in Gmail: Message ID, date, sender, recipients and subject, the SPF, DKIM and DMARC results the receiving server recorded (with the domain checked), then the source, with Copy and Download.
 - Native app: Show Original in a message's More menu, as in Gmail — Message ID, date, sender, recipients and subject, the SPF, DKIM and DMARC results the receiving server recorded, then the full source to read, copy or share.
 - Native app: tapping the sender's name in a message opens a menu — New Email, Contact… (save or edit them in your address book), Search Mail from Sender, Copy Address.

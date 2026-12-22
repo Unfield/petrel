@@ -297,6 +297,13 @@
 							</header>
 							{#if full}
 								{@const files = full.attachments.filter((a) => (!a.inline || !a.cid) && !(full.invite && a.type.startsWith('text/calendar')))}
+								{#if full.spoofed}
+									<div class="img-banner spoofed" role="alert" data-testid="spoofed">
+										<Icon name="alert" size={16} />
+										<span style="flex:1;min-width:180px"><strong>{t('m.r.spoofedTitle')}</strong> {t('m.r.spoofed', { email: s.email })}</span>
+										{#if role !== 'junk'}<button class="btn" onclick={() => store.junk(items)}>{t('m.a.junk')}</button>{/if}
+									</div>
+								{/if}
 								{#if full.pgp}
 									{@const g = full.pgp}
 									<div class="pgp" class:bad={g.signature?.status === 'bad' || g.error}>

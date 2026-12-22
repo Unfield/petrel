@@ -50,6 +50,7 @@ export type Message = Summary & {
 	receipt?: { to: string }; // the sender asks for a read receipt, not answered yet
 	reaction?: string; // an emoji reaction (Gmail's kind) to the message it answers
 	readReceipt?: boolean; // says the message it answers was read
+	spoofed?: boolean; // the receiving server's DMARC or SPF check failed: the sender may be forged
 	invite?: { method: string; part: string; status?: string; event: CalEvent; checked?: boolean; conflicts?: string[] };
 	pgp?: { encrypted: boolean; decrypted: boolean; locked: boolean; error?: string; signature?: { status: 'good' | 'bad' | 'unknown'; email?: string; fingerprint?: string } };
 };
