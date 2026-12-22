@@ -34,6 +34,7 @@
 		ABBE5E47606A84FCF95ADF2A /* Offline.swift in Sources */ = {isa = PBXBuildFile; fileRef = F749DDAA11D025ED63148DB6 /* Offline.swift */; };
 		ACB4BD5603ECCAE5FB2CD82A /* NewMail.swift in Sources */ = {isa = PBXBuildFile; fileRef = 711AB9EDAC65E1A6E70C700C /* NewMail.swift */; };
 		B14043052ECCA18887473F78 /* MailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A82D7B3F55CCCB1F892F1936 /* MailView.swift */; };
+		B4E015E43F6E2E9C9515E5A8 /* AppShortcuts.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 0386CDE2D416FDB9D0D37CAD /* AppShortcuts.xcstrings */; };
 		C876F9BEF1D9CDBBB74AF5D2 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 2F191A7DFA328DBEA8AEEA3C /* Localizable.xcstrings */; };
 		D1BFCEAC88E0D1DBE6EDE6BB /* Intents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3600AA9F7A03A223F530A648 /* Intents.swift */; };
 		D2886E41D8D68F14367A3192 /* ContactsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2FC5095D37ADB60BAD908982 /* ContactsView.swift */; };
@@ -84,6 +85,7 @@
 
 /* Begin PBXFileReference section */
 		02FDACC916F1D8A6B98FDB8E /* AgendaView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AgendaView.swift; sourceTree = "<group>"; };
+		0386CDE2D416FDB9D0D37CAD /* AppShortcuts.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = AppShortcuts.xcstrings; sourceTree = "<group>"; };
 		03C31D85A4016148B21A53C2 /* MessageMenus.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MessageMenus.swift; sourceTree = "<group>"; };
 		07156CE9E73B72926FEE8F85 /* SignInView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SignInView.swift; sourceTree = "<group>"; };
 		0B615A8523EAB9AF176E5595 /* Summary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Summary.swift; sourceTree = "<group>"; };
@@ -227,6 +229,7 @@
 		EAA60C6535356894526EE3AE /* Resources */ = {
 			isa = PBXGroup;
 			children = (
+				0386CDE2D416FDB9D0D37CAD /* AppShortcuts.xcstrings */,
 				CBB5271CF55537ECB3A111BF /* Assets.xcassets */,
 				C50CBC60FE3127FF616FC032 /* Localizable.xcstrings */,
 			);
@@ -360,6 +363,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				B4E015E43F6E2E9C9515E5A8 /* AppShortcuts.xcstrings in Resources */,
 				ED0483586722AB2358043DF7 /* Assets.xcassets in Resources */,
 				98F063059D22E784DB9F81A4 /* Localizable.xcstrings in Resources */,
 			);

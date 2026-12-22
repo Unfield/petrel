@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 import WidgetKit
 
@@ -127,7 +128,24 @@ struct InboxWidget: Widget {
     }
 }
 
+/// A button for Control Center, the Lock Screen and the Action button
+/// that starts a new email, as Mail's.
+struct ComposeControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "dev.unfield.petrel.compose") {
+            ControlWidgetButton(action: OpenURLIntent(InboxSnapshot.composeURL)) {
+                Label("New Email", systemImage: "square.and.pencil")
+            }
+        }
+        .displayName("New Email")
+        .description("Starts a new email in Petrel.")
+    }
+}
+
 @main
 struct PetrelWidgets: WidgetBundle {
-    var body: some Widget { InboxWidget() }
+    var body: some Widget {
+        InboxWidget()
+        ComposeControl()
+    }
 }

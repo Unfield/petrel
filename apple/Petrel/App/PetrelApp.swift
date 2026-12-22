@@ -34,6 +34,8 @@ struct PetrelApp: App {
                 }
                 // The widget: petrel://open?id=<message>.
                 .onOpenURL { url in
+                    // The Control Center button: petrel://compose.
+                    if url.scheme == "petrel", url.host == "compose" { AppRoute.shared.perform(.compose); return }
                     guard url.scheme == "petrel", url.host == "open",
                           let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "id" })?.value else { return }
                     model.open(id)

@@ -151,6 +151,16 @@
         }
       }
     },
+    "%lld unread emails.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld ungelesene E-Mails."
+          }
+        }
+      }
+    },
     "(no subject)": {
       "localizations": {
         "de": {
@@ -187,6 +197,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 E-Mail wartet auf Versand"
+          }
+        }
+      }
+    },
+    "1 unread email.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 ungelesene E-Mail."
           }
         }
       }
@@ -2177,6 +2197,16 @@
         }
       }
     },
+    "No unread emails. Your inbox is all read.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine ungelesenen E-Mails. Dein Posteingang ist gelesen."
+          }
+        }
+      }
+    },
     "None": {
       "localizations": {
         "de": {
@@ -2323,6 +2353,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "E-Mail öffnen"
+          }
+        }
+      }
+    },
+    "Open Petrel once to see your unread mail here.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffne Petrel einmal, damit deine ungelesenen E-Mails hier erscheinen."
           }
         }
       }
@@ -3367,6 +3407,16 @@
         }
       }
     },
+    "Tells how many unread emails are in your inbox, and the newest ones.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sagt, wie viele ungelesene E-Mails im Posteingang sind, und nennt die neuesten."
+          }
+        }
+      }
+    },
     "The forwarded message goes below your text, with %lld attachments.": {
       "localizations": {
         "de": {
@@ -3633,6 +3683,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ungelesen"
+          }
+        }
+      }
+    },
+    "Unread Mail": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ungelesene E-Mails"
           }
         }
       }

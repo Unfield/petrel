@@ -21,6 +21,16 @@
         }
       }
     },
+    "New Email": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue E-Mail"
+          }
+        }
+      }
+    },
     "No unread mail": {
       "localizations": {
         "de": {
@@ -37,6 +47,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Öffne Petrel, um hier deinen Posteingang zu sehen."
+          }
+        }
+      }
+    },
+    "Starts a new email in Petrel.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beginnt eine neue E-Mail in Petrel."
           }
         }
       }

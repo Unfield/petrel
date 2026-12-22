@@ -44,9 +44,27 @@ struct SearchMailIntent: AppIntent {
     }
 }
 
+/// "How many unread emails do I have?": answered from what the app last
+/// saw, without opening it.
+struct UnreadMailIntent: AppIntent {
+    static let title: LocalizedStringResource = "Unread Mail"
+    static let description = IntentDescription("Tells how many unread emails are in your inbox, and the newest ones.")
+
+    func perform() async throws -> some IntentResult & ReturnsValue<Int> & ProvidesDialog {
+        guard let s = InboxSnapshot.load() else {
+            return .result(value: 0, dialog: "Open Petrel once to see your unread mail here.")
+        }
+        guard s.unread > 0 else { return .result(value: 0, dialog: "No unread emails. Your inbox is all read.") }
+        let newest = s.items.prefix(3).map { "\($0.sender): \($0.subject)" }.joined(separator: "\n")
+        let head: LocalizedStringResource = s.unread == 1 ? "1 unread email." : "\(s.unread) unread emails."
+        return .result(value: s.unread, dialog: IntentDialog("\(String(localized: head))\n\(newest)"))
+    }
+}
+
 struct PetrelShortcuts: AppShortcutsProvider {
     static var appShortcuts: [AppShortcut] {
         AppShortcut(intent: NewMessageIntent(), phrases: ["New email in \(.applicationName)", "Write an email with \(.applicationName)"], shortTitle: "New Email", systemImageName: "square.and.pencil")
+        AppShortcut(intent: UnreadMailIntent(), phrases: ["Unread mail in \(.applicationName)", "What's new in \(.applicationName)", "Check \(.applicationName)"], shortTitle: "Unread Mail", systemImageName: "envelope.badge")
         AppShortcut(intent: SearchMailIntent(), phrases: ["Search \(.applicationName)", "Search mail in \(.applicationName)"], shortTitle: "Search Mail", systemImageName: "magnifyingglass")
     }
 }

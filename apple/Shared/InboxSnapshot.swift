@@ -55,6 +55,9 @@ struct InboxSnapshot: Codable, Sendable {
         #endif
     }
 
+    /// Starts a new message in the app.
+    static let composeURL = URL(string: "petrel://compose")!
+
     /// Opens a message in the app.
     static func link(_ id: String) -> URL {
         var c = URLComponents()

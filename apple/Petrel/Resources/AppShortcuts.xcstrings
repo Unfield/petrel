@@ -1,0 +1,76 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Check ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Prüfe ${applicationName}"
+          }
+        }
+      }
+    },
+    "New email in ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue E-Mail in ${applicationName}"
+          }
+        }
+      }
+    },
+    "Search ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Durchsuche ${applicationName}"
+          }
+        }
+      }
+    },
+    "Search mail in ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suche E-Mails in ${applicationName}"
+          }
+        }
+      }
+    },
+    "Unread mail in ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ungelesene E-Mails in ${applicationName}"
+          }
+        }
+      }
+    },
+    "What's new in ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Was gibt's Neues in ${applicationName}"
+          }
+        }
+      }
+    },
+    "Write an email with ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schreibe eine E-Mail mit ${applicationName}"
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}
