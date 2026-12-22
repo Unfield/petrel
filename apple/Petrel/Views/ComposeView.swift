@@ -41,6 +41,8 @@ struct ComposeView: View {
     @State private var quote = true
     /// Days to wait for a reply before a reminder; 0: none.
     @State private var followUp = 0
+    /// Sent as high importance, as Outlook marks it.
+    @State private var important = false
     /// Cancel with something written: keep it as a draft, or not.
     @State private var leaving = false
     /// The draft this message replaces when saved or sent.
@@ -174,6 +176,7 @@ struct ComposeView: View {
                                 }
                                 Button("Pick Date & Time…", systemImage: "calendar") { picking = true }
                             }
+                            Toggle("High Importance", systemImage: "exclamationmark", isOn: $important)
                             Picker("Remind If No Reply", systemImage: "bell", selection: $followUp) {
                                 Text("Off").tag(0)
                                 Text("After 1 Day").tag(1)
@@ -181,7 +184,7 @@ struct ComposeView: View {
                                 Text("After 7 Days").tag(7)
                             }
                         } label: {
-                            Label("Send", systemImage: followUp > 0 ? "paperplane.circle.fill" : "paperplane.fill")
+                            Label("Send", systemImage: followUp > 0 || important ? "paperplane.circle.fill" : "paperplane.fill")
                         } primaryAction: {
                             sendAt = nil
                             trySend()
@@ -429,6 +432,7 @@ struct ComposeView: View {
             subject = m.subject
             text = Self.text(of: m.body.html)
             kept = (m.attachments ?? []).filter { !$0.inline }
+            important = m.important == true
             return
         }
         text = "\n\n"
@@ -482,6 +486,7 @@ struct ComposeView: View {
             plain += "\n\n" + head.joined(separator: "\n") + "\n\n" + Self.text(of: m.body.html)
             out.attachments = forwardedFiles(m).map { PetrelAPI.FileRef(message: m.id, part: $0.id) }
         }
+        out.important = important
         if case .draft(let m) = mode {
             out.attachments = kept.map { PetrelAPI.FileRef(message: m.id, part: $0.id) }
         }

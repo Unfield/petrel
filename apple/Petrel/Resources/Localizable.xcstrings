@@ -321,6 +321,26 @@
         }
       }
     },
+    "High Importance": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Hohe Wichtigkeit"
+          }
+        }
+      }
+    },
+    "Important": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wichtig"
+          }
+        }
+      }
+    },
     "Inbox": {
       "localizations": {
         "de": {

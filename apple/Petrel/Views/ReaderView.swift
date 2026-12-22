@@ -119,7 +119,18 @@ struct ReaderView: View {
                 .frame(width: 36, height: 36)
                 .background(Color.accentColor.gradient, in: .circle)
             VStack(alignment: .leading, spacing: 2) {
-                Text(summary.sender).font(.headline)
+                HStack(spacing: 6) {
+                    Text(summary.sender).font(.headline)
+                    if message?.important == true {
+                        Label("Important", systemImage: "exclamationmark")
+                            .labelStyle(.titleAndIcon)
+                            .font(.caption2.bold())
+                            .foregroundStyle(.red)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 2)
+                            .background(.red.opacity(0.12), in: Capsule())
+                    }
+                }
                 if let email = summary.from?.first?.email {
                     Text(email).font(.caption).foregroundStyle(.secondary)
                 }

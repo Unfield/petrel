@@ -172,6 +172,8 @@ struct PetrelAPI: Sendable {
         var sign = false
         /// Days to wait for a reply before reminding; 0: don't.
         var followUp = 0
+        /// Sent as high importance.
+        var important = false
         /// When to send it, for /api/mail/schedule (ISO 8601).
         var sendAt: String?
     }

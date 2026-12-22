@@ -75,6 +75,8 @@ struct Message: Codable, Hashable, Identifiable, Sendable {
     let date: Date
     let body: MessageBody
     let attachments: [Attachment]?
+    /// The sender marked it high importance.
+    var important: Bool? = nil
 
     var sender: String { from?.first?.display ?? "?" }
 }
