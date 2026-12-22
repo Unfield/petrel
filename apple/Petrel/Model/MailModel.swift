@@ -445,6 +445,15 @@ final class MailModel {
     }
 
     /// Saves a shared setting, here at once and for the web app.
+    /// The folder a search result is in, when the search spans folders and
+    /// it isn't the inbox; nil otherwise.
+    func folderName(of m: Summary) -> String? {
+        guard !search.trimmingCharacters(in: .whitespaces).isEmpty, !searchHere,
+              folder?.searchesEverywhere ?? false, m.mailboxRole != "inbox" else { return nil }
+        if let r = Folder.roles.first(where: { $0.role == m.mailboxRole }) { return r.title }
+        return accounts.lazy.compactMap { $0.mailboxes?.first { $0.id == m.mailboxId }?.name }.first
+    }
+
     /// Keeps the search shown among the recent ones, newest first.
     func rememberSearch() {
         let q = search.trimmingCharacters(in: .whitespaces)

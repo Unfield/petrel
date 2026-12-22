@@ -504,6 +504,9 @@ struct MessageRow: View {
                 .padding(.top, 6)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline) {
+                    if message.mailboxRole == "drafts" {
+                        Text("Draft").foregroundStyle(.red).fontWeight(.medium)
+                    }
                     Text(message.sender)
                         .fontWeight(seen ? .regular : .semibold)
                         .lineLimit(1)
@@ -531,6 +534,15 @@ struct MessageRow: View {
                         .font(.subheadline)
                         .fontWeight(seen ? .regular : .medium)
                         .lineLimit(1)
+                    if let f = model.folderName(of: message) {
+                        Text(f)
+                            .font(.caption2.weight(.medium))
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 1)
+                            .foregroundStyle(.secondary)
+                            .background(.secondary.opacity(0.15), in: .capsule)
+                            .accessibilityLabel(String(localized: "In \(f)"))
+                    }
                     LabelChips(labels: model.labels(of: message))
                 }
                 Text(message.preview)
