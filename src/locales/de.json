@@ -551,6 +551,28 @@
 			"copy": "In die Zwischenablage kopieren",
 			"copied": "Kopiert",
 			"cut": "Nur die ersten 2 MB werden angezeigt. Lade die Nachricht herunter, um alles zu sehen."
+		},
+		"so": {
+			"title": "Suchoptionen",
+			"from": "Von",
+			"to": "An",
+			"subject": "Betreff",
+			"words": "Enthält die Wörter",
+			"within": "Datum",
+			"anyTime": "Beliebig",
+			"day": "Letzter Tag",
+			"week": "Letzte Woche",
+			"month": "Letzter Monat",
+			"year": "Letztes Jahr",
+			"size": "Größe",
+			"anySize": "Beliebig",
+			"larger": "Größer als",
+			"smaller": "Kleiner als",
+			"attachment": "Mit Anhang",
+			"unread": "Ungelesen",
+			"starred": "Markiert",
+			"clear": "Leeren",
+			"search": "Suchen"
 		}
 	},
 	"e": {

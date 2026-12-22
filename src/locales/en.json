@@ -551,6 +551,28 @@
 			"copy": "Copy to clipboard",
 			"copied": "Copied",
 			"cut": "Only the first 2 MB are shown. Download the message to see all of it."
+		},
+		"so": {
+			"title": "Search options",
+			"from": "From",
+			"to": "To",
+			"subject": "Subject",
+			"words": "Has the words",
+			"within": "Date",
+			"anyTime": "Any time",
+			"day": "Last day",
+			"week": "Last week",
+			"month": "Last month",
+			"year": "Last year",
+			"size": "Size",
+			"anySize": "Any size",
+			"larger": "Larger than",
+			"smaller": "Smaller than",
+			"attachment": "Has attachment",
+			"unread": "Unread",
+			"starred": "Starred",
+			"clear": "Clear",
+			"search": "Search"
 		}
 	},
 	"e": {

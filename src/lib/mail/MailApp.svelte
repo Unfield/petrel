@@ -10,6 +10,7 @@
 	import FollowUpList from './FollowUpList.svelte';
 	import TaskList from './TaskList.svelte';
 	import SubscriptionList from './SubscriptionList.svelte';
+	import SearchOptions from './SearchOptions.svelte';
 	import Icon from './Icon.svelte';
 	import MessageList from './MessageList.svelte';
 	import Palette from './Palette.svelte';
@@ -371,9 +372,11 @@
 			>
 			<span class="wordmark">Petrel</span>
 		</a>
-		<label class="search">
+		<!-- Clicks on the box, outside its buttons and panels, go to the field. -->
+		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+		<div class="search" onclick={(e) => (e.target === e.currentTarget || (e.target as Element).closest('svg:not(button svg)')) && searchInput?.focus()}>
 			<Icon name="search" />
-			<input bind:this={searchInput} type="search" bind:value={store.search} oninput={searched} onfocus={() => (searchFocus = true)} onblur={() => (searchFocus = false)} onkeydown={(e) => (e.key === 'Escape' ? ((store.search = ''), store.loadList(), searchInput?.blur()) : e.key === 'Enter' && store.rememberSearch())} placeholder={t('m.search')} autocomplete="off" spellcheck="false" disabled={!hasAccounts} />
+			<input bind:this={searchInput} type="search" aria-label={t('m.search')} bind:value={store.search} oninput={searched} onfocus={() => (searchFocus = true)} onblur={() => (searchFocus = false)} onkeydown={(e) => (e.key === 'Escape' ? ((store.search = ''), store.loadList(), searchInput?.blur()) : e.key === 'Enter' && store.rememberSearch())} placeholder={t('m.search')} autocomplete="off" spellcheck="false" disabled={!hasAccounts} />
 			{#if searchFocus && !store.search}
 				<!-- svelte-ignore a11y_no_static_element_interactions -->
 				<div class="pop search-pop" onmousedown={(e) => e.preventDefault()}>
@@ -391,7 +394,8 @@
 			{/if}
 			{#if store.search}<button class="icon-btn sm" onclick={() => ((store.search = ''), store.loadList())} aria-label={t('m.a.clear')}><Icon name="x" /></button>{/if}
 			<kbd class="kbd">/</kbd>
-		</label>
+			{#if hasAccounts}<SearchOptions query={store.search} onsearch={(q) => (q ? searchFor(q) : ((store.search = ''), store.loadList()))} />{/if}
+		</div>
 		<div class="top-actions">
 			<button class="cmdk hide-m" onclick={() => (store.ui.palette = true)} title={t('m.a.palette')}><Icon name="command" /><span>{mod === '⌘' ? '⌘K' : 'Ctrl K'}</span></button>
 			<button class="icon-btn hide-m" onclick={() => (store.ui.help = true)} title={t('m.a.help')} aria-label={t('m.a.help')}><Icon name="keyboard" /></button>
