@@ -122,6 +122,9 @@ type Summary struct {
 	Flagged       bool      `json:"flagged"`
 	Answered      bool      `json:"answered"`
 	HasAttachment bool      `json:"hasAttachment"`
+	// Important: the sender marked it high importance (Importance,
+	// X-Priority or Priority headers, as Outlook and others send them).
+	Important bool `json:"important,omitempty"`
 	// Keywords are the message's labels: IMAP keywords, JMAP keywords
 	// that aren't system ones ($seen, $flagged…).
 	Keywords []string `json:"keywords"`
@@ -151,9 +154,6 @@ type Message struct {
 	Unsubscribe *Unsubscribe `json:"unsubscribe,omitempty"`
 	// Autocrypt is the sender's Autocrypt header, with their OpenPGP key.
 	Autocrypt string `json:"-"`
-	// Important: the sender marked it high importance (Importance,
-	// X-Priority or Priority headers, as Outlook and others send them).
-	Important bool `json:"important,omitempty"`
 	// PGP: the message is PGP/MIME encrypted or signed, or holds inline
 	// PGP, so Petrel reads its original to open it.
 	PGP bool `json:"-"`

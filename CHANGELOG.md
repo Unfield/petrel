@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Important messages show a red “!” in the message list too, on the web and in the native app (IMAP, JMAP and POP3).
 - Native app: High Importance in the Send menu, kept in drafts, and an “Important” tag on received messages marked so.
 - High importance, as in Outlook: the “!” button while writing sends a message as important (Importance and X-Priority headers), and messages others marked important show an “Important” tag in the reader.
 - Native app: after archiving, deleting, moving to spam or another folder, or snoozing, a bar at the bottom offers Undo for a few seconds and puts the messages back where they were.

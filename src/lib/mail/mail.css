@@ -219,6 +219,7 @@
 .r-subj { color: var(--text-2); }
 .r-labels { grid-column: 1 / -1; display: flex; gap: 4px; margin-top: 5px; flex-wrap: wrap; }
 .row.unread .r-from, .row.unread .r-subj { font-weight: 680; color: var(--text); }
+.r-imp { display: inline-flex; color: var(--danger); }
 .row.unread .r-meta time { color: var(--accent-ink); font-weight: 650; }
 .udot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); flex: none; }
 .acc-dot { width: 8px; height: 8px; border-radius: 2px; flex: none; }

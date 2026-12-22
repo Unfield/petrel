@@ -276,6 +276,10 @@ struct MessageRow: View {
                     if message.flagged {
                         Image(systemName: "star.fill").foregroundStyle(.yellow).font(.caption)
                     }
+                    if message.important == true && message.mailboxRole != "sent" {
+                        Image(systemName: "exclamationmark").foregroundStyle(.red).font(.caption.bold())
+                            .accessibilityLabel("Important")
+                    }
                     if message.hasAttachment {
                         Image(systemName: "paperclip").foregroundStyle(.secondary).font(.caption)
                     }

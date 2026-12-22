@@ -245,7 +245,7 @@
 								<div class="mh-who">
 									<div>
 										<PersonCard {store} accountId={m.accountId} person={s}><b>{display(s)}</b></PersonCard> <span class="mh-email">&lt;{s.email}&gt;</span>
-										{#if full?.important}<span class="imp-chip" title={t('m.r.importantSub')}><Icon name="important" size={12} />{t('m.r.important')}</span>{/if}
+										{#if (full ?? m).important}<span class="imp-chip" title={t('m.r.importantSub')}><Icon name="important" size={12} />{t('m.r.important')}</span>{/if}
 										{#if full?.unsubscribe}<button class="unsub" onclick={() => store.unsubscribe(m.id)}>{t('m.r.unsubscribe')}</button>{/if}
 									</div>
 									<div class="mh-to">{t('m.toLine', { x: [...m.to, ...m.cc].map((a) => (isMe(a.email) ? t('m.me') : display(a))).join(', ') || '—' })}</div>

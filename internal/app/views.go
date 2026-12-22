@@ -76,7 +76,6 @@ type MessageView struct {
 	Attachments []AttachmentView  `json:"attachments"`
 	Body        mail.Body         `json:"body"`
 	Unsubscribe *mail.Unsubscribe `json:"unsubscribe,omitempty"`
-	Important   bool              `json:"important,omitempty"`
 	PGP         *PGPView          `json:"pgp,omitempty"`
 	Invite      *InviteView       `json:"invite,omitempty"`
 }

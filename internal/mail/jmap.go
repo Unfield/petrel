@@ -353,7 +353,8 @@ type bodyValue struct {
 	Value string `json:"value"`
 }
 
-var summaryProps = []string{"id", "threadId", "mailboxIds", "keywords", "from", "to", "cc", "subject", "preview", "receivedAt", "sentAt", "hasAttachment", "messageId"}
+var summaryProps = []string{"id", "threadId", "mailboxIds", "keywords", "from", "to", "cc", "subject", "preview", "receivedAt", "sentAt", "hasAttachment", "messageId",
+	"header:Importance:asText", "header:X-Priority:asText", "header:Priority:asText"}
 
 func addrs(list []jmapAddr) []Address {
 	out := make([]Address, 0, len(list))
@@ -372,6 +373,13 @@ func (e *jmapEmail) summary() Summary {
 	if e.SentAt != nil && !e.SentAt.IsZero() {
 		s.Date = *e.SentAt
 	}
+	str := func(p *string) string {
+		if p == nil {
+			return ""
+		}
+		return *p
+	}
+	s.Important = importantOf(str(e.Importance), str(e.XPriority), str(e.Priority))
 	if len(e.MessageID) > 0 {
 		s.MessageID = e.MessageID[0]
 	}
@@ -502,8 +510,7 @@ func (p *jmapProvider) getEmail(ctx context.Context, id string) (*jmapEmail, err
 		return nil, err
 	}
 	props := append(append([]string{}, summaryProps...), "bcc", "replyTo", "inReplyTo", "references", "textBody", "htmlBody", "attachments", "bodyValues", "blobId",
-		"header:List-Unsubscribe:asURLs", "header:List-Unsubscribe-Post:asText", "header:Autocrypt:asText",
-		"header:Importance:asText", "header:X-Priority:asText", "header:Priority:asText", "bodyStructure")
+		"header:List-Unsubscribe:asURLs", "header:List-Unsubscribe-Post:asText", "header:Autocrypt:asText", "bodyStructure")
 	res, err := p.call(ctx, nil, invocation{"Email/get", map[string]any{
 		"accountId": acc, "ids": []string{id}, "properties": props,
 		"fetchTextBodyValues": true, "fetchHTMLBodyValues": true, "maxBodyValueBytes": 4 << 20,
@@ -537,13 +544,6 @@ func (p *jmapProvider) Get(ctx context.Context, id string) (*Message, error) {
 	if e.Autocrypt != nil {
 		m.Autocrypt = *e.Autocrypt
 	}
-	str := func(p *string) string {
-		if p == nil {
-			return ""
-		}
-		return *p
-	}
-	m.Important = importantOf(str(e.Importance), str(e.XPriority), str(e.Priority))
 	if len(e.InReplyTo) > 0 {
 		m.InReplyTo = e.InReplyTo[0]
 	}

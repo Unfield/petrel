@@ -423,6 +423,7 @@ func (p *imapProvider) summary(box string, m *imapclient.FetchMessageBuffer, pr 
 		refs = msgIDs(pr.header, "References")
 		s.Preview = preview(pr.text, pr.html, 200)
 		s.HasAttachment = hasAttachments(pr.header)
+		s.Important = importantOf(pr.header.Get("Importance"), pr.header.Get("X-Priority"), pr.header.Get("Priority"))
 	}
 	s.ThreadID = threadOf(s.MessageID, inReplyTo, refs)
 	if s.ThreadID == "" {

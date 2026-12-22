@@ -261,6 +261,7 @@ func (p *pop3Provider) summary(uidl string, pr *parsed, f [2]bool) Summary {
 	s.MessageID, _ = h.MessageID()
 	s.Preview = preview(pr.text, pr.html, 200)
 	s.HasAttachment = hasAttachments(h)
+	s.Important = importantOf(h.Get("Importance"), h.Get("X-Priority"), h.Get("Priority"))
 	inReplyTo := ""
 	if ids := msgIDs(h, "In-Reply-To"); len(ids) > 0 {
 		inReplyTo = ids[0]

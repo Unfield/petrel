@@ -159,6 +159,7 @@
 							{#if it.msgs.length > 1}<span class="r-count">{it.msgs.length}</span>{/if}
 						</div>
 						<div class="r-meta">
+							{#if it.msgs.some((m) => m.important && m.mailboxRole !== 'sent')}<span class="r-imp" title={t('m.r.importantSub')} aria-label={t('m.r.important')}><Icon name="important" size={14} /></span>{/if}
 							{#if it.msgs.some((m) => m.hasAttachment)}<Icon name="clip" size={14} />{/if}
 							{#if store.account === 'all' && store.accounts.length > 1 && account}<span class="acc-dot" style:background={account.color} title={account.email}></span>{/if}
 							<time datetime={it.latest.date}>{fmtShort(it.latest.date)}</time>

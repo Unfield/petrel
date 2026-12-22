@@ -121,7 +121,7 @@ struct ReaderView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     Text(summary.sender).font(.headline)
-                    if message?.important == true {
+                    if message?.important == true || summary.important == true {
                         Label("Important", systemImage: "exclamationmark")
                             .labelStyle(.titleAndIcon)
                             .font(.caption2.bold())

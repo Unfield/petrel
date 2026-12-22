@@ -44,6 +44,8 @@ struct Summary: Codable, Hashable, Identifiable, Sendable {
     var seen: Bool
     var flagged: Bool
     let hasAttachment: Bool
+    /// The sender marked it high importance.
+    var important: Bool? = nil
 
     var sender: String { from?.first?.display ?? "?" }
 }
