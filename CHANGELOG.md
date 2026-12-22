@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Search the calendar in the app too, as on the web: pull down in Calendar and type; a series shows its next time.
 - Search the calendar on the web: titles, places, notes and people of events from half a year back to seven months ahead; a series shows its next time.
 - Duplicate an event, on the web and in the app: a new event with the same time, details and guests, to change before saving.
 - Drag events in the calendar's day and week views, as in Gmail and Outlook: move one to another time or day, or drag its bottom edge to change when it ends, in quarter hours. People invited hear of the new time. Series and other people's invitations still open in the editor.

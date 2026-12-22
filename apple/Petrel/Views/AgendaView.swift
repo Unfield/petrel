@@ -17,6 +17,10 @@ struct AgendaView: View {
     @State private var day = Calendar.current.startOfDay(for: .now)
     @State private var monthEvents: [EventItem] = []
     @State private var loadedMonth: Date?
+    /// Search, as on the web: events half a year back to seven months ahead.
+    @State private var query = ""
+    @State private var pool: [EventItem]?
+    @State private var searching = false
 
     private var days: [(day: Date, events: [EventItem])] {
         let groups = Dictionary(grouping: events, by: \.day)
@@ -28,8 +32,11 @@ struct AgendaView: View {
     var body: some View {
         NavigationStack {
             Group {
-                if monthView { month } else { agenda }
+                if !query.trimmingCharacters(in: .whitespaces).isEmpty { found }
+                else if monthView { month } else { agenda }
             }
+            .searchable(text: $query, prompt: Text("Search Events"))
+            .task(id: query.isEmpty) { if !query.isEmpty { await loadPool() } }
             .navigationTitle("Calendar")
             .navigationDestination(for: EventItem.self) { EventDetailView(event: $0) { Task { await reloadAll() } } }
             #if os(iOS)
@@ -62,6 +69,59 @@ struct AgendaView: View {
         #if os(macOS)
         .frame(minWidth: 480, minHeight: 520)
         #endif
+    }
+
+    /// Search results: the events whose title, place, notes or people hold
+    /// every word; of a series its next time (or its last, once over).
+    private var results: [EventItem] {
+        let words = query.lowercased().split(whereSeparator: \.isWhitespace).map(String.init)
+        guard !words.isEmpty, let pool else { return [] }
+        let now = Date.now
+        var best: [String: EventItem] = [:]
+        for e in pool {
+            let text = ([e.title, e.location, e.description, e.organizer?.name, e.organizer?.email] + (e.attendees ?? []).flatMap { [$0.name, $0.email] })
+                .compactMap { $0 }.joined(separator: " ").lowercased()
+            guard words.allSatisfy({ text.contains($0) }) else { continue }
+            let k = (e.calendar ?? "") + " " + e.id
+            guard let had = best[k] else { best[k] = e; continue }
+            let future = e.end >= now, hadFuture = had.end >= now
+            if future && (!hadFuture || e.start < had.start) { best[k] = e }
+            else if !future && !hadFuture && e.start > had.start { best[k] = e }
+        }
+        return best.values.sorted { $0.start < $1.start }
+    }
+
+    private var found: some View {
+        List {
+            if pool == nil || searching {
+                HStack { Spacer(); ProgressView(); Spacer() }
+            } else if results.isEmpty {
+                ContentUnavailableView.search(text: query)
+            }
+            ForEach(results) { e in
+                NavigationLink(value: e) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(Self.dayTitle(e.day) + (Calendar.current.isDate(e.day, equalTo: .now, toGranularity: .year) ? "" : " " + e.day.formatted(.dateTime.year())))
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(e.end < .now ? .tertiary : .secondary)
+                        row(e)
+                    }
+                }
+                .opacity(e.end < .now ? 0.6 : 1)
+            }
+        }
+    }
+
+    private func loadPool() async {
+        guard pool == nil, !searching, let api = model.api else { return }
+        searching = true
+        defer { searching = false }
+        let cal = Calendar.current, today = cal.startOfDay(for: .now)
+        do {
+            pool = try await api.events(from: cal.date(byAdding: .day, value: -180, to: today) ?? today, to: cal.date(byAdding: .day, value: 210, to: today) ?? today)
+        } catch {
+            self.error = error.localizedDescription
+        }
     }
 
     /// The month, then the picked day's events.
@@ -108,6 +168,8 @@ struct AgendaView: View {
     }
 
     private func reloadAll() async {
+        pool = nil
+        if !query.isEmpty { await loadPool() }
         if monthView { await loadMonth(force: true) } else { await load() }
     }
 
