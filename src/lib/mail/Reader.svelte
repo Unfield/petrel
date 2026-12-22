@@ -67,6 +67,22 @@
 		if (r.edited) store.notify(t('m.r.editOpened', { x: filePicker.name }));
 		else store.notify(t('m.r.savedTo', { n: r.count, x: r.location || filePicker.name }));
 	}
+	/** The whole message as an .eml file, kept with the provider (keel Office). */
+	async function saveMessage(m: { id: string; subject: string }) {
+		const name = (m.subject || t('m.noSubject')).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) + '.eml';
+		const file = fetch('/api/mail/raw?download=1&id=' + encodeURIComponent(m.id)).then(async (res) => {
+			if (!res.ok) throw new Error(res.statusText);
+			return [{ name, type: 'message/rfc822', data: await res.blob() }];
+		});
+		let r;
+		try {
+			r = await openPicker('save', file);
+		} catch {
+			return store.notify(t('m.c.popupBlocked'), undefined, true);
+		}
+		file.catch((e) => store.notify(t('m.r.saveFailed', { x: e instanceof Error ? e.message : '' }), undefined, true));
+		if (r?.type === 'filepicker.saved') store.notify(t('m.r.messageSaved', { x: r.location || filePicker.name }));
+	}
 	async function unlock() {
 		if (pass && (await store.unlock(pass))) pass = '';
 	}
@@ -172,6 +188,9 @@
 							<a role="menuitem" href="/mail/print?id={encodeURIComponent(last.id)}{imagesOn(last) ? '&images=1' : ''}" target="_blank" rel="noopener" onclick={() => (moreOpen = false)}><Icon name="printer" size={16} />{t('m.r.print')}</a>
 							<a role="menuitem" href="/api/mail/raw?id={encodeURIComponent(last.id)}" target="_blank" rel="noopener" onclick={() => (moreOpen = false)}><Icon name="code" size={16} />{t('m.r.source')}</a>
 							<a role="menuitem" href="/api/mail/raw?id={encodeURIComponent(last.id)}&download=1" download="message.eml" onclick={() => (moreOpen = false)}><Icon name="download" size={16} />{t('m.r.download')}</a>
+							{#if filePicker.url}
+								<button role="menuitem" onclick={() => ((moreOpen = false), saveMessage(last))} data-testid="save-message"><Icon name="folder" size={16} />{t('m.r.saveMessage', { x: filePicker.name })}</button>
+							{/if}
 							<button role="menuitem" onclick={() => ((moreOpen = false), store.eventFrom(last))}><Icon name="calendar" size={16} />{t('m.r.createEvent')}</button>
 							{#if store.isMuted(it)}
 								<button role="menuitem" onclick={() => ((moreOpen = false), store.unmute(items))}><Icon name="bell" size={16} />{t('m.a.unmute')}</button>

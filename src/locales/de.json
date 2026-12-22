@@ -320,7 +320,9 @@
 			"editOpened": "Kopie in {x} geöffnet",
 			"createEvent": "Termin erstellen",
 			"fromMail": "Aus der E-Mail",
-			"muted": "Stumm"
+			"muted": "Stumm",
+			"saveMessage": "E-Mail in {x} speichern",
+			"messageSaved": "E-Mail gespeichert in {x}"
 		},
 		"fo": {
 			"new": "Neuer Ordner",

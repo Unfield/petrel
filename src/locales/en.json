@@ -320,7 +320,9 @@
 			"editOpened": "Copy opened in {x}",
 			"createEvent": "Create event",
 			"fromMail": "From the email",
-			"muted": "Muted"
+			"muted": "Muted",
+			"saveMessage": "Save email to {x}",
+			"messageSaved": "Email saved in {x}"
 		},
 		"fo": {
 			"new": "New folder",
