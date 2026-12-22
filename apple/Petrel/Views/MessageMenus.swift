@@ -67,6 +67,15 @@ struct MessageMenus: View {
         } else {
             Button("Mute", systemImage: "bell.slash") { model.mute(summary) }
         }
+        if !model.quickSteps.isEmpty {
+            Menu("Quick Steps", systemImage: "bolt") {
+                ForEach(Array(model.quickSteps.enumerated()), id: \.offset) { _, s in
+                    Button(s.name, systemImage: "bolt") {
+                        model.run(s, on: Set(model.thread(of: summary.id).map(\.id)).union([summary.id]))
+                    }
+                }
+            }
+        }
         if !model.labels.isEmpty {
             let current = model.messages.first { $0.id == summary.id } ?? summary
             let on = Set(model.labels(of: current).map(\.id))

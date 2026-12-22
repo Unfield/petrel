@@ -348,3 +348,14 @@ enum Folder: Hashable, Sendable {
         return [.init(name: "account", value: "all"), .init(name: "mailbox", value: "all")]
     }
 }
+
+/// Several actions in one click, as the web's Quick Steps (Outlook's):
+/// mark read, star, label, then move (archive, trash, inbox, junk or a
+/// folder's ID).
+struct QuickStep: Hashable, Sendable {
+    let name: String
+    var read = false
+    var star = false
+    var label: String?
+    var move: String?
+}

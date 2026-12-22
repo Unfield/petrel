@@ -41,6 +41,16 @@
         }
       }
     },
+    "%@: done": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@: erledigt"
+          }
+        }
+      }
+    },
     "%@’s message is quoted below": {
       "localizations": {
         "de": {
@@ -2853,6 +2863,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lila"
+          }
+        }
+      }
+    },
+    "Quick Steps": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schnellschritte"
           }
         }
       }

@@ -148,6 +148,8 @@ final class MailModel {
     var error: String?
     /// The last move, which Undo can still take back.
     var undo: Undo?
+    /// One-click actions made in the web's settings, as Outlook's Quick Steps.
+    var quickSteps: [QuickStep] = []
 
     struct Undo: Identifiable {
         let id = UUID()
@@ -391,6 +393,11 @@ final class MailModel {
                             advance: p["advance"] as? String ?? "older",
                             workStart: p["workStart"] as? Int ?? 9,
                             workEnd: p["workEnd"] as? Int ?? 17)
+            quickSteps = (p["quickSteps"] as? [[String: Any]] ?? []).compactMap { d in
+                guard let name = d["name"] as? String, !name.isEmpty else { return nil }
+                return QuickStep(name: name, read: d["read"] as? Bool ?? false, star: d["star"] as? Bool ?? false,
+                                 label: (d["label"] as? String).flatMap { $0.isEmpty ? nil : $0 }, move: (d["move"] as? String).flatMap { $0.isEmpty ? nil : $0 })
+            }
             // Tabs turned on or off on the web: the inbox shows all again, or the tab.
             if shared.tabs != tabsBefore, folder == .role("inbox") { await loadList() }
         }
@@ -964,6 +971,51 @@ final class MailModel {
         Task {
             try? await api?.act(change, seen ? "read" : "unread")
             await refreshCounts()
+        }
+    }
+
+    /// Runs a Quick Step: marks first, in order, then moves, so the
+    /// server sees each change on the messages where they still are.
+    func run(_ s: QuickStep, on ids: Set<Summary.ID>) {
+        let ids = ids.filter { id in messages.contains { $0.id == id } }
+        guard !ids.isEmpty, let api else { return }
+        let label = s.label.map { k in labels.first { $0.keyword == k } ?? MailLabel(name: k, color: "#7d8798") }
+        for i in messages.indices where ids.contains(messages[i].id) {
+            if s.read { messages[i].seen = true }
+            if s.star { messages[i].flagged = true }
+            if let label {
+                var k = messages[i].keywords ?? []
+                if !k.contains(label.keyword) { k.append(label.keyword) }
+                messages[i].keywords = k
+            }
+        }
+        // Where it moves: a role, or a folder of one mailbox (that mailbox's messages only).
+        var moveIDs = ids
+        var action: String?
+        var box: String?
+        if let m = s.move, folder != .role(m) {
+            if ["archive", "trash", "inbox", "junk"].contains(m) {
+                action = m
+            } else if let owner = accounts.first(where: { ($0.mailboxes ?? []).contains { $0.id == m } }) {
+                action = "move"
+                box = m
+                moveIDs = Set(messages.filter { ids.contains($0.id) && $0.accountId == owner.id }.map(\.id))
+            }
+        }
+        Task {
+            do {
+                if s.read { _ = try await api.act(Array(ids), "read") }
+                if s.star { _ = try await api.act(Array(ids), "flag") }
+                if let label { try await api.setLabel(Array(ids), label, on: true) }
+            } catch {
+                self.error = error.localizedDescription
+            }
+            if let action, !moveIDs.isEmpty {
+                remove(moveIDs, action: action, mailbox: box)
+            } else {
+                await refreshCounts()
+                undo = Undo(text: String(localized: "\(s.name): done"), seconds: 3)
+            }
         }
     }
 
