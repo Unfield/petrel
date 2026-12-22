@@ -1817,6 +1817,16 @@
         }
       }
     },
+    "Reply not sent": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antwort nicht gesendet"
+          }
+        }
+      }
+    },
     "Request Read Receipt": {
       "localizations": {
         "de": {
@@ -2603,6 +2613,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Du bekommst keine E-Mails mehr von dieser Liste."
+          }
+        }
+      }
+    },
+    "Your reply": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine Antwort"
           }
         }
       }

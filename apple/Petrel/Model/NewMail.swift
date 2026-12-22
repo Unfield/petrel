@@ -11,13 +11,36 @@ enum NewMail {
     static let task = "dev.unfield.petrel.refresh"
     static let category = "message"
 
-    /// Archive and Mark as Read under a message's notification.
+    /// Reply, Archive and Mark as Read under a message's notification.
     static func registerActions() {
+        let reply = UNTextInputNotificationAction(identifier: "reply", title: String(localized: "Reply"), options: [], icon: UNNotificationActionIcon(systemImageName: "arrowshape.turn.up.left"), textInputButtonTitle: String(localized: "Send"), textInputPlaceholder: String(localized: "Your reply"))
         let archive = UNNotificationAction(identifier: "archive", title: String(localized: "Archive"), options: [], icon: UNNotificationActionIcon(systemImageName: "archivebox"))
         let read = UNNotificationAction(identifier: "read", title: String(localized: "Mark as Read"), options: [], icon: UNNotificationActionIcon(systemImageName: "envelope.open"))
         UNUserNotificationCenter.current().setNotificationCategories([
-            UNNotificationCategory(identifier: category, actions: [archive, read], intentIdentifiers: []),
+            UNNotificationCategory(identifier: category, actions: [reply, archive, read], intentIdentifiers: []),
         ])
+    }
+
+    /// A short reply typed under a notification, sent from the mailbox the
+    /// message came to, quoting it as the app does; the message is then read.
+    static func reply(_ text: String, to id: String, account: Int, from: String, subject: String) async {
+        guard let server = UserDefaults.standard.string(forKey: "server").flatMap(URL.init(string:)),
+              !from.isEmpty, !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return }
+        let subject = subject.replacing(try! Regex("(?i)^((re|aw)\\s*:\\s*)+"), with: "")
+        let escaped = text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;").replacingOccurrences(of: "\n", with: "<br>")
+        var out = PetrelAPI.Outgoing(accountId: account, to: from, subject: "Re: " + subject, html: "<div>\(escaped)</div>", text: text)
+        out.replyTo = id
+        let api = PetrelAPI(server: server)
+        do {
+            try await api.send(out)
+            _ = try? await api.act([id], "read")
+        } catch {
+            // Not sent: say so, so it isn't lost silently.
+            let c = UNMutableNotificationContent()
+            c.title = String(localized: "Reply not sent")
+            c.body = text
+            try? await UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "reply-failed-\(id)", content: c, trigger: nil))
+        }
     }
 
     /// An action from a notification, run without opening the app.
@@ -83,7 +106,7 @@ enum NewMail {
                 c.body = m.preview
                 c.threadIdentifier = m.threadId
                 c.sound = .default
-                c.userInfo = ["id": m.id]
+                c.userInfo = ["id": m.id, "account": m.accountId, "from": m.from?.first?.email ?? "", "subject": m.subject]
                 c.categoryIdentifier = category
                 try? await center.add(UNNotificationRequest(identifier: m.id, content: c, trigger: nil))
             }
@@ -104,11 +127,18 @@ final class NotificationHandler: NSObject, UNUserNotificationCenterDelegate, @un
     // main thread, which the async form doesn't do (it crashed).
     func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping @Sendable () -> Void) {
         let action = response.actionIdentifier
-        guard let id = response.notification.request.content.userInfo["id"] as? String else { return done() }
+        let info = response.notification.request.content.userInfo
+        guard let id = info["id"] as? String else { return done() }
+        let typed = (response as? UNTextInputNotificationResponse)?.userText
+        let account = info["account"] as? Int, from = info["from"] as? String ?? "", subject = info["subject"] as? String ?? ""
         Task { @MainActor in
             switch action {
             case "archive", "read":
                 await NewMail.act(action, on: id)
+            case "reply":
+                if let typed, let account {
+                    await NewMail.reply(typed, to: id, account: account, from: from, subject: subject)
+                }
             case UNNotificationDefaultActionIdentifier:
                 if let open { open(id) } else { waiting = id }
             default: break
