@@ -421,6 +421,16 @@
         }
       }
     },
+    "After 5 Seconds": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nach 5 Sekunden"
+          }
+        }
+      }
+    },
     "After 7 Days": {
       "localizations": {
         "de": {
@@ -2163,6 +2173,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Name"
+          }
+        }
+      }
+    },
+    "Never": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nie"
           }
         }
       }
@@ -4203,6 +4223,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wonach soll Petrel suchen?"
+          }
+        }
+      }
+    },
+    "When Opened": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beim Öffnen"
           }
         }
       }

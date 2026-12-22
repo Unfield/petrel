@@ -36,6 +36,14 @@ struct SettingsView: View {
                     )) {
                         ForEach(1..<24, id: \.self) { h in Text(String(format: "%02d:00", h)).tag(h) }
                     }
+                    Picker("Mark as Read", selection: Binding(
+                        get: { model.shared.markRead },
+                        set: { s in model.setShared("markRead", s) { $0.markRead = s } }
+                    )) {
+                        Text("When Opened").tag(0)
+                        Text("After 5 Seconds").tag(5)
+                        Text("Never").tag(-1)
+                    }
                     Picker("After Archiving or Deleting", selection: Binding(
                         get: { model.shared.advance },
                         set: { a in model.setShared("advance", a) { $0.advance = a } }

@@ -296,7 +296,12 @@
 			"workHours": "Working hours",
 			"workFrom": "From",
 			"workTo": "To",
-			"workHoursSub": "Share availability offers free times within these hours, Monday to Friday."
+			"workHoursSub": "Share availability offers free times within these hours, Monday to Friday.",
+			"markRead": "Mark as read",
+			"markRead_now": "When opened",
+			"markRead_after": "After {n} seconds",
+			"markRead_never": "Never",
+			"markReadSub": "When an opened conversation counts as read. Never leaves it to you (Shift+I)."
 		},
 		"p": {
 			"placeholder": "Type a command…",

@@ -74,7 +74,16 @@ struct MailView: View {
         }
         .onChange(of: model.selection) { _, id in
             if let id {
-                model.markSeen(model.expand([id]), true)
+                // At once, after a few seconds still open, or never, as set.
+                let wait = model.shared.markRead
+                if wait == 0 {
+                    model.markSeen(model.expand([id]), true)
+                } else if wait > 0 {
+                    Task {
+                        try? await Task.sleep(for: .seconds(wait))
+                        if model.selection == id { model.markSeen(model.expand([id]), true) }
+                    }
+                }
                 model.rememberSearch()
             }
         }

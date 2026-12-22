@@ -400,8 +400,14 @@ export class MailStore {
 		const unseen = it.msgs.filter((m) => !m.seen);
 		// The newest message, and unread ones, open expanded: load them.
 		for (const m of it.msgs) if (m === it.latest || !m.seen || this.expanded.has(m.id)) this.load(m.id);
-		if (unseen.length) this.setSeen(unseen.map((m) => m.id), true, false);
+		// Read at once, after a few seconds of reading (if it's still open), or never, as set.
+		clearTimeout(this.#readTimer);
+		const wait = this.prefs.markRead ?? 0;
+		const ids = unseen.map((m) => m.id);
+		if (ids.length && wait === 0) this.setSeen(ids, true, false);
+		else if (ids.length && wait > 0) this.#readTimer = setTimeout(() => this.openId === id && this.setSeen(ids, true, false), wait * 1000);
 	}
+	#readTimer: ReturnType<typeof setTimeout> | undefined;
 
 	// ─── Calendar ──────────────────────────────────────────
 

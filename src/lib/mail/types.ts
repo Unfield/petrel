@@ -87,6 +87,7 @@ export type Prefs = {
 	workStart?: number; // working hours, for Share availability: from this hour (default 9)
 	workEnd?: number; // to this hour (default 17)
 	tabs?: boolean; // the inbox in tabs as Gmail sorts it: primary, newsletters, notifications (default on)
+	markRead?: number; // seconds an open message waits before it's marked read; -1 never, as Outlook offers (default 0)
 	quickSteps?: QuickStep[]; // the user's one-click actions, as Outlook's Quick Steps
 };
 

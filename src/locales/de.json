@@ -296,7 +296,12 @@
 			"workHours": "Arbeitszeit",
 			"workFrom": "Von",
 			"workTo": "Bis",
-			"workHoursSub": "„Verfügbarkeit teilen“ bietet freie Zeiten in diesen Stunden an, montags bis freitags."
+			"workHoursSub": "„Verfügbarkeit teilen“ bietet freie Zeiten in diesen Stunden an, montags bis freitags.",
+			"markRead": "Als gelesen markieren",
+			"markRead_now": "Beim Öffnen",
+			"markRead_after": "Nach {n} Sekunden",
+			"markRead_never": "Nie",
+			"markReadSub": "Wann eine geöffnete Unterhaltung als gelesen gilt. Bei „Nie“ machst du es selbst (Umschalt+I)."
 		},
 		"p": {
 			"placeholder": "Befehl eingeben…",

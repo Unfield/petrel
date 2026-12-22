@@ -144,6 +144,16 @@
 		</div>
 
 		<div class="s-row">
+			<div class="s-label">{t('m.s.markRead')}</div>
+			<div class="seg" role="radiogroup" aria-label={t('m.s.markRead')} data-testid="mark-read">
+				{#each [0, 5, -1] as v (v)}
+					<button class:on={(store.prefs.markRead ?? 0) === v} role="radio" aria-checked={(store.prefs.markRead ?? 0) === v} onclick={() => set('markRead', v)}>{v === 0 ? t('m.s.markRead_now') : v < 0 ? t('m.s.markRead_never') : t('m.s.markRead_after', { n: v })}</button>
+				{/each}
+			</div>
+			<div class="s-hint">{t('m.s.markReadSub')}</div>
+		</div>
+
+		<div class="s-row">
 			<div class="s-label">{t('m.s.advance')}</div>
 			<div class="seg" role="radiogroup" aria-label={t('m.s.advance')} data-testid="advance">
 				{#each ['older', 'newer', 'list'] as const as v (v)}

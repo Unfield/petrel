@@ -65,6 +65,8 @@ final class MailModel {
         /// Working hours for Share Availability, as the web keeps them.
         var workStart = 9
         var workEnd = 17
+        /// Seconds an open message waits before it's marked read; -1 never, as the web keeps it.
+        var markRead = 0
     }
 
     /// The message to show once the open one goes: as Settings say, the
@@ -392,7 +394,8 @@ final class MailModel {
                             unsubscribed: p["unsubscribed"] as? [String] ?? [],
                             advance: p["advance"] as? String ?? "older",
                             workStart: p["workStart"] as? Int ?? 9,
-                            workEnd: p["workEnd"] as? Int ?? 17)
+                            workEnd: p["workEnd"] as? Int ?? 17,
+                            markRead: p["markRead"] as? Int ?? 0)
             quickSteps = (p["quickSteps"] as? [[String: Any]] ?? []).compactMap { d in
                 guard let name = d["name"] as? String, !name.isEmpty else { return nil }
                 return QuickStep(name: name, read: d["read"] as? Bool ?? false, star: d["star"] as? Bool ?? false,

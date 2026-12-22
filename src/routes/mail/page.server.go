@@ -54,6 +54,8 @@ type Prefs struct {
 	// Working hours, for Share availability.
 	WorkStart *int `json:"workStart,omitempty"`
 	WorkEnd   *int `json:"workEnd,omitempty"`
+	// Seconds an open message waits before it's read; -1 never.
+	MarkRead *int `json:"markRead,omitempty"`
 	// One-click actions, as Outlook's Quick Steps.
 	QuickSteps []QuickStep `json:"quickSteps,omitempty"`
 }
