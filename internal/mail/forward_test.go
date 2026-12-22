@@ -40,3 +40,32 @@ func TestForwardAsAttachment(t *testing.T) {
 		t.Fatalf("pdf: %s", got)
 	}
 }
+
+// An attached message opens with its headers, text and own attachments.
+func TestParseAttached(t *testing.T) {
+	inner, _, err := build(Outgoing{
+		From: Address{Name: "Lena", Email: "lena@example.com"}, To: []Address{{Email: "sam@petrel.test"}},
+		Subject: "Wochenende in Hamburg?", Text: "Hast du Lust? Grüße",
+		Attachments: []File{{Name: "plan.txt", Type: "text/plain", Data: []byte("Samstag: Markt")}},
+	}, "example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m, err := ParseAttached(inner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if m.Subject != "Wochenende in Hamburg?" || len(m.From) != 1 || m.From[0].Name != "Lena" || len(m.To) != 1 || m.Date.IsZero() {
+		t.Fatalf("headers: %+v", m.Summary)
+	}
+	if !strings.Contains(m.Text, "Hast du Lust? Grüße") {
+		t.Fatalf("text: %q", m.Text)
+	}
+	if len(m.Attachments) != 1 || m.Attachments[0].Name != "plan.txt" {
+		t.Fatalf("attachments: %+v", m.Attachments)
+	}
+	a, data, err := EntityPart(inner, m.Attachments[0].ID)
+	if err != nil || a.Name != "plan.txt" || string(data) != "Samstag: Markt" {
+		t.Fatalf("file: %v %+v %q", err, a, data)
+	}
+}

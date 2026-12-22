@@ -24,6 +24,8 @@ struct ReaderView: View {
     @State private var composing: Composing?
     /// The attachment shown in Quick Look, once downloaded.
     @State private var preview: URL?
+    /// An attached message (.eml), opened in Petrel as Gmail does.
+    @State private var attachedFile: Attachment?
     @State private var fetching: String?
     @State private var fileError: String?
     /// What the last action on an attachment did, such as contacts added.
@@ -350,6 +352,7 @@ struct ReaderView: View {
             if let message { EventFromMailView(message: message) }
         }
         .quickLookPreview($preview)
+        .sheet(item: $attachedFile) { AttachedMessageView(file: $0) }
         .fileMover(isPresented: $savingEml, file: emlFile) { result in
             if case .failure(let e) = result { actionError = e.localizedDescription }
         }
@@ -675,6 +678,10 @@ struct ReaderView: View {
     /// Downloads an attachment and shows it in Quick Look, which can also
     /// share it or save it to Files.
     private func open(_ file: Attachment) {
+        if AttachedMessageView.opens(file) {
+            attachedFile = file
+            return
+        }
         guard let api = model.api else { return }
         fetching = file.id
         fileError = nil
@@ -684,6 +691,122 @@ struct ReaderView: View {
             } catch {
                 fileError = error.localizedDescription
             }
+            fetching = nil
+        }
+    }
+}
+
+/// A message attached to another (an .eml file, as "forward as attachment"
+/// sends it), read in Petrel instead of only in Quick Look, as Gmail does.
+struct AttachedMessageView: View {
+    @Environment(MailModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var scheme
+    let file: Attachment
+    @State private var message: PetrelAPI.AttachedMessage?
+    @State private var failed = false
+    @State private var remote = false
+    @State private var height: CGFloat = 60
+    @State private var preview: URL?
+    @State private var fetching: String?
+
+    /// Whether the file is a message this view opens (not one inside an
+    /// encrypted message, which the server reads another way).
+    static func opens(_ file: Attachment) -> Bool {
+        (file.type.lowercased() == "message/rfc822" || file.name.lowercased().hasSuffix(".eml")) && !file.url.contains("pgp=")
+    }
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if let message {
+                        Text(message.subject.isEmpty ? String(localized: "(no subject)") : message.subject)
+                            .font(.title2.bold())
+                            .textSelection(.enabled)
+                        VStack(alignment: .leading, spacing: 4) {
+                            row("From", message.from)
+                            row("To", message.to)
+                            row("Cc", message.cc)
+                            if let date = message.date, date.timeIntervalSince1970 > 0 {
+                                Text(date.formatted(date: .abbreviated, time: .shortened))
+                                    .font(.subheadline).foregroundStyle(.secondary)
+                            }
+                        }
+                        Divider()
+                        if message.body.hasRemote && !remote {
+                            Button("Load Remote Images", systemImage: "photo") { remote = true }
+                                .font(.subheadline)
+                        }
+                        if let server = model.server {
+                            MessageBodyView(html: message.body.html, server: server, remote: remote, invert: scheme == .dark && !message.body.plain, height: $height)
+                                .frame(height: height)
+                        }
+                        let files = (message.attachments ?? []).filter { !$0.inline }
+                        if !files.isEmpty {
+                            Text("Attachments").font(.subheadline.bold())
+                            ForEach(files) { f in
+                                Button { open(f) } label: {
+                                    HStack {
+                                        Label("\(f.name) · \(ByteCountFormatter.string(fromByteCount: f.size, countStyle: .file))", systemImage: "paperclip")
+                                        if fetching == f.id { ProgressView().controlSize(.small) }
+                                    }
+                                }
+                                .buttonStyle(.borderless)
+                                .disabled(fetching != nil)
+                            }
+                        }
+                    } else if failed {
+                        ContentUnavailableView("Can’t Open This Message", systemImage: "envelope.badge", description: Text("Open it with Quick Look or in another mail app instead."))
+                        Button("Open with Quick Look", systemImage: "eye") { quickLook(file) }
+                            .frame(maxWidth: .infinity)
+                    } else {
+                        ProgressView().frame(maxWidth: .infinity, minHeight: 200)
+                    }
+                }
+                .padding()
+            }
+            .navigationTitle(file.name)
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { dismiss() }
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("Share", systemImage: "square.and.arrow.up") { quickLook(file) }
+                }
+            }
+            .quickLookPreview($preview)
+            .task {
+                guard let api = model.api else { failed = true; return }
+                do { message = try await api.attached(file) } catch { failed = true }
+            }
+        }
+    }
+
+    @ViewBuilder
+    private func row(_ label: LocalizedStringKey, _ people: [Address]?) -> some View {
+        if let people, !people.isEmpty {
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                Text(label).foregroundStyle(.secondary)
+                Text(people.map { a in (a.name ?? "").isEmpty ? a.email : "\(a.name ?? "") <\(a.email)>" }.joined(separator: ", "))
+                    .textSelection(.enabled)
+            }
+            .font(.subheadline)
+        }
+    }
+
+    private func open(_ f: Attachment) {
+        quickLook(f)
+    }
+
+    private func quickLook(_ f: Attachment) {
+        guard let api = model.api else { return }
+        fetching = f.id
+        Task {
+            preview = try? await api.download(f)
             fetching = nil
         }
     }

@@ -684,6 +684,14 @@
 		"fwdAtt": {
 			"subject": "{n} weitergeleitete Nachrichten",
 			"kind": "E-Mail"
+		},
+		"am": {
+			"failed": "Diese angehängte Nachricht lässt sich nicht öffnen. Lade sie herunter, um sie in einem anderen Mailprogramm zu öffnen.",
+			"loading": "Wird geöffnet …",
+			"from": "Von",
+			"to": "An",
+			"cc": "Kopie",
+			"date": "Datum"
 		}
 	},
 	"e": {

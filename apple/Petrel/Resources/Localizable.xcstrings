@@ -965,6 +965,16 @@
         }
       }
     },
+    "Can’t Open This Message": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachricht lässt sich nicht öffnen"
+          }
+        }
+      }
+    },
     "Cc": {
       "localizations": {
         "de": {
@@ -2355,6 +2365,16 @@
         }
       }
     },
+    "Load Remote Images": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Externe Bilder laden"
+          }
+        }
+      }
+    },
     "Location": {
       "localizations": {
         "de": {
@@ -3251,6 +3271,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kopie in %@ öffnen"
+          }
+        }
+      }
+    },
+    "Open it with Quick Look or in another mail app instead.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Öffne sie stattdessen mit der Übersicht oder in einer anderen Mail-App."
+          }
+        }
+      }
+    },
+    "Open with Quick Look": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit Übersicht öffnen"
           }
         }
       }

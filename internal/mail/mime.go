@@ -428,6 +428,23 @@ func ParseEntity(entity []byte) (html, text string, atts []Attachment, err error
 	return pr.html, pr.text, pr.attachments, nil
 }
 
+// ParseAttached reads a message attached to another (message/rfc822, as
+// "forward as attachment" sends it): its headers, text and attachments.
+func ParseAttached(entity []byte) (*Message, error) {
+	pr, err := parse(bytes.NewReader(entity), false)
+	if err != nil {
+		return nil, err
+	}
+	m := &Message{HTML: pr.html, Text: pr.text, Attachments: pr.attachments}
+	m.From, m.To, m.Cc = addresses(pr.header, "From"), addresses(pr.header, "To"), addresses(pr.header, "Cc")
+	m.Subject, _ = pr.header.Subject()
+	m.Date, _ = pr.header.Date()
+	if m.Attachments == nil {
+		m.Attachments = []Attachment{}
+	}
+	return m, nil
+}
+
 // EntityPart reads one attachment of a MIME entity.
 func EntityPart(entity []byte, attID string) (Attachment, []byte, error) {
 	pr, err := parse(bytes.NewReader(entity), true)

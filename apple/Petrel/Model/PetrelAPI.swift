@@ -559,6 +559,22 @@ struct PetrelAPI: Sendable {
         return try Self.decoder.decode(Answer.self, from: data).added
     }
 
+    /// A message attached to another (.eml), read to show in Petrel.
+    struct AttachedMessage: Decodable {
+        let subject: String
+        let from, to, cc: [Address]?
+        let date: Date?
+        let body: MessageBody
+        let attachments: [Attachment]?
+    }
+
+    func attached(_ file: Attachment) async throws -> AttachedMessage {
+        guard let q = URLComponents(string: file.url)?.queryItems,
+              let id = q.first(where: { $0.name == "id" })?.value,
+              let part = q.first(where: { $0.name == "part" })?.value else { throw URLError(.badURL) }
+        return try await get("api/mail/attached", query: [.init(name: "id", value: id), .init(name: "part", value: part)])
+    }
+
     func download(_ file: Attachment) async throws -> URL {
         guard let url = url(file.url) else { throw URLError(.badURL) }
         let (data, res) = try await Self.session.data(from: url)

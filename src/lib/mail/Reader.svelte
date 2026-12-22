@@ -5,6 +5,7 @@
 	import { filePicker, openPicker } from './filepicker.svelte';
 	import Icon from './Icon.svelte';
 	import Lightbox from './Lightbox.svelte';
+	import AttachedMessage from './AttachedMessage.svelte';
 	import { canSpeak, pauseSpeaking, readableText, speak, speech, stopSpeaking } from './speak.svelte';
 	import LabelMenu from './LabelMenu.svelte';
 	import MessageBody from './MessageBody.svelte';
@@ -100,10 +101,16 @@
 	let lightbox = $state<{ files: Attachment[]; index: number } | null>(null);
 	const PICTURE = /^image\/(png|jpe?g|gif|webp)$/;
 	const TAB = /^(application\/pdf|text\/plain)$/;
+	// An attached message (.eml) opens in Petrel, as Gmail does.
+	let attached = $state<{ messageId: string; part: string; name: string } | null>(null);
 	function show(a: Attachment, files: Attachment[], e?: MouseEvent) {
 		if (e && (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0)) return;
 		const pics = files.filter((f) => PICTURE.test(f.type));
-		if (PICTURE.test(a.type)) {
+		const q = new URL(a.url, location.href).searchParams;
+		if ((a.type === 'message/rfc822' || /\.eml$/i.test(a.name)) && !q.has('pgp') && q.get('id') && q.get('part')) {
+			e?.preventDefault();
+			attached = { messageId: q.get('id')!, part: q.get('part')!, name: a.name };
+		} else if (PICTURE.test(a.type)) {
 			e?.preventDefault();
 			lightbox = { files: pics, index: pics.indexOf(a) };
 		} else if (TAB.test(a.type)) {
@@ -532,7 +539,7 @@
 									<div class="atts">
 										{#each files as a (a.id)}
 											{@const ext = a.name.split('.').pop()?.toUpperCase() ?? ''}
-											<a class="att" href={a.url + '&download=1'} download={a.name} title={PICTURE.test(a.type) || TAB.test(a.type) ? a.name : `${t('m.a.download')} ${a.name}`} onclick={(e) => show(a, files, e)} data-att={a.id}>
+											<a class="att" href={a.url + '&download=1'} download={a.name} title={PICTURE.test(a.type) || TAB.test(a.type) || a.type === 'message/rfc822' ? a.name : `${t('m.a.download')} ${a.name}`} onclick={(e) => show(a, files, e)} data-att={a.id}>
 												<span class="att-ic" class:img={a.type.startsWith('image/')} class:doc={!a.type.startsWith('image/') && a.type !== 'application/pdf'}>{ext.slice(0, 4)}</span>
 												<span style="min-width:0"><div class="att-name">{a.name}</div><div class="att-size">{fmtSize(a.size)}</div></span>
 											</a>
@@ -578,6 +585,7 @@
 </section>
 
 
+{#if attached}<AttachedMessage {...attached} dark={store.dark} close={() => (attached = null)} />{/if}
 {#if lightbox}<Lightbox files={lightbox.files} bind:index={lightbox.index} close={() => (lightbox = null)} />{/if}
 
 {#if speech.id}

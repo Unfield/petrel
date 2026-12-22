@@ -46,6 +46,19 @@ func GET(ctx *kit.Ctx) error {
 		if err != nil {
 			return app.MailError(ctx, err)
 		}
+		if inner := q.Get("inner"); inner != "" {
+			// A file inside an attached message (.eml).
+			data, err := io.ReadAll(io.LimitReader(body, 25<<20))
+			body.Close()
+			if err != nil {
+				return err
+			}
+			a, part, err := mail.EntityPart(data, inner)
+			if err != nil {
+				return kit.NotFound()
+			}
+			att, body = a, io.NopCloser(bytes.NewReader(part))
+		}
 	}
 	defer body.Close()
 	w := ctx.Writer()

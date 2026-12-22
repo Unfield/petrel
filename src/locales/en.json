@@ -684,6 +684,14 @@
 		"fwdAtt": {
 			"subject": "{n} forwarded messages",
 			"kind": "Email"
+		},
+		"am": {
+			"failed": "This attached message can't be opened. Download it to open it in another mail program.",
+			"loading": "Opening…",
+			"from": "From",
+			"to": "To",
+			"cc": "Cc",
+			"date": "Date"
 		}
 	},
 	"e": {
