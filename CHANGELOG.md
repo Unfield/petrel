@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Search operator label: (or l:), as in Gmail: `label:work report` finds messages with that label; listed in the keyboard help.
 - Native app: conversations, as on the web — the list shows one row per thread with its message count, swipes and Select act on the whole thread, and the reader shows the earlier messages above, each opening with a tap.
 - Native app: Insert Template while writing puts in a template saved on the web, and its subject when there is none yet.
 - Native app: From lists every sender address of every mailbox (identities), and the chosen sender's signature goes below the text, with a switch to leave it out.

@@ -316,7 +316,8 @@
 			"sStarred": "Markiert",
 			"sNewer": "Letzte 7 Tage (d, w, m, y)",
 			"sBefore": "Vor einem Datum",
-			"sPhrase": "Genau diese Worte"
+			"sPhrase": "Genau diese Worte",
+			"sLabel": "E-Mails mit einem Label"
 		},
 		"snoozed": "Zurückgestellt",
 		"labels": "Labels",

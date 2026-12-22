@@ -1,6 +1,7 @@
 package mail
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -22,6 +23,7 @@ type Search struct {
 	Attached bool
 	Since    time.Time // after this
 	Before   time.Time // before this
+	Label    string    // a label's keyword, as the web app makes it
 }
 
 // tokens splits on spaces, keeping quoted phrases, also after an operator
@@ -106,6 +108,12 @@ func ParseSearch(s string, now time.Time) Search {
 			default:
 				known = false
 			}
+		case "label", "l":
+			if k := labelKeyword(val); k != "" {
+				out.Label = k
+			} else {
+				known = false
+			}
 		case "is", "ist":
 			switch strings.ToLower(val) {
 			case "unread", "ungelesen":
@@ -157,6 +165,24 @@ func (s Search) Apply(q *Query) {
 		q.Since = s.Since
 	}
 	q.Before = s.Before
+	if s.Label != "" && q.Keyword == "" {
+		q.Keyword = s.Label
+	}
+}
+
+// labelKeyword is a label's keyword on the server, as the web app's
+// keywordOf makes it: lower case, spaces as dashes, no other symbols.
+func labelKeyword(name string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(strings.TrimSpace(name)) {
+		switch {
+		case r == ' ':
+			b.WriteRune('-')
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '-', r == '_', r == '.', r >= 0x80:
+			b.WriteRune(r)
+		}
+	}
+	return b.String()
 }
 
 func containsFold(hay, needle string) bool {
@@ -175,6 +201,9 @@ func addressesMatch(list []Address, want string) bool {
 // Matches says whether a summary meets q's field and date conditions, for
 // providers that filter themselves (POP3), and to check what a server found.
 func (q Query) Matches(s Summary) bool {
+	if q.Keyword != "" && !slices.Contains(s.Keywords, q.Keyword) {
+		return false
+	}
 	for _, f := range q.From {
 		if !addressesMatch(s.From, f) {
 			return false

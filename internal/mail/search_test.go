@@ -36,3 +36,21 @@ func TestParseSearch(t *testing.T) {
 		t.Error("subject shouldn't match")
 	}
 }
+
+func TestSearchLabel(t *testing.T) {
+	s := ParseSearch(`label:"Project X" report`, time.Now())
+	if s.Label != "project-x" || len(s.Text) != 1 || s.Text[0] != "report" {
+		t.Fatalf("got %+v", s)
+	}
+	var q Query
+	s.Apply(&q)
+	if q.Keyword != "project-x" {
+		t.Fatalf("keyword %q", q.Keyword)
+	}
+	if !q.Matches(Summary{Keywords: []string{"project-x"}}) || q.Matches(Summary{Keywords: []string{"work"}}) {
+		t.Fatal("Matches ignores the label")
+	}
+	if l := ParseSearch("l:Work", time.Now()).Label; l != "work" {
+		t.Fatalf("l: gave %q", l)
+	}
+}

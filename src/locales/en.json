@@ -316,7 +316,8 @@
 			"sStarred": "Starred",
 			"sNewer": "Last 7 days (d, w, m, y)",
 			"sBefore": "Before a date",
-			"sPhrase": "Exact phrase"
+			"sPhrase": "Exact phrase",
+			"sLabel": "Messages with a label"
 		},
 		"snoozed": "Snoozed",
 		"labels": "Labels",
