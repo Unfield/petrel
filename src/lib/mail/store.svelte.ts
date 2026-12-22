@@ -283,6 +283,8 @@ export class MailStore {
 	/** Shows what an address asks for: on load, and on back and forward. */
 	fromURL(url: URL) {
 		const q = url.searchParams;
+		// A follow-up notification: the list of messages nobody answered.
+		if (q.get('followups') === '1') this.ui.followUps = true;
 		if (q.get('view') === 'calendar' || url.hash === '#calendar') {
 			if (this.view !== 'calendar') this.showCalendar();
 			// A new event asked for from elsewhere, such as keel Chat:

@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -330,8 +331,8 @@ type PushMessage struct {
 }
 
 var pushWords = map[string]map[string]string{
-	"en": {"new": "New mail", "many": "%d new messages", "noSubject": "(no subject)"},
-	"de": {"new": "Neue E-Mail", "many": "%d neue E-Mails", "noSubject": "(kein Betreff)"},
+	"en": {"new": "New mail", "many": "%d new messages", "noSubject": "(no subject)", "followUp": "No reply yet", "followUpBody": "%s\nTo %s"},
+	"de": {"new": "Neue E-Mail", "many": "%d neue E-Mails", "noSubject": "(kein Betreff)", "followUp": "Noch keine Antwort", "followUpBody": "%s\nAn %s"},
 }
 
 func pushMessages(fresh []SummaryView, lang string) []PushMessage {
@@ -385,6 +386,31 @@ type pushTarget struct {
 }
 
 func (p *Push) notify(ctx context.Context, userID int64, fresh []SummaryView) {
+	p.deliver(ctx, userID, func(lang string) []PushMessage { return pushMessages(fresh, lang) })
+}
+
+// FollowUpDue tells the user's devices that nobody answered a message
+// they asked to be reminded about.
+func (p *Push) FollowUpDue(ctx context.Context, userID int64, f FollowUp) {
+	p.deliver(ctx, userID, func(lang string) []PushMessage {
+		w := pushWords[lang]
+		if w == nil {
+			w = pushWords["en"]
+		}
+		subject := f.Subject
+		if subject == "" {
+			subject = w["noSubject"]
+		}
+		link := "/mail?followups=1"
+		if f.SentID != "" {
+			link = "/mail?folder=sent&account=" + strconv.FormatInt(f.AccountID, 10) + "&open=" + url.QueryEscape(f.SentID)
+		}
+		return []PushMessage{{Title: w["followUp"], Body: fmt.Sprintf(w["followUpBody"], subject, f.Recipients), URL: link, Tag: "petrel-followup-" + strconv.FormatInt(f.ID, 10)}}
+	})
+}
+
+// deliver sends each subscription the messages made for its language.
+func (p *Push) deliver(ctx context.Context, userID int64, messages func(lang string) []PushMessage) {
 	rows, err := p.db.QueryContext(ctx, `SELECT id, endpoint, p256dh, auth, lang FROM push_subscriptions WHERE user_id = ?`, userID)
 	if err != nil {
 		return
@@ -401,7 +427,7 @@ func (p *Push) notify(ctx context.Context, userID int64, fresh []SummaryView) {
 		if !pushHostAllowed(t.sub.Endpoint) {
 			continue
 		}
-		for _, msg := range pushMessages(fresh, t.lang) {
+		for _, msg := range messages(t.lang) {
 			body, _ := json.Marshal(msg)
 			if gone := p.send(ctx, t, body); gone {
 				_, _ = p.db.ExecContext(ctx, `DELETE FROM push_subscriptions WHERE id = ?`, t.id)

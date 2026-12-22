@@ -98,6 +98,7 @@ func Open(logger *slog.Logger) (*App, error) {
 	a := &App{DB: db, Accounts: acc, Jobs: q, Mail: NewMailAccounts(db, logger, allowPrivate), oauth: mailProviders(), Teams: os.Getenv("PETREL_TEAMS") == "true", Apps: appsFromEnv(), Files: filesFromEnv()}
 	a.Mail.oauth = a.oauth
 	a.Push = NewPush(db, a.Mail, logger)
+	a.Mail.OnFollowUpDue = a.Push.FollowUpDue
 	if a.direct, err = loadDirect(); err != nil {
 		return nil, err
 	}

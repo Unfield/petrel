@@ -41,6 +41,9 @@ type MailAccounts struct {
 
 	// Hub carries Changes, by user ("user:<id>").
 	Hub *realtime.Hub[Change]
+	// OnFollowUpDue, if set, hears of a sent message nobody answered in
+	// time (push notifications).
+	OnFollowUpDue func(ctx context.Context, userID int64, f FollowUp)
 
 	oauth map[string]*MailProvider
 	keel  *Keel

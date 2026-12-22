@@ -828,8 +828,13 @@ func TestFollowUps(t *testing.T) {
 	// Ada's own message to herself doesn't count as Carol's answer.
 	send("Re: Rechnung", "ada@example.test", 0)
 
+	var told []app.FollowUp
+	app.Current.Mail.OnFollowUpDue = func(_ context.Context, _ int64, f app.FollowUp) { told = append(told, f) }
 	if err := app.Current.Mail.CheckFollowUpsAt(context.Background(), time.Now().Add(4*24*time.Hour)); err != nil {
 		t.Fatal(err)
+	}
+	if len(told) != 1 || told[0].Subject != "Rechnung" || told[0].Recipients != "carol@other.test" || told[0].SentID == "" {
+		t.Errorf("notified: %+v", told)
 	}
 	list = nil
 	api(t, c, "GET", "/api/mail/followups?recheck=1", nil, &list)

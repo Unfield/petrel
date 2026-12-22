@@ -205,6 +205,14 @@ func (m *MailAccounts) CheckFollowUpsAt(ctx context.Context, now time.Time) erro
 			_, _ = m.db.ExecContext(ctx, `DELETE FROM follow_ups WHERE id = ?`, r.id)
 		default:
 			_, _ = m.db.ExecContext(ctx, `UPDATE follow_ups SET due = 1, sent_id = ? WHERE id = ?`, sentID, r.id)
+			if m.OnFollowUpDue != nil {
+				f := FollowUp{ID: r.id, AccountID: r.account, Subject: r.subject, Due: true}
+				_ = m.db.QueryRowContext(ctx, `SELECT recipients FROM follow_ups WHERE id = ?`, r.id).Scan(&f.Recipients)
+				if sentID != "" {
+					f.SentID = GlobalID(r.account, sentID)
+				}
+				m.OnFollowUpDue(ctx, r.user, f)
+			}
 		}
 		_ = m.Hub.Publish("user:"+strconv.FormatInt(r.user, 10), Change{AccountID: r.account})
 	}
