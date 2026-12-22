@@ -744,6 +744,8 @@ struct MessageRow: View {
     var unread: Bool? = nil
     /// The conversation's attachments, newest first, as Gmail shows them.
     var files: [String] = []
+    /// Lines of preview text, as Apple Mail's List Preview: 0 shows none.
+    @AppStorage("previewLines") private var previewLines = 2
     private var seen: Bool { !(unread ?? !message.seen) }
 
     var body: some View {
@@ -795,10 +797,12 @@ struct MessageRow: View {
                     }
                     LabelChips(labels: model.labels(of: message))
                 }
-                Text(message.preview)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(2)
+                if previewLines > 0 && !message.preview.isEmpty {
+                    Text(message.preview)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(previewLines)
+                }
                 if !files.isEmpty {
                     HStack(spacing: 6) {
                         ForEach(files.prefix(2), id: \.self) { f in
@@ -819,6 +823,7 @@ struct MessageRow: View {
                                 .contentShape(Capsule())
                             }
                             .buttonStyle(.borderless)
+                            .tint(.secondary) // grey like the text around, not a link
                             .accessibilityLabel(Text("Open \(f)"))
                         }
                         if files.count > 2 {

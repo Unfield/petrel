@@ -7,6 +7,7 @@ struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage("swipeArchive") private var swipeArchive = false
     @AppStorage("swipeRight") private var swipeRight = "read"
+    @AppStorage("previewLines") private var previewLines = 2
 
     var body: some View {
         NavigationStack {
@@ -79,6 +80,16 @@ struct SettingsView: View {
                     NavigationLink { BlockedView() } label: {
                         Label("Blocked Addresses", systemImage: "hand.raised")
                     }
+                }
+                Section {
+                    Picker("List Preview", selection: $previewLines) {
+                        Text("None").tag(0)
+                        Text("1 Line").tag(1)
+                        Text("2 Lines").tag(2)
+                        Text("3 Lines").tag(3)
+                    }
+                } footer: {
+                    Text("How much of each message the list shows. Only on this device.")
                 }
                 #if os(iOS)
                 Section {

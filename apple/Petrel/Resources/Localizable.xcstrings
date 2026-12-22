@@ -181,6 +181,16 @@
         }
       }
     },
+    "1 Line": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 Zeile"
+          }
+        }
+      }
+    },
     "1 message": {
       "localizations": {
         "de": {
@@ -207,6 +217,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "1 ungelesene E-Mail."
+          }
+        }
+      }
+    },
+    "2 Lines": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "2 Zeilen"
+          }
+        }
+      }
+    },
+    "3 Lines": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3 Zeilen"
           }
         }
       }
@@ -1577,6 +1607,16 @@
         }
       }
     },
+    "How much of each message the list shows. Only on this device.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wie viel von jeder Nachricht die Liste zeigt. Nur auf diesem Gerät."
+          }
+        }
+      }
+    },
     "Ignore": {
       "localizations": {
         "de": {
@@ -1793,6 +1833,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Dauer"
+          }
+        }
+      }
+    },
+    "List Preview": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorschau in der Liste"
           }
         }
       }
