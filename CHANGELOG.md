@@ -111,6 +111,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `PETREL_EXTRA_PORTS` allows more ports on public addresses, for servers outside the usual ports, such as a calendar server on 8443.
 
 ### Fixed
+
+- Native app: a task's Open Message opens the message in whatever folder it is now, not only in the inbox.
 - Open in the follow-up reminders list now shows the message; it only changed the address before.
 - Reply in a conversation that ends with an emoji reaction answers the message reacted to, not the reaction.
 - Native app: replies and forwards of a message with pictures in its text now send those pictures along, so the quote no longer shows them broken.

@@ -209,6 +209,25 @@ final class MailModel {
 
     // MARK: Mail
 
+    /// Shows a message wherever it is, as one a task was made from: asks
+    /// the server which folder holds it, then opens it there.
+    func openAnywhere(_ id: Summary.ID) {
+        Task {
+            guard let m = try? await api?.message(id) else { return open(id) }
+            let role = m.mailboxRole ?? ""
+            if Folder.roles.contains(where: { $0.role == role }) {
+                return open(id, role: role)
+            }
+            let box = accounts.first { $0.id == m.accountId }?.mailboxes?.first { $0.id == m.mailboxId }
+            guard let box else { return open(id) }
+            pendingOpen = id
+            search = ""
+            filter = .all
+            let target = Folder.mailbox(account: m.accountId, id: box.id, name: box.name)
+            if folder == target { await loadList() } else { folder = target }
+        }
+    }
+
     /// Shows a message, as from a tapped notification or Spotlight: from
     /// the inbox, or the folder role given.
     func open(_ id: Summary.ID, role: String = "inbox") {

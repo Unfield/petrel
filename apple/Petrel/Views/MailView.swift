@@ -377,7 +377,7 @@ struct TasksView: View {
             if let m = t.message {
                 Button("Open Message", systemImage: "envelope") {
                     dismiss()
-                    model.open(m)
+                    model.openAnywhere(m)
                 }
                 .labelStyle(.iconOnly)
                 .buttonStyle(.borderless)
