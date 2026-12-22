@@ -1450,9 +1450,17 @@ export class MailStore {
 	// To-dos in the user's calendars (VTODO), as Gmail's and Outlook's tasks:
 	// keel keeps them beside the events, for the whole suite to see.
 
+	/** Some mailbox has a calendar of its own, to keep tasks in. */
+	canTask = $state(false);
+
 	async loadTasks() {
 		try {
 			this.tasks = await api<Task[]>('/api/cal/tasks');
+			if (!this.canTask && !this.tasks.length) {
+				if (!this.calendars.length) await this.loadCalendars();
+				this.canTask = this.calendars.some((c) => !c.shared);
+			}
+			if (this.tasks.length) this.canTask = true;
 		} catch {
 			// Keeps the last list.
 		}

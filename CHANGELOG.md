@@ -123,6 +123,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Tasks shows in the sidebar as soon as a mailbox has a calendar, so the first task can be typed in there; before, it appeared only after a task was made from a message.
 - Undo Send's delay, where the reader goes after archiving, recent searches and the inbox tabs setting now survive reloading the mail page; the page dropped them before.
 - Native app: Cancel on a reply, forward or draft nobody changed closes it without asking to save a draft.
 - Native app: Reply in a conversation that ends with an emoji reaction answers the message reacted to, as the web does.
