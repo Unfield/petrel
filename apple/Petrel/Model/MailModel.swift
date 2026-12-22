@@ -40,6 +40,67 @@ final class MailModel {
         var lastAccount: Int?
         /// Seconds a sent message waits, so Undo can still stop it.
         var undoSend = 5
+        /// Folders kept at the top of the sidebar, in order, as the web keeps them.
+        var favorites: [Favorite] = []
+    }
+
+    /// A favorite: a role, "label:" keyword or folder ID, in one mailbox
+    /// (a) or in all (a nil).
+    struct Favorite: Hashable {
+        let f: String
+        let a: Int?
+        var json: [String: Any] { ["f": f, "a": a.map { $0 as Any } ?? "all"] }
+    }
+
+    /// A favorite as the sidebar shows it, or nil once its folder, label
+    /// or mailbox is gone.
+    struct ShownFavorite: Identifiable {
+        let fav: Favorite
+        let folder: Folder
+        let title: String
+        let sub: String
+        let icon: String
+        var color: String?
+        let unread: Int
+        var id: Favorite { fav }
+    }
+
+    var favorites: [ShownFavorite] {
+        shared.favorites.compactMap { v in
+            let acc = v.a.flatMap { id in accounts.first { $0.id == id } }
+            if v.a != nil && acc == nil { return nil }
+            let where_ = acc?.email ?? (accounts.count > 1 ? String(localized: "All Mailboxes") : "")
+            if v.f.hasPrefix("label:") {
+                guard let l = labels.first(where: { "label:" + $0.keyword == v.f }) else { return nil }
+                return ShownFavorite(fav: v, folder: .label(name: l.name, keyword: l.keyword), title: l.name, sub: where_, icon: "tag.fill", color: l.color, unread: 0)
+            }
+            if let r = Folder.roles.first(where: { $0.role == v.f }) {
+                guard let acc else {
+                    return ShownFavorite(fav: v, folder: .role(r.role), title: r.title, sub: where_, icon: r.icon, unread: r.role == "inbox" || r.role == "junk" ? unread(role: r.role) : 0)
+                }
+                // Starred has no folder: it stays across mailboxes.
+                guard let box = (acc.mailboxes ?? []).first(where: { $0.role == r.role }) else {
+                    return r.role == "starred" ? ShownFavorite(fav: v, folder: .role("starred"), title: r.title, sub: where_, icon: r.icon, unread: 0) : nil
+                }
+                return ShownFavorite(fav: v, folder: .mailbox(account: acc.id, id: box.id, name: r.title), title: r.title, sub: where_, icon: r.icon, unread: r.role == "inbox" || r.role == "junk" ? box.unread : 0)
+            }
+            for a in acc.map({ [$0] }) ?? accounts {
+                if let b = (a.mailboxes ?? []).first(where: { $0.id == v.f }) {
+                    return ShownFavorite(fav: v, folder: .mailbox(account: a.id, id: b.id, name: b.name), title: b.name, sub: a.email, icon: "folder", unread: b.unread)
+                }
+            }
+            return nil
+        }
+    }
+
+    func isFavorite(_ f: String, _ a: Int?) -> Bool { shared.favorites.contains(Favorite(f: f, a: a)) }
+
+    /// Adds a folder to Favorites, or takes it off, here and in the web app.
+    func toggleFavorite(_ f: String, _ a: Int?) {
+        let v = Favorite(f: f, a: a)
+        var list = shared.favorites
+        if let i = list.firstIndex(of: v) { list.remove(at: i) } else { list.append(v) }
+        setShared("favorites", list.map(\.json)) { $0.favorites = list }
     }
     /// Messages waiting to be sent later, soonest first.
     var scheduled: [ScheduledMail] = []
@@ -209,7 +270,11 @@ final class MailModel {
         if let l = try? await api.labels() { labels = l }
         if let f = try? await api.followUps(recheck: recheck) { followUps = f }
         if let p = try? await api.prefs() {
-            shared = Shared(threads: p["threads"] as? Bool ?? true, primary: p["primary"] as? Int, lastAccount: p["lastAccount"] as? Int, undoSend: p["undoSend"] as? Int ?? 5)
+            shared = Shared(threads: p["threads"] as? Bool ?? true, primary: p["primary"] as? Int, lastAccount: p["lastAccount"] as? Int, undoSend: p["undoSend"] as? Int ?? 5,
+                            favorites: (p["favorites"] as? [[String: Any]] ?? []).compactMap { d in
+                                guard let f = d["f"] as? String else { return nil }
+                                return Favorite(f: f, a: d["a"] as? Int)
+                            })
         }
         if let s = try? await api.scheduled() { scheduled = s.sorted { $0.sendAt < $1.sendAt } }
     }

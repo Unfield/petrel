@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app: Favorites at the top of the sidebar, the same list as the web app's; long-press a folder, label or mailbox folder to add or remove it.
 - Native app: Undo Send. A sent message waits a few seconds (5 to 30, set in Settings and shared with the web app); Undo opens it again as a draft.
 - Native app: Settings in the sidebar. Conversation view and the main mailbox are shared with the web app, and the mailbox you last wrote from is remembered across devices; a full swipe left can archive instead of delete.
 - Native app: new mail and changes from other devices show up live while the app is open, as on the web, without pulling to refresh.

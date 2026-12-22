@@ -63,6 +63,17 @@ struct MailView: View {
 }
 
 /// "Archived · Undo" at the bottom after a message leaves the list.
+extension Sidebar {
+    /// Pins a folder at the top of the sidebar, or takes it off, as the web app does.
+    @ViewBuilder func favoriteButton(_ f: String, _ a: Int?) -> some View {
+        if model.isFavorite(f, a) {
+            Button("Remove from Favorites", systemImage: "pin.slash") { model.toggleFavorite(f, a) }
+        } else {
+            Button("Add to Favorites", systemImage: "pin") { model.toggleFavorite(f, a) }
+        }
+    }
+}
+
 struct UndoBar: View {
     @Environment(MailModel.self) private var model
     let undo: MailModel.Undo
@@ -95,11 +106,30 @@ struct Sidebar: View {
     var body: some View {
         @Bindable var model = model
         List(selection: changes(\.folder, in: model)) {
+            let favs = model.favorites
+            if !favs.isEmpty {
+                Section("Favorites") {
+                    ForEach(favs) { v in
+                        Label {
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(v.title)
+                                if !v.sub.isEmpty { Text(v.sub).font(.caption).foregroundStyle(.secondary).lineLimit(1) }
+                            }
+                        } icon: {
+                            Image(systemName: v.icon).foregroundStyle(v.color.map { Color(hex: $0) } ?? .accentColor)
+                        }
+                        .badge(v.unread)
+                        .tag(v.folder)
+                        .contextMenu { favoriteButton(v.fav.f, v.fav.a) }
+                    }
+                }
+            }
             Section("Mailboxes") {
                 ForEach(Folder.roles.filter { $0.role != "snoozed" || model.accounts.contains { ($0.mailboxes ?? []).contains { $0.role == "snoozed" } } }, id: \.role) { r in
                     Label(r.title, systemImage: r.icon)
                         .badge(r.role == "inbox" || r.role == "junk" ? model.unread(role: r.role) : 0)
                         .tag(Folder.role(r.role))
+                        .contextMenu { favoriteButton(r.role, nil) }
                 }
             }
             if !model.scheduled.isEmpty {
@@ -126,6 +156,7 @@ struct Sidebar: View {
                             Image(systemName: "tag.fill").foregroundStyle(Color(hex: l.color))
                         }
                         .tag(Folder.label(name: l.name, keyword: l.keyword))
+                        .contextMenu { favoriteButton("label:" + l.keyword, nil) }
                     }
                 }
             }
@@ -143,6 +174,7 @@ struct Sidebar: View {
                             Label(box.name, systemImage: "folder")
                                 .badge(box.unread)
                                 .tag(Folder.mailbox(account: account.id, id: box.id, name: box.name))
+                                .contextMenu { favoriteButton(box.id, account.id) }
                         }
                     }
                 }
