@@ -20,6 +20,7 @@
 	import type { Account, Prefs } from './types';
 	import { accentFg, hue, initials, isMac } from './util';
 	import { filePicker } from './filepicker.svelte';
+	import { shared } from '$lib/shared.svelte';
 	import './mail.css';
 
 	let {
@@ -61,6 +62,12 @@
 	const dark = $derived(store.prefs.mode === 'dark' || (store.prefs.mode === 'system' && systemDark));
 	const mod = isMac() ? '⌘' : 'Ctrl';
 	const hasAccounts = $derived(store.accounts.length > 0);
+
+	// A theme changed in another app (the shared cookie) shows here too.
+	$effect(() => {
+		const v = shared.theme;
+		if (v && v !== store.prefs.mode) store.prefs = { ...store.prefs, mode: v };
+	});
 
 	onMount(() => {
 		const mq = matchMedia('(max-width: 720px)');

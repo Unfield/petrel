@@ -45,6 +45,9 @@ type App struct {
 	Apps []AppLink
 	// Files is the provider's file picker (PETREL_FILES); nil: none.
 	Files *AppLink
+	// Shared are theme and language cookies shared with other apps on a
+	// parent domain (PETREL_SHARED_*); nil: none.
+	Shared *SharedPrefs
 
 	direct []DirectServer
 	oauth  map[string]*MailProvider
@@ -95,7 +98,7 @@ func Open(logger *slog.Logger) (*App, error) {
 		return nil, err
 	}
 	pmail.AllowPorts(ports...)
-	a := &App{DB: db, Accounts: acc, Jobs: q, Mail: NewMailAccounts(db, logger, allowPrivate), oauth: mailProviders(), Teams: os.Getenv("PETREL_TEAMS") == "true", Apps: appsFromEnv(), Files: filesFromEnv()}
+	a := &App{DB: db, Accounts: acc, Jobs: q, Mail: NewMailAccounts(db, logger, allowPrivate), oauth: mailProviders(), Teams: os.Getenv("PETREL_TEAMS") == "true", Apps: appsFromEnv(), Files: filesFromEnv(), Shared: sharedPrefsFromEnv()}
 	a.Mail.oauth = a.oauth
 	a.Push = NewPush(db, a.Mail, logger)
 	a.Mail.OnFollowUpDue = a.Push.FollowUpDue

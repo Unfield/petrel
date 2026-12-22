@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { i18n, setLocale, t } from '@ternkit/tern';
+	import { i18n, t } from '@ternkit/tern';
+	import { chooseLocale } from '$lib/shared.svelte';
 	import Icon from './Icon.svelte';
 	import { DEFAULT_PREFS, type MailStore } from './store.svelte';
 	import type { Prefs } from './types';
@@ -177,7 +178,7 @@
 		<div class="s-row">
 			<div class="seg" role="radiogroup">
 				{#each i18n.locales as l (l)}
-					<button class:on={i18n.locale === l} role="radio" aria-checked={i18n.locale === l} onclick={() => setLocale(l)}>{LANGS[l] ?? l}</button>
+					<button class:on={i18n.locale === l} role="radio" aria-checked={i18n.locale === l} onclick={() => chooseLocale(l)}>{LANGS[l] ?? l}</button>
 				{/each}
 			</div>
 		</div>

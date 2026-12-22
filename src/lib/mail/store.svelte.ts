@@ -4,6 +4,7 @@ import type { Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, Ca
 import { dataURL, display, escapeHTML, quoteHeader, signatureBlock } from './util';
 import { findWhen } from './when';
 import type { PushState } from '$lib/push';
+import { shareTheme } from '$lib/shared.svelte';
 
 export const DEFAULT_PREFS: Prefs = {
 	mode: 'system',
@@ -1540,6 +1541,8 @@ export class MailStore {
 		}
 		this.prefs = { ...this.prefs, [k]: v };
 		this.savePrefs();
+		// Other apps on the parent domain take the theme too.
+		if (k === 'mode') shareTheme(v as 'light' | 'dark' | 'system');
 	}
 
 	#prefsTimer: ReturnType<typeof setTimeout> | undefined;

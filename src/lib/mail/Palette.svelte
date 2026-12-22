@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { i18n, setLocale, t } from '@ternkit/tern';
+	import { i18n, t } from '@ternkit/tern';
+	import { chooseLocale } from '$lib/shared.svelte';
 	import { onMount } from 'svelte';
 	import Icon from './Icon.svelte';
 	import { ROLE_FOLDERS, type MailStore } from './store.svelte';
@@ -30,7 +31,7 @@
 		for (const v of ['right', 'below', 'off'] as const) c.push({ g: L, icon: 'layout', label: t('m.p.pane', { x: t(`m.s.${v}`) }), run: () => store.setPref('layout', v) });
 		for (const v of ['compact', 'comfortable', 'spacious'] as const) c.push({ g: L, icon: 'rows', label: t('m.p.density', { x: t(`m.s.${v}`) }), run: () => store.setPref('density', v) });
 		c.push({ g: L, icon: 'thread', label: t('m.p.threads'), run: () => store.setPref('threads', !store.prefs.threads) });
-		for (const [v, n] of [['en', 'English'], ['de', 'Deutsch']]) if (i18n.locales.includes(v)) c.push({ g: LG, icon: 'globe', label: t('m.p.lang', { x: n }), run: () => setLocale(v) });
+		for (const [v, n] of [['en', 'English'], ['de', 'Deutsch']]) if (i18n.locales.includes(v)) c.push({ g: LG, icon: 'globe', label: t('m.p.lang', { x: n }), run: () => chooseLocale(v) });
 		c.push({ g: LG, icon: 'rtl', label: t('m.p.rtl'), run: () => store.setPref('rtl', !store.prefs.rtl) });
 		const words = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
 		return c.filter((x) => words.every((w) => (x.label + ' ' + x.g).toLowerCase().includes(w)));

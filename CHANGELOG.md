@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Theme and language shared with other apps on a parent domain (PETREL_SHARED_THEME_COOKIE, PETREL_SHARED_LANG_COOKIE, PETREL_SHARED_COOKIE_DOMAIN), such as keel's console: they apply from the first byte, changes in Petrel go to the other apps, and an open tab follows changes made there. Off by default.
 - Native app: with a file picker (PETREL_FILES, such as keel Office), an attachment's menu can save it there or open a copy of an Office document in its editor. The app hands the file to the browser, where you are signed in to keel, through a link that works for 15 minutes.
 - Native app: change your events (Edit in an event's details keeps how it repeats and who is invited), and answer invitations there with Yes / Maybe / No; the organiser hears by mail.
 - Answer an invitation straight from the calendar, as in Outlook: an event someone else organised shows Going? Yes / Maybe / No; the organiser gets your answer by mail and the event keeps it.
