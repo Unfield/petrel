@@ -566,6 +566,8 @@
 .ac-list button { display: grid; width: 100%; text-align: start; border: 0; background: none; color: var(--text); padding: 7px 10px; border-radius: 8px; cursor: pointer; font-size: 13.5px; }
 .ac-list button span { color: var(--text-3); font-size: 12px; }
 .ac-list button.on { background: var(--accent-soft); }
+.ac-list button.group { grid-template-columns: auto 1fr; column-gap: 8px; align-items: center; }
+.ac-list button.group :global(svg), .ac-list button.group svg { grid-row: span 2; color: var(--accent); }
 .c-files { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 10px; max-height: 140px; overflow-y: auto; flex: none; }
 .c-file { position: relative; overflow: hidden; display: flex; align-items: center; gap: 8px; border: 1px solid var(--border); border-radius: 10px; padding: 5px 4px 5px 6px; max-width: 240px; background: var(--surface); }
 .c-file.error { border-color: var(--danger); }

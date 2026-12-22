@@ -511,7 +511,8 @@
 
 	type Field = 'to' | 'cc' | 'bcc';
 	let field = $state<Field | null>(null);
-	let options = $state<{ name?: string; email: string }[]>([]);
+	type Option = { name?: string; email: string; members?: { name?: string; email: string }[] };
+	let options = $state<Option[]>([]);
 	let active = $state(0);
 	let suggestTimer: ReturnType<typeof setTimeout>;
 
@@ -524,19 +525,22 @@
 		if (term.length < 1) return void (options = []);
 		suggestTimer = setTimeout(async () => {
 			const taken = value.toLowerCase();
-			options = (await store.suggest(term)).filter((o) => !taken.includes(o.email + ','));
+			options = (await store.suggest(term)).filter((o) => o.members || !taken.includes(o.email + ','));
 			active = 0;
 		}, 120);
 	}
 
-	function choose(o: { name?: string; email: string }) {
+	const fmtAddr = (o: { name?: string; email: string }) => (o.name ? `${o.name.replace(/[",<>]/g, '')} <${o.email}>` : o.email);
+	function choose(o: Option) {
 		if (!field) return;
 		const parts = c[field]
 			.split(/[,;]/)
 			.slice(0, -1)
 			.map((s) => s.trim())
 			.filter(Boolean);
-		parts.push(o.name ? `${o.name.replace(/[",<>]/g, '')} <${o.email}>` : o.email);
+		// A group puts in its members who aren't on the line yet.
+		const have = parts.join(',').toLowerCase();
+		for (const p of o.members ?? [o]) if (!o.members || !have.includes(p.email.toLowerCase())) parts.push(fmtAddr(p));
 		update({ [field]: parts.join(', ') + ', ' });
 		options = [];
 	}
@@ -593,9 +597,13 @@
 			{/if}
 			{#if field === f && options.length}
 				<div class="ac-list" role="listbox">
-					{#each options as o, i (o.email)}
-						<button class:on={i === active} role="option" aria-selected={i === active} onpointerenter={() => (active = i)} onmousedown={(e) => (e.preventDefault(), choose(o))}>
-							<b>{o.name || o.email}</b>{#if o.name}<span>{o.email}</span>{/if}
+					{#each options as o, i (o.members ? 'g:' + o.name : o.email)}
+						<button class:on={i === active} class:group={o.members} role="option" aria-selected={i === active} onpointerenter={() => (active = i)} onmousedown={(e) => (e.preventDefault(), choose(o))}>
+							{#if o.members}
+								<Icon name="user" size={15} /><b>{o.name}</b><span>{t('m.c.groupOf', { n: o.members.length })}</span>
+							{:else}
+								<b>{o.name || o.email}</b>{#if o.name}<span>{o.email}</span>{/if}
+							{/if}
 						</button>
 					{/each}
 				</div>

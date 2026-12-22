@@ -3,7 +3,8 @@
 	import { Alert, Avatar, Button, Card } from '@ternkit/tern/ui';
 	import type { PageProps } from './$types';
 
-	type Contact = { email: string; name: string; phone: string; company: string; notes: string; saved: boolean; uses: number };
+	type Contact = { email: string; name: string; phone: string; company: string; notes: string; groups: string[]; saved: boolean; uses: number };
+	type Member = { name: string; email: string };
 
 	let { data, form }: PageProps = $props();
 	const f = $derived(form as { done?: string; n?: number; message?: string; errors?: Record<string, string> } | null);
@@ -16,7 +17,10 @@
 		q = data.q;
 	});
 	const list = $derived(tab === 'saved' ? data.saved : data.learned);
-	const blank = (): Contact => ({ email: '', name: '', phone: '', company: '', notes: '', saved: true, uses: 0 });
+	const blank = (): Contact => ({ email: '', name: '', phone: '', company: '', notes: '', groups: [], saved: true, uses: 0 });
+	const groups = $derived((data.groups ?? []) as { name: string; members: Member[] }[]);
+	const addr = (m: Member) => (m.name ? `${m.name.replace(/[",<>]/g, '')} <${m.email}>` : m.email);
+	const writeTo = (members: Member[]) => '/mail?to=' + encodeURIComponent(members.map(addr).join(', '));
 
 	function search(v: string) {
 		q = v;
@@ -69,6 +73,8 @@
 				<label>{t('acc.c.phone')}<input name="phone" type="tel" value={editing.phone} /></label>
 				<label>{t('acc.c.company')}<input name="company" value={editing.company} /></label>
 			</div>
+			<label>{t('acc.c.groups')}<input name="groups" value={(editing.groups ?? []).join(', ')} list="contact-groups" autocomplete="off" placeholder={t('acc.c.groupsHint')} /></label>
+			<datalist id="contact-groups">{#each groups as g (g.name)}<option value={g.name}></option>{/each}</datalist>
 			<label>{t('acc.c.notes')}<textarea name="notes" rows="3">{editing.notes}</textarea></label>
 			<div class="row">
 				<Button type="submit" size="sm">{t('acc.settings.save')}</Button>
@@ -86,6 +92,16 @@
 	<input class="search" type="search" value={q} oninput={(e) => search(e.currentTarget.value)} placeholder={t('acc.c.search')} aria-label={t('acc.c.search')} />
 </div>
 {#if tab === 'learned'}<p class="hint">{t('acc.c.learnedHint')}</p>{/if}
+{#if tab === 'saved' && groups.length}
+	<div class="groups" aria-label={t('acc.c.groups')}>
+		{#each groups as g (g.name)}
+			<span class="group" class:on={q.toLowerCase() === g.name.toLowerCase()}>
+				<button onclick={() => search(q.toLowerCase() === g.name.toLowerCase() ? '' : g.name)}>{g.name} <span>{g.members.length}</span></button>
+				<a href={writeTo(g.members)} title={t('acc.c.writeGroup', { x: g.name })} aria-label={t('acc.c.writeGroup', { x: g.name })}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg></a>
+			</span>
+		{/each}
+	</div>
+{/if}
 
 {#if list.length}
 	<ul class="people">
@@ -95,6 +111,7 @@
 				<div class="who">
 					<b>{c.name || c.email}</b>
 					<span>{c.name ? c.email : ''}{c.company ? (c.name ? ' · ' : '') + c.company : ''}{c.phone ? ' · ' + c.phone : ''}</span>
+					{#if c.groups?.length}<span class="tags">{#each c.groups as g (g)}<i>{g}</i>{/each}</span>{/if}
 				</div>
 				<div class="acts">
 					<Button size="sm" variant="ghost" href="/mail?to={encodeURIComponent(c.name ? `${c.name} <${c.email}>` : c.email)}">{t('acc.c.write')}</Button>
@@ -129,6 +146,15 @@
 	.who { flex: 1; min-width: 0; display: grid; }
 	.who span { color: var(--tern-muted); font-size: 0.875rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.acts { display: flex; gap: 2px; align-items: center; }
+	.groups { display: flex; flex-wrap: wrap; gap: 0.375rem; margin: 0 0 0.5rem; }
+	.group { display: inline-flex; align-items: stretch; border: 1px solid var(--tern-border-strong); border-radius: 999px; overflow: hidden; font-size: 0.8125rem; }
+	.group.on { background: var(--tern-accent-soft, rgb(59 108 246 / 0.15)); border-color: transparent; }
+	.group button, .group a { border: 0; background: none; color: var(--tern-fg); font: inherit; padding: 0.3rem 0.65rem; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 0.3rem; }
+	.group a { border-inline-start: 1px solid var(--tern-border); padding-inline: 0.55rem; color: var(--tern-muted); }
+	.group button:hover, .group a:hover { background: var(--tern-surface-2); }
+	.group button span { color: var(--tern-muted); }
+	.who .tags { display: flex; gap: 0.25rem; flex-wrap: wrap; white-space: normal; }
+	.tags i { font-style: normal; font-size: 0.75rem; padding: 0.05rem 0.45rem; border-radius: 999px; background: var(--tern-surface-2); color: var(--tern-muted); }
 	.muted, .hint { color: var(--tern-muted); }
 	.hint { font-size: 0.875rem; margin: 0 0 0.5rem; }
 	.grid { display: grid; gap: 0.875rem; max-width: 40rem; }

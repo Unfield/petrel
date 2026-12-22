@@ -22,7 +22,7 @@
 	let rooms = $state<Room[]>([]);
 	let busy = $state<Record<string, Busy[]>>({});
 	let term = $state('');
-	let options = $state<{ name?: string; email: string }[]>([]);
+	let options = $state<{ name?: string; email: string; members?: { name?: string; email: string }[] }[]>([]);
 	let active = $state(0);
 	let timer: ReturnType<typeof setTimeout>;
 
@@ -63,6 +63,12 @@
 		term = '';
 		options = [];
 	}
+	/** A person, or every member of a group. */
+	function pick(o: { name?: string; email: string; members?: { name?: string; email: string }[] }) {
+		for (const p of o.members ?? [o]) add({ name: p.name, email: p.email } as Person);
+		term = '';
+		options = [];
+	}
 	const drop = (email: string) => (attendees = attendees.filter((a) => a.email !== email));
 
 	function typed() {
@@ -71,7 +77,7 @@
 		if (!q) return void (options = []);
 		timer = setTimeout(async () => {
 			const taken = new Set(attendees.map((a) => a.email));
-			options = (await store.suggest(q)).filter((o) => !taken.has(o.email.toLowerCase())).slice(0, 6);
+			options = (await store.suggest(q)).filter((o) => o.members || !taken.has(o.email.toLowerCase())).slice(0, 6);
 			active = 0;
 		}, 120);
 	}
@@ -81,7 +87,7 @@
 		else if (e.key === 'Enter' || e.key === ',') {
 			e.preventDefault();
 			e.stopPropagation();
-			if (options.length) add(options[active]);
+			if (options.length) pick(options[active]);
 			else if (term.trim()) add({ email: term });
 		} else if (e.key === 'Escape' && options.length) (e.stopPropagation(), (options = []));
 		else if (e.key === 'Backspace' && !term && attendees.length) drop(attendees[attendees.length - 1].email);
@@ -110,10 +116,10 @@
 				/>
 				{#if options.length}
 					<ul class="opts" role="listbox">
-						{#each options as o, i (o.email)}
+						{#each options as o, i (o.members ? 'g:' + o.name : o.email)}
 							<li role="option" aria-selected={i === active}>
-								<button type="button" class:on={i === active} onmousedown={(e) => (e.preventDefault(), add(o))}>
-									<b>{o.name || o.email}</b>{#if o.name}<span>{o.email}</span>{/if}
+								<button type="button" class:on={i === active} onmousedown={(e) => (e.preventDefault(), pick(o))}>
+									<b>{o.name || o.email}</b>{#if o.members}<span>{t('m.c.groupOf', { n: o.members.length })}</span>{:else if o.name}<span>{o.email}</span>{/if}
 								</button>
 							</li>
 						{/each}

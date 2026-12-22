@@ -2,6 +2,8 @@
 package contacts
 
 import (
+	"strings"
+
 	"github.com/Unfield/Tern/kit"
 
 	"petrel/internal/app"
@@ -10,6 +12,7 @@ import (
 type Page struct {
 	Saved   []app.Contact `json:"saved"`
 	Learned []app.Contact `json:"learned"`
+	Groups  []app.Group   `json:"groups"`
 	Q       string        `json:"q"`
 }
 
@@ -24,7 +27,11 @@ func Load(ctx *kit.Ctx) (Page, error) {
 	if err != nil {
 		return Page{}, err
 	}
-	return Page{Saved: saved, Learned: learned, Q: q}, nil
+	groups, err := app.Current.Mail.Groups(ctx, user, "")
+	if err != nil {
+		return Page{}, err
+	}
+	return Page{Saved: saved, Learned: learned, Groups: groups, Q: q}, nil
 }
 
 type ContactForm struct {
@@ -34,6 +41,7 @@ type ContactForm struct {
 	Phone   string `form:"phone" validate:"max=50"`
 	Company string `form:"company" validate:"max=200"`
 	Notes   string `form:"notes" validate:"max=4000"`
+	Groups  string `form:"groups" validate:"max=2000"`
 }
 
 type Remove struct {
@@ -47,7 +55,7 @@ type Done struct {
 
 var Actions = kit.Actions{
 	"save": kit.FormAction(func(ctx *kit.Ctx, in ContactForm) (Done, error) {
-		err := app.Current.Mail.SaveContact(ctx, app.UserID(ctx), app.Contact{Email: in.Email, Name: in.Name, Phone: in.Phone, Company: in.Company, Notes: in.Notes}, in.Was)
+		err := app.Current.Mail.SaveContact(ctx, app.UserID(ctx), app.Contact{Email: in.Email, Name: in.Name, Phone: in.Phone, Company: in.Company, Notes: in.Notes, Groups: strings.Split(in.Groups, ",")}, in.Was)
 		return Done{Done: "saved"}, err
 	}),
 	"remove": kit.FormAction(func(ctx *kit.Ctx, in Remove) (Done, error) {

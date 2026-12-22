@@ -601,6 +601,56 @@ func TestContacts(t *testing.T) {
 	}
 }
 
+// TestContactGroups: groups on contacts, in suggestions, and as vCard CATEGORIES.
+func TestContactGroups(t *testing.T) {
+	c := newClient(t)
+	c.PostForm("/signup", url.Values{"name": {"Ada"}, "email": {"ada@petrel.test"}, "password": {"a long enough password"}})
+	c.PostForm("/contacts?/save", url.Values{"name": {"Charles Babbage"}, "email": {"cb@engine.example"}, "groups": {" Engine Team , family,Engine team"}})
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	fw, _ := mw.CreateFormFile("file", "people.vcf")
+	io.WriteString(fw, "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Mary Somerville\r\nEMAIL:mary@science.example\r\nCATEGORIES:engine team,R\\, D\r\nEND:VCARD\r\n")
+	mw.Close()
+	req, _ := http.NewRequest("POST", c.URL("/contacts?/import"), &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set("Origin", c.URL(""))
+	if p := c.Do(req); p.Status != 200 {
+		t.Fatalf("import: %d %s", p.Status, p.Body)
+	}
+
+	type sugg struct {
+		Name    string
+		Email   string
+		Members []struct{ Name, Email string }
+	}
+	var out []sugg
+	api(t, c, "GET", "/api/mail/contacts?q=engine", nil, &out)
+	// The group first, both members in it, then the people whose address matches.
+	if len(out) < 1 || out[0].Email != "" || len(out[0].Members) != 2 || out[0].Name != "Engine Team" {
+		t.Fatalf("suggestions: %+v", out)
+	}
+	out = nil
+	api(t, c, "GET", "/api/mail/contacts?q=r%20d", nil, &out)
+	if len(out) != 1 || out[0].Name != "R D" || len(out[0].Members) != 1 || out[0].Members[0].Email != "mary@science.example" {
+		t.Errorf("an imported group with a comma: %+v", out)
+	}
+	vcf := c.Get("/api/contacts/export")
+	if !strings.Contains(vcf.Body, "CATEGORIES:Engine Team,family\r\n") {
+		t.Errorf("export: %s", vcf.Body)
+	}
+	// Searching the address book finds people by group.
+	if page := c.Get("/contacts?q=family"); !strings.Contains(page.Body, "Charles Babbage") || strings.Contains(page.Body, "mary@science.example\",\"name") {
+		t.Errorf("search by group failed")
+	}
+	// Clearing the groups takes the contact out of them.
+	c.PostForm("/contacts?/save", url.Values{"was": {"cb@engine.example"}, "name": {"Charles Babbage"}, "email": {"cb@engine.example"}, "groups": {""}})
+	out = nil
+	api(t, c, "GET", "/api/mail/contacts?q=engine", nil, &out)
+	if len(out) < 1 || len(out[0].Members) != 1 {
+		t.Errorf("after clearing: %+v", out)
+	}
+}
+
 // TestPGP: making a key, sending encrypted and signed mail, and reading it.
 func TestPGP(t *testing.T) {
 	t.Setenv("PETREL_ALLOW_PRIVATE_HOSTS", "true")

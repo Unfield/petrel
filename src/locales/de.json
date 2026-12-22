@@ -204,7 +204,8 @@
 			"popupBlocked": "Der Browser hat das Fenster blockiert. Erlaube Pop-ups für diese Seite.",
 			"forgot": "Du erwähnst einen Anhang, aber es ist nichts angehängt.",
 			"forgotAttach": "Datei anhängen",
-			"forgotSend": "Ohne Anhang senden"
+			"forgotSend": "Ohne Anhang senden",
+			"groupOf": "{n, plural, one {Gruppe · 1 Person} other {Gruppe · # Personen}}"
 		},
 		"s": {
 			"title": "Einstellungen",
@@ -722,7 +723,10 @@
 			"keep": "Übernehmen",
 			"none": "Noch keine Kontakte. Füge einen hinzu, importiere eine .vcf-Datei oder übernimm jemanden aus „Weitere Kontakte“.",
 			"noneLearned": "Noch niemand: Leute, mit denen du Mails austauschst, erscheinen hier.",
-			"noMatch": "Niemand passt dazu."
+			"noMatch": "Niemand passt dazu.",
+			"groups": "Gruppen",
+			"groupsHint": "Durch Kommas getrennt, z. B. Team, Familie",
+			"writeGroup": "An {x} schreiben"
 		},
 		"pgp": {
 			"title": "Verschlüsselung",

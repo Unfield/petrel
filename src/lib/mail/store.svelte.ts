@@ -1119,7 +1119,8 @@ export class MailStore {
 		this.#prefsTimer = setTimeout(() => post('/api/mail/prefs', this.prefs).catch(() => {}), 800);
 	}
 
-	async suggest(q: string): Promise<{ name?: string; email: string }[]> {
+	/** People and contact groups (with members, and no email of their own) matching q. */
+	async suggest(q: string): Promise<{ name?: string; email: string; members?: { name?: string; email: string }[] }[]> {
 		try {
 			return await api('/api/mail/contacts?q=' + encodeURIComponent(q));
 		} catch {

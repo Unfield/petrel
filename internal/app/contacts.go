@@ -6,22 +6,115 @@ import (
 	"fmt"
 	"io"
 	"net/mail"
+	"sort"
 	"strings"
 	"time"
 
 	"github.com/Unfield/Tern/kit"
+
+	pmail "petrel/internal/mail"
 )
 
 // Contact is someone in the address book, saved by the user or learned
 // from mail.
 type Contact struct {
-	Email   string `json:"email"`
-	Name    string `json:"name"`
-	Phone   string `json:"phone"`
-	Company string `json:"company"`
-	Notes   string `json:"notes"`
-	Saved   bool   `json:"saved"`
-	Uses    int    `json:"uses"`
+	Email   string   `json:"email"`
+	Name    string   `json:"name"`
+	Phone   string   `json:"phone"`
+	Company string   `json:"company"`
+	Notes   string   `json:"notes"`
+	Groups  []string `json:"groups"`
+	Saved   bool     `json:"saved"`
+	Uses    int      `json:"uses"`
+}
+
+const (
+	maxGroups    = 20 // per contact
+	maxGroupName = 60
+	maxGroupSize = 500 // members a group suggestion inserts
+)
+
+// CleanGroups trims group names, drops commas (they separate groups) and
+// repeats, case ignored, and keeps at most maxGroups.
+func CleanGroups(in []string) []string {
+	out := []string{}
+	seen := map[string]bool{}
+	for _, g := range in {
+		g = strings.Join(strings.Fields(strings.ReplaceAll(g, ",", " ")), " ")
+		if len(g) > maxGroupName {
+			g = strings.TrimSpace(g[:maxGroupName])
+		}
+		if g == "" || seen[strings.ToLower(g)] {
+			continue
+		}
+		seen[strings.ToLower(g)] = true
+		out = append(out, g)
+		if len(out) == maxGroups {
+			break
+		}
+	}
+	return out
+}
+
+func joinGroups(g []string) string {
+	if len(g) == 0 {
+		return ""
+	}
+	return "," + strings.Join(g, ",") + ","
+}
+
+func splitGroups(s string) []string {
+	out := []string{}
+	for _, g := range strings.Split(strings.Trim(s, ","), ",") {
+		if g != "" {
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
+// Group is a contact group, with its members.
+type Group struct {
+	Name    string          `json:"name"`
+	Members []pmail.Address `json:"members"`
+}
+
+// Groups lists the user's contact groups by name, each with its members,
+// optionally only those whose name contains q.
+func (m *MailAccounts) Groups(ctx context.Context, userID int64, q string) ([]Group, error) {
+	rows, err := m.db.QueryContext(ctx, `SELECT email, name, groups FROM contacts WHERE user_id = ? AND saved = 1 AND groups != ''
+		ORDER BY CASE WHEN name = '' THEN email ELSE lower(name) END`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	q = strings.ToLower(strings.TrimSpace(q))
+	byKey := map[string]*Group{}
+	for rows.Next() {
+		var a pmail.Address
+		var gs string
+		if err := rows.Scan(&a.Email, &a.Name, &gs); err != nil {
+			return nil, err
+		}
+		for _, g := range splitGroups(gs) {
+			k := strings.ToLower(g)
+			if q != "" && !strings.Contains(k, q) {
+				continue
+			}
+			if byKey[k] == nil {
+				byKey[k] = &Group{Name: g}
+			}
+			if len(byKey[k].Members) < maxGroupSize {
+				byKey[k].Members = append(byKey[k].Members, a)
+			}
+		}
+	}
+	out := make([]Group, 0, len(byKey))
+	for _, g := range byKey {
+		out = append(out, *g)
+	}
+	sort.Slice(out, func(i, j int) bool { return strings.ToLower(out[i].Name) < strings.ToLower(out[j].Name) })
+	return out, rows.Err()
 }
 
 // Contacts lists the user's saved contacts, or the learned ones, matching q.
@@ -31,9 +124,9 @@ func (m *MailAccounts) Contacts(ctx context.Context, userID int64, saved bool, q
 	if saved {
 		order = "CASE WHEN name = '' THEN email ELSE lower(name) END"
 	}
-	rows, err := m.db.QueryContext(ctx, `SELECT email, name, phone, company, notes, saved, uses FROM contacts
-		WHERE user_id = ? AND saved = ? AND (email LIKE ? OR lower(name) LIKE ? OR lower(company) LIKE ?)
-		ORDER BY `+order+` LIMIT ?`, userID, saved, like, like, like, limit)
+	rows, err := m.db.QueryContext(ctx, `SELECT email, name, phone, company, notes, groups, saved, uses FROM contacts
+		WHERE user_id = ? AND saved = ? AND (email LIKE ? OR lower(name) LIKE ? OR lower(company) LIKE ? OR lower(groups) LIKE ?)
+		ORDER BY `+order+` LIMIT ?`, userID, saved, like, like, like, like, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -41,9 +134,11 @@ func (m *MailAccounts) Contacts(ctx context.Context, userID int64, saved bool, q
 	out := []Contact{}
 	for rows.Next() {
 		var c Contact
-		if err := rows.Scan(&c.Email, &c.Name, &c.Phone, &c.Company, &c.Notes, &c.Saved, &c.Uses); err != nil {
+		var gs string
+		if err := rows.Scan(&c.Email, &c.Name, &c.Phone, &c.Company, &c.Notes, &gs, &c.Saved, &c.Uses); err != nil {
 			return nil, err
 		}
+		c.Groups = splitGroups(gs)
 		out = append(out, c)
 	}
 	return out, rows.Err()
@@ -65,15 +160,16 @@ func (m *MailAccounts) SaveContact(ctx context.Context, userID int64, c Contact,
 		return kit.FieldError("email", tr(ctx, "e.identityEmail"))
 	}
 	c.Name, c.Phone, c.Company, c.Notes = clip(c.Name, 200), clip(c.Phone, 50), clip(c.Company, 200), clip(c.Notes, 4000)
+	c.Groups = CleanGroups(c.Groups)
 	was = strings.ToLower(strings.TrimSpace(was))
 	if was != "" && was != c.Email {
 		if _, err := m.db.ExecContext(ctx, `DELETE FROM contacts WHERE user_id = ? AND email = ?`, userID, was); err != nil {
 			return err
 		}
 	}
-	_, err := m.db.ExecContext(ctx, `INSERT INTO contacts (user_id, email, name, phone, company, notes, saved, uses, last_used) VALUES (?, ?, ?, ?, ?, ?, 1, 0, ?)
-		ON CONFLICT (user_id, email) DO UPDATE SET name = excluded.name, phone = excluded.phone, company = excluded.company, notes = excluded.notes, saved = 1`,
-		userID, c.Email, c.Name, c.Phone, c.Company, c.Notes, time.Now().UnixMilli())
+	_, err := m.db.ExecContext(ctx, `INSERT INTO contacts (user_id, email, name, phone, company, notes, groups, saved, uses, last_used) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, ?)
+		ON CONFLICT (user_id, email) DO UPDATE SET name = excluded.name, phone = excluded.phone, company = excluded.company, notes = excluded.notes, groups = excluded.groups, saved = 1`,
+		userID, c.Email, c.Name, c.Phone, c.Company, c.Notes, joinGroups(c.Groups), time.Now().UnixMilli())
 	return err
 }
 
@@ -109,6 +205,13 @@ func (m *MailAccounts) ExportContacts(ctx context.Context, userID int64, w io.Wr
 		if c.Notes != "" {
 			fmt.Fprintf(w, "NOTE:%s\r\n", vcf(c.Notes))
 		}
+		if len(c.Groups) > 0 {
+			esc := make([]string, len(c.Groups))
+			for i, g := range c.Groups {
+				esc[i] = vcf(g)
+			}
+			fmt.Fprintf(w, "CATEGORIES:%s\r\n", strings.Join(esc, ","))
+		}
 		fmt.Fprint(w, "END:VCARD\r\n")
 	}
 	return nil
@@ -140,6 +243,25 @@ func (m *MailAccounts) ImportContacts(ctx context.Context, userID int64, r io.Re
 		name, _, _ := strings.Cut(strings.ToUpper(key), ";")
 		if i := strings.LastIndexByte(name, '.'); i >= 0 { // item1.EMAIL
 			name = name[i+1:]
+		}
+		if name == "CATEGORIES" && c != nil {
+			// Commas separate the groups; an escaped one doesn't.
+			var parts []string
+			cur := ""
+			for i := 0; i < len(value); i++ {
+				switch {
+				case value[i] == '\\' && i+1 < len(value):
+					cur += string(value[i : i+2])
+					i++
+				case value[i] == ',':
+					parts = append(parts, unescape.Replace(cur))
+					cur = ""
+				default:
+					cur += string(value[i])
+				}
+			}
+			c.Groups = append(c.Groups, append(parts, unescape.Replace(cur))...)
+			continue
 		}
 		value = unescape.Replace(value)
 		switch name {

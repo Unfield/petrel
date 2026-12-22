@@ -204,7 +204,8 @@
 			"popupBlocked": "The browser blocked the window. Allow pop-ups for this site.",
 			"forgot": "You mention an attachment, but nothing is attached.",
 			"forgotAttach": "Attach a file",
-			"forgotSend": "Send without"
+			"forgotSend": "Send without",
+			"groupOf": "{n, plural, one {Group · 1 person} other {Group · # people}}"
 		},
 		"s": {
 			"title": "Settings",
@@ -722,7 +723,10 @@
 			"keep": "Keep",
 			"none": "No contacts yet. Add one, import a .vcf file, or keep someone from Other contacts.",
 			"noneLearned": "No one yet: people you write to and hear from show up here.",
-			"noMatch": "No one matches that."
+			"noMatch": "No one matches that.",
+			"groups": "Groups",
+			"groupsHint": "Comma-separated, e.g. Team, Family",
+			"writeGroup": "Write to {x}"
 		},
 		"pgp": {
 			"title": "Encryption",
