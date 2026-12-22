@@ -101,6 +101,7 @@ export type Prefs = {
 	quickSteps?: QuickStep[]; // the user's one-click actions, as Outlook's Quick Steps
 	nudges?: boolean; // "Received 3 days ago. Reply?" on mail from people still unanswered, as Gmail's nudges (default on)
 	highlights?: Highlight[]; // colours for mail in the list, as Outlook's conditional formatting; the first that matches wins
+	zone2?: string; // a second time zone beside the calendar's hours, as Outlook shows (IANA name)
 };
 
 /** A colour for messages in the list: from a sender, with words in the

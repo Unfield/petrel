@@ -321,7 +321,10 @@
 			"markReadSub": "Wann eine geöffnete Unterhaltung als gelesen gilt. Bei „Nie“ machst du es selbst (Umschalt+I).",
 			"nudges": "Erinnerungen",
 			"nudgesSub": "Mails von Menschen mit einer Frage, die nach ein paar Tagen noch unbeantwortet sind, werden im Posteingang markiert, wie in Gmail.",
-			"on": "An"
+			"on": "An",
+			"zone2": "Zweite Zeitzone",
+			"zone2None": "Keine",
+			"zone2Sub": "Steht im Kalender in der Tages- und Wochenansicht neben den Uhrzeiten, für Leute, mit denen du anderswo arbeitest."
 		},
 		"p": {
 			"placeholder": "Befehl eingeben…",

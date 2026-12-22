@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- A second time zone in the calendar, as Outlook has: pick one in Settings and the day and week views show its hours beside yours (half-hour zones such as India with their minutes).
 - Deceptive links: a link whose text shows one web address but opens another site (text “paypal.com”, target elsewhere) asks before it opens, on the web and in the app, as Thunderbird and Outlook warn.
 - Search the calendar in the app too, as on the web: pull down in Calendar and type; a series shows its next time.
 - Search the calendar on the web: titles, places, notes and people of events from half a year back to seven months ahead; a series shows its next time.

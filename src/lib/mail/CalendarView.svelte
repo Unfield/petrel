@@ -395,6 +395,30 @@
 	const today = startOfDay(new Date());
 	const hours = Array.from({ length: 24 }, (_, h) => h);
 	const hourLabel = (h: number) => fmt({ hour: 'numeric' }, new Date(2000, 0, 1, h));
+	// A second time zone beside the hours, as Outlook shows: what o'clock it
+	// is there at each of the shown day's hours here.
+	const zone2 = $derived(store.prefs.zone2 || '');
+	function zoneLabel(h: number): string {
+		const at = new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate(), h);
+		try {
+			// Whole hours as the column beside it shows them; minutes only where
+			// the zone is off by a half or quarter hour (India, Nepal).
+			const min = new Intl.DateTimeFormat('en', { minute: 'numeric', timeZone: zone2 }).format(at);
+			return new Intl.DateTimeFormat(i18n.locale, { hour: 'numeric', ...(Number(min) ? { minute: '2-digit' } : {}), timeZone: zone2 }).format(at);
+		} catch {
+			return '';
+		}
+	}
+	const zoneName = $derived.by(() => {
+		if (!zone2) return '';
+		try {
+			const p = new Intl.DateTimeFormat(i18n.locale, { timeZone: zone2, timeZoneName: 'short' }).formatToParts(cursor);
+			return p.find((x) => x.type === 'timeZoneName')?.value ?? zone2;
+		} catch {
+			return zone2;
+		}
+	});
+	const hereName = $derived(new Intl.DateTimeFormat(i18n.locale, { timeZoneName: 'short' }).formatToParts(cursor).find((x) => x.type === 'timeZoneName')?.value ?? '');
 </script>
 
 <section class="pane cal" aria-label={t('cal.title')}>
@@ -483,8 +507,8 @@
 			{#if !shown.length && !loading}<div class="cal-empty"><b>{t('cal.nothing')}</b></div>{/if}
 		</div>
 	{:else}
-		<div class="tgrid-head" style:--n={days.length}>
-			<div class="gutter"></div>
+		<div class="tgrid-head" class:zones={zone2} style:--n={days.length}>
+			<div class="gutter">{#if zone2}<span class="zn" title={zone2.replaceAll('_', ' ')}>{zoneName}</span><span class="zn">{hereName}</span>{/if}</div>
 			{#each days as d (+d)}
 				<button class="th" class:today={sameDay(d, today)} onclick={() => ((cursor = d), (view = 'day'))}><span>{fmt({ weekday: 'short' }, d)}</span><b>{d.getDate()}</b></button>
 			{/each}
@@ -496,9 +520,9 @@
 				</div>
 			{/each}
 		</div>
-		<div class="tgrid" bind:this={grid} style:--n={days.length} style:--hour="{HOUR}px">
-			<div class="gutter">
-				{#each hours as h (h)}<div class="hl">{h ? hourLabel(h) : ''}</div>{/each}
+		<div class="tgrid" class:zones={zone2} bind:this={grid} style:--n={days.length} style:--hour="{HOUR}px">
+			<div class="gutter" data-testid="cal-gutter">
+				{#each hours as h (h)}<div class="hl">{#if zone2}<span class="z2">{h ? zoneLabel(h) : ''}</span>{/if}<span>{h ? hourLabel(h) : ''}</span></div>{/each}
 			</div>
 			{#each days as d (+d)}
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -635,6 +659,11 @@
 	.allday-label { font-size: 10.5px; color: var(--text-3); padding: 4px; text-align: end; }
 	.allday { border-inline-start: 1px solid var(--border); padding: 2px; display: grid; gap: 2px; min-height: 26px; align-content: start; min-width: 0; }
 	.tgrid { display: grid; grid-template-columns: 56px repeat(var(--n), minmax(0, 1fr)); flex: 1; min-height: 0; overflow-y: auto; position: relative; }
+	.tgrid-head.zones, .tgrid.zones { grid-template-columns: 104px repeat(var(--n), minmax(0, 1fr)); }
+	.zones .gutter .hl, .tgrid-head.zones > .gutter:first-child { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+	.zones .gutter .hl .z2 { color: var(--text-3); opacity: .75; }
+	.tgrid-head.zones > .gutter:first-child { align-items: end; padding: 0 6px 4px 0; }
+	.zn { font-size: 10px; color: var(--text-3); text-align: end; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.gutter .hl { height: var(--hour); font-size: 10.5px; color: var(--text-3); text-align: end; padding-inline-end: 6px; transform: translateY(-7px); }
 	.col { position: relative; height: calc(24 * var(--hour)); border-inline-start: 1px solid var(--border); background-image: repeating-linear-gradient(to bottom, var(--border) 0 1px, transparent 1px var(--hour)); cursor: cell; }
 	.col.today { background-color: color-mix(in oklab, var(--accent) 4%, transparent); }

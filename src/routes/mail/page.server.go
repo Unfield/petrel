@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/url"
 	"regexp"
+	"time"
 
 	"github.com/Unfield/Tern/accounts"
 	"github.com/Unfield/Tern/kit"
@@ -62,6 +63,8 @@ type Prefs struct {
 	Nudges *bool `json:"nudges,omitempty"`
 	// Colours for mail in the list, as Outlook's conditional formatting.
 	Highlights []Highlight `json:"highlights,omitempty"`
+	// A second time zone beside the calendar's hours, as Outlook shows (IANA name).
+	Zone2 string `json:"zone2,omitempty"`
 }
 
 // Highlight colours messages from a sender, with words in the subject, or
@@ -154,6 +157,11 @@ func readPrefs(ctx *kit.Ctx, userID int64) Prefs {
 		}
 	}
 	p.Highlights = hl
+	if p.Zone2 != "" {
+		if _, err := time.LoadLocation(p.Zone2); err != nil || len(p.Zone2) > 64 || p.Zone2 == "Local" {
+			p.Zone2 = ""
+		}
+	}
 	for i := range p.Labels {
 		if !hexColor.MatchString(p.Labels[i].Color) {
 			p.Labels[i].Color = "#7d8798"

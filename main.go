@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"strings"
+	_ "time/tzdata" // time zones without the host's zoneinfo (calendar, second time zone)
 
 	"github.com/Unfield/Tern/kit"
 	"github.com/Unfield/Tern/logging"

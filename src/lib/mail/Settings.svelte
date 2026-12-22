@@ -53,6 +53,8 @@
 	const ACCENTS = [['Blue', '#3b6cf6'], ['Violet', '#7c5cff'], ['Teal', '#0f9d8f'], ['Green', '#2f9e44'], ['Orange', '#e8590c'], ['Rose', '#e64980'], ['Graphite', '#4b5563']];
 	const LANGS: Record<string, string> = { en: 'English', de: 'Deutsch' };
 	const custom = $derived(!ACCENTS.some(([, c]) => c === store.prefs.accent.toLowerCase()));
+	// Time zones the browser knows, for the calendar's second one.
+	const zones: string[] = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
 	const set = <K extends keyof Prefs>(k: K, v: Prefs[K]) => store.setPref(k, v);
 	const steps = $derived(store.prefs.quickSteps ?? []);
 	const setStep = (i: number, p: Partial<QuickStep>) => set('quickSteps', steps.map((x, j) => (j === i ? { ...x, ...p } : x)));
@@ -235,6 +237,15 @@
 				</select>
 			</div>
 			<div class="s-hint">{t('m.s.workHoursSub')}</div>
+		</div>
+
+		<div class="s-row">
+			<div class="s-label">{t('m.s.zone2')}</div>
+			<select class="zone2" value={store.prefs.zone2 ?? ''} onchange={(e) => set('zone2', e.currentTarget.value)} aria-label={t('m.s.zone2')} data-testid="zone2">
+				<option value="">{t('m.s.zone2None')}</option>
+				{#each zones as z (z)}<option value={z}>{z.replaceAll('_', ' ')}</option>{/each}
+			</select>
+			<div class="s-hint">{t('m.s.zone2Sub')}</div>
 		</div>
 
 		<h3>{t('m.s.labels')}</h3>
