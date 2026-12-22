@@ -317,7 +317,16 @@
 			"sNewer": "Letzte 7 Tage (d, w, m, y)",
 			"sBefore": "Vor einem Datum",
 			"sPhrase": "Genau diese Worte",
-			"sLabel": "E-Mails mit einem Label"
+			"sLabel": "E-Mails mit einem Label",
+			"goInbox": "Zum Posteingang",
+			"goStarred": "Zu Markiert",
+			"goSent": "Zu Gesendet",
+			"goDrafts": "Zu Entwürfe",
+			"goArchive": "Zum Archiv",
+			"selectAll": "Alle auswählen",
+			"selectNone": "Auswahl aufheben",
+			"spam": "Als Spam melden",
+			"undo": "Letzte Aktion rückgängig"
 		},
 		"snoozed": "Zurückgestellt",
 		"labels": "Labels",

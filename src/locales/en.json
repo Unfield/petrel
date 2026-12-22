@@ -317,7 +317,16 @@
 			"sNewer": "Last 7 days (d, w, m, y)",
 			"sBefore": "Before a date",
 			"sPhrase": "Exact phrase",
-			"sLabel": "Messages with a label"
+			"sLabel": "Messages with a label",
+			"goInbox": "Go to Inbox",
+			"goStarred": "Go to Starred",
+			"goSent": "Go to Sent",
+			"goDrafts": "Go to Drafts",
+			"goArchive": "Go to Archive",
+			"selectAll": "Select all",
+			"selectNone": "Select none",
+			"spam": "Report spam",
+			"undo": "Undo last action"
 		},
 		"snoozed": "Snoozed",
 		"labels": "Labels",

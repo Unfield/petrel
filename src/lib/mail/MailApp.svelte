@@ -204,6 +204,10 @@
 		requestAnimationFrame(() => document.querySelector(`.row[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' }));
 	}
 
+	/** The first key of a two-key shortcut (g i, * a), for a moment. */
+	let prefix = '';
+	let prefixTimer: ReturnType<typeof setTimeout> | undefined;
+
 	function keydown(e: KeyboardEvent) {
 		const mod = e.metaKey || e.ctrlKey;
 		if (mod && e.key.toLowerCase() === 'k') {
@@ -242,6 +246,13 @@
 			u: () => layout === 'off' && store.close(),
 			e: () => cur && !store.inTrash && store.archive([cur]),
 			'#': () => cur && store.trash([cur]),
+			'!': () => cur && store.folder !== 'junk' && store.junk([cur]),
+			z: () => {
+				const u = store.toast?.undo;
+				if (!u) return;
+				store.toast = null;
+				u();
+			},
 			Delete: () => cur && store.trash([cur]),
 			s: () => cur && store.toggleFlag(cur),
 			m: () => cur && (store.item(cur) && store.isMuted(store.item(cur)!) ? store.unmute([cur]) : store.mute([cur])),
@@ -255,6 +266,30 @@
 			I: () => cur && store.setSeen(store.idsOf([cur]).map((m) => m.id), true),
 			U: () => cur && store.setSeen(store.idsOf([cur]).map((m) => m.id), false)
 		};
+		// Two-key shortcuts, as in Gmail: g then a folder, * then a selection.
+		if (prefix) {
+			const first = prefix;
+			prefix = '';
+			clearTimeout(prefixTimer);
+			const go: Record<string, string> = { i: 'inbox', s: 'starred', t: 'sent', d: 'drafts', a: 'archive' };
+			const pick: Record<string, () => void> = {
+				a: () => store.items.forEach((i) => store.checked.add(i.id)),
+				n: () => store.checked.clear(),
+				r: () => store.items.forEach((i) => i.msgs.every((m) => m.seen) && store.checked.add(i.id)),
+				u: () => store.items.forEach((i) => i.msgs.some((m) => !m.seen) && store.checked.add(i.id))
+			};
+			const two = first === 'g' ? go[e.key] && (() => store.go(go[e.key])) : pick[e.key];
+			if (two) {
+				e.preventDefault();
+				two();
+				return;
+			}
+		}
+		if (e.key === 'g' || e.key === '*') {
+			prefix = e.key;
+			prefixTimer = setTimeout(() => (prefix = ''), 1500);
+			return;
+		}
 		const fn = keys[e.key];
 		if (fn) {
 			e.preventDefault();
