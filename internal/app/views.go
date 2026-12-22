@@ -317,6 +317,13 @@ func (m *MailAccounts) Query(ctx context.Context, userID int64, in ListQuery) (L
 			targets = append(targets, target{a.ID, ""})
 		}
 	}
+	// One account's one folder (or its own merge, as starred): the
+	// provider pages itself, so a deep page doesn't fetch all before it.
+	// Labels and All Mail merge folders here and need every one's top.
+	paged := len(targets) == 1 && in.Mailbox != "all" && !strings.HasPrefix(in.Mailbox, "label:")
+	if paged {
+		q.Offset, q.Limit = in.Offset, in.Limit
+	}
 	res := ListResult{Messages: []SummaryView{}, Errors: []string{}}
 	var mu sync.Mutex
 	var wg sync.WaitGroup
@@ -432,10 +439,12 @@ func (m *MailAccounts) Query(ctx context.Context, userID int64, in ListQuery) (L
 	wg.Wait()
 	sort.SliceStable(res.Messages, func(i, j int) bool { return res.Messages[i].Date.After(res.Messages[j].Date) })
 	sort.SliceStable(res.Pinned, func(i, j int) bool { return res.Pinned[i].Date.After(res.Pinned[j].Date) })
-	if in.Offset < len(res.Messages) {
-		res.Messages = res.Messages[in.Offset:]
-	} else {
-		res.Messages = []SummaryView{}
+	if !paged { // else the provider paged already
+		if in.Offset < len(res.Messages) {
+			res.Messages = res.Messages[in.Offset:]
+		} else {
+			res.Messages = []SummaryView{}
+		}
 	}
 	if len(res.Messages) > in.Limit {
 		res.Messages = res.Messages[:in.Limit]

@@ -292,9 +292,19 @@ func (p *imapProvider) Query(ctx context.Context, q Query) (Page, error) {
 			}
 			names = []string{n}
 		}
+		if len(names) == 1 {
+			// One folder: fetch just the page, not everything before it.
+			list, total, err := p.queryBox(cl, names[0], q, q.Offset, q.Limit)
+			if err != nil {
+				return err
+			}
+			sort.SliceStable(list, func(i, j int) bool { return list[i].Date.After(list[j].Date) })
+			page.Messages, page.Total = list, total
+			return nil
+		}
 		var all []Summary
 		for _, name := range names {
-			list, total, err := p.queryBox(cl, name, q, q.Offset+q.Limit)
+			list, total, err := p.queryBox(cl, name, q, 0, q.Offset+q.Limit)
 			if err != nil {
 				return err
 			}
@@ -319,8 +329,9 @@ func (p *imapProvider) Query(ctx context.Context, q Query) (Page, error) {
 	return page, err
 }
 
-// queryBox returns the newest n messages of a mailbox that match q.
-func (p *imapProvider) queryBox(cl *imapclient.Client, name string, q Query, n int) ([]Summary, int, error) {
+// queryBox returns the newest n messages of a mailbox that match q, after
+// skipping the newest skip.
+func (p *imapProvider) queryBox(cl *imapclient.Client, name string, q Query, skip, n int) ([]Summary, int, error) {
 	if err := p.selectBox(cl, name); err != nil {
 		return nil, 0, err
 	}
@@ -368,6 +379,7 @@ func (p *imapProvider) queryBox(cl *imapclient.Client, name string, q Query, n i
 	uids := data.AllUIDs()
 	slices.SortFunc(uids, func(a, b imap.UID) int { return int(b) - int(a) })
 	total := len(uids)
+	uids = uids[min(skip, len(uids)):]
 	if len(uids) > n {
 		uids = uids[:n]
 	}
