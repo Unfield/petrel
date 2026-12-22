@@ -26,6 +26,7 @@
 		743F23E3230FF35B05E856A2 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = 45F615C256C394461E7989B6 /* Models.swift */; };
 		80E3F0D2821560E10DAE3BE6 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 725192EB29A4CE330367ABE7 /* Localizable.xcstrings */; };
 		865533E1277AFF48F95CBF07 /* ShareSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF59ADA711BEE2A03917A914 /* ShareSession.swift */; };
+		890867048D2C8865358372B1 /* AvailabilityView.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC6C8FBF235DB7B9A815F274 /* AvailabilityView.swift */; };
 		8BEE1C6192BA561637D1F584 /* SourceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3E0975F6F648B7001496870B /* SourceView.swift */; };
 		8ECEEAA61285C95F38DA4CBE /* MessageMenus.swift in Sources */ = {isa = PBXBuildFile; fileRef = 03C31D85A4016148B21A53C2 /* MessageMenus.swift */; };
 		8F39979BCD9D753A15A97A37 /* ShareSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF59ADA711BEE2A03917A914 /* ShareSession.swift */; };
@@ -125,6 +126,7 @@
 		CAFF4DB479A2118EAD48ECA9 /* EventFromMailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventFromMailView.swift; sourceTree = "<group>"; };
 		CBB5271CF55537ECB3A111BF /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		D72CBD036B0CFFE9FDEC5823 /* VacationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VacationView.swift; sourceTree = "<group>"; };
+		DC6C8FBF235DB7B9A815F274 /* AvailabilityView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AvailabilityView.swift; sourceTree = "<group>"; };
 		E0AF76C07D1578F31AEB8813 /* PetrelWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = PetrelWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		E8139616D020D4E29DDF8AB2 /* Petrel.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Petrel.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		F749DDAA11D025ED63148DB6 /* Offline.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Offline.swift; sourceTree = "<group>"; };
@@ -174,6 +176,7 @@
 			isa = PBXGroup;
 			children = (
 				02FDACC916F1D8A6B98FDB8E /* AgendaView.swift */,
+				DC6C8FBF235DB7B9A815F274 /* AvailabilityView.swift */,
 				7A4DB46219062F29D589968F /* ComposeView.swift */,
 				2FC5095D37ADB60BAD908982 /* ContactsView.swift */,
 				267D9E3947988FEFDAC40B67 /* DocumentScanner.swift */,
@@ -392,6 +395,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				17EC58F135B594C5AC7EFE3D /* AgendaView.swift in Sources */,
+				890867048D2C8865358372B1 /* AvailabilityView.swift in Sources */,
 				47C81B3A81B96FA49DC181A8 /* ComposeView.swift in Sources */,
 				D2886E41D8D68F14367A3192 /* ContactsView.swift in Sources */,
 				42755DA1D01478CFE31C8A0E /* DocumentScanner.swift in Sources */,

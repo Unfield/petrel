@@ -41,6 +41,7 @@ struct ComposeView: View {
     @State private var photos: [PhotosPickerItem] = []
     @State private var importing = false
     @State private var scanning = false
+    @State private var sharingTimes = false
     /// The text mentions a file, but none is attached: asks first.
     @State private var forgot = false
     /// Send later: when, once picked; the custom time's sheet.
@@ -244,6 +245,13 @@ struct ComposeView: View {
         #if os(macOS)
         .frame(minWidth: 560, minHeight: 480)
         #endif
+        .sheet(isPresented: $sharingTimes) {
+            AvailabilityView { block in
+                // After what is written so far; signature and quote stay apart.
+                let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
+                text = t.isEmpty ? block + "\n\n" : text.replacingOccurrences(of: "\\s+$", with: "", options: .regularExpression) + "\n\n" + block + "\n"
+            }
+        }
         .sheet(isPresented: $picking) {
             NavigationStack {
                 Form {
@@ -409,6 +417,7 @@ struct ComposeView: View {
             Button("Scan Document", systemImage: "doc.viewfinder") { scanning = true }
         }
         #endif
+        Button("Share Availability", systemImage: "calendar.badge.clock") { sharingTimes = true }
         if !templates.isEmpty {
             Menu {
                 ForEach(templates) { tpl in

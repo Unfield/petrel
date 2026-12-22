@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app: Share Availability in a new message, as on the web: pick free times from your calendar and they go into the text.
 - Share availability in a new message, as Outlook: the calendar button shows your free times in working hours on the next five workdays, for 30- or 60-minute meetings; the times you pick go into the text, with your time zone.
 - Native app on iPhone and iPad: Scan Document in a new message, as Mail and Outlook: the camera finds the page edges, and the pages are attached as one PDF.
 - Petrel as the browser’s mail handler, as Gmail: Settings › Use Petrel for email links opens mailto: links from other websites in a new message, with To, Cc, Bcc, subject and text filled in. The tab title shows the inbox’s unread count, and the installed app its badge.

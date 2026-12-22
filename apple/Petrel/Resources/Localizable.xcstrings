@@ -211,6 +211,26 @@
         }
       }
     },
+    "30 min": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "30 Min."
+          }
+        }
+      }
+    },
+    "60 min": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "60 Min."
+          }
+        }
+      }
+    },
     "Accept": {
       "localizations": {
         "de": {
@@ -843,6 +863,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "E-Mails konnten nicht geladen werden"
+          }
+        }
+      }
+    },
+    "Couldn’t load your calendar.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dein Kalender konnte nicht geladen werden."
           }
         }
       }
@@ -1527,6 +1557,16 @@
         }
       }
     },
+    "Insert": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einfügen"
+          }
+        }
+      }
+    },
     "Insert Template": {
       "localizations": {
         "de": {
@@ -1583,6 +1623,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Die E-Mails darin werden mitgelöscht. Das lässt sich nicht rückgängig machen."
+          }
+        }
+      }
+    },
+    "I’m free at these times (%@):": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zu diesen Zeiten habe ich Zeit (%@):"
           }
         }
       }
@@ -1663,6 +1713,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Später heute"
+          }
+        }
+      }
+    },
+    "Length": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dauer"
           }
         }
       }
@@ -2153,6 +2213,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keine Kontakte in dieser Karte gefunden"
+          }
+        }
+      }
+    },
+    "No free time in your working hours on the next five workdays.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine freie Zeit in deiner Arbeitszeit an den nächsten fünf Werktagen."
           }
         }
       }
@@ -3127,6 +3197,16 @@
         }
       }
     },
+    "Share Availability": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verfügbarkeit teilen"
+          }
+        }
+      }
+    },
     "Show": {
       "localizations": {
         "de": {
@@ -3893,6 +3973,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Du bekommst keine E-Mails mehr von dieser Liste."
+          }
+        }
+      }
+    },
+    "Your free times between 9:00 and 17:00 on the next five workdays.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Deine freien Zeiten zwischen 9 und 17 Uhr an den nächsten fünf Werktagen."
           }
         }
       }
