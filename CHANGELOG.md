@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- iOS/macOS app: create, edit, reorder and delete Quick Steps in Settings › Quick Steps, shared with the web app.
 - iOS/macOS app: save a whole message to keel Office as an .eml file (More › Save Message to keel Office), as the web app can.
 - iOS/macOS app: templates, as Outlook's My Templates. Save what you're writing as a template (Templates › Save as Template…), and add, edit, rename or delete templates under Settings › Templates. They're the same templates as on the web.
 - iOS/macOS app: attach files from keel Office while writing (the folder button). The picker opens in the browser, where you're signed in to keel Office; the picked files come back into the message, and shared links go into the text.

@@ -365,7 +365,7 @@ enum Folder: Hashable, Sendable {
 /// mark read, star, label, then move (archive, trash, inbox, junk or a
 /// folder's ID).
 struct QuickStep: Hashable, Sendable {
-    let name: String
+    var name: String
     var read = false
     var star = false
     var label: String?

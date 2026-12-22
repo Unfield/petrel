@@ -1317,6 +1317,26 @@
         }
       }
     },
+    "Do several things to a message in one go, such as mark it read, label it and archive it.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mehrere Aktionen auf einmal, etwa als gelesen markieren, ein Label setzen und archivieren."
+          }
+        }
+      }
+    },
+    "Does nothing yet": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tut noch nichts"
+          }
+        }
+      }
+    },
     "Done": {
       "localizations": {
         "de": {
@@ -1867,6 +1887,16 @@
         }
       }
     },
+    "In this order: marks first, then moves.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In dieser Reihenfolge: erst markieren, dann verschieben."
+          }
+        }
+      }
+    },
     "Inbox": {
       "localizations": {
         "de": {
@@ -2002,7 +2032,7 @@
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Label %@"
+            "value": "Label „%@“"
           }
         }
       }
@@ -2477,6 +2507,16 @@
         }
       }
     },
+    "New Quick Step": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neuer Schnellschritt"
+          }
+        }
+      }
+    },
     "New Task": {
       "localizations": {
         "de": {
@@ -2623,6 +2663,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Niemand blockiert"
+          }
+        }
+      }
+    },
+    "No Quick Steps": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Schnellschritte"
           }
         }
       }
@@ -3193,6 +3243,36 @@
           "stringUnit": {
             "state": "translated",
             "value": "Lila"
+          }
+        }
+      }
+    },
+    "Quick Step": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schnellschritt"
+          }
+        }
+      }
+    },
+    "Quick Step %lld": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schnellschritt %lld"
+          }
+        }
+      }
+    },
+    "Quick Step Done": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erledigt"
           }
         }
       }

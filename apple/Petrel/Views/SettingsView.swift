@@ -89,6 +89,9 @@ struct SettingsView: View {
                     NavigationLink { FiltersView() } label: {
                         Label("Filters", systemImage: "line.3.horizontal.decrease.circle")
                     }
+                    NavigationLink { QuickStepsView() } label: {
+                        Label("Quick Steps", systemImage: "bolt")
+                    }
                     NavigationLink { TemplatesView() } label: {
                         Label("Templates", systemImage: "text.badge.plus")
                     }
@@ -300,6 +303,134 @@ struct SignatureEditor: View {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if t.isEmpty { return "" }
         return t.components(separatedBy: "\n").map { $0.isEmpty ? "<div><br></div>" : "<div>\(ComposeView.escape($0))</div>" }.joined()
+    }
+}
+
+/// Quick Steps, as Outlook's: several actions in one, run from a
+/// message's menu. The same list as the web's settings.
+struct QuickStepsView: View {
+    @Environment(MailModel.self) private var model
+    @State private var adding = false
+
+    var body: some View {
+        List {
+            ForEach(Array(model.quickSteps.enumerated()), id: \.offset) { i, s in
+                NavigationLink {
+                    QuickStepEditor(step: s) { save(i, $0) }
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(s.name)
+                        Text(Self.summary(s, model: model)).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                    }
+                }
+                .swipeActions {
+                    Button("Delete", systemImage: "trash", role: .destructive) { model.saveQuickSteps(model.quickSteps.enumerated().filter { $0.offset != i }.map(\.element)) }
+                }
+            }
+            .onMove { from, to in
+                var l = model.quickSteps
+                l.move(fromOffsets: from, toOffset: to)
+                model.saveQuickSteps(l)
+            }
+        }
+        .overlay {
+            if model.quickSteps.isEmpty {
+                ContentUnavailableView("No Quick Steps", systemImage: "bolt", description: Text("Do several things to a message in one go, such as mark it read, label it and archive it."))
+            }
+        }
+        .navigationTitle("Quick Steps")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("New Quick Step", systemImage: "plus") { adding = true }
+            }
+            #if os(iOS)
+            if model.quickSteps.count > 1 {
+                ToolbarItem(placement: .secondaryAction) { EditButton() }
+            }
+            #endif
+        }
+        .navigationDestination(isPresented: $adding) {
+            QuickStepEditor(step: QuickStep(name: model.quickSteps.isEmpty ? String(localized: "Quick Step Done", defaultValue: "Done") : String(localized: "Quick Step \(model.quickSteps.count + 1)"), read: true, move: "archive")) { save(nil, $0) }
+        }
+    }
+
+    private func save(_ i: Int?, _ s: QuickStep) {
+        var l = model.quickSteps
+        if let i, l.indices.contains(i) { l[i] = s } else { l.append(s) }
+        model.saveQuickSteps(l)
+    }
+
+    /// What it does, in words: "Mark read, Label Work, Move to Archive".
+    static func summary(_ s: QuickStep, model: MailModel) -> String {
+        var parts: [String] = []
+        if s.read { parts.append(String(localized: "Mark as Read")) }
+        if s.star { parts.append(String(localized: "Star")) }
+        if let k = s.label { parts.append(String(localized: "Label \(model.labels.first { $0.keyword == k }?.name ?? k)")) }
+        if let m = s.move { parts.append(String(localized: "Move to \(QuickStepEditor.destinations(model).first { $0.id == m }?.name ?? m)")) }
+        return parts.isEmpty ? String(localized: "Does nothing yet") : parts.joined(separator: ", ")
+    }
+}
+
+struct QuickStepEditor: View {
+    @Environment(MailModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State var step: QuickStep
+    let saved: (QuickStep) -> Void
+
+    init(step: QuickStep, saved: @escaping (QuickStep) -> Void) {
+        _step = State(initialValue: step)
+        self.saved = saved
+    }
+
+    struct Destination: Identifiable { let id: String; let name: String }
+
+    /// Where a Quick Step can move to: the roles, and every mailbox's own folders.
+    static func destinations(_ model: MailModel) -> [Destination] {
+        var l = ["archive", "trash", "inbox"].map { r in Destination(id: r, name: Folder.roles.first { $0.role == r }?.title ?? r) }
+        for a in model.accounts {
+            for b in a.mailboxes ?? [] where b.role.isEmpty {
+                l.append(Destination(id: b.id, name: model.accounts.count > 1 ? "\(b.name) (\(a.email))" : b.name))
+            }
+        }
+        return l
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("Name", text: $step.name)
+            }
+            Section {
+                Toggle("Mark as Read", isOn: $step.read)
+                Toggle("Star", isOn: $step.star)
+                Picker("Label", selection: $step.label) {
+                    Text("None").tag(String?.none)
+                    ForEach(model.labels) { l in Text(l.name).tag(Optional(l.keyword)) }
+                }
+                Picker("Move to", selection: $step.move) {
+                    Text("Don’t Move").tag(String?.none)
+                    ForEach(Self.destinations(model)) { d in Text(d.name).tag(Optional(d.id)) }
+                }
+            } footer: {
+                Text("In this order: marks first, then moves.")
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle(step.name.isEmpty ? String(localized: "Quick Step") : step.name)
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save") {
+                    var s = step
+                    s.name = s.name.trimmingCharacters(in: .whitespaces)
+                    saved(s)
+                    dismiss()
+                }
+                .disabled(step.name.trimmingCharacters(in: .whitespaces).isEmpty)
+            }
+        }
     }
 }
 

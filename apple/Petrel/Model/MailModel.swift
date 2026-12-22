@@ -1053,6 +1053,22 @@ final class MailModel {
         }
     }
 
+    /// Keeps the Quick Steps, here and for the web app.
+    func saveQuickSteps(_ steps: [QuickStep]) {
+        quickSteps = steps
+        let json: [[String: Any]] = steps.map { s in
+            var d: [String: Any] = ["name": s.name]
+            if s.read { d["read"] = true }
+            if s.star { d["star"] = true }
+            if let l = s.label { d["label"] = l }
+            if let m = s.move { d["move"] = m }
+            return d
+        }
+        Task {
+            do { try await api?.setPrefs(["quickSteps": json]) } catch { self.error = error.localizedDescription }
+        }
+    }
+
     /// Runs a Quick Step: marks first, in order, then moves, so the
     /// server sees each change on the messages where they still are.
     func run(_ s: QuickStep, on ids: Set<Summary.ID>) {
