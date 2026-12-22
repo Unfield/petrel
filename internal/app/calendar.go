@@ -380,6 +380,15 @@ func overlapping(events []EventView, uid string, start, end time.Time, untitled 
 	return out
 }
 
+// answeredInvite puts the answer I gave in Petrel over the one the
+// invitation was sent with.
+func (m *MailAccounts) answeredInvite(ctx context.Context, userID, account int64, msg *mail.Message, v *InviteView) {
+	var status string
+	if m.db.QueryRowContext(ctx, `SELECT status FROM invite_answers WHERE user_id = ? AND account_id = ? AND message_id = ?`, userID, account, receiptKey(msg)).Scan(&status) == nil {
+		v.Status = status
+	}
+}
+
 // invite finds an invitation among a message's attachments.
 func (m *MailAccounts) invite(ctx context.Context, p mail.Provider, id string, atts []mail.Attachment, me []string) *InviteView {
 	for _, a := range atts {
@@ -461,6 +470,10 @@ func (m *MailAccounts) RespondInvite(ctx context.Context, userID int64, message,
 		Subject: subject, Text: text, Calendar: ics, CalendarMethod: "REPLY"})
 	if err != nil {
 		return MailError(ctx, err)
+	}
+	if msg, err := p.Get(ctx, id); err == nil {
+		_, _ = m.db.ExecContext(ctx, `INSERT OR REPLACE INTO invite_answers (user_id, account_id, message_id, status, created_at) VALUES (?, ?, ?, ?, ?)`,
+			userID, account, receiptKey(msg), status, time.Now().Unix())
 	}
 	if status == "DECLINED" {
 		return nil

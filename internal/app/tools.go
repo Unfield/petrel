@@ -346,6 +346,7 @@ func (m *MailAccounts) Message(ctx context.Context, userID int64, message string
 	if v.Invite == nil {
 		v.Invite = m.invite(ctx, p, id, msg.Attachments, me)
 		if v.Invite != nil {
+			m.answeredInvite(ctx, userID, account, msg, v.Invite)
 			m.conflicts(ctx, userID, v.Invite)
 		}
 	}
