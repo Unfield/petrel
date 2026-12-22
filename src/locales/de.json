@@ -577,6 +577,14 @@
 			"starred": "Markiert",
 			"clear": "Leeren",
 			"search": "Suchen"
+		},
+		"tr": {
+			"translate": "Übersetzen",
+			"working": "Wird auf diesem Gerät übersetzt …",
+			"from": "Übersetzt aus: {lang}",
+			"original": "Original anzeigen",
+			"same": "Die Nachricht ist schon in deiner Sprache.",
+			"failed": "Übersetzen fehlgeschlagen: {x}"
 		}
 	},
 	"e": {

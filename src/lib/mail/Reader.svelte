@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { t, type MessageKey } from '@ternkit/tern';
-	import { SvelteSet } from 'svelte/reactivity';
+	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
+	import { canTranslate, translateHtml } from './translate';
 	import { filePicker, openPicker } from './filepicker.svelte';
 	import Icon from './Icon.svelte';
 	import LabelMenu from './LabelMenu.svelte';
@@ -13,6 +14,31 @@
 
 	// Messages shown with their own light colors in dark mode.
 	const original = new SvelteSet<string>();
+	// Messages shown translated by the browser (Chrome's built-in
+	// Translator, on the device): the text and the language it came from.
+	const translated = new SvelteMap<string, { text: string; from: string }>();
+	let translatingId = $state('');
+	async function translate(id: string) {
+		const full = store.full.get(id);
+		if (!full || translatingId) return;
+		translatingId = id;
+		try {
+			const r = await translateHtml(full.subject, full.body.html, locale());
+			if (r === 'same') store.notify(t('m.tr.same'));
+			else translated.set(id, r);
+		} catch (e) {
+			store.notify(t('m.tr.failed', { x: (e as Error).message }), undefined, true);
+		} finally {
+			translatingId = '';
+		}
+	}
+	const langName = (code: string) => {
+		try {
+			return new Intl.DisplayNames([locale()], { type: 'language' }).of(code) ?? code;
+		} catch {
+			return code;
+		}
+	};
 
 	let { store, mobile }: { store: MailStore; mobile: boolean } = $props();
 
@@ -195,6 +221,9 @@
 						<div class="pop pop-end" role="menu">
 							<button role="menuitem" onclick={() => ((moreOpen = false), store.addTask(answer ?? last))} data-testid="add-task"><Icon name="checkSquare" size={16} />{t('m.tk.add')}</button>
 							<a role="menuitem" href="/mail/print?id={encodeURIComponent(last.id)}{imagesOn(last) ? '&images=1' : ''}" target="_blank" rel="noopener" onclick={() => (moreOpen = false)}><Icon name="printer" size={16} />{t('m.r.print')}</a>
+							{#if canTranslate()}
+								<button role="menuitem" onclick={() => ((moreOpen = false), translate(last.id))} data-testid="translate"><Icon name="globe" size={16} />{t('m.tr.translate')}</button>
+							{/if}
 							<a role="menuitem" href="/original?id={encodeURIComponent(last.id)}" target="_blank" rel="noopener" onclick={() => (moreOpen = false)}><Icon name="code" size={16} />{t('m.r.source')}</a>
 							<a role="menuitem" href="/api/mail/raw?id={encodeURIComponent(last.id)}&download=1" download="message.eml" onclick={() => (moreOpen = false)}><Icon name="download" size={16} />{t('m.r.download')}</a>
 							{#if filePicker.url}
@@ -360,7 +389,17 @@
 										</div>
 									</div>
 								{/if}
-								<div class="msg-body"><MessageBody html={full.body.html} plain={full.body.plain} images={imagesOn(m)} messageId={m.id} dark={store.dark && !original.has(m.id)} /></div>
+								{@const tr = translated.get(m.id)}
+								{#if translatingId === m.id}
+									<div class="tr-bar" data-testid="translating"><Icon name="globe" size={16} />{t('m.tr.working')}</div>
+								{:else if tr}
+									<div class="tr-bar" data-testid="translated"><Icon name="globe" size={16} /><span>{t('m.tr.from', { lang: langName(tr.from) })}</span><button class="link" onclick={() => translated.delete(m.id)}>{t('m.tr.original')}</button></div>
+								{/if}
+								{#if tr}
+									<div class="msg-body tr-text">{tr.text}</div>
+								{:else}
+									<div class="msg-body"><MessageBody html={full.body.html} plain={full.body.plain} images={imagesOn(m)} messageId={m.id} dark={store.dark && !original.has(m.id)} /></div>
+								{/if}
 								{#if files.length}
 									{@const zip = files.length > 1 && !full.pgp?.encrypted}
 									{#if filePicker.url || zip}

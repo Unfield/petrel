@@ -3517,6 +3517,16 @@
         }
       }
     },
+    "Translate": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Übersetzen"
+          }
+        }
+      }
+    },
     "Trash": {
       "localizations": {
         "de": {

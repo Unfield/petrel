@@ -1,5 +1,6 @@
 import QuickLook
 import SwiftUI
+import Translation
 
 /// One message: its header, its body and its attachments.
 struct ReaderView: View {
@@ -34,6 +35,8 @@ struct ReaderView: View {
     @State private var emlFile: URL?
     @State private var savingEml = false
     @State private var showSource = false
+    /// Apple's on-device translation of the message text, as Gmail's Translate.
+    @State private var translating = false
     @State private var eventing = false
     /// The sender's card, to save or change them as a contact.
     @State private var contact: PetrelAPI.Contact?
@@ -51,6 +54,13 @@ struct ReaderView: View {
         let me = Set(model.accounts.map { $0.email.lowercased() })
         let others = Set(((m.from ?? []) + (m.to ?? []) + (m.cc ?? [])).map { $0.email.lowercased() }).subtracting(me)
         return others.count > 1
+    }
+
+    /// The subject and the text of the message, without quoted HTML.
+    private var translationText: String {
+        guard let message else { return summary.subject }
+        let body = ComposeView.text(of: message.body.html)
+        return message.subject + "\n\n" + String(body.prefix(20_000))
     }
 
     var body: some View {
@@ -196,6 +206,8 @@ struct ReaderView: View {
                     Button("Add to Tasks", systemImage: "checklist") { model.addTask(current) }
                     Button("Create Event…", systemImage: "calendar.badge.plus") { eventing = true }
                         .disabled(message == nil)
+                    Button("Translate", systemImage: "translate") { translating = true }
+                        .disabled(message == nil)
                     Button("Show Original", systemImage: "chevron.left.forwardslash.chevron.right") { showSource = true }
                     Button("Save as File…", systemImage: "square.and.arrow.down") { saveEml() }
                     Button("Print…", systemImage: "printer") { if let message { PrintMessage.run(message, remote: remote) } }
@@ -232,6 +244,7 @@ struct ReaderView: View {
         .sheet(isPresented: $showSource) {
             SourceView(id: summary.id, subject: summary.subject)
         }
+        .translationPresentation(isPresented: $translating, text: translationText)
         .sheet(item: $contact) { c in
             ContactEditor(contact: c) {}
         }

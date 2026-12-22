@@ -577,6 +577,14 @@
 			"starred": "Starred",
 			"clear": "Clear",
 			"search": "Search"
+		},
+		"tr": {
+			"translate": "Translate",
+			"working": "Translating on this device…",
+			"from": "Translated from {lang}",
+			"original": "Show original",
+			"same": "This message is already in your language.",
+			"failed": "Couldn’t translate: {x}"
 		}
 	},
 	"e": {
