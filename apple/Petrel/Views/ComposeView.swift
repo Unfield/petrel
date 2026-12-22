@@ -79,101 +79,104 @@ struct ComposeView: View {
 
     var body: some View {
         NavigationStack {
-            Form {
-                if senders.count > 1 {
-                    Picker("From", selection: sender) {
-                        ForEach(senders, id: \.self) { s in Text(s.label).tag(s) }
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    // As Mail lays a message out: labelled lines, then the text.
+                    line("To:") {
+                        TextField("", text: $to)
+                            .autocorrectionDisabled()
+                            #if os(iOS)
+                            .textInputAutocapitalization(.never)
+                            .keyboardType(.emailAddress)
+                            #endif
+                            .focused($focus, equals: .to)
                     }
-                }
-                TextField("To", text: $to)
-                    .autocorrectionDisabled()
-                    #if os(iOS)
-                    .textInputAutocapitalization(.never)
-                    .keyboardType(.emailAddress)
-                    #endif
-                    .focused($focus, equals: .to)
-                if focus == .to { suggestionRows }
-                if showCc {
-                    TextField("Cc", text: $cc)
-                        .autocorrectionDisabled()
-                        #if os(iOS)
-                        .textInputAutocapitalization(.never)
-                        .keyboardType(.emailAddress)
-                        #endif
-                        .focused($focus, equals: .cc)
-                    if focus == .cc { suggestionRows }
-                }
-                TextField("Subject", text: $subject)
-                Section {
-                    TextEditor(text: $text)
-                        .frame(minHeight: 220)
-                        .focused($focus, equals: .body)
-                    if !templates.isEmpty {
-                        Menu {
-                            ForEach(templates) { tpl in
-                                Button(tpl.name) { insert(tpl) }
+                    if focus == .to { suggestionList }
+                    if showCc {
+                        line("Cc:") {
+                            TextField("", text: $cc)
+                                .autocorrectionDisabled()
+                                #if os(iOS)
+                                .textInputAutocapitalization(.never)
+                                .keyboardType(.emailAddress)
+                                #endif
+                                .focused($focus, equals: .cc)
+                        }
+                        if focus == .cc { suggestionList }
+                        line("From:") {
+                            if senders.count > 1 {
+                                Picker("", selection: sender) {
+                                    ForEach(senders, id: \.self) { s in Text(s.label).tag(s) }
+                                }
+                                .labelsHidden()
+                                .pickerStyle(.menu)
+                                .fixedSize()
+                                Spacer(minLength: 0)
+                            } else {
+                                Text(sender.wrappedValue.label).foregroundStyle(.secondary).lineLimit(1)
                             }
+                        }
+                    } else {
+                        Button {
+                            showCc = true
+                            focus = .cc
                         } label: {
-                            Label("Insert Template", systemImage: "text.badge.plus")
-                        }
-                    }
-                } footer: {
-                    if case .forward(let m) = mode {
-                        Text(forwardNote(m))
-                    }
-                }
-                if let sig = signature, !sig.isEmpty {
-                    Section {
-                        Toggle("Signature", isOn: $signed)
-                    } footer: {
-                        if signed { Text(Self.text(of: sig)).lineLimit(4) }
-                    }
-                }
-                if let m = answered {
-                    Section {
-                        Toggle("Quote \(m.sender)’s Message", isOn: $quote)
-                    }
-                }
-                Section {
-                    ForEach(kept) { a in
-                        HStack {
-                            Image(systemName: "doc").foregroundStyle(.secondary)
-                            VStack(alignment: .leading) {
-                                Text(a.name).lineLimit(1).truncationMode(.middle)
-                                Text(ByteCountFormatter.string(fromByteCount: a.size, countStyle: .file)).font(.caption).foregroundStyle(.secondary)
+                            line(senders.count > 1 ? "Cc, From:" : "Cc:") {
+                                Text(senders.count > 1 ? sender.wrappedValue.label : "")
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .frame(maxWidth: .infinity, alignment: .leading)
                             }
-                            Spacer()
-                            Button("Remove", systemImage: "xmark.circle.fill") { kept.removeAll { $0.id == a.id } }
-                                .labelStyle(.iconOnly).foregroundStyle(.secondary).buttonStyle(.borderless)
+                            .contentShape(.rect)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                    line("Subject:") {
+                        TextField("", text: $subject)
+                    }
+                    if !kept.isEmpty || !files.isEmpty {
+                        attachmentList
+                        Divider().padding(.leading)
+                    }
+                    TextEditor(text: $text)
+                        .focused($focus, equals: .body)
+                        .scrollDisabled(true)
+                        .scrollContentBackground(.hidden)
+                        .frame(minHeight: 240)
+                        .padding(.horizontal, 11)
+                    VStack(alignment: .leading, spacing: 8) {
+                        if signed, let sig = signature, !sig.isEmpty {
+                            Text(Self.text(of: sig))
+                                .foregroundStyle(.secondary)
+                                .lineLimit(6)
+                        }
+                        if case .forward(let m) = mode {
+                            Text(forwardNote(m)).font(.footnote).foregroundStyle(.secondary)
+                        }
+                        if let m = answered, quote {
+                            Label("\(m.sender)’s message is quoted below", systemImage: "quote.opening")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                        if let error {
+                            Text(error).foregroundStyle(.red).font(.footnote)
                         }
                     }
-                    ForEach(files) { f in
-                        HStack {
-                            Image(systemName: f.failed == nil ? "doc" : "exclamationmark.triangle")
-                                .foregroundStyle(f.failed == nil ? Color.secondary : Color.red)
-                            VStack(alignment: .leading) {
-                                Text(f.name).lineLimit(1).truncationMode(.middle)
-                                Text(f.failed ?? ByteCountFormatter.string(fromByteCount: f.size, countStyle: .file))
-                                    .font(.caption).foregroundStyle(f.failed == nil ? Color.secondary : Color.red)
-                            }
-                            Spacer()
-                            if f.upload == nil && f.failed == nil { ProgressView().controlSize(.small) }
-                            Button("Remove", systemImage: "xmark.circle.fill") { files.removeAll { $0.id == f.id } }
-                                .labelStyle(.iconOnly).foregroundStyle(.secondary).buttonStyle(.borderless)
-                        }
-                    }
-                    PhotosPicker(selection: $photos, matching: .any(of: [.images, .videos])) {
-                        Label("Photo or Video", systemImage: "photo")
-                    }
-                    Button("File", systemImage: "paperclip") { importing = true }
-                } header: {
-                    Text("Attachments")
-                }
-                if let error {
-                    Text(error).foregroundStyle(.red).font(.footnote)
+                    .padding(.horizontal)
+                    .padding(.bottom, 24)
                 }
             }
-            .formStyle(.grouped)
+            .scrollDismissesKeyboard(.interactively)
+            .background(Color.platformBackground)
+            .toolbar {
+                ToolbarItemGroup(placement: Self.barPlacement) { composeTools }
+                #if os(iOS)
+                // Over the keyboard too, where the bottom bar can't be seen.
+                ToolbarItemGroup(placement: .keyboard) {
+                    composeTools
+                    Spacer()
+                }
+                #endif
+            }
             .navigationTitle(title)
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -190,11 +193,6 @@ struct ComposeView: View {
                             }
                             Button("Keep Writing", role: .cancel) {}
                         }
-                }
-                if !showCc {
-                    ToolbarItem {
-                        Button("Cc") { showCc = true }
-                    }
                 }
                 ToolbarItem(placement: .confirmationAction) {
                     if sending {
@@ -302,6 +300,108 @@ struct ComposeView: View {
     }
 
     @ViewBuilder
+    /// One header line as Mail draws it: a grey label, the field, a rule.
+    private func line<Content: View>(_ label: LocalizedStringKey, @ViewBuilder content: () -> Content) -> some View {
+        VStack(spacing: 0) {
+            HStack(spacing: 6) {
+                Text(label).foregroundStyle(.secondary)
+                content()
+            }
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .padding(.horizontal)
+            Divider().padding(.leading)
+        }
+    }
+
+    private var suggestionList: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            suggestionRows
+                .padding(.horizontal)
+                .padding(.vertical, 6)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quaternary.opacity(0.4))
+    }
+
+    /// The files going along, as chips under the header.
+    private var attachmentList: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 8) {
+                ForEach(kept) { a in
+                    chip(a.name, detail: ByteCountFormatter.string(fromByteCount: a.size, countStyle: .file), failed: false, busy: false) {
+                        kept.removeAll { $0.id == a.id }
+                    }
+                }
+                ForEach(files) { f in
+                    chip(f.name, detail: f.failed ?? ByteCountFormatter.string(fromByteCount: f.size, countStyle: .file), failed: f.failed != nil, busy: f.upload == nil && f.failed == nil) {
+                        files.removeAll { $0.id == f.id }
+                    }
+                }
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 8)
+        }
+    }
+
+    private func chip(_ name: String, detail: String, failed: Bool, busy: Bool, remove: @escaping () -> Void) -> some View {
+        HStack(spacing: 8) {
+            if busy {
+                ProgressView().controlSize(.small)
+            } else {
+                Image(systemName: failed ? "exclamationmark.triangle" : "doc")
+                    .foregroundStyle(failed ? Color.red : Color.secondary)
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name).font(.subheadline).lineLimit(1).truncationMode(.middle)
+                Text(detail).font(.caption2).foregroundStyle(failed ? Color.red : Color.secondary).lineLimit(1)
+            }
+            .frame(maxWidth: 180, alignment: .leading)
+            Button("Remove", systemImage: "xmark.circle.fill", action: remove)
+                .labelStyle(.iconOnly).foregroundStyle(.secondary).buttonStyle(.borderless)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .background(.quaternary.opacity(0.5), in: .rect(cornerRadius: 10))
+    }
+
+    /// Attach, insert a template, signature and quote: the bar under the
+    /// message, and over the keyboard while typing.
+    @ViewBuilder private var composeTools: some View {
+        PhotosPicker(selection: $photos, matching: .any(of: [.images, .videos])) {
+            Label("Photo or Video", systemImage: "photo")
+        }
+        Button("File", systemImage: "paperclip") { importing = true }
+        if !templates.isEmpty {
+            Menu {
+                ForEach(templates) { tpl in
+                    Button(tpl.name) { insert(tpl) }
+                }
+            } label: {
+                Label("Insert Template", systemImage: "text.badge.plus")
+            }
+        }
+        if (signature?.isEmpty == false) || answered != nil {
+            Menu {
+                if let sig = signature, !sig.isEmpty {
+                    Toggle("Signature", systemImage: "signature", isOn: $signed)
+                }
+                if let m = answered {
+                    Toggle("Quote \(m.sender)’s Message", systemImage: "quote.opening", isOn: $quote)
+                }
+            } label: {
+                Label("Options", systemImage: "ellipsis.circle")
+            }
+        }
+    }
+
+    private static var barPlacement: ToolbarItemPlacement {
+        #if os(iOS)
+        .bottomBar
+        #else
+        .automatic
+        #endif
+    }
+
     private var suggestionRows: some View {
         ForEach(suggestions) { s in
             Button {
@@ -703,5 +803,16 @@ struct ComposeView: View {
             list.append((String(localized: "Monday Morning"), monday))
         }
         return list
+    }
+}
+
+extension Color {
+    /// The plain page colour: white, or black in dark mode.
+    static var platformBackground: Color {
+        #if os(iOS)
+        Color(uiColor: .systemBackground)
+        #else
+        Color(nsColor: .textBackgroundColor)
+        #endif
     }
 }

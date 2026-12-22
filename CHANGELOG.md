@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app: the new message window looks like Mail now. Plain labelled lines for To, Cc, From and Subject with suggestions right under them, the text straight below, attachments as chips, and photo, file, template and signature/quote options in a bar over the keyboard.
 - Native app: Calendar in the sidebar. Your coming events day by day (keel's calendars too), with time, place, people and notes with live links; add an event with +, delete one by swiping, Show More for later weeks.
 - Native app: Tasks too. Add to Tasks in a message's More menu, and Tasks in the sidebar to add, tick off, give a due day (long-press) or delete them, and to open the message one came from.
 - Tasks, as in Gmail and Outlook: "Add to Tasks" in a message's More menu makes a to-do that links back to it, and Tasks in the sidebar lists them, to add, tick off, give a due date or delete. They are kept as VTODO in your calendar, so keel and other calendar apps show the same list.

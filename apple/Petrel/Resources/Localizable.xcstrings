@@ -41,6 +41,16 @@
         }
       }
     },
+    "%@’s message is quoted below": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die E-Mail von %@ wird unten zitiert"
+          }
+        }
+      }
+    },
     "%lld Messages": {
       "localizations": {
         "de": {
@@ -503,6 +513,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kopie"
+          }
+        }
+      }
+    },
+    "Cc, From:": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopie, Von:"
+          }
+        }
+      }
+    },
+    "Cc:": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopie:"
           }
         }
       }
@@ -993,6 +1023,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Aus der E-Mail"
+          }
+        }
+      }
+    },
+    "From:": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von:"
           }
         }
       }
@@ -1767,6 +1807,16 @@
         }
       }
     },
+    "Options": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Optionen"
+          }
+        }
+      }
+    },
     "Orange": {
       "localizations": {
         "de": {
@@ -2507,6 +2557,16 @@
         }
       }
     },
+    "Subject:": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Betreff:"
+          }
+        }
+      }
+    },
     "Tasks": {
       "localizations": {
         "de": {
@@ -2643,6 +2703,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "An %@"
+          }
+        }
+      }
+    },
+    "To:": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "An:"
           }
         }
       }
