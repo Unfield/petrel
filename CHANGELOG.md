@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app: Unsubscribe under the sender of newsletters, as on the web — after a confirmation it leaves the list with one click or by email, or opens the list's page.
 - More Gmail keyboard shortcuts: G then I/S/T/D/A goes to Inbox, Starred, Sent, Drafts or Archive; * then A/N/R/U selects all, none, read or unread; ! reports spam; Z undoes the last action. All listed in the keyboard help.
 - Native app: your labels in the sidebar, each with its colour, listing its messages from every mailbox. In German the Archive folder is now „Archiv“, no longer the verb.
 - Native app: labels — the list shows each message's labels in their colours, and the context menu's Labels puts them on or takes them off the whole conversation; the labels are the ones made on the web (new GET /api/mail/prefs).

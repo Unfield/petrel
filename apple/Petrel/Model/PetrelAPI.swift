@@ -100,6 +100,15 @@ struct PetrelAPI: Sendable {
     /// Changes messages: read, flag, archive, move (to mailbox), snooze (until) and more.
     /// Acts on messages; a move answers each message's ID in its new folder.
     @discardableResult
+    /// Leaves a message's mailing list: done, or a page to finish it on.
+    func unsubscribe(_ id: String) async throws -> (done: Bool, url: URL?) {
+        struct Body: Encodable { let id: String }
+        struct Answer: Decodable { let done: Bool; let url: String? }
+        let data = try await request("api/mail/unsubscribe", method: "POST", body: Body(id: id))
+        let a = try Self.decoder.decode(Answer.self, from: data)
+        return (a.done, a.url.flatMap(URL.init(string:)))
+    }
+
     /// The labels the user made in the web app.
     func labels() async throws -> [MailLabel] {
         struct Prefs: Decodable { let labels: [MailLabel]? }

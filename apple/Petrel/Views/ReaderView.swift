@@ -17,6 +17,9 @@ struct ReaderView: View {
     @State private var preview: URL?
     @State private var fetching: String?
     @State private var fileError: String?
+    @State private var askUnsubscribe = false
+    @State private var unsubscribed = false
+    @Environment(\.openURL) private var openURL
 
     enum Composing: Identifiable { case reply, replyAll, forward, draft; var id: Self { self } }
 
@@ -170,11 +173,34 @@ struct ReaderView: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(2)
                 }
+                if message?.unsubscribe != nil {
+                    Button(unsubscribed ? "Unsubscribed" : "Unsubscribe") { askUnsubscribe = true }
+                        .font(.caption.weight(.medium))
+                        .buttonStyle(.borderless)
+                        .disabled(unsubscribed)
+                        .padding(.top, 2)
+                        .confirmationDialog("Unsubscribe from \(summary.sender)?", isPresented: $askUnsubscribe, titleVisibility: .visible) {
+                            Button("Unsubscribe", role: .destructive) { Task { await unsubscribe() } }
+                        } message: {
+                            Text("You won’t get messages from this list any more.")
+                        }
+                }
             }
             Spacer()
             Text(summary.date, format: .dateTime.day().month().year().hour().minute())
                 .font(.caption)
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    /// Leaves the list: with one click where it can, else on the list's page.
+    private func unsubscribe() async {
+        guard let api = model.api else { return }
+        do {
+            let r = try await api.unsubscribe(summary.id)
+            if let url = r.url, !r.done { openURL(url) } else { unsubscribed = true }
+        } catch {
+            model.error = error.localizedDescription
         }
     }
 

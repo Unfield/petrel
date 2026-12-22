@@ -121,8 +121,11 @@ struct Message: Codable, Hashable, Identifiable, Sendable {
     var important: Bool? = nil
     /// The sender asks for a read receipt, not answered yet.
     var receipt: Receipt? = nil
+    /// How to leave the mailing list it came from (List-Unsubscribe).
+    var unsubscribe: Unsubscribe? = nil
 
     struct Receipt: Codable, Hashable, Sendable { let to: String }
+    struct Unsubscribe: Codable, Hashable, Sendable { var url: String?; var mailto: String?; var oneClick: Bool? }
 
     var sender: String { from?.first?.display ?? "?" }
 }

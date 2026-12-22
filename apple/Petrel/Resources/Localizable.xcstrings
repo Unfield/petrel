@@ -1237,6 +1237,36 @@
         }
       }
     },
+    "Unsubscribe": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abbestellen"
+          }
+        }
+      }
+    },
+    "Unsubscribe from %@?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Von %@ abmelden?"
+          }
+        }
+      }
+    },
+    "Unsubscribed": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abbestellt"
+          }
+        }
+      }
+    },
     "Waiting until %@": {
       "localizations": {
         "de": {
@@ -1263,6 +1293,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Du erwähnst einen Anhang, aber es ist nichts angehängt."
+          }
+        }
+      }
+    },
+    "You won’t get messages from this list any more.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du bekommst keine E-Mails mehr von dieser Liste."
           }
         }
       }
