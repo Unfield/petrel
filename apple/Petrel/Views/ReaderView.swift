@@ -263,6 +263,12 @@ struct ReaderView: View {
                     }
                     Button("Translate", systemImage: "translate") { translating = true }
                         .disabled(message == nil)
+                    if ReadAloud.shared.id == summary.id {
+                        Button("Stop Reading", systemImage: "speaker.slash") { ReadAloud.shared.stop() }
+                    } else {
+                        Button("Read Aloud", systemImage: "speaker.wave.2") { readAloud() }
+                            .disabled(message == nil)
+                    }
                     Button("Show Original", systemImage: "chevron.left.forwardslash.chevron.right") { showSource = true }
                     Button("Save as File…", systemImage: "square.and.arrow.down") { saveEml() }
                     Button("Print…", systemImage: "printer") { if let message { PrintMessage.run(message, remote: remote) } }
@@ -304,6 +310,10 @@ struct ReaderView: View {
         .task(id: message?.id) { if let message { await suggestReplies(message) } }
         .onChange(of: message?.id) { openWanted() }
         .onChange(of: model.wantFile) { openWanted() }
+        .onDisappear { if ReadAloud.shared.id == summary.id { ReadAloud.shared.stop() } }
+        .safeAreaInset(edge: .bottom) {
+            if ReadAloud.shared.id == summary.id { readingBar }
+        }
         .sheet(item: $contact) { c in
             ContactEditor(contact: c) {}
         }
@@ -598,6 +608,30 @@ struct ReaderView: View {
                 fileError = error.localizedDescription
             }
         }
+    }
+
+    private func readAloud() {
+        guard let m = answer ?? message else { return }
+        let sender = m.from?.first.map { ($0.name ?? "").isEmpty ? $0.email : $0.name! } ?? ""
+        ReadAloud.shared.speak(summary.id, ReadAloud.text(sender: sender, subject: m.subject, html: m.body.html))
+    }
+
+    private var readingBar: some View {
+        let speaker = ReadAloud.shared
+        return HStack(spacing: 14) {
+            Label(speaker.paused ? "Paused" : "Reading Aloud…", systemImage: "speaker.wave.2")
+                .foregroundStyle(.secondary)
+            Button(speaker.paused ? "Resume" : "Pause", systemImage: speaker.paused ? "play.fill" : "pause.fill") { speaker.togglePause() }
+                .labelStyle(.iconOnly)
+            Button("Stop Reading", systemImage: "xmark") { speaker.stop() }
+                .labelStyle(.iconOnly)
+        }
+        .font(.subheadline)
+        .padding(.horizontal, 16)
+        .padding(.vertical, 10)
+        .background(.regularMaterial, in: .capsule)
+        .shadow(color: .black.opacity(0.12), radius: 12, y: 4)
+        .padding(.bottom, 8)
     }
 
     /// The file whose chip was tapped in the list, once this message is in.
