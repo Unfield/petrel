@@ -5,6 +5,8 @@ import (
 	"crypto/rand"
 	"encoding/base64"
 	"io"
+	"net/http"
+	"regexp"
 	"strings"
 	"sync"
 	"time"
@@ -68,6 +70,10 @@ func (m *MailAccounts) HandOffFile(ctx context.Context, userID int64, message, p
 		}
 		body.Close()
 		att = a
+	}
+	// Invoices are PDF or XML (e-invoices), up to 25 MB, as the web's button.
+	if mode == "invoice" && (att.Size > MaxInvoice || !invoiceName.MatchString(att.Name)) {
+		return "", kit.Error(http.StatusBadRequest, tr(ctx, "native.notInvoice"))
 	}
 	b := make([]byte, 24)
 	if _, err := rand.Read(b); err != nil {
@@ -195,3 +201,8 @@ func TakePicked(token string, userID int64) (files []Upload, links []PickedLink,
 	delete(fileHandOffs.m, token)
 	return h.Picked, h.Links, true, true
 }
+
+// MaxInvoice is the largest attachment filed as an invoice.
+const MaxInvoice = 25 << 20
+
+var invoiceName = regexp.MustCompile(`(?i)\.(pdf|xml)$`)

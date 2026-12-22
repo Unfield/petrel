@@ -584,6 +584,9 @@ struct ReaderView: View {
                                         Button(String(localized: "Open a Copy in \(model.picker)"), systemImage: "square.and.pencil") { handOff(file, message: message, mode: "edit") }
                                     }
                                     Button(String(localized: "Save to \(model.picker)"), systemImage: "folder.badge.plus") { handOff(file, message: message, mode: "save") }
+                                    if model.pickerInvoices, ["pdf", "xml"].contains((file.name as NSString).pathExtension.lowercased()), file.size <= 25 << 20 {
+                                        Button("File as Invoice", systemImage: "doc.text") { handOff(file, message: message, mode: "invoice") }
+                                    }
                                 }
                             } label: {
                                 Image(systemName: "ellipsis.circle").imageScale(.large)

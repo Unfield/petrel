@@ -18,7 +18,7 @@ var Access = kit.SignedIn
 type In struct {
 	ID   string `json:"id"`
 	Part string `json:"part"`
-	Mode string `json:"mode" validate:"required,oneof=save|edit|open"`
+	Mode string `json:"mode" validate:"required,oneof=save|edit|open|invoice"`
 	// Subject names the file when Part is "raw": the whole message.
 	Subject string `json:"subject"`
 }
@@ -34,13 +34,15 @@ type Out struct {
 // this Petrel has none.
 type Picker struct {
 	Name string `json:"name"`
+	// Invoices: it also files invoices (PETREL_FILES_INVOICES).
+	Invoices bool `json:"invoices"`
 }
 
 func GET(ctx *kit.Ctx) (Picker, error) {
 	if app.Current.Files == nil {
 		return Picker{}, nil
 	}
-	return Picker{Name: app.Current.Files.Name}, nil
+	return Picker{Name: app.Current.Files.Name, Invoices: app.Current.Files.Invoices}, nil
 }
 
 func POST(ctx *kit.Ctx, in In) (Out, error) {
@@ -51,7 +53,9 @@ func POST(ctx *kit.Ctx, in In) (Out, error) {
 	var err error
 	if in.Mode == "open" {
 		token, err = app.HandOffPick(app.UserID(ctx))
-	} else if in.ID == "" || in.Part == "" || in.Part == app.RawPart && in.Mode == "edit" {
+	} else if in.Mode == "invoice" && !app.Current.Files.Invoices {
+		return Out{}, kit.Error(http.StatusNotFound, ctx.T("native.noFiles"))
+	} else if in.ID == "" || in.Part == "" || in.Part == app.RawPart && (in.Mode == "edit" || in.Mode == "invoice") {
 		return Out{}, kit.Error(http.StatusBadRequest, ctx.T("native.fileGone"))
 	} else {
 		token, err = app.Current.Mail.HandOffFile(ctx, app.UserID(ctx), in.ID, in.Part, in.Mode, in.Subject)

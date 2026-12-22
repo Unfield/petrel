@@ -1601,8 +1601,11 @@
 			"blocked": "Der Browser hat das Fenster blockiert. Erlaube Pop-ups für diese Seite und versuch es noch einmal.",
 			"pick": "In {x} auswählen",
 			"pickTitle": "Dateien aus {x} anhängen",
-			"picked": "{n, plural, one {# Datei liegt} other {# Dateien liegen}} in der App bereit."
-		}
+			"picked": "{n, plural, one {# Datei liegt} other {# Dateien liegen}} in der App bereit.",
+			"invoice": "Als Rechnung in {x} ablegen",
+			"invoiced": "Als Rechnung in {x} abgelegt."
+		},
+		"notInvoice": "Als Rechnung lassen sich nur PDF- und XML-Dateien bis 25 MB ablegen."
 	},
 	"card": {
 		"company": "Firma",

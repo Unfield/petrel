@@ -63,7 +63,7 @@
 			return [{ name: data.name, type: data.type || 'application/octet-stream', data: await res.blob() }];
 		});
 		try {
-			const r = await openPicker(data.mode === 'edit' ? 'edit' : 'save', file);
+			const r = await openPicker(data.mode === 'edit' ? 'edit' : data.mode === 'invoice' ? 'invoice' : 'save', file);
 			if (r?.type === 'filepicker.saved') {
 				where = r.location || data.picker;
 				phase = r.edited ? 'edited' : 'saved';
@@ -82,14 +82,14 @@
 		<p>{t('native.files.picked', { n: count })}</p>
 		<a href="petrel://picked">{t('native.open')}</a>
 	{:else if phase === 'saved'}
-		<p>{t('native.files.saved', { x: where })}</p>
+		<p>{data.mode === 'invoice' ? t('native.files.invoiced', { x: where }) : t('native.files.saved', { x: where })}</p>
 		<p class="hint">{t('native.files.back')}</p>
 	{:else if phase === 'edited'}
 		<p>{t('native.files.edited', { x: data.picker })}</p>
 		<p class="hint">{t('native.files.back')}</p>
 	{:else}
 		<Button onclick={go} disabled={phase === 'busy'} data-testid="files-go">
-			{data.mode === 'open' ? t('native.files.pick', { x: data.picker }) : data.mode === 'edit' ? t('native.files.edit', { x: data.picker }) : t('native.files.save', { x: data.picker })}
+			{data.mode === 'open' ? t('native.files.pick', { x: data.picker }) : data.mode === 'edit' ? t('native.files.edit', { x: data.picker }) : data.mode === 'invoice' ? t('native.files.invoice', { x: data.picker }) : t('native.files.save', { x: data.picker })}
 		</Button>
 		{#if phase === 'failed'}<p class="hint">{t('native.files.blocked')}</p>{/if}
 		{#if error}<p class="hint" role="alert">{error}</p>{/if}

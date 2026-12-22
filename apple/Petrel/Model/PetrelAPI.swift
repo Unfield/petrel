@@ -484,11 +484,12 @@ struct PetrelAPI: Sendable {
 
     /// Downloads an attachment with the app's session into a temporary
     /// folder of its own, under its own name, for Quick Look and sharing.
-    /// The provider's file picker (keel Office), or "".
-    func pickerName() async throws -> String {
-        struct Answer: Decodable { let name: String }
+    /// The provider's file picker (keel Office), or "", and whether it
+    /// also files invoices.
+    func pickerName() async throws -> (name: String, invoices: Bool) {
+        struct Answer: Decodable { let name: String; var invoices: Bool? }
         let a: Answer = try await get("api/native/handoff")
-        return a.name
+        return (a.name, a.invoices ?? false)
     }
 
     /// An address for the browser that puts an attachment into the file

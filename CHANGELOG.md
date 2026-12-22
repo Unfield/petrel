@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- App: “File as Invoice” in a PDF or XML attachment's menu, where the operator turned invoices on (PETREL_FILES_INVOICES), as on the web; it goes to keel Office through the browser.
 - App: a Day view in Calendar beside List and Month, as Apple Calendar: the day by the hour, events side by side where they overlap, all-day events above, a line at the time now, and the second time zone from Settings beside the hours.
 - “File as invoice” next to PDF and XML attachments (up to 25 MB): hands them to the provider's invoices, such as keel's, in the file picker's popup (`mode=invoice`). Off unless the operator sets `PETREL_FILES_INVOICES=true` beside `PETREL_FILES`.
 - A second time zone in the calendar, as Outlook has: pick one in Settings and the day and week views show its hours beside yours (half-hour zones such as India with their minutes).

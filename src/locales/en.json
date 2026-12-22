@@ -1282,8 +1282,11 @@
 			"blocked": "The browser blocked the window. Allow pop-ups for this site and try again.",
 			"pick": "Choose in {x}",
 			"pickTitle": "Attach files from {x}",
-			"picked": "{n, plural, one {# file is} other {# files are}} ready in the app."
-		}
+			"picked": "{n, plural, one {# file is} other {# files are}} ready in the app.",
+			"invoice": "File as invoice in {x}",
+			"invoiced": "Filed as an invoice in {x}."
+		},
+		"notInvoice": "Only PDF and XML files up to 25 MB can be filed as invoices."
 	},
 	"card": {
 		"company": "Company",

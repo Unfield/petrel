@@ -1273,3 +1273,68 @@ func TestHandOffMessage(t *testing.T) {
 		t.Errorf("edit of a message: %d", s)
 	}
 }
+
+// TestHandOffInvoice: the app files a PDF as an invoice through the
+// browser, only when the operator turned invoices on, and never a Word
+// file or the whole message.
+func TestHandOffInvoice(t *testing.T) {
+	t.Setenv("PETREL_ALLOW_PRIVATE_HOSTS", "true")
+	t.Setenv("PETREL_FILES", "keel Office=https://office.example/picker")
+	t.Setenv("PETREL_FILES_INVOICES", "true")
+	ip, sp, u := mailServer(t)
+	c := newClient(t)
+	c.PostForm("/signup", url.Values{"name": {"Ada"}, "email": {"ada@petrel.test"}, "password": {"a long enough password"}})
+	c.PostForm("/settings/mailboxes?/connect", url.Values{
+		"email": {"ada@example.test"}, "name": {"Ada"}, "password": {"secret"}, "protocol": {"imap"},
+		"host": {"127.0.0.1"}, "port": {strconv.Itoa(ip)}, "security": {"plain"},
+		"smtpHost": {"127.0.0.1"}, "smtpPort": {strconv.Itoa(sp)}, "smtpSecurity": {"plain"},
+	})
+	raw := "From: Billing <billing@other.test>\r\nTo: ada@example.test\r\nSubject: Invoice 42\r\nDate: " + time.Now().Format(time.RFC1123Z) + "\r\nMessage-ID: <inv42@other.test>\r\nMIME-Version: 1.0\r\nContent-Type: multipart/mixed; boundary=b\r\n\r\n" +
+		"--b\r\nContent-Type: text/plain\r\n\r\nAttached.\r\n" +
+		"--b\r\nContent-Type: application/pdf\r\nContent-Disposition: attachment; filename=\"R42.pdf\"\r\n\r\n%PDF-1.4 fake\r\n" +
+		"--b\r\nContent-Type: application/vnd.openxmlformats-officedocument.wordprocessingml.document\r\nContent-Disposition: attachment; filename=\"Note.docx\"\r\n\r\nPK fake\r\n--b--\r\n"
+	if _, err := u.Append("INBOX", lit{bytes.NewReader([]byte(raw)), int64(len(raw))}, &imap.AppendOptions{Time: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	var in struct{ Messages []struct{ ID string } }
+	api(t, c, "GET", "/api/mail/messages?mailbox=inbox", nil, &in)
+	var msg app.MessageView
+	api(t, c, "GET", "/api/mail/message?id="+url.QueryEscape(in.Messages[0].ID), nil, &msg)
+	part := map[string]string{}
+	for _, a := range msg.Attachments {
+		part[a.Name] = a.ID
+	}
+	var picker struct {
+		Name     string
+		Invoices bool
+	}
+	if api(t, c, "GET", "/api/native/handoff", nil, &picker); !picker.Invoices {
+		t.Fatalf("picker: %+v", picker)
+	}
+	var out struct{ Path string }
+	if s := api(t, c, "POST", "/api/native/handoff", map[string]string{"id": msg.ID, "part": part["R42.pdf"], "mode": "invoice"}, &out); s != 200 {
+		t.Fatalf("invoice: %d", s)
+	}
+	if file := c.Get("/api/native/file?t=" + strings.TrimPrefix(out.Path, "native/files?t=")); file.Status != 200 || !strings.Contains(file.Body, "%PDF") {
+		t.Fatalf("file: %d %q", file.Status, file.Body)
+	}
+	if page := c.Get("/" + out.Path); page.Status != 200 {
+		t.Fatalf("page: %d", page.Status)
+	}
+	if s := api(t, c, "POST", "/api/native/handoff", map[string]string{"id": msg.ID, "part": part["Note.docx"], "mode": "invoice"}, nil); s != 400 {
+		t.Errorf("docx as invoice: %d", s)
+	}
+	if s := api(t, c, "POST", "/api/native/handoff", map[string]string{"id": msg.ID, "part": "raw", "mode": "invoice"}, nil); s != 400 {
+		t.Errorf("message as invoice: %d", s)
+	}
+	// Off by default: no invoices.
+	t.Setenv("PETREL_FILES_INVOICES", "")
+	c2 := newClient(t)
+	c2.PostForm("/signup", url.Values{"name": {"Bo"}, "email": {"bo@petrel.test"}, "password": {"a long enough password"}})
+	if api(t, c2, "GET", "/api/native/handoff", nil, &picker); picker.Invoices || picker.Name == "" {
+		t.Errorf("picker while off: %+v", picker)
+	}
+	if s := api(t, c2, "POST", "/api/native/handoff", map[string]string{"id": msg.ID, "part": part["R42.pdf"], "mode": "invoice"}, nil); s != 404 {
+		t.Errorf("invoice while off: %d", s)
+	}
+}
