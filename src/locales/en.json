@@ -340,7 +340,9 @@
 			"saveMessage": "Save email to {x}",
 			"messageSaved": "Email saved in {x}",
 			"sweepArchive": "Archive all from {x}",
-			"sweepTrash": "Delete all from {x}"
+			"sweepTrash": "Delete all from {x}",
+			"showQuote": "Show quoted text",
+			"hideQuote": "Hide quoted text"
 		},
 		"fo": {
 			"new": "New folder",

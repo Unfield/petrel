@@ -2,6 +2,8 @@
 	// A message's body, in a frame of its own: sandboxed (no scripts), with a
 	// Content-Security-Policy that loads no remote content until the reader
 	// allows images. Links open in a new tab, outside the sandbox.
+	import { t } from '@ternkit/tern';
+
 	let { html, plain, images, messageId }: { html: string; plain: boolean; images: boolean; messageId: string } = $props();
 
 	let frame = $state<HTMLIFrameElement>();
@@ -23,13 +25,82 @@
 			   .petrel-plain{white-space:normal}`
 			: `body{margin:0;padding:16px;font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1f2328;background:#fff;overflow-wrap:anywhere}
 			   img{max-width:100%;height:auto} table{max-width:100%!important} pre{white-space:pre-wrap}`;
-		return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>${base}</style></head><body>${body}</body></html>`;
+		const quote = `.petrel-quote-hidden{display:none!important}
+			   .petrel-dots{display:flex;width:fit-content;align-items:center;justify-content:center;margin:8px 0;padding:0 8px;height:16px;border:0;border-radius:8px;background:var(--line,#e6e8eb);color:var(--muted,#57606a);font:700 13px/1 system-ui,sans-serif;letter-spacing:1px;cursor:pointer}
+			   .petrel-dots:hover{filter:brightness(.93)}`;
+		return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>${base}${quote}</style></head><body>${body}</body></html>`;
 	});
 
 	function measure() {
 		const d = frame?.contentDocument;
 		if (!d?.documentElement) return;
-		height = Math.max(40, d.documentElement.scrollHeight);
+		// The body's own height, so the frame also shrinks when the quote folds;
+		// scrollHeight never drops below the frame's current height.
+		const b = d.body;
+		const cs = b && d.defaultView?.getComputedStyle(b);
+		const own = b && cs ? b.getBoundingClientRect().height + parseFloat(cs.marginTop) + parseFloat(cs.marginBottom) : 0;
+		height = Math.max(40, Math.ceil(own || d.documentElement.scrollHeight));
+	}
+
+	// Where the quoted history starts, as mail apps mark it: Gmail, Apple
+	// Mail and Thunderbird (cite), Outlook (its reply header), Yahoo, or a
+	// last blockquote right after an "… wrote:" line (Petrel's own).
+	const MARKS = '.gmail_quote, blockquote[type="cite"], .moz-cite-prefix, #divRplyFwdMsg, #appendonsend, .yahoo_quoted, div[name="messageReplySection"]';
+	function quoteStart(d: Document): Element | null {
+		const marked = d.body.querySelector(MARKS);
+		if (marked) {
+			// Outlook's separator line sits just before its header.
+			const prev = marked.previousElementSibling;
+			return prev?.tagName === 'HR' || (prev && /border-top/i.test(prev.getAttribute('style') ?? '') && !prev.textContent?.trim()) ? prev : marked;
+		}
+		const quotes = [...d.body.querySelectorAll(':scope > blockquote, :scope > div > blockquote')];
+		const last = quotes.at(-1);
+		if (!last) return null;
+		// Only trailing history: nothing but whitespace after it.
+		let after = '';
+		for (let n = last.nextSibling; n; n = n.nextSibling) after += n.textContent ?? '';
+		return after.trim() ? null : last;
+	}
+	function foldQuote(d: Document) {
+		const start = quoteStart(d);
+		if (!start || !start.parentElement) return;
+		// What comes before must be a message of its own, not only the quote.
+		const range = d.createRange();
+		range.setStart(d.body, 0);
+		range.setEndBefore(start);
+		if (!range.toString().trim()) return;
+		const hidden: Element[] = [];
+		for (let n: Element | null = start; n; n = n.nextElementSibling) hidden.push(n);
+		// An "On … wrote:" line just before belongs to the quote too, past
+		// line breaks and blank text.
+		let head: ChildNode | null = start.previousSibling;
+		while (head && (head.nodeName === 'BR' || (head.nodeType === 3 && !head.textContent?.trim()))) head = head.previousSibling;
+		const said = head?.textContent ?? '';
+		let wrap: Element | null = null;
+		if (head && /:\s*$/.test(said) && said.length < 300) {
+			if (head.nodeType === 1) wrap = head as Element;
+			else {
+				wrap = d.createElement('span');
+				head.replaceWith(wrap);
+				wrap.append(head);
+			}
+		}
+		const btn = d.createElement('button');
+		btn.type = 'button';
+		btn.className = 'petrel-dots';
+		btn.textContent = '···';
+		btn.setAttribute('aria-expanded', 'false');
+		const set = (hide: boolean) => {
+			for (const el of hidden) el.classList.toggle('petrel-quote-hidden', hide);
+			wrap?.classList.toggle('petrel-quote-hidden', hide);
+			btn.setAttribute('aria-expanded', String(!hide));
+			btn.title = t(hide ? 'm.r.showQuote' : 'm.r.hideQuote');
+			btn.setAttribute('aria-label', btn.title);
+			measure();
+		};
+		btn.addEventListener('click', () => set(btn.getAttribute('aria-expanded') === 'true'));
+		start.parentElement.insertBefore(btn, wrap?.parentElement === start.parentElement ? wrap : start);
+		set(true);
 	}
 
 	function setup() {
@@ -45,6 +116,7 @@
 			d.documentElement.style.colorScheme = getComputedStyle(frame!).colorScheme;
 		}
 		for (const a of d.querySelectorAll('a[href]')) a.setAttribute('rel', 'noopener noreferrer');
+		foldQuote(d);
 		measure();
 		new ResizeObserver(measure).observe(d.documentElement);
 		for (const img of d.images) img.addEventListener('load', measure);

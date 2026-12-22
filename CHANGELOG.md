@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Quoted history folds away, as in Gmail: a reply's quoted earlier messages (from Gmail, Outlook, Apple Mail, Thunderbird, Yahoo, Petrel or plain-text ">" quotes) hide behind a “···” button that shows them again.
 - Native app in German: every text of the app has a German translation, shown when the device's language is German.
 - Native app: replies quote the message they answer below the text, as the web app does (“On …, … wrote:”); a switch leaves the quote out.
 - Sweep, as in Outlook: “Archive all from …” and “Delete all from …” in the reader's ⋯ menu clear a sender's messages out of every inbox at once, with Undo.

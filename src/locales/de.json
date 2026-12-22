@@ -340,7 +340,9 @@
 			"saveMessage": "E-Mail in {x} speichern",
 			"messageSaved": "E-Mail gespeichert in {x}",
 			"sweepArchive": "Alle von {x} archivieren",
-			"sweepTrash": "Alle von {x} löschen"
+			"sweepTrash": "Alle von {x} löschen",
+			"showQuote": "Zitierten Text anzeigen",
+			"hideQuote": "Zitierten Text ausblenden"
 		},
 		"fo": {
 			"new": "Neuer Ordner",
