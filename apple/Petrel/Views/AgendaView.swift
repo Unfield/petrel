@@ -13,7 +13,10 @@ struct AgendaView: View {
     @State private var adding = false
     @State private var deleting: EventItem?
     /// A month to pick days from, as Apple Calendar, or the list of what's coming.
-    @AppStorage("calendarMonth") private var monthView = false
+    /// What's coming as a list, a month to pick days from, or one day by
+    /// the hour, as Apple Calendar.
+    @AppStorage("calendarView") private var mode = "list"
+    private var monthView: Bool { mode == "month" }
     @State private var day = Calendar.current.startOfDay(for: .now)
     @State private var monthEvents: [EventItem] = []
     @State private var loadedMonth: Date?
@@ -33,7 +36,7 @@ struct AgendaView: View {
         NavigationStack {
             Group {
                 if !query.trimmingCharacters(in: .whitespaces).isEmpty { found }
-                else if monthView { month } else { agenda }
+                else if mode == "day" { dayPage } else if monthView { month } else { agenda }
             }
             .searchable(text: $query, prompt: Text("Search Events"))
             .task(id: query.isEmpty) { if !query.isEmpty { await loadPool() } }
@@ -45,9 +48,10 @@ struct AgendaView: View {
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
                 ToolbarItem(placement: .principal) {
-                    Picker("View", selection: $monthView) {
-                        Text("List").tag(false)
-                        Text("Month").tag(true)
+                    Picker("View", selection: $mode) {
+                        Text("List").tag("list")
+                        Text("Day").tag("day")
+                        Text("Month").tag("month")
                     }
                     .pickerStyle(.segmented)
                     .fixedSize()
@@ -124,6 +128,58 @@ struct AgendaView: View {
         }
     }
 
+    /// One day by the hour, with its all-day events above.
+    private var dayPage: some View {
+        let cal = Calendar.current
+        let allDay = monthEvents.filter { $0.allDay && MonthGrid.days(of: $0).contains(day) }
+        return VStack(spacing: 0) {
+            HStack(spacing: 14) {
+                Button("Previous Day", systemImage: "chevron.left") { shiftDay(-1) }
+                    .labelStyle(.iconOnly)
+                Text(day.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                    .font(.headline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Button("Next Day", systemImage: "chevron.right") { shiftDay(1) }
+                    .labelStyle(.iconOnly)
+                Spacer()
+                Button("Today") { day = cal.startOfDay(for: .now) }
+                    .disabled(cal.isDateInToday(day))
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 10)
+            if !allDay.isEmpty {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        ForEach(allDay) { e in
+                            NavigationLink(value: e) {
+                                Text(e.title)
+                                    .font(.caption.weight(.medium))
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 10)
+                                    .padding(.vertical, 5)
+                                    .background((e.color.map { Color(hex: $0) } ?? .accentColor).opacity(0.22), in: Capsule())
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                    .padding(.horizontal)
+                }
+                .padding(.bottom, 8)
+            }
+            Divider()
+            DayTimeline(day: day, events: monthEvents, zone2: model.zone2)
+        }
+        .overlay {
+            if loading && monthEvents.isEmpty { ProgressView() }
+        }
+        .task(id: cal.dateInterval(of: .month, for: day)?.start) { await loadMonth() }
+    }
+
+    private func shiftDay(_ n: Int) {
+        if let d = Calendar.current.date(byAdding: .day, value: n, to: day) { day = d }
+    }
+
     /// The month, then the picked day's events.
     private var month: some View {
         let cal = Calendar.current
@@ -170,7 +226,7 @@ struct AgendaView: View {
     private func reloadAll() async {
         pool = nil
         if !query.isEmpty { await loadPool() }
-        if monthView { await loadMonth(force: true) } else { await load() }
+        if mode != "list" { await loadMonth(force: true) } else { await load() }
     }
 
     private var agenda: some View {
@@ -558,5 +614,167 @@ struct MonthGrid: View {
         .accessibilityLabel(Text(d.formatted(.dateTime.weekday(.wide).day().month(.wide))))
         .accessibilityValue(busy ? Text("Has events") : Text(""))
         .accessibilityAddTraits(picked ? .isSelected : [])
+    }
+}
+
+/// A day by the hour: timed events where they fall, side by side when they
+/// overlap, a line at the time now, and a second time zone beside the
+/// hours if the user picked one, as the web's day view.
+struct DayTimeline: View {
+    let day: Date
+    let events: [EventItem]
+    var zone2 = ""
+    private let hour: CGFloat = 52
+    private let cal = Calendar.current
+
+    private struct Placed: Identifiable {
+        let e: EventItem
+        let col: Int
+        var cols = 1
+        let top: CGFloat
+        let height: CGFloat
+        var id: String { e.id + "@\(e.start.timeIntervalSince1970)" }
+    }
+
+    private var other: TimeZone? { zone2.isEmpty ? nil : TimeZone(identifier: zone2) }
+    private var gutter: CGFloat { other == nil ? 46 : 96 }
+
+    /// Timed events on the day, in columns: each takes the first column
+    /// free at its start; events that overlap share the width.
+    private var placed: [Placed] {
+        let start = cal.startOfDay(for: day)
+        guard let end = cal.date(byAdding: .day, value: 1, to: start) else { return [] }
+        let timed = events.filter { !$0.allDay && $0.start < end && $0.end > start }
+            .sorted { $0.start != $1.start ? $0.start < $1.start : $0.end > $1.end }
+        var out: [Placed] = [], group: [Int] = [], colEnds: [Date] = []
+        var groupEnd = Date.distantPast
+        func close() {
+            for i in group { out[i].cols = colEnds.count }
+            group = []
+            colEnds = []
+        }
+        for e in timed {
+            let s = max(e.start, start)
+            let en = min(max(e.end, s.addingTimeInterval(20 * 60)), end)
+            if s >= groupEnd {
+                close()
+                groupEnd = en
+            } else {
+                groupEnd = max(groupEnd, en)
+            }
+            let col = colEnds.firstIndex { $0 <= s } ?? colEnds.count
+            if col == colEnds.count { colEnds.append(en) } else { colEnds[col] = en }
+            group.append(out.count)
+            out.append(Placed(e: e, col: col, top: CGFloat(s.timeIntervalSince(start) / 3600) * hour,
+                              height: max(22, CGFloat(en.timeIntervalSince(s) / 3600) * hour - 2)))
+        }
+        close()
+        return out
+    }
+
+    private func label(_ h: Int, in zone: TimeZone? = nil) -> String {
+        guard let at = cal.date(byAdding: .hour, value: h, to: cal.startOfDay(for: day)) else { return "" }
+        var f = Date.FormatStyle.dateTime.hour()
+        if let zone {
+            f.timeZone = zone
+            if zone.secondsFromGMT(for: at) % 3600 != 0 { f = f.minute() }
+        }
+        return at.formatted(f)
+    }
+
+    var body: some View {
+        ScrollViewReader { proxy in
+            ScrollView {
+                ZStack(alignment: .topLeading) {
+                    VStack(spacing: 0) {
+                        ForEach(0..<24, id: \.self) { h in
+                            HStack(alignment: .top, spacing: 0) {
+                                HStack(spacing: 4) {
+                                    if let other {
+                                        Text(h == 0 ? "" : label(h, in: other))
+                                            .foregroundStyle(.tertiary)
+                                            .frame(maxWidth: .infinity, alignment: .trailing)
+                                    }
+                                    Text(h == 0 ? "" : label(h))
+                                        .foregroundStyle(.secondary)
+                                        .frame(maxWidth: .infinity, alignment: .trailing)
+                                }
+                                .font(.caption2.monospacedDigit())
+                                .lineLimit(1)
+                                .minimumScaleFactor(0.7)
+                                .frame(width: gutter - 8)
+                                .offset(y: -7)
+                                .padding(.trailing, 8)
+                                VStack(spacing: 0) {
+                                    Divider()
+                                    Spacer(minLength: 0)
+                                }
+                            }
+                            .frame(height: hour)
+                            .id(h)
+                        }
+                    }
+                    GeometryReader { g in
+                        let width = g.size.width - gutter - 4
+                        ForEach(placed) { p in
+                            let w = width / CGFloat(p.cols)
+                            NavigationLink(value: p.e) { block(p) }
+                                .buttonStyle(.plain)
+                                .frame(width: max(w - 2, 10), height: p.height)
+                                .offset(x: gutter + CGFloat(p.col) * w, y: p.top + 1)
+                        }
+                        if cal.isDateInToday(day) {
+                            let y = CGFloat(Date.now.timeIntervalSince(cal.startOfDay(for: day)) / 3600) * hour
+                            HStack(spacing: 0) {
+                                Circle().fill(.red).frame(width: 8, height: 8)
+                                Rectangle().fill(.red).frame(height: 1.5)
+                            }
+                            .offset(x: gutter - 4, y: y - 4)
+                            .allowsHitTesting(false)
+                        }
+                    }
+                }
+                .frame(height: hour * 24)
+                .padding(.top, 10)
+                .padding(.bottom, 20)
+            }
+            .onAppear { scroll(proxy) }
+            .onChange(of: day) { scroll(proxy) }
+            .onChange(of: events) { scroll(proxy) }
+        }
+        .accessibilityElement(children: .contain)
+    }
+
+    /// To the first event, or the time now today, or the morning.
+    private func scroll(_ proxy: ScrollViewProxy) {
+        let first = placed.map(\.top).min().map { Int($0 / hour) }
+        let now = cal.isDateInToday(day) ? cal.component(.hour, from: .now) : nil
+        proxy.scrollTo(max(0, min(first ?? 8, now ?? 8) - 1), anchor: .top)
+    }
+
+    private func block(_ p: Placed) -> some View {
+        let color = p.e.color.map { Color(hex: $0) } ?? .accentColor
+        return HStack(spacing: 0) {
+            Rectangle().fill(color).frame(width: 3)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(p.e.title)
+                    .font(.caption.weight(.semibold))
+                    .lineLimit(p.height > 40 ? 2 : 1)
+                if p.height > 34 {
+                    Text(AgendaView.time(p.e) + (p.e.location.map { $0.isEmpty ? "" : " · " + $0 } ?? ""))
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            .padding(.horizontal, 5)
+            .padding(.vertical, 3)
+            Spacer(minLength: 0)
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .background(color.opacity(0.18))
+        .clipShape(RoundedRectangle(cornerRadius: 5))
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }

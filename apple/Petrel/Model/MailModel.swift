@@ -158,6 +158,8 @@ final class MailModel {
     var quickSteps: [QuickStep] = []
     /// Conditional formatting from the web's settings; the first match wins.
     var highlights: [Highlight] = []
+    /// A second time zone beside the calendar's hours (IANA name), set on the web.
+    var zone2 = ""
 
     struct Undo: Identifiable {
         let id = UUID()
@@ -445,6 +447,7 @@ final class MailModel {
                 let from = (d["from"] as? String)?.trimmingCharacters(in: .whitespaces).lowercased(), subject = (d["subject"] as? String)?.trimmingCharacters(in: .whitespaces).lowercased()
                 return Highlight(color: color, from: from?.isEmpty == false ? from : nil, subject: subject?.isEmpty == false ? subject : nil, toMe: d["toMe"] as? Bool ?? false)
             }
+            zone2 = p["zone2"] as? String ?? ""
             // Tabs turned on or off on the web: the inbox shows all again, or the tab.
             if shared.tabs != tabsBefore, folder == .role("inbox") { await loadList() }
         }

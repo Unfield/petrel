@@ -3055,6 +3055,16 @@
         }
       }
     },
+    "Next Day": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nächster Tag"
+          }
+        }
+      }
+    },
     "Next Event": {
       "localizations": {
         "de": {
@@ -3831,6 +3841,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Präsentationen"
+          }
+        }
+      }
+    },
+    "Previous Day": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorheriger Tag"
           }
         }
       }
