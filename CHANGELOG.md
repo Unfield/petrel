@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- The app has Files too: every attachment from your mail in one list, with search and a filter by kind. Tap a file to preview it, swipe to read the email it came with, or save it to keel Office from its menu.
 - Files, as in Outlook: a view in the sidebar with every attachment from your mail, newest first. Search by name, sender or subject, narrow to documents, spreadsheets, presentations, PDFs or pictures, open a file (pictures and PDFs in a tab, attached emails in Petrel), save it to keel Office, or jump to the email it came with.
 - "To me" filter, as in Outlook: one click above the list (and in the app's filter menu) shows only mail sent to your own address, in To or Cc, without mailing lists and Bcc copies. Search knows `to:me` (or `an:mich`) too, as Gmail does.
 - iOS/macOS app: a Focus filter, as Apple Mail has. In Settings › Focus, pick a Focus, add the Petrel filter and choose mailboxes: while that Focus is on, the app shows only their mail and folders ("Focus · 1 mailbox hidden" above the list says so), and only their new mail notifies.

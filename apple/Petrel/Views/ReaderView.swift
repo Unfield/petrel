@@ -696,6 +696,208 @@ struct ReaderView: View {
     }
 }
 
+/// Every attachment from the mail in one place, newest first, as Outlook's
+/// Files and the web's: search, narrow by kind, open in Quick Look, save
+/// to keel Office, or read the email it came with.
+struct FilesView: View {
+    @Environment(MailModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.openURL) private var openURL
+
+    enum Kind: String, CaseIterable, Identifiable {
+        case all, docs, sheets, slides, pdf, pictures, other
+        var id: Self { self }
+        var title: String {
+            switch self {
+            case .all: String(localized: "All")
+            case .docs: String(localized: "Documents")
+            case .sheets: String(localized: "Spreadsheets")
+            case .slides: String(localized: "Presentations")
+            case .pdf: String(localized: "PDFs")
+            case .pictures: String(localized: "Pictures")
+            case .other: String(localized: "Other")
+            }
+        }
+        static func of(_ name: String) -> Kind {
+            switch (name as NSString).pathExtension.lowercased() {
+            case "doc", "docx", "odt", "rtf", "txt", "pages", "md": .docs
+            case "xls", "xlsx", "ods", "csv", "numbers": .sheets
+            case "ppt", "pptx", "odp", "key": .slides
+            case "pdf": .pdf
+            case "png", "jpg", "jpeg", "gif", "webp", "heic", "svg", "tif", "tiff": .pictures
+            default: .other
+            }
+        }
+        var icon: String {
+            switch self {
+            case .docs: "doc.text"
+            case .sheets: "tablecells"
+            case .slides: "rectangle.on.rectangle"
+            case .pdf: "doc.richtext"
+            case .pictures: "photo"
+            default: "doc"
+            }
+        }
+    }
+
+    struct Entry: Identifiable, Hashable {
+        let name: String
+        let message: Summary
+        var id: String { message.id + "\u{1}" + name }
+    }
+
+    @State private var messages: [Summary] = []
+    @State private var more = false
+    @State private var loading = false
+    @State private var failed: String?
+    @State private var kind = Kind.all
+    @State private var query = ""
+    @State private var fetching: String?
+    @State private var preview: URL?
+    @State private var reading: Summary?
+    @State private var attachedFile: Attachment?
+
+    private var entries: [Entry] {
+        var seen = Set<String>()
+        var out: [Entry] = []
+        for m in messages where !["trash", "junk"].contains(m.mailboxRole) {
+            for name in m.files ?? [] {
+                let e = Entry(name: name, message: m)
+                if seen.insert(e.id).inserted { out.append(e) }
+            }
+        }
+        let words = query.trimmingCharacters(in: .whitespaces).lowercased()
+        return out.filter { e in
+            (kind == .all || Kind.of(e.name) == kind) &&
+            (words.isEmpty || "\(e.name) \(e.message.sender) \(e.message.from?.first?.email ?? "") \(e.message.subject)".lowercased().contains(words))
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section {
+                    Picker("Kind", selection: $kind) {
+                        ForEach(Kind.allCases) { Text($0.title).tag($0) }
+                    }
+                    .pickerStyle(.menu)
+                }
+                ForEach(entries) { e in
+                    Button { open(e) } label: { row(e) }
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Button("Show Email", systemImage: "envelope") { reading = e.message }
+                            if !model.picker.isEmpty {
+                                Button(String(localized: "Save to \(model.picker)"), systemImage: "folder.badge.plus") { saveToPicker(e) }
+                            }
+                        }
+                        .swipeActions {
+                            Button("Show Email", systemImage: "envelope") { reading = e.message }.tint(.accentColor)
+                        }
+                }
+                if more && !loading {
+                    Button("Load More") { Task { await load(next: true) } }
+                }
+            }
+            .overlay {
+                if loading && messages.isEmpty {
+                    ProgressView()
+                } else if let failed, messages.isEmpty {
+                    ContentUnavailableView("Couldn’t Load Files", systemImage: "exclamationmark.triangle", description: Text(failed))
+                } else if !loading && entries.isEmpty {
+                    ContentUnavailableView("No Files", systemImage: "paperclip")
+                }
+            }
+            .searchable(text: $query, prompt: Text("Search Files"))
+            .navigationTitle("Files")
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+            }
+            .task { await load() }
+            .refreshable { await load() }
+            .quickLookPreview($preview)
+            .sheet(item: $attachedFile) { AttachedMessageView(file: $0) }
+            .sheet(item: $reading) { s in
+                NavigationStack {
+                    ReaderView(summary: s)
+                        .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Done") { reading = nil } } }
+                }
+            }
+        }
+    }
+
+    private func row(_ e: Entry) -> some View {
+        HStack(spacing: 12) {
+            Image(systemName: Kind.of(e.name).icon)
+                .font(.title3)
+                .foregroundStyle(.tint)
+                .frame(width: 32)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(e.name).font(.subheadline.weight(.semibold)).lineLimit(1).truncationMode(.middle)
+                Text("\(e.message.sender) · \(e.message.date.formatted(date: .abbreviated, time: .omitted))")
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                Text(e.message.subject.isEmpty ? String(localized: "(no subject)") : e.message.subject)
+                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+            }
+            Spacer(minLength: 0)
+            if fetching == e.id { ProgressView().controlSize(.small) }
+        }
+        .contentShape(Rectangle())
+    }
+
+    private func load(next: Bool = false) async {
+        guard let api = model.api else { return }
+        loading = true
+        defer { loading = false }
+        do {
+            let res = try await api.messages(in: .role("all"), offset: next ? messages.count : 0, filter: .attachments)
+            let page = res.messages ?? []
+            messages = next ? messages + page : page
+            more = page.count >= 50
+            failed = nil
+        } catch {
+            failed = error.localizedDescription
+        }
+    }
+
+    /// The file itself, from its message.
+    private func attachment(_ e: Entry) async throws -> Attachment {
+        guard let api = model.api else { throw URLError(.notConnectedToInternet) }
+        let m = try await api.message(e.message.id)
+        let files = m.attachments ?? []
+        guard let a = files.first(where: { $0.name == e.name && !($0.inline && !($0.cid ?? "").isEmpty) }) ?? files.first(where: { $0.name == e.name }) else {
+            throw URLError(.fileDoesNotExist)
+        }
+        return a
+    }
+
+    private func open(_ e: Entry) {
+        guard let api = model.api else { return }
+        fetching = e.id
+        Task {
+            defer { fetching = nil }
+            do {
+                let a = try await attachment(e)
+                if AttachedMessageView.opens(a) { attachedFile = a } else { preview = try await api.download(a) }
+            } catch {
+                failed = error.localizedDescription
+            }
+        }
+    }
+
+    private func saveToPicker(_ e: Entry) {
+        guard let api = model.api else { return }
+        Task {
+            if let a = try? await attachment(e), let url = try? await api.handOff(message: e.message.id, part: a.id, mode: "save") {
+                openURL(url)
+            }
+        }
+    }
+}
+
 /// A message attached to another (an .eml file, as "forward as attachment"
 /// sends it), read in Petrel instead of only in Quick Look, as Gmail does.
 struct AttachedMessageView: View {

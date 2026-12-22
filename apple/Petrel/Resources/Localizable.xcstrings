@@ -1195,6 +1195,16 @@
         }
       }
     },
+    "Couldn’t Load Files": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dateien konnten nicht geladen werden"
+          }
+        }
+      }
+    },
     "Couldn’t Load the Original": {
       "localizations": {
         "de": {
@@ -1515,6 +1525,16 @@
         }
       }
     },
+    "Documents": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dokumente"
+          }
+        }
+      }
+    },
     "Does nothing yet": {
       "localizations": {
         "de": {
@@ -1821,6 +1841,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Datei"
+          }
+        }
+      }
+    },
+    "Files": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dateien"
           }
         }
       }
@@ -2275,6 +2305,16 @@
         }
       }
     },
+    "Kind": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Art"
+          }
+        }
+      }
+    },
     "Label": {
       "localizations": {
         "de": {
@@ -2381,6 +2421,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Vorschau in der Liste"
+          }
+        }
+      }
+    },
+    "Load More": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mehr laden"
           }
         }
       }
@@ -2905,6 +2955,16 @@
         }
       }
     },
+    "No Files": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Dateien"
+          }
+        }
+      }
+    },
     "No Filters": {
       "localizations": {
         "de": {
@@ -3375,6 +3435,16 @@
         }
       }
     },
+    "Other": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Andere"
+          }
+        }
+      }
+    },
     "Out of Office": {
       "localizations": {
         "de": {
@@ -3391,6 +3461,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Überfällig · %@"
+          }
+        }
+      }
+    },
+    "PDFs": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "PDFs"
           }
         }
       }
@@ -3485,6 +3565,16 @@
         }
       }
     },
+    "Pictures": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bilder"
+          }
+        }
+      }
+    },
     "Pin": {
       "localizations": {
         "de": {
@@ -3531,6 +3621,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Oben im Posteingang angeheftet"
+          }
+        }
+      }
+    },
+    "Presentations": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Präsentationen"
           }
         }
       }
@@ -4125,6 +4225,16 @@
         }
       }
     },
+    "Search Files": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Dateien suchen"
+          }
+        }
+      }
+    },
     "Search For": {
       "localizations": {
         "de": {
@@ -4395,6 +4505,16 @@
         }
       }
     },
+    "Show Email": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mail zeigen"
+          }
+        }
+      }
+    },
     "Show More": {
       "localizations": {
         "de": {
@@ -4611,6 +4731,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Quelltext"
+          }
+        }
+      }
+    },
+    "Spreadsheets": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tabellen"
           }
         }
       }

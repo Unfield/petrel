@@ -134,6 +134,7 @@ struct Sidebar: View {
     @Environment(MailModel.self) private var model
     @State private var showFollowUps = false
     @State private var showTasks = false
+    @State private var showFiles = false
     @State private var showContacts = false
     @State private var showVacation = false
     @State private var showScheduled = false
@@ -196,6 +197,10 @@ struct Sidebar: View {
                 }
                 .foregroundStyle(model.scheduled.contains { $0.error != nil } ? .red : .primary)
             }
+            Button { showFiles = true } label: {
+                Label("Files", systemImage: "paperclip")
+            }
+            .foregroundStyle(.primary)
             Button { model.calendarShown = true } label: {
                 Label("Calendar", systemImage: "calendar")
             }
@@ -289,6 +294,7 @@ struct Sidebar: View {
         .refreshable { await model.reload() }
         .sheet(isPresented: $showFollowUps) { FollowUpsView() }
         .sheet(isPresented: $showTasks) { TasksView() }
+        .sheet(isPresented: $showFiles) { FilesView() }
         .sheet(isPresented: Binding(get: { model.calendarShown }, set: { model.calendarShown = $0 })) { AgendaView() }
         .sheet(isPresented: $showContacts) { ContactsView() }
         .sheet(isPresented: $showVacation) { VacationView() }
