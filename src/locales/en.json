@@ -531,7 +531,8 @@
 		"rcpt": {
 			"read": "Read by {name}",
 			"youRead": "You sent a read receipt"
-		}
+		},
+		"largeMail": "Show large messages"
 	},
 	"e": {
 		"auth": "The mail server refused the username or password. Check them in Settings → Mailboxes.",

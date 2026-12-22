@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Show large messages under the storage meter, as Gmail's Manage storage: one click searches every folder of that mailbox (but Trash and Spam) for larger:5M.
 - Search by size, as in Gmail: larger:10M, smaller:500K or size:2M (German größer:, kleiner:), to find what fills the mailbox. Works on IMAP and JMAP mailboxes; listed in the search help.
 - Add to Contacts for a vCard (.vcf) attached to a message, as in Gmail and Outlook: on the web beside the attachment, in the app in its menu.
 - Native app: @mentions while writing, as on the web: typing @ and a name suggests people, and choosing one writes their name and adds them to To.

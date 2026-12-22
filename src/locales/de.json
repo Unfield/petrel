@@ -531,7 +531,8 @@
 		"rcpt": {
 			"read": "Gelesen von {name}",
 			"youRead": "Du hast eine Lesebestätigung gesendet"
-		}
+		},
+		"largeMail": "Große E-Mails anzeigen"
 	},
 	"e": {
 		"auth": "Der Mailserver hat Benutzername oder Passwort abgelehnt. Prüfe sie unter Einstellungen → Postfächer.",

@@ -320,6 +320,8 @@
 			<div class="storage" title={a.email}>
 				{#if q.limit}<div class="meter" role="meter" aria-valuenow={pct(q)} aria-valuemin={0} aria-valuemax={100} aria-label={t('m.storageOf', { email: a.email })}><i class:full={pct(q) >= 90} style:width="{pct(q)}%"></i></div>{/if}
 				{q.limit ? t('m.storage', { used: fmtSize(q.used), total: fmtSize(q.limit) }) : t('m.storageUsed', { used: fmtSize(q.used) })}{#if !acc && store.accounts.length > 1}<span class="sub">{a.email}</span>{/if}
+				<!-- As Gmail's Manage storage: the biggest messages, in all folders. -->
+				<button class="free" onclick={() => ((store.search = 'larger:5M'), store.go('all', a.id))} data-testid="large-mail">{t('m.largeMail')}</button>
 			</div>
 		{/each}
 		<a class="nav-item manage" href="/settings/mailboxes" title={t('m.a.mailboxes')}><Icon name="plus" /><span class="label">{t('m.a.mailboxes')}</span></a>
@@ -341,6 +343,19 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	.free {
+		display: block;
+		margin-top: 2px;
+		padding: 0;
+		border: 0;
+		background: none;
+		color: var(--accent);
+		font: inherit;
+		cursor: pointer;
+	}
+	.free:hover {
+		text-decoration: underline;
 	}
 	.meter i.full {
 		background: var(--danger);
