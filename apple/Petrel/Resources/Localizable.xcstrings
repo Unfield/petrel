@@ -419,6 +419,16 @@
         }
       }
     },
+    "3 Days": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "3 Tage"
+          }
+        }
+      }
+    },
     "3 Lines": {
       "localizations": {
         "de": {
@@ -3125,6 +3135,16 @@
         }
       }
     },
+    "Next Days": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nächste Tage"
+          }
+        }
+      }
+    },
     "Next Event": {
       "localizations": {
         "de": {
@@ -3935,12 +3955,32 @@
         }
       }
     },
+    "Previous Days": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorherige Tage"
+          }
+        }
+      }
+    },
     "Previous Month": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Voriger Monat"
+          }
+        }
+      }
+    },
+    "Previous Week": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorherige Woche"
           }
         }
       }
@@ -5991,6 +6031,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wartet auf Antwort bis %@"
+          }
+        }
+      }
+    },
+    "Week": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Woche"
           }
         }
       }

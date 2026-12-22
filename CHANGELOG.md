@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- App: a Week view in Calendar, as Outlook and Apple Calendar have it: seven days side by side on iPad and Mac, three on iPhone, with all-day events above. Tap a free slot to add an event there, a day's name to open it alone, or swipe to the next days.
 - Address suggestions while writing now include colleagues and contacts from the accounts' address books (keel's team directory and your keel contacts over CardDAV), after your own contacts, as Outlook suggests from the global address list. Searching Contacts shows them too, under "From your address books", to write to or keep. Works on the web and in the app.
 - App: “Import Key” in the menu of an attached OpenPGP public key, as on the web, so mail to that person can go encrypted.
 - App: OpenPGP as on the web. A message shows whether it came encrypted and whose signature it carries (and whether that holds); an encrypted one asks for the key's passphrase right there. When writing, Encrypt and Sign sit in the Send button's menu, a reply to an encrypted message is encrypted again, and a recipient without a key is named before anything goes.

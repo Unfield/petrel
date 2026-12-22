@@ -41,7 +41,7 @@ struct AgendaView: View {
         NavigationStack {
             Group {
                 if !query.trimmingCharacters(in: .whitespaces).isEmpty { found }
-                else if mode == "day" { dayPage } else if monthView { month } else { agenda }
+                else if mode == "day" { dayPage } else if mode == "week" { weekPage } else if monthView { month } else { agenda }
             }
             .searchable(text: $query, prompt: Text("Search Events"))
             .task(id: query.isEmpty) { if !query.isEmpty { await loadPool() } }
@@ -56,6 +56,7 @@ struct AgendaView: View {
                     Picker("View", selection: $mode) {
                         Text("List").tag("list")
                         Text("Day").tag("day")
+                        Text(span == 7 ? "Week" : "3 Days").tag("week")
                         Text("Month").tag("month")
                     }
                     .pickerStyle(.segmented)
@@ -65,7 +66,9 @@ struct AgendaView: View {
                     Button("New Event", systemImage: "plus") {
                         // On another day in the day view: that day, in the morning.
                         let cal = Calendar.current
-                        adding = NewEvent(at: mode == "day" && !cal.isDateInToday(day) ? cal.date(bySettingHour: 9, minute: 0, second: 0, of: day) : nil)
+                        let first = mode == "week" ? weekStart : day
+                        let shown = mode == "week" ? (0..<span).contains { cal.isDateInToday(cal.date(byAdding: .day, value: $0, to: first) ?? first) } : cal.isDateInToday(day)
+                        adding = NewEvent(at: (mode == "day" || mode == "week") && !shown ? cal.date(bySettingHour: 9, minute: 0, second: 0, of: first) : nil)
                     }
                 }
             }
@@ -197,6 +200,103 @@ struct AgendaView: View {
         .task(id: cal.dateInterval(of: .month, for: day)?.start) { await loadMonth() }
     }
 
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    /// A week on wide screens; three days on a phone, as Apple Calendar.
+    private var span: Int { sizeClass == .compact ? 3 : 7 }
+    #else
+    private var span: Int { 7 }
+    #endif
+
+    /// The first day the week view shows.
+    private var weekStart: Date {
+        let cal = Calendar.current
+        return span == 7 ? (cal.dateInterval(of: .weekOfYear, for: day)?.start ?? day) : cal.startOfDay(for: day)
+    }
+
+    /// Several days by the hour side by side, as Outlook's and Apple
+    /// Calendar's week; a day's name opens it alone.
+    private var weekPage: some View {
+        let cal = Calendar.current
+        let start = weekStart
+        let dates = (0..<span).compactMap { cal.date(byAdding: .day, value: $0, to: start) }
+        let end = cal.date(byAdding: .day, value: span, to: start) ?? start
+        return VStack(spacing: 0) {
+            HStack(spacing: 14) {
+                Button(span == 7 ? "Previous Week" : "Previous Days", systemImage: "chevron.left") { shiftDay(-span) }
+                    .labelStyle(.iconOnly)
+                Text((start..<end.addingTimeInterval(-1)).formatted(.interval.day().month(.abbreviated)))
+                    .font(.headline)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.8)
+                Button(span == 7 ? "Next Week" : "Next Days", systemImage: "chevron.right") { shiftDay(span) }
+                    .labelStyle(.iconOnly)
+                Spacer()
+                Button("Today") { day = cal.startOfDay(for: .now) }
+                    .disabled(dates.contains { cal.isDateInToday($0) })
+            }
+            .padding(.horizontal)
+            .padding(.vertical, 10)
+            HStack(alignment: .top, spacing: 0) {
+                Color.clear.frame(width: DayTimeline.gutter(zone2: model.zone2), height: 1)
+                ForEach(dates, id: \.self) { d in
+                    let allDay = monthEvents.filter { $0.allDay && MonthGrid.days(of: $0).contains(d) }
+                    VStack(spacing: 3) {
+                        Button {
+                            day = d
+                            mode = "day"
+                        } label: {
+                            VStack(spacing: 1) {
+                                Text(d.formatted(.dateTime.weekday(.abbreviated)))
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
+                                Text(d.formatted(.dateTime.day()))
+                                    .font(.subheadline.weight(cal.isDateInToday(d) ? .bold : .regular))
+                                    .foregroundStyle(cal.isDateInToday(d) ? .white : .primary)
+                                    .frame(width: 28, height: 28)
+                                    .background(cal.isDateInToday(d) ? Color.red : .clear, in: Circle())
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityLabel(d.formatted(.dateTime.weekday(.wide).day().month(.wide)))
+                        if let e = allDay.first {
+                            NavigationLink(value: e) {
+                                Text(allDay.count > 1 ? "\(e.title) +\(allDay.count - 1)" : e.title)
+                                    .font(.caption2.weight(.medium))
+                                    .lineLimit(1)
+                                    .padding(.horizontal, 4)
+                                    .padding(.vertical, 2)
+                                    .frame(maxWidth: .infinity)
+                                    .background((e.color.map { Color(hex: $0) } ?? .accentColor).opacity(0.22), in: RoundedRectangle(cornerRadius: 4))
+                            }
+                            .buttonStyle(.plain)
+                            .padding(.horizontal, 2)
+                        }
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                Color.clear.frame(width: 4, height: 1)
+            }
+            .padding(.bottom, 6)
+            Divider()
+            DayTimeline(day: start, events: monthEvents, zone2: model.zone2, days: span) { at in
+                adding = NewEvent(at: at)
+            }
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 30)
+                        .onEnded { g in
+                            let dx = g.translation.width, dy = g.translation.height
+                            guard abs(dx) > 60, abs(dx) > abs(dy) * 2 else { return }
+                            withAnimation(.snappy) { shiftDay(dx < 0 ? span : -span) }
+                        }
+                )
+        }
+        .overlay {
+            if loading && monthEvents.isEmpty { ProgressView() }
+        }
+        .task(id: cal.dateInterval(of: .month, for: day)?.start) { await loadMonth() }
+    }
+
     private func shiftDay(_ n: Int) {
         if let d = Calendar.current.date(byAdding: .day, value: n, to: day) { day = d }
     }
@@ -236,7 +336,9 @@ struct AgendaView: View {
         loading = true
         defer { loading = false }
         do {
-            monthEvents = try await api.events(from: m.start, to: m.end)
+            let cal = Calendar.current
+            monthEvents = try await api.events(from: cal.date(byAdding: .day, value: -7, to: m.start) ?? m.start,
+                                               to: cal.date(byAdding: .day, value: 7, to: m.end) ?? m.end)
             loadedMonth = m.start
             error = nil
         } catch {
@@ -642,13 +744,22 @@ struct MonthGrid: View {
 /// overlap, a line at the time now, and a second time zone beside the
 /// hours if the user picked one, as the web's day view.
 struct DayTimeline: View {
+    /// The first day shown.
     let day: Date
     let events: [EventItem]
     var zone2 = ""
+    /// How many days side by side (a week view shows several).
+    var days = 1
     /// A free slot tapped: a new event there, on the half hour.
     var add: (Date) -> Void = { _ in }
     private let hour: CGFloat = 52
     private let cal = Calendar.current
+    @State private var width: CGFloat = 0
+
+    private var dates: [Date] {
+        let start = cal.startOfDay(for: day)
+        return (0..<max(1, days)).compactMap { cal.date(byAdding: .day, value: $0, to: start) }
+    }
 
     private struct Placed: Identifiable {
         let e: EventItem
@@ -660,12 +771,14 @@ struct DayTimeline: View {
     }
 
     private var other: TimeZone? { zone2.isEmpty ? nil : TimeZone(identifier: zone2) }
-    private var gutter: CGFloat { other == nil ? 46 : 96 }
+    private var gutter: CGFloat { Self.gutter(zone2: zone2) }
+    /// The hours' column: wider with a second time zone.
+    static func gutter(zone2: String) -> CGFloat { zone2.isEmpty || TimeZone(identifier: zone2) == nil ? 46 : 96 }
 
-    /// Timed events on the day, in columns: each takes the first column
+    /// Timed events on a day, in columns: each takes the first column
     /// free at its start; events that overlap share the width.
-    private var placed: [Placed] {
-        let start = cal.startOfDay(for: day)
+    private func placed(on date: Date) -> [Placed] {
+        let start = cal.startOfDay(for: date)
         guard let end = cal.date(byAdding: .day, value: 1, to: start) else { return [] }
         let timed = events.filter { !$0.allDay && $0.start < end && $0.end > start }
             .sorted { $0.start != $1.start ? $0.start < $1.start : $0.end > $1.end }
@@ -738,28 +851,39 @@ struct DayTimeline: View {
                         }
                     }
                     .contentShape(Rectangle())
+                    .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
                     .onTapGesture { p in
                         guard p.x > gutter else { return }
+                        let colWidth = max(1, (width - gutter - 4) / CGFloat(dates.count))
+                        let i = min(dates.count - 1, Int((p.x - gutter) / colWidth))
                         let halves = Int(max(0, p.y) / (hour / 2))
-                        if let at = cal.date(byAdding: .minute, value: min(halves, 47) * 30, to: cal.startOfDay(for: day)) { add(at) }
+                        if let at = cal.date(byAdding: .minute, value: min(halves, 47) * 30, to: dates[i]) { add(at) }
                     }
                     GeometryReader { g in
-                        let width = g.size.width - gutter - 4
-                        ForEach(placed) { p in
-                            let w = width / CGFloat(p.cols)
-                            NavigationLink(value: p.e) { block(p) }
-                                .buttonStyle(.plain)
-                                .frame(width: max(w - 2, 10), height: p.height)
-                                .offset(x: gutter + CGFloat(p.col) * w, y: p.top + 1)
-                        }
-                        if cal.isDateInToday(day) {
-                            let y = CGFloat(Date.now.timeIntervalSince(cal.startOfDay(for: day)) / 3600) * hour
-                            HStack(spacing: 0) {
-                                Circle().fill(.red).frame(width: 8, height: 8)
-                                Rectangle().fill(.red).frame(height: 1.5)
+                        let colWidth = (g.size.width - gutter - 4) / CGFloat(dates.count)
+                        ForEach(Array(dates.enumerated()), id: \.offset) { i, date in
+                            let x0 = gutter + CGFloat(i) * colWidth
+                            if dates.count > 1 && i > 0 {
+                                Rectangle().fill(.separator).frame(width: 0.5, height: hour * 24)
+                                    .offset(x: x0 - 1)
+                                    .allowsHitTesting(false)
                             }
-                            .offset(x: gutter - 4, y: y - 4)
-                            .allowsHitTesting(false)
+                            ForEach(placed(on: date)) { p in
+                                let w = colWidth / CGFloat(p.cols)
+                                NavigationLink(value: p.e) { block(p) }
+                                    .buttonStyle(.plain)
+                                    .frame(width: max(w - 2, 10), height: p.height)
+                                    .offset(x: x0 + CGFloat(p.col) * w, y: p.top + 1)
+                            }
+                            if cal.isDateInToday(date) {
+                                let y = CGFloat(Date.now.timeIntervalSince(date) / 3600) * hour
+                                HStack(spacing: 0) {
+                                    Circle().fill(.red).frame(width: 8, height: 8)
+                                    Rectangle().fill(.red).frame(width: colWidth - 4, height: 1.5)
+                                }
+                                .offset(x: x0 - 4, y: y - 4)
+                                .allowsHitTesting(false)
+                            }
                         }
                     }
                 }
@@ -776,8 +900,8 @@ struct DayTimeline: View {
 
     /// To the first event, or the time now today, or the morning.
     private func scroll(_ proxy: ScrollViewProxy) {
-        let first = placed.map(\.top).min().map { Int($0 / hour) }
-        let now = cal.isDateInToday(day) ? cal.component(.hour, from: .now) : nil
+        let first = dates.flatMap { placed(on: $0) }.map(\.top).min().map { Int($0 / hour) }
+        let now = dates.contains { cal.isDateInToday($0) } ? cal.component(.hour, from: .now) : nil
         proxy.scrollTo(max(0, min(first ?? 8, now ?? 8) - 1), anchor: .top)
     }
 
