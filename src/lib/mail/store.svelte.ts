@@ -1,6 +1,6 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
-import type { Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, Scheduled, Summary, Task, Template, Toast } from './types';
+import type { Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, Scheduled, Summary, Task, Template, Toast, Category } from './types';
 import { dataURL, display, escapeHTML, quoteHeader, signatureBlock } from './util';
 import { findWhen } from './when';
 import type { PushState } from '$lib/push';
@@ -69,6 +69,12 @@ export class MailStore {
 	accountsLoaded = $state(false);
 	account = $state<'all' | number>('all');
 	folder = $state('inbox'); // a role, "starred", or a folder's ID
+	/** The inbox tab shown, when the inbox is in tabs. */
+	tab = $state<Category>('primary');
+	/** The inbox is sorted into tabs: the setting is on and nothing is searched. */
+	get tabbed() {
+		return this.folder === 'inbox' && this.prefs.tabs !== false && !this.search.trim();
+	}
 	messages = $state<Summary[]>([]);
 	total = $state(0);
 	loading = $state(false);
@@ -225,6 +231,7 @@ export class MailStore {
 		if (this.filters.has('starred')) p.set('flagged', 'true');
 		if (this.filters.has('att')) p.set('attachments', 'true');
 		if (this.filters.has('week')) p.set('week', 'true');
+		if (this.tabbed) p.set('category', this.tab);
 		p.set('offset', String(offset));
 		p.set('limit', '50');
 		return p.toString();

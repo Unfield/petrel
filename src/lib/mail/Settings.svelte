@@ -113,6 +113,12 @@
 				<span class="switch" class:on={store.prefs.threads}></span>
 			</button>
 		</div>
+		<div class="s-row">
+			<button class="switch-row" onclick={() => set('tabs', store.prefs.tabs === false)} role="switch" aria-checked={store.prefs.tabs !== false} data-testid="tabs-switch">
+				<div><div class="s-label" style="margin:0">{t('m.s.tabs')}</div><div class="s-hint">{t('m.s.tabsSub')}</div></div>
+				<span class="switch" class:on={store.prefs.tabs !== false}></span>
+			</button>
+		</div>
 
 		<div class="s-row">
 			<div class="s-label">{t('m.s.undoSend')}</div>

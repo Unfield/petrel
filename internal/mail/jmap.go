@@ -335,6 +335,9 @@ type jmapEmail struct {
 	Importance    *string              `json:"header:Importance:asText"`
 	XPriority     *string              `json:"header:X-Priority:asText"`
 	Priority      *string              `json:"header:Priority:asText"`
+	ListUnsub     *string              `json:"header:List-Unsubscribe:asText"`
+	Precedence    *string              `json:"header:Precedence:asText"`
+	AutoSubmitted *string              `json:"header:Auto-Submitted:asText"`
 	BodyStructure *struct {
 		Type string `json:"type"`
 	} `json:"bodyStructure"`
@@ -355,7 +358,8 @@ type bodyValue struct {
 }
 
 var summaryProps = []string{"id", "threadId", "mailboxIds", "keywords", "from", "to", "cc", "subject", "preview", "receivedAt", "sentAt", "hasAttachment", "messageId",
-	"header:Importance:asText", "header:X-Priority:asText", "header:Priority:asText"}
+	"header:Importance:asText", "header:X-Priority:asText", "header:Priority:asText",
+	"header:List-Unsubscribe:asText", "header:Precedence:asText", "header:Auto-Submitted:asText"}
 
 func addrs(list []jmapAddr) []Address {
 	out := make([]Address, 0, len(list))
@@ -381,6 +385,7 @@ func (e *jmapEmail) summary() Summary {
 		return *p
 	}
 	s.Important = importantOf(str(e.Importance), str(e.XPriority), str(e.Priority))
+	s.Category = categoryOf(s.From, str(e.ListUnsub), str(e.Precedence), str(e.AutoSubmitted))
 	if len(e.MessageID) > 0 {
 		s.MessageID = e.MessageID[0]
 	}
@@ -452,6 +457,9 @@ func (p *jmapProvider) Query(ctx context.Context, q Query) (Page, error) {
 	}
 	if q.Keyword != "" {
 		conds = append(conds, map[string]any{"hasKeyword": q.Keyword})
+	}
+	if c := jmapCategory(q.Category); c != nil {
+		conds = append(conds, c)
 	}
 	if !q.Since.IsZero() {
 		conds = append(conds, map[string]any{"after": q.Since.UTC().Format(time.RFC3339)})

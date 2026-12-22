@@ -181,6 +181,10 @@
 .list-head.bulk .tb { width: 32px; height: 32px; }
 .list-head.bulk .spacer { min-width: 4px; }
 .list-head.bulk .pop { inset-inline-start: auto; inset-inline-end: 0; }
+.cat-tabs { display: flex; border-bottom: 1px solid var(--border); flex: none; overflow-x: auto; scrollbar-width: none; }
+.cat-tab { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 8px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--text-2); font: inherit; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
+.cat-tab:hover { background: var(--surface-2); color: var(--text); }
+.cat-tab.on { color: var(--accent-ink); border-bottom-color: var(--accent); font-weight: 600; }
 .chips { display: flex; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; flex: none; }
 .chip {
   height: 28px; padding-inline: 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--surface);

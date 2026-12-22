@@ -80,7 +80,11 @@ export type Prefs = {
 	undoSend?: number; // seconds a sent message waits, so Undo can still stop it (default 5)
 	advance?: 'older' | 'newer' | 'list'; // where the reader goes after a conversation is archived or deleted (default older)
 	recentSearches?: string[]; // the last searches, newest first, shown under an empty search box
+	tabs?: boolean; // the inbox in tabs as Gmail sorts it: primary, newsletters, notifications (default on)
 };
+
+/** An inbox tab: what people wrote, the lists one is on, what machines send. */
+export type Category = 'primary' | 'newsletters' | 'notifications';
 
 /** A folder kept in Favorites: a role, label or folder ID, in one mailbox or all. */
 export type Favorite = { f: string; a: 'all' | number };

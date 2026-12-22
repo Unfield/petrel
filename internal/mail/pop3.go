@@ -191,7 +191,7 @@ func (p *pop3Provider) Query(ctx context.Context, q Query) (Page, error) {
 			uidls = append(uidls, id.UID)
 		}
 		flags, _ := p.flags(ctx, uidls)
-		filtered := q.Unread || q.Flagged || q.HasAttachment || q.Search != "" || !q.Since.IsZero() || len(q.From)+len(q.To)+len(q.Subject) > 0 || !q.Before.IsZero()
+		filtered := q.Unread || q.Flagged || q.HasAttachment || q.Category != "" || q.Search != "" || !q.Since.IsZero() || len(q.From)+len(q.To)+len(q.Subject) > 0 || !q.Before.IsZero()
 		for i, id := range ids {
 			f := flags[id.UID]
 			if (q.Unread && f[0]) || (q.Flagged && !f[1]) {
@@ -262,6 +262,7 @@ func (p *pop3Provider) summary(uidl string, pr *parsed, f [2]bool) Summary {
 	s.Preview = preview(pr.text, pr.html, 200)
 	s.HasAttachment = hasAttachments(h)
 	s.Important = importantOf(h.Get("Importance"), h.Get("X-Priority"), h.Get("Priority"))
+	s.Category = categoryOf(s.From, h.Get("List-Unsubscribe"), h.Get("Precedence"), h.Get("Auto-Submitted"))
 	inReplyTo := ""
 	if ids := msgIDs(h, "In-Reply-To"); len(ids) > 0 {
 		inReplyTo = ids[0]

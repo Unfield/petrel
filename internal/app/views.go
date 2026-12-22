@@ -235,8 +235,10 @@ type ListQuery struct {
 	Attachments bool   `query:"attachments"`
 	Week        bool   `query:"week"`
 	Label       string `query:"label"`
-	Offset      int    `query:"offset"`
-	Limit       int    `query:"limit"`
+	// Category is an inbox tab: primary, newsletters or notifications.
+	Category string `query:"category"`
+	Offset   int    `query:"offset"`
+	Limit    int    `query:"limit"`
 }
 
 // ListResult is a page of the list.
@@ -258,6 +260,9 @@ func (m *MailAccounts) Query(ctx context.Context, userID int64, in ListQuery) (L
 		q.Since = time.Now().AddDate(0, 0, -7)
 	}
 	mail.ParseSearch(in.Search, time.Now()).Apply(&q)
+	if c := mail.CategoryName(in.Category); c != "" {
+		q.Category = c
+	}
 	type target struct {
 		account int64
 		box     string

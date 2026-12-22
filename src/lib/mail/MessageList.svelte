@@ -104,6 +104,25 @@
 			<button class="tb" class:spin={spinning || store.loading} onclick={refresh} title={t('m.a.refresh')}><Icon name="refresh" /></button>
 		</div>
 	{/if}
+	{#if store.tabbed}
+		<div class="cat-tabs" role="tablist" aria-label={t('m.cat.label')}>
+			{#each [['primary', 'inbox'], ['newsletters', 'tag'], ['notifications', 'bell']] as const as [c, icon] (c)}
+				<button
+					class="cat-tab"
+					class:on={store.tab === c}
+					role="tab"
+					aria-selected={store.tab === c}
+					data-testid="tab-{c}"
+					onclick={() => {
+						if (store.tab === c) return;
+						store.tab = c;
+						store.checked.clear();
+						store.loadList();
+					}}><Icon name={icon} size={16} />{t(`m.cat.${c}` as MessageKey)}</button
+				>
+			{/each}
+		</div>
+	{/if}
 	<div class="chips">
 		{#if store.search.trim() && !['trash', 'junk', 'drafts', 'scheduled'].includes(store.folder)}
 			<button class="chip" class:on={store.searchHere} onclick={() => ((store.searchHere = !store.searchHere), store.loadList())} title={store.searchHere ? t('m.f.hereOn') : t('m.f.hereOff')}

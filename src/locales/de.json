@@ -281,7 +281,9 @@
 			"advance_newer": "Neuere",
 			"advance_list": "Zurück zur Liste",
 			"advanceSub": "Welche Unterhaltung sich öffnet, wenn die gelesene archiviert, gelöscht oder verschoben wird.",
-			"seconds": "{n} s"
+			"seconds": "{n} s",
+			"tabs": "Posteingangs-Kategorien",
+			"tabsSub": "Den Posteingang in Allgemein, Newsletter und Benachrichtigungen sortieren, wie bei Gmail"
 		},
 		"p": {
 			"placeholder": "Befehl eingeben…",
@@ -504,6 +506,12 @@
 			"done": "Erledigt",
 			"none": "Keine Aufgaben.",
 			"doneTitle": "Erledigt"
+		},
+		"cat": {
+			"label": "Posteingangs-Kategorien",
+			"primary": "Allgemein",
+			"newsletters": "Newsletter",
+			"notifications": "Benachrichtigungen"
 		}
 	},
 	"e": {

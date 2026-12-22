@@ -125,6 +125,9 @@ type Summary struct {
 	// Important: the sender marked it high importance (Importance,
 	// X-Priority or Priority headers, as Outlook and others send them).
 	Important bool `json:"important,omitempty"`
+	// Category is the inbox tab it belongs in, as Gmail sorts mail:
+	// newsletters or notifications, "" for what people wrote.
+	Category string `json:"category,omitempty"`
 	// Keywords are the message's labels: IMAP keywords, JMAP keywords
 	// that aren't system ones ($seen, $flagged…).
 	Keywords []string `json:"keywords"`
@@ -183,7 +186,9 @@ type Query struct {
 	Flagged       bool
 	HasAttachment bool
 	Keyword       string
-	Since         time.Time
+	// Category is one of the Category constants, "" for any.
+	Category string
+	Since    time.Time
 	// From, To and Subject must each be in that field (any address of To
 	// or Cc for To); Before, a date the message is older than. Phrases are
 	// Search's words and quoted phrases, each to find (see ParseSearch).

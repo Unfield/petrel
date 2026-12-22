@@ -281,7 +281,9 @@
 			"advance_newer": "Newer",
 			"advance_list": "Back to list",
 			"advanceSub": "Which conversation opens once the one you read is archived, deleted or moved.",
-			"seconds": "{n} s"
+			"seconds": "{n} s",
+			"tabs": "Inbox categories",
+			"tabsSub": "Sort the inbox into Primary, Newsletters and Notifications, like Gmail"
 		},
 		"p": {
 			"placeholder": "Type a command…",
@@ -504,6 +506,12 @@
 			"done": "Done",
 			"none": "No tasks.",
 			"doneTitle": "Completed"
+		},
+		"cat": {
+			"label": "Inbox categories",
+			"primary": "Primary",
+			"newsletters": "Newsletters",
+			"notifications": "Notifications"
 		}
 	},
 	"e": {

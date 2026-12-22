@@ -357,6 +357,9 @@ func (p *imapProvider) queryBox(cl *imapclient.Client, name string, q Query, n i
 	if !q.Before.IsZero() {
 		crit.Before = q.Before
 	}
+	if c := imapCategory(q.Category); c != nil {
+		crit.And(c)
+	}
 	data, err := cl.UIDSearch(crit, nil).Wait()
 	if err != nil {
 		return nil, 0, err
@@ -389,6 +392,8 @@ func (p *imapProvider) queryBox(cl *imapclient.Client, name string, q Query, n i
 	if q.HasAttachment {
 		out = slices.DeleteFunc(out, func(s Summary) bool { return !s.HasAttachment })
 	}
+	// The server searched substrings; the tab shows what Petrel sorted there.
+	out = slices.DeleteFunc(out, func(s Summary) bool { return !s.InCategory(q.Category) })
 	return out, total, nil
 }
 
@@ -424,6 +429,7 @@ func (p *imapProvider) summary(box string, m *imapclient.FetchMessageBuffer, pr 
 		s.Preview = preview(pr.text, pr.html, 200)
 		s.HasAttachment = hasAttachments(pr.header)
 		s.Important = importantOf(pr.header.Get("Importance"), pr.header.Get("X-Priority"), pr.header.Get("Priority"))
+		s.Category = categoryOf(s.From, pr.header.Get("List-Unsubscribe"), pr.header.Get("Precedence"), pr.header.Get("Auto-Submitted"))
 	}
 	s.ThreadID = threadOf(s.MessageID, inReplyTo, refs)
 	if s.ThreadID == "" {

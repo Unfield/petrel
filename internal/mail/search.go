@@ -24,6 +24,7 @@ type Search struct {
 	Since    time.Time // after this
 	Before   time.Time // before this
 	Label    string    // a label's keyword, as the web app makes it
+	Category string    // category:newsletters and the like
 }
 
 // tokens splits on spaces, keeping quoted phrases, also after an operator
@@ -108,6 +109,12 @@ func ParseSearch(s string, now time.Time) Search {
 			default:
 				known = false
 			}
+		case "category", "kategorie":
+			if c := CategoryName(val); c != "" {
+				out.Category = c
+			} else {
+				known = false
+			}
 		case "label", "l":
 			if k := labelKeyword(val); k != "" {
 				out.Label = k
@@ -168,6 +175,9 @@ func (s Search) Apply(q *Query) {
 	if s.Label != "" && q.Keyword == "" {
 		q.Keyword = s.Label
 	}
+	if s.Category != "" {
+		q.Category = s.Category
+	}
 }
 
 // labelKeyword is a label's keyword on the server, as the web app's
@@ -202,6 +212,9 @@ func addressesMatch(list []Address, want string) bool {
 // providers that filter themselves (POP3), and to check what a server found.
 func (q Query) Matches(s Summary) bool {
 	if q.Keyword != "" && !slices.Contains(s.Keywords, q.Keyword) {
+		return false
+	}
+	if !s.InCategory(q.Category) {
 		return false
 	}
 	for _, f := range q.From {
