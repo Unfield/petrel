@@ -46,6 +46,7 @@ export type Message = Summary & {
 	attachments: Attachment[];
 	body: { html: string; plain: boolean; hasRemote: boolean };
 	unsubscribe?: { url?: string; mailto?: string; oneClick?: boolean };
+	important?: boolean; // the sender marked it high importance
 	invite?: { method: string; part: string; status?: string; event: CalEvent; checked?: boolean; conflicts?: string[] };
 	pgp?: { encrypted: boolean; decrypted: boolean; locked: boolean; error?: string; signature?: { status: 'good' | 'bad' | 'unknown'; email?: string; fingerprint?: string } };
 };
@@ -103,6 +104,7 @@ export type Compose = {
 	encrypt?: boolean; // OpenPGP
 	sign?: boolean;
 	followUp?: number; // days to wait for a reply before a reminder; 0 or none: no reminder
+	important?: boolean; // sent as high importance
 	attachments: OutFile[];
 	min: boolean;
 	max: boolean;

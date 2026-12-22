@@ -991,7 +991,7 @@ export class MailStore {
 
 	#payload(c: Compose, html: string, text: string) {
 		return {
-			accountId: c.accountId, identityId: c.identityId ?? 0, followUp: c.followUp ?? 0, encrypt: !!c.encrypt, sign: !!c.sign, to: c.to, cc: c.cc, bcc: c.bcc, subject: c.subject, html, text, replyTo: c.replyTo ?? '', draftId: c.draftId ?? '',
+			accountId: c.accountId, identityId: c.identityId ?? 0, followUp: c.followUp ?? 0, important: !!c.important, encrypt: !!c.encrypt, sign: !!c.sign, to: c.to, cc: c.cc, bcc: c.bcc, subject: c.subject, html, text, replyTo: c.replyTo ?? '', draftId: c.draftId ?? '',
 			attachments: c.attachments.filter((a) => a.upload || a.message).map((a) => ({ upload: a.upload, message: a.message, part: a.part }))
 		};
 	}
@@ -1082,6 +1082,7 @@ export class MailStore {
 		this.compose({
 			accountId: m.accountId, to: list(full.to), cc: list(full.cc), bcc: list(full.bcc), showCc: full.cc.length + full.bcc.length > 0,
 			subject: full.subject, html: full.body.plain ? full.body.html.replace(/^<div class="petrel-plain">|<\/div>$/g, '') : full.body.html, draftId: m.id,
+			important: !!full.important,
 			identityId: this.accountById(m.accountId)?.identities?.find((i) => i.email === full.from[0]?.email.toLowerCase())?.id,
 			attachments: full.attachments.map((a) => ({ key: ++this.#seq, name: a.name, size: a.size, type: a.type, message: m.id, part: a.id }))
 		});

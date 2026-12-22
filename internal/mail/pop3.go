@@ -318,6 +318,7 @@ func (p *pop3Provider) Get(ctx context.Context, id string) (*Message, error) {
 	}
 	m.Unsubscribe = unsubscribeOf(pr.header)
 	m.Autocrypt = pr.header.Get("Autocrypt")
+	m.Important = importantOf(pr.header.Get("Importance"), pr.header.Get("X-Priority"), pr.header.Get("Priority"))
 	m.PGP = hasPGP(m)
 	if m.Attachments == nil {
 		m.Attachments = []Attachment{}

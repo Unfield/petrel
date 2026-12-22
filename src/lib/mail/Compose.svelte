@@ -798,6 +798,7 @@
 			</div>
 		{/if}
 		<button class="tb" onclick={() => fileInput?.click()} title={t('m.c.attach')}><Icon name="clip" size={17} /></button>
+		<button class="tb" class:imp={c.important} aria-pressed={!!c.important} onclick={() => update({ important: !c.important })} title={c.important ? t('m.c.importantOn') : t('m.c.important')} data-testid="important"><Icon name="important" size={17} /></button>
 		{#if filePicker.url}
 			<button class="tb" onclick={fromPicker} title={t('m.c.attachFrom', { x: filePicker.name })} data-testid="attach-from-picker"><Icon name="folder" size={17} /></button>
 		{/if}
@@ -868,6 +869,10 @@
 		border-color: transparent;
 		color: var(--text);
 		font-weight: 600;
+	}
+	.tb.imp {
+		color: var(--danger, #d93025);
+		background: color-mix(in srgb, var(--danger, #d93025) 12%, transparent);
 	}
 	.fu-chip {
 		display: inline-flex;

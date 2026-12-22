@@ -245,6 +245,7 @@
 								<div class="mh-who">
 									<div>
 										<PersonCard {store} accountId={m.accountId} person={s}><b>{display(s)}</b></PersonCard> <span class="mh-email">&lt;{s.email}&gt;</span>
+										{#if full?.important}<span class="imp-chip" title={t('m.r.importantSub')}><Icon name="important" size={12} />{t('m.r.important')}</span>{/if}
 										{#if full?.unsubscribe}<button class="unsub" onclick={() => store.unsubscribe(m.id)}>{t('m.r.unsubscribe')}</button>{/if}
 									</div>
 									<div class="mh-to">{t('m.toLine', { x: [...m.to, ...m.cc].map((a) => (isMe(a.email) ? t('m.me') : display(a))).join(', ') || '—' })}</div>
@@ -442,6 +443,19 @@
 		border: 1px solid var(--border);
 		background: var(--surface);
 		color: var(--text);
+	}
+	.imp-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 2px;
+		margin-inline-start: 6px;
+		padding: 1px 7px 1px 4px;
+		border-radius: 999px;
+		background: color-mix(in srgb, var(--danger, #d93025) 12%, transparent);
+		color: var(--danger, #d93025);
+		font-size: 11.5px;
+		font-weight: 600;
+		vertical-align: 1px;
 	}
 	.unsub {
 		border: 0;

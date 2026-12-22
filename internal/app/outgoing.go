@@ -27,6 +27,7 @@ type Draft struct {
 	Encrypt     bool      `json:"encrypt"`     // OpenPGP: to every recipient's key
 	Sign        bool      `json:"sign"`        // OpenPGP: with the sender's unlocked key
 	FollowUp    int       `json:"followUp"`    // days to wait for a reply before reminding; 0: don't
+	Important   bool      `json:"important"`   // sent as high importance
 }
 
 func parseList(ctx context.Context, s, field string) ([]mail.Address, error) {
@@ -85,6 +86,14 @@ func (m *MailAccounts) Outgoing(ctx *kit.Ctx, userID int64, d Draft, strict bool
 	if strict {
 		if err := m.seal(ctx, userID, &out, d.Encrypt, d.Sign); err != nil {
 			return nil, out, err
+		}
+	}
+	if d.Important {
+		if out.Headers == nil {
+			out.Headers = map[string]string{}
+		}
+		for k, v := range mail.ImportantHeaders {
+			out.Headers[k] = v
 		}
 	}
 	return p, out, nil

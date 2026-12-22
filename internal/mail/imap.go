@@ -487,6 +487,7 @@ func (p *imapProvider) Get(ctx context.Context, id string) (*Message, error) {
 		}
 		msg.Unsubscribe = unsubscribeOf(pr.header)
 		msg.Autocrypt = pr.header.Get("Autocrypt")
+		msg.Important = importantOf(pr.header.Get("Importance"), pr.header.Get("X-Priority"), pr.header.Get("Priority"))
 		msg.PGP = hasPGP(msg)
 		if msg.Attachments == nil {
 			msg.Attachments = []Attachment{}

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- High importance, as in Outlook: the “!” button while writing sends a message as important (Importance and X-Priority headers), and messages others marked important show an “Important” tag in the reader.
 - Native app: after archiving, deleting, moving to spam or another folder, or snoozing, a bar at the bottom offers Undo for a few seconds and puts the messages back where they were.
 - Undo send time in Settings: a sent message waits 5, 10, 20 or 30 seconds before it goes, as in Gmail. Closing the tab in that time sends it at once instead of losing it.
 - Native app: Select in the message list picks several messages, with Select All, and a bar to mark them read or unread, star, archive, move to spam or trash them at once.

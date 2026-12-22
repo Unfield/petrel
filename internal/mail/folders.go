@@ -231,6 +231,20 @@ func (p *pop3Provider) Raw(ctx context.Context, id string) (io.ReadCloser, error
 	return io.NopCloser(bytes.NewReader(raw)), nil
 }
 
+// importantOf says whether a message's headers mark it high importance:
+// Importance: high (RFC 2156, Outlook), X-Priority 1 or 2, Priority: urgent.
+func importantOf(importance, xPriority, priority string) bool {
+	if strings.EqualFold(strings.TrimSpace(importance), "high") || strings.EqualFold(strings.TrimSpace(priority), "urgent") {
+		return true
+	}
+	x := strings.TrimSpace(xPriority)
+	return strings.HasPrefix(x, "1") || strings.HasPrefix(x, "2")
+}
+
+// ImportantHeaders are the header fields a high-importance message is sent
+// with, as Outlook, Thunderbird and Apple Mail read them.
+var ImportantHeaders = map[string]string{"Importance": "high", "X-Priority": "1 (Highest)"}
+
 // unsubscribeOf reads List-Unsubscribe and List-Unsubscribe-Post.
 func unsubscribeOf(h gomail.Header) *Unsubscribe {
 	v := h.Get("List-Unsubscribe")

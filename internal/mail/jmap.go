@@ -331,6 +331,9 @@ type jmapEmail struct {
 	Unsubscribe   []string             `json:"header:List-Unsubscribe:asURLs"`
 	UnsubPost     *string              `json:"header:List-Unsubscribe-Post:asText"`
 	Autocrypt     *string              `json:"header:Autocrypt:asText"`
+	Importance    *string              `json:"header:Importance:asText"`
+	XPriority     *string              `json:"header:X-Priority:asText"`
+	Priority      *string              `json:"header:Priority:asText"`
 	BodyStructure *struct {
 		Type string `json:"type"`
 	} `json:"bodyStructure"`
@@ -499,7 +502,8 @@ func (p *jmapProvider) getEmail(ctx context.Context, id string) (*jmapEmail, err
 		return nil, err
 	}
 	props := append(append([]string{}, summaryProps...), "bcc", "replyTo", "inReplyTo", "references", "textBody", "htmlBody", "attachments", "bodyValues", "blobId",
-		"header:List-Unsubscribe:asURLs", "header:List-Unsubscribe-Post:asText", "header:Autocrypt:asText", "bodyStructure")
+		"header:List-Unsubscribe:asURLs", "header:List-Unsubscribe-Post:asText", "header:Autocrypt:asText",
+		"header:Importance:asText", "header:X-Priority:asText", "header:Priority:asText", "bodyStructure")
 	res, err := p.call(ctx, nil, invocation{"Email/get", map[string]any{
 		"accountId": acc, "ids": []string{id}, "properties": props,
 		"fetchTextBodyValues": true, "fetchHTMLBodyValues": true, "maxBodyValueBytes": 4 << 20,
@@ -533,6 +537,13 @@ func (p *jmapProvider) Get(ctx context.Context, id string) (*Message, error) {
 	if e.Autocrypt != nil {
 		m.Autocrypt = *e.Autocrypt
 	}
+	str := func(p *string) string {
+		if p == nil {
+			return ""
+		}
+		return *p
+	}
+	m.Important = importantOf(str(e.Importance), str(e.XPriority), str(e.Priority))
 	if len(e.InReplyTo) > 0 {
 		m.InReplyTo = e.InReplyTo[0]
 	}

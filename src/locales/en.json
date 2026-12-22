@@ -214,7 +214,9 @@
 			"forgotAttach": "Attach a file",
 			"forgotSend": "Send without",
 			"groupOf": "{n, plural, one {Group · 1 person} other {Group · # people}}",
-			"sendArchive": "Send and archive"
+			"sendArchive": "Send and archive",
+			"important": "High importance",
+			"importantOn": "High importance: on"
 		},
 		"s": {
 			"title": "Settings",
@@ -345,7 +347,9 @@
 			"sweepArchive": "Archive all from {x}",
 			"sweepTrash": "Delete all from {x}",
 			"showQuote": "Show quoted text",
-			"hideQuote": "Hide quoted text"
+			"hideQuote": "Hide quoted text",
+			"important": "Important",
+			"importantSub": "The sender marked this message high importance."
 		},
 		"fo": {
 			"new": "New folder",
