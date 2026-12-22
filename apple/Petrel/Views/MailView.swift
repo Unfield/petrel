@@ -35,12 +35,15 @@ struct MailView: View {
         .sheet(isPresented: $composing) {
             ComposeView()
         }
+        .sheet(item: $model.reopen) { m in
+            ComposeView(mode: .draft(m))
+        }
         .overlay(alignment: .bottom) {
             if let undo = model.undo {
                 UndoBar(undo: undo)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                     .task(id: undo.id) {
-                        try? await Task.sleep(for: .seconds(6))
+                        try? await Task.sleep(for: .seconds(undo.seconds))
                         if model.undo?.id == undo.id { withAnimation { model.undo = nil } }
                     }
             }

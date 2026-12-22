@@ -28,7 +28,11 @@ struct PetrelApp: App {
                 // Back in front: new mail may have come meanwhile.
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active, model.phase == .signedIn { Task { await model.reload() } }
-                    if phase == .background, model.phase == .signedIn { NewMail.schedule() }
+                    if phase == .background, model.phase == .signedIn {
+                        // Waiting sends go now rather than be lost with the app.
+                        model.flushOutbox()
+                        NewMail.schedule()
+                    }
                     #if DEBUG && os(iOS)
                     // Tests: -PetrelTestNewMail runs the background check
                     // a moment after leaving the app, as iOS would later.

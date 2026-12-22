@@ -71,6 +71,16 @@
         }
       }
     },
+    "%lld seconds": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld Sekunden"
+          }
+        }
+      }
+    },
     "Accept": {
       "localizations": {
         "de": {
@@ -1337,6 +1347,16 @@
         }
       }
     },
+    "Sending…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wird gesendet …"
+          }
+        }
+      }
+    },
     "Sends %@": {
       "localizations": {
         "de": {
@@ -1653,6 +1673,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Rückgängig"
+          }
+        }
+      }
+    },
+    "Undo Send": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Senden rückgängig"
           }
         }
       }

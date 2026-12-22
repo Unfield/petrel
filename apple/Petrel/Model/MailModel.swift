@@ -38,6 +38,8 @@ final class MailModel {
         var primary: Int?
         /// The mailbox last written from, on any device.
         var lastAccount: Int?
+        /// Seconds a sent message waits, so Undo can still stop it.
+        var undoSend = 5
     }
     /// Messages waiting to be sent later, soonest first.
     var scheduled: [ScheduledMail] = []
@@ -51,8 +53,15 @@ final class MailModel {
     struct Undo: Identifiable {
         let id = UUID()
         let text: String
+        /// How long the bar stays.
+        var seconds = 6.0
         let restore: @MainActor () async -> Void
     }
+
+    /// A draft to open in a new compose window: a send taken back.
+    var reopen: Message?
+    /// Messages waiting out their Undo time: each sends now when called.
+    private var outbox: [UUID: () -> Void] = [:]
 
     var api: PetrelAPI? { server.map(PetrelAPI.init) }
 
@@ -200,7 +209,7 @@ final class MailModel {
         if let l = try? await api.labels() { labels = l }
         if let f = try? await api.followUps(recheck: recheck) { followUps = f }
         if let p = try? await api.prefs() {
-            shared = Shared(threads: p["threads"] as? Bool ?? true, primary: p["primary"] as? Int, lastAccount: p["lastAccount"] as? Int)
+            shared = Shared(threads: p["threads"] as? Bool ?? true, primary: p["primary"] as? Int, lastAccount: p["lastAccount"] as? Int, undoSend: p["undoSend"] as? Int ?? 5)
         }
         if let s = try? await api.scheduled() { scheduled = s.sorted { $0.sendAt < $1.sendAt } }
     }
@@ -369,6 +378,59 @@ final class MailModel {
         change(&shared)
         Task {
             do { try await api?.setPrefs([key: value]) } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    /// Sends after a few seconds (Settings: Undo Send), as the web app
+    /// does: Undo keeps it as a draft and opens it again to change.
+    func send(_ out: PetrelAPI.Outgoing) {
+        guard let api else { return }
+        let key = UUID()
+        let wait = Double(min(30, max(5, shared.undoSend)))
+        var done = false
+        let go: () -> Void = { [weak self] in
+            guard !done else { return }
+            done = true
+            self?.outbox[key] = nil
+            Task { [weak self] in
+                do {
+                    try await api.send(out)
+                    self?.wroteFrom(out.accountId)
+                    try? await Task.sleep(for: .seconds(1))
+                    await self?.reload()
+                } catch {
+                    self?.error = error.localizedDescription
+                    await self?.keepAsDraft(out)
+                }
+            }
+        }
+        outbox[key] = go
+        undo = Undo(text: String(localized: "Sending…"), seconds: wait) { [weak self] in
+            guard !done else { return }
+            done = true
+            self?.outbox[key] = nil
+            await self?.keepAsDraft(out)
+        }
+        Task {
+            try? await Task.sleep(for: .seconds(wait))
+            go()
+        }
+    }
+
+    /// Sends every waiting message now, as the app leaves the screen.
+    func flushOutbox() {
+        for go in outbox.values { go() }
+    }
+
+    /// A message that wasn't sent, saved to Drafts and opened again.
+    private func keepAsDraft(_ out: PetrelAPI.Outgoing) async {
+        guard let api else { return }
+        do {
+            let id = try await api.saveDraft(out)
+            if !id.isEmpty { reopen = try await api.message(id) }
+            if folder == .role("drafts") { await loadList() }
+        } catch {
+            self.error = error.localizedDescription
         }
     }
 

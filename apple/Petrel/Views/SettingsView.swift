@@ -15,6 +15,12 @@ struct SettingsView: View {
                         get: { model.shared.threads },
                         set: { on in model.setShared("threads", on) { $0.threads = on } }
                     ))
+                    Picker("Undo Send", selection: Binding(
+                        get: { model.shared.undoSend },
+                        set: { s in model.setShared("undoSend", s) { $0.undoSend = s } }
+                    )) {
+                        ForEach([5, 10, 20, 30], id: \.self) { s in Text("\(s) seconds").tag(s) }
+                    }
                     if model.accounts.count > 1 {
                         Picker("Main Mailbox", selection: Binding(
                             get: { model.shared.primary ?? 0 },

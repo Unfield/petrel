@@ -606,10 +606,15 @@ struct ComposeView: View {
         error = nil
         var out = outgoing()
         out.followUp = followUp
-        let at = sendAt
+        guard let at = sendAt else {
+            // Undo Send: the model waits a few seconds before it goes.
+            model.send(out)
+            dismiss()
+            return
+        }
         Task {
             do {
-                if let at { try await api.schedule(out, at: at) } else { try await api.send(out) }
+                try await api.schedule(out, at: at)
                 model.wroteFrom(out.accountId)
                 // The sent copy, or a message to oneself, shows without a pull.
                 Task {
