@@ -14,6 +14,8 @@ struct AvailabilityView: View {
     /// When the sheet opened: the times stay put while picking.
     @State private var opened = Date.now
 
+    private var hours: (Int, Int) { (model.shared.workStart, max(model.shared.workEnd, model.shared.workStart + 1)) }
+
     struct Free: Hashable { let start: Date; let end: Date }
 
     var body: some View {
@@ -27,12 +29,12 @@ struct AvailabilityView: View {
                     .pickerStyle(.segmented)
                     .onChange(of: minutes) { picked = [] }
                 } footer: {
-                    Text("Your free times between 9:00 and 17:00 on the next five workdays.")
+                    Text("Your free times between \(model.shared.workStart):00 and \(model.shared.workEnd):00 on the next five workdays.")
                 }
                 if failed {
                     Text("Couldn’t load your calendar.").foregroundStyle(.secondary)
                 } else if let events {
-                    let days = Self.freeTimes(events, now: opened, minutes: minutes)
+                    let days = Self.freeTimes(events, now: opened, minutes: minutes, hours: hours)
                     if days.isEmpty {
                         Text("No free time in your working hours on the next five workdays.").foregroundStyle(.secondary)
                     }
@@ -73,7 +75,7 @@ struct AvailabilityView: View {
     }
 
     private func done() {
-        let days = Self.freeTimes(events ?? [], now: opened, minutes: minutes)
+        let days = Self.freeTimes(events ?? [], now: opened, minutes: minutes, hours: hours)
         let lines = days.compactMap { day -> String? in
             let times = day.filter { picked.contains($0.start) }
             guard !times.isEmpty else { return nil }
@@ -88,9 +90,9 @@ struct AvailabilityView: View {
         f.start.formatted(date: .omitted, time: .shortened) + "–" + f.end.formatted(date: .omitted, time: .shortened)
     }
 
-    /// Free stretches of at least the given minutes between 9 and 17 on
+    /// Free stretches of at least the given minutes in working hours on
     /// the next five workdays, from now on, on quarter hours.
-    static func freeTimes(_ events: [EventItem], now: Date, minutes: Int, days: Int = 5) -> [[Free]] {
+    static func freeTimes(_ events: [EventItem], now: Date, minutes: Int, hours: (Int, Int) = (9, 17), days: Int = 5) -> [[Free]] {
         let cal = Calendar.current
         let q: TimeInterval = 15 * 60
         let need = TimeInterval(minutes * 60)
@@ -101,8 +103,8 @@ struct AvailabilityView: View {
             tries += 1
             defer { day = cal.date(byAdding: .day, value: 1, to: day)! }
             if cal.isDateInWeekend(day) { continue }
-            let open = cal.date(bySettingHour: 9, minute: 0, second: 0, of: day)!
-            let close = cal.date(bySettingHour: 17, minute: 0, second: 0, of: day)!
+            let open = cal.date(bySettingHour: hours.0, minute: 0, second: 0, of: day)!
+            let close = cal.date(bySettingHour: hours.1, minute: 0, second: 0, of: day)!
             var at = max(open.timeIntervalSince1970, (now.timeIntervalSince1970 / q).rounded(.up) * q)
             let end = close.timeIntervalSince1970
             let busy = events

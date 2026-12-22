@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Working hours in Settings, on the web and in the app and the same on every device: Share availability offers free times within them.
 - Native app: Share Availability in a new message, as on the web: pick free times from your calendar and they go into the text.
 - Share availability in a new message, as Outlook: the calendar button shows your free times in working hours on the next five workdays, for 30- or 60-minute meetings; the times you pick go into the text, with your time zone.
 - Native app on iPhone and iPad: Scan Document in a new message, as Mail and Outlook: the camera finds the page edges, and the pages are attached as one PDF.

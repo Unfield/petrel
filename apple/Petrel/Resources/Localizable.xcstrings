@@ -3907,6 +3907,26 @@
         }
       }
     },
+    "Working Hours From": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arbeitszeit von"
+          }
+        }
+      }
+    },
+    "Working Hours To": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Arbeitszeit bis"
+          }
+        }
+      }
+    },
     "Write an email with ${applicationName}": {
       "localizations": {
         "de": {
@@ -3977,12 +3997,12 @@
         }
       }
     },
-    "Your free times between 9:00 and 17:00 on the next five workdays.": {
+    "Your free times between %lld:00 and %lld:00 on the next five workdays.": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
-            "value": "Deine freien Zeiten zwischen 9 und 17 Uhr an den nächsten fünf Werktagen."
+            "value": "Deine freien Zeiten zwischen %1$lld:00 und %2$lld:00 Uhr an den nächsten fünf Werktagen."
           }
         }
       }

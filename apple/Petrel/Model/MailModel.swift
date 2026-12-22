@@ -60,6 +60,9 @@ final class MailModel {
         /// Where the reader goes once its message is archived or deleted:
         /// "older", "newer" or "list", as the web keeps it.
         var advance = "older"
+        /// Working hours for Share Availability, as the web keeps them.
+        var workStart = 9
+        var workEnd = 17
     }
 
     /// The message to show once the open one goes: as Settings say, the
@@ -383,7 +386,9 @@ final class MailModel {
                             lastCalendar: p["lastCalendar"] as? String,
                             tabs: p["tabs"] as? Bool ?? true,
                             unsubscribed: p["unsubscribed"] as? [String] ?? [],
-                            advance: p["advance"] as? String ?? "older")
+                            advance: p["advance"] as? String ?? "older",
+                            workStart: p["workStart"] as? Int ?? 9,
+                            workEnd: p["workEnd"] as? Int ?? 17)
             // Tabs turned on or off on the web: the inbox shows all again, or the tab.
             if shared.tabs != tabsBefore, folder == .role("inbox") { await loadList() }
         }

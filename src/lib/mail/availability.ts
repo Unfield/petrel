@@ -27,9 +27,9 @@ export function freeTimes(events: Busy[], now: Date, days = 5, min = 30, fromHou
 			at = Math.max(at, Math.ceil(e / q) * q);
 		}
 		if (end - at >= min * 60000) free.push({ start: new Date(at), end: new Date(end) });
-		out.push(free.filter((f) => f.end.getTime() - f.start.getTime() >= min * 60000));
+		if (free.length) out.push(free);
 	}
-	return out.filter((d) => d.length);
+	return out;
 }
 
 export function dayLabel(d: Date, locale: string): string {

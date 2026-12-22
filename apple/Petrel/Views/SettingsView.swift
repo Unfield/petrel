@@ -22,6 +22,18 @@ struct SettingsView: View {
                     )) {
                         ForEach([5, 10, 20, 30], id: \.self) { s in Text("\(s) seconds").tag(s) }
                     }
+                    Picker("Working Hours From", selection: Binding(
+                        get: { model.shared.workStart },
+                        set: { h in let v = min(h, model.shared.workEnd - 1); model.setShared("workStart", v) { $0.workStart = v } }
+                    )) {
+                        ForEach(0..<23, id: \.self) { h in Text(String(format: "%02d:00", h)).tag(h) }
+                    }
+                    Picker("Working Hours To", selection: Binding(
+                        get: { model.shared.workEnd },
+                        set: { h in let v = max(h, model.shared.workStart + 1); model.setShared("workEnd", v) { $0.workEnd = v } }
+                    )) {
+                        ForEach(1..<24, id: \.self) { h in Text(String(format: "%02d:00", h)).tag(h) }
+                    }
                     Picker("After Archiving or Deleting", selection: Binding(
                         get: { model.shared.advance },
                         set: { a in model.setShared("advance", a) { $0.advance = a } }

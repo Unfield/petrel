@@ -167,6 +167,20 @@
 			</button>
 		</div>
 
+		<div class="s-row">
+			<div class="s-label">{t('m.s.workHours')}</div>
+			<div class="work-hours" data-testid="work-hours">
+				<select aria-label={t('m.s.workFrom')} value={store.prefs.workStart ?? 9} onchange={(e) => set('workStart', Math.min(Number(e.currentTarget.value), (store.prefs.workEnd ?? 17) - 1))}>
+					{#each Array.from({ length: 23 }, (_, i) => i) as h (h)}<option value={h}>{String(h).padStart(2, '0')}:00</option>{/each}
+				</select>
+				<span>–</span>
+				<select aria-label={t('m.s.workTo')} value={store.prefs.workEnd ?? 17} onchange={(e) => set('workEnd', Math.max(Number(e.currentTarget.value), (store.prefs.workStart ?? 9) + 1))}>
+					{#each Array.from({ length: 23 }, (_, i) => i + 1) as h (h)}<option value={h}>{String(h).padStart(2, '0')}:00</option>{/each}
+				</select>
+			</div>
+			<div class="s-hint">{t('m.s.workHoursSub')}</div>
+		</div>
+
 		<h3>{t('m.s.labels')}</h3>
 		<div class="s-row">
 			<div class="s-hint" style="margin:0 0 10px">{t('m.s.labelsSub')}</div>
@@ -228,3 +242,8 @@
 		<button class="btn" onclick={() => ((store.prefs = { ...DEFAULT_PREFS, images: store.prefs.images }), store.savePrefs())}>{t('m.s.reset')}</button>
 	</div>
 </aside>
+
+<style>
+	.work-hours { display: flex; align-items: center; gap: 8px; }
+	.work-hours select { height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+</style>

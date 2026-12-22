@@ -51,6 +51,9 @@ type Prefs struct {
 	// from Manage subscriptions.
 	Tabs         *bool    `json:"tabs,omitempty"`
 	Unsubscribed []string `json:"unsubscribed,omitempty"`
+	// Working hours, for Share availability.
+	WorkStart *int `json:"workStart,omitempty"`
+	WorkEnd   *int `json:"workEnd,omitempty"`
 }
 
 // Favorite is a folder kept in Favorites: F a role, label or folder ID, A a

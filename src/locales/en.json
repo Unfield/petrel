@@ -292,7 +292,11 @@
 			"mailtoSub": "Open mailto: links from other websites in Petrel, as Gmail can.",
 			"mailtoSet": "Use Petrel for email links",
 			"mailtoAsked": "Confirm in your browser’s address bar to use Petrel for email links.",
-			"mailtoNone": "This browser can’t hand email links to a website."
+			"mailtoNone": "This browser can’t hand email links to a website.",
+			"workHours": "Working hours",
+			"workFrom": "From",
+			"workTo": "To",
+			"workHoursSub": "Share availability offers free times within these hours, Monday to Friday."
 		},
 		"p": {
 			"placeholder": "Type a command…",
@@ -602,7 +606,7 @@
 			"title": "Share availability",
 			"length": "Length",
 			"min": "{n} min",
-			"none": "No free time in your working hours (9–17) on the next five workdays.",
+			"none": "No free time in your working hours ({from}–{to}) on the next five workdays.",
 			"failed": "Couldn’t load your calendar.",
 			"hint": "Pick the times to offer.",
 			"insert": "Insert",

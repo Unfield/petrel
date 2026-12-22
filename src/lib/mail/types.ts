@@ -83,6 +83,8 @@ export type Prefs = {
 	advance?: 'older' | 'newer' | 'list'; // where the reader goes after a conversation is archived or deleted (default older)
 	recentSearches?: string[]; // the last searches, newest first, shown under an empty search box
 	unsubscribed?: string[]; // senders left from Manage subscriptions, so the list says so
+	workStart?: number; // working hours, for Share availability: from this hour (default 9)
+	workEnd?: number; // to this hour (default 17)
 	tabs?: boolean; // the inbox in tabs as Gmail sorts it: primary, newsletters, notifications (default on)
 };
 

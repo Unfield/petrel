@@ -292,7 +292,11 @@
 			"mailtoSub": "mailto:-Links auf anderen Websites in Petrel öffnen, wie bei Gmail.",
 			"mailtoSet": "Petrel für E-Mail-Links verwenden",
 			"mailtoAsked": "Bestätige in der Adressleiste deines Browsers, dass Petrel E-Mail-Links öffnen soll.",
-			"mailtoNone": "Dieser Browser kann E-Mail-Links nicht an eine Website übergeben."
+			"mailtoNone": "Dieser Browser kann E-Mail-Links nicht an eine Website übergeben.",
+			"workHours": "Arbeitszeit",
+			"workFrom": "Von",
+			"workTo": "Bis",
+			"workHoursSub": "„Verfügbarkeit teilen“ bietet freie Zeiten in diesen Stunden an, montags bis freitags."
 		},
 		"p": {
 			"placeholder": "Befehl eingeben…",
@@ -602,7 +606,7 @@
 			"title": "Verfügbarkeit teilen",
 			"length": "Dauer",
 			"min": "{n} Min.",
-			"none": "Keine freie Zeit in deiner Arbeitszeit (9–17 Uhr) an den nächsten fünf Werktagen.",
+			"none": "Keine freie Zeit in deiner Arbeitszeit ({from}–{to} Uhr) an den nächsten fünf Werktagen.",
 			"failed": "Dein Kalender konnte nicht geladen werden.",
 			"hint": "Wähle die Zeiten, die du anbietest.",
 			"insert": "Einfügen",

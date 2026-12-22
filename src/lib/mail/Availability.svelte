@@ -28,14 +28,14 @@
 		try {
 			const now = new Date();
 			events = await store.loadEvents(now, new Date(now.getTime() + 14 * 86400000));
-			days = freeTimes(events, now, 5, min);
+			days = freeTimes(events, now, 5, min, from, to);
 		} catch {
 			failed = true;
 		}
 	}
 	function setMin(m: number) {
 		min = m;
-		days = freeTimes(events, new Date(), 5, min);
+		days = freeTimes(events, new Date(), 5, min, from, to);
 		for (const k of Object.keys(picked)) delete picked[k];
 	}
 	function add() {
@@ -49,6 +49,8 @@
 		insert(`<div>${t('m.av.intro', { tz })}</div><ul>${rows.join('')}</ul><br>`);
 		open = false;
 	}
+	const from = $derived(store.prefs.workStart ?? 9);
+	const to = $derived(store.prefs.workEnd ?? 17);
 	const count = $derived(Object.values(picked).filter(Boolean).length);
 
 	$effect(() => {
@@ -96,7 +98,7 @@
 		{:else if days === null}
 			<div class="av-empty">…</div>
 		{:else if !days.length}
-			<div class="av-empty">{t('m.av.none')}</div>
+			<div class="av-empty">{t('m.av.none', { from, to })}</div>
 		{:else}
 			{#each days as d (d[0].start.toISOString())}
 				<div class="av-day">{dayLabel(d[0].start, locale())}</div>
