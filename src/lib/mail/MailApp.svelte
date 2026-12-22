@@ -314,7 +314,9 @@
 			'/': () => searchInput?.focus(),
 			'?': () => (store.ui.help = true),
 			I: () => cur && store.setSeen(store.idsOf([cur]).map((m) => m.id), true),
-			U: () => cur && store.setSeen(store.idsOf([cur]).map((m) => m.id), false)
+			U: () => cur && store.setSeen(store.idsOf([cur]).map((m) => m.id), false),
+			';': () => store.expandAll(),
+			':': () => store.collapseAll()
 		};
 		// Two-key shortcuts, as in Gmail: g then a folder, * then a selection.
 		if (prefix) {

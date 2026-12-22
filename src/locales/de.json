@@ -117,7 +117,9 @@
 			"apps": "Apps",
 			"mailApp": "Mail",
 			"mute": "Stummschalten",
-			"unmute": "Stummschaltung aufheben"
+			"unmute": "Stummschaltung aufheben",
+			"expandAll": "Alle aufklappen",
+			"collapseAll": "Alle zuklappen"
 		},
 		"dnd": {
 			"starred": "{n, plural, one {Markiert} other {# markiert}}",
@@ -366,7 +368,9 @@
 			"selectNone": "Auswahl aufheben",
 			"spam": "Als Spam melden",
 			"undo": "Letzte Aktion rückgängig",
-			"sLarger": "Größer als (K, M, G; auch smaller:)"
+			"sLarger": "Größer als (K, M, G; auch smaller:)",
+			"expandAll": "Alle Nachrichten aufklappen",
+			"collapseAll": "Alle Nachrichten zuklappen"
 		},
 		"snoozed": "Zurückgestellt",
 		"labels": "Labels",

@@ -935,6 +935,25 @@ export class MailStore {
 		else this.notify(t('m.qs.done', { x: s.name, n: itemIds.length }));
 	}
 
+	/** Every message of the open conversation shown in full, as Gmail's Expand all (;). */
+	expandAll() {
+		const it = this.opened;
+		if (!it) return;
+		this.expanded.add(it.id + ':all');
+		for (const m of it.msgs) {
+			this.expanded.add(m.id);
+			this.load(m.id);
+		}
+	}
+
+	/** Back to the newest one open, as Gmail's Collapse all (:). */
+	collapseAll() {
+		const it = this.opened;
+		if (!it) return;
+		this.expanded.delete(it.id + ':all');
+		for (const m of it.msgs) this.expanded.delete(m.id);
+	}
+
 	label(itemIds: string[], keyword: string, on: boolean) {
 		const msgs = this.idsOf(itemIds);
 		const ids = msgs.map((m) => m.id);

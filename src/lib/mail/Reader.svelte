@@ -311,6 +311,10 @@
 					{#if moreOpen}
 						<div class="pop pop-end" role="menu">
 							<button role="menuitem" onclick={() => ((moreOpen = false), store.addTask(answer ?? last))} data-testid="add-task"><Icon name="checkSquare" size={16} />{t('m.tk.add')}</button>
+							{#if it.msgs.length > 1}
+								<button role="menuitem" onclick={() => ((moreOpen = false), store.expandAll())} data-testid="expand-all"><Icon name="down" size={16} />{t('m.a.expandAll')}<span class="kbd" style="margin-inline-start:auto">;</span></button>
+								<button role="menuitem" onclick={() => ((moreOpen = false), store.collapseAll())} data-testid="collapse-all"><Icon name="up" size={16} />{t('m.a.collapseAll')}<span class="kbd" style="margin-inline-start:auto">:</span></button>
+							{/if}
 							<a role="menuitem" href="/mail/print?id={encodeURIComponent(last.id)}{imagesOn(last) ? '&images=1' : ''}" target="_blank" rel="noopener" onclick={() => (moreOpen = false)}><Icon name="printer" size={16} />{t('m.r.print')}</a>
 							{#if canSummarize()}
 								<button role="menuitem" onclick={() => ((moreOpen = false), summarize(last.id))} data-testid="summarize"><Icon name="sparkles" size={16} />{t('m.sum.summarize')}</button>

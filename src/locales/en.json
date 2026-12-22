@@ -117,7 +117,9 @@
 			"apps": "Apps",
 			"mailApp": "Mail",
 			"mute": "Mute",
-			"unmute": "Unmute"
+			"unmute": "Unmute",
+			"expandAll": "Expand all",
+			"collapseAll": "Collapse all"
 		},
 		"dnd": {
 			"starred": "{n, plural, one {Starred} other {# starred}}",
@@ -366,7 +368,9 @@
 			"selectNone": "Select none",
 			"spam": "Report spam",
 			"undo": "Undo last action",
-			"sLarger": "Larger than (K, M, G; also smaller:)"
+			"sLarger": "Larger than (K, M, G; also smaller:)",
+			"expandAll": "Expand all messages",
+			"collapseAll": "Collapse all messages"
 		},
 		"snoozed": "Snoozed",
 		"labels": "Labels",

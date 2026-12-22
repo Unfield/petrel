@@ -7,7 +7,7 @@
 	let { store }: { store: MailStore } = $props();
 	const mod = isMac() ? '⌘' : 'Ctrl';
 	const nav: [string, string[]][] = [['next', ['J']], ['prev', ['K']], ['open', ['Enter']], ['back', ['U']], ['search', ['/']], ['palette', [mod, 'K']], ['help', ['?']], ['close', ['Esc']], ['goInbox', ['G', 'I']], ['goStarred', ['G', 'S']], ['goSent', ['G', 'T']], ['goDrafts', ['G', 'D']], ['goArchive', ['G', 'A']]];
-	const acts: [string, string[]][] = [['compose', ['C']], ['reply', ['R']], ['replyAll', ['A']], ['forward', ['F']], ['archive', ['E']], ['delete', ['#']], ['star', ['S']], ['mute', ['M']], ['select', ['X']], ['selectAll', ['*', 'A']], ['selectNone', ['*', 'N']], ['spam', ['!']], ['undo', ['Z']], ['read', ['Shift', 'I']], ['unread', ['Shift', 'U']], ['send', [mod, 'Enter']], ['sendArchive', [mod, 'Shift', 'Enter']]];
+	const acts: [string, string[]][] = [['compose', ['C']], ['reply', ['R']], ['replyAll', ['A']], ['forward', ['F']], ['archive', ['E']], ['delete', ['#']], ['star', ['S']], ['mute', ['M']], ['select', ['X']], ['selectAll', ['*', 'A']], ['selectNone', ['*', 'N']], ['spam', ['!']], ['undo', ['Z']], ['read', ['Shift', 'I']], ['unread', ['Shift', 'U']], ['expandAll', [';']], ['collapseAll', [':']], ['send', [mod, 'Enter']], ['sendArchive', [mod, 'Shift', 'Enter']]];
 	const ops: [string, string][] = [['sFrom', 'from:anna'], ['sTo', 'to:bob@firma.de'], ['sSubject', 'subject:"Q3 Plan"'], ['sAttach', 'has:attachment'], ['sUnread', 'is:unread'], ['sStarred', 'is:starred'], ['sLabel', 'label:work'], ['sNewer', 'newer_than:7d'], ['sBefore', 'before:2026-12-01'], ['sLarger', 'larger:10M'], ['sPhrase', '"genau diese Worte"']];
 	const close = () => (store.ui.help = false);
 </script>
