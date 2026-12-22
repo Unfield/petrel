@@ -41,17 +41,8 @@ struct MailView: View {
         .sheet(item: $model.creatingRule) { r in
             RuleSheet(start: r)
         }
-        .overlay(alignment: .bottom) {
-            if let undo = model.undo {
-                UndoBar(undo: undo)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-                    .task(id: undo.id) {
-                        try? await Task.sleep(for: .seconds(undo.seconds))
-                        if model.undo?.id == undo.id { withAnimation { model.undo = nil } }
-                    }
-            }
-        }
-        .animation(.snappy, value: model.undo?.id)
+        // The calendar sheet shows the bar itself, above it.
+        .undoBar(model, hidden: model.calendarShown)
         .onReceive(NotificationCenter.default.publisher(for: .petrelCompose)) { _ in composing = true }
         // Siri and Shortcuts: a new email, or a search.
         .onAppear {
@@ -103,6 +94,24 @@ extension Sidebar {
         } else {
             Button("Add to Favorites", systemImage: "pin") { model.toggleFavorite(f, a) }
         }
+    }
+}
+
+extension View {
+    /// The bar after a move or a save, with Undo, at the bottom; it goes
+    /// after a few seconds.
+    func undoBar(_ model: MailModel, hidden: Bool = false) -> some View {
+        overlay(alignment: .bottom) {
+            if let undo = model.undo, !hidden {
+                UndoBar(undo: undo)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .task(id: undo.id) {
+                        try? await Task.sleep(for: .seconds(undo.seconds))
+                        if model.undo?.id == undo.id { withAnimation { model.undo = nil } }
+                    }
+            }
+        }
+        .animation(.snappy, value: model.undo?.id)
     }
 }
 

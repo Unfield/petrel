@@ -76,6 +76,7 @@ struct AgendaView: View {
                 }
             }
             .sheet(item: $adding, onDismiss: { Task { await reloadAll() } }) { EventFromMailView(at: $0.at) }
+            .undoBar(model)
             .alert(deleting.map { String(localized: "Delete “\($0.title)”?") } ?? "", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
                 Button("Cancel", role: .cancel) {}
                 Button("Delete", role: .destructive) {
