@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- iOS/macOS app: a Focus filter, as Apple Mail has. In Settings › Focus, pick a Focus, add the Petrel filter and choose mailboxes: while that Focus is on, the app shows only their mail and folders ("Focus · 1 mailbox hidden" above the list says so), and only their new mail notifies.
 - Nudges, as in Gmail: mail from a person that asks something (a question, or "please", "let me know", "bitte" …) and is still unanswered after two days says "Received 3 days ago. Reply?" in the inbox, for up to two weeks. Newsletters, notifications and no-reply senders never get one. Settings › Nudges turns them off, on the web and in the iOS app alike.
 - Attached messages (.eml files, as "forward as attachment" sends them) open right in Petrel, as in Gmail: sender, recipients, date, the message itself with remote images blocked until allowed, and its own attachments to download. In the web reader and in the iOS app.
 - Forward as attachment, as in Outlook and Gmail: in the message's More menu, the right-click menu (also for several selected messages at once) and the iOS app. The message goes along whole as an .eml file, with its own attachments and headers, sent as message/rfc822 so mail programs open it as a message.

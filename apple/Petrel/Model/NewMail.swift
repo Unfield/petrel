@@ -109,6 +109,8 @@ enum NewMail {
                 c.sound = .default
                 c.userInfo = ["id": m.id, "account": m.accountId, "from": m.from?.first?.email ?? "", "subject": m.subject]
                 c.categoryIdentifier = category
+                // A Focus that shows some mailboxes only lets theirs through.
+                c.filterCriteria = String(m.accountId)
                 try? await center.add(UNNotificationRequest(identifier: m.id, content: c, trigger: nil))
             }
         }

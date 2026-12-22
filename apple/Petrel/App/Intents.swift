@@ -17,6 +17,79 @@ final class AppRoute {
     }
 }
 
+/// Which mailboxes the current Focus shows, as the Focus filter set it
+/// (kept on the device; empty: all).
+enum FocusMailboxes {
+    static let changed = Notification.Name("PetrelFocusMailboxesChanged")
+    private static let key = "focusMailboxes"
+    private static let listKey = "focusMailboxList"
+
+    static var current: Set<Int>? {
+        let ids = UserDefaults.standard.array(forKey: key) as? [Int] ?? []
+        return ids.isEmpty ? nil : Set(ids)
+    }
+
+    static func set(_ ids: [Int]) {
+        UserDefaults.standard.set(ids, forKey: key)
+        NotificationCenter.default.post(name: changed, object: nil)
+    }
+
+    /// The mailboxes, for the Focus filter's list, which Settings shows
+    /// while the app may not be running.
+    static func remember(_ accounts: [Account]) {
+        UserDefaults.standard.set(accounts.map { ["id": $0.id, "email": $0.email] as [String: Any] }, forKey: listKey)
+    }
+
+    static var known: [MailboxEntity] {
+        (UserDefaults.standard.array(forKey: listKey) as? [[String: Any]] ?? []).compactMap { d in
+            guard let id = d["id"] as? Int, let email = d["email"] as? String else { return nil }
+            return MailboxEntity(id: id, email: email)
+        }
+    }
+}
+
+/// A mailbox, as the Focus filter offers them.
+struct MailboxEntity: AppEntity {
+    let id: Int
+    let email: String
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Mailbox"
+    static let defaultQuery = MailboxQuery()
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(email)") }
+}
+
+struct MailboxQuery: EntityQuery {
+    func entities(for identifiers: [Int]) async throws -> [MailboxEntity] {
+        FocusMailboxes.known.filter { identifiers.contains($0.id) }
+    }
+    func suggestedEntities() async throws -> [MailboxEntity] { FocusMailboxes.known }
+}
+
+/// A Focus filter, as Apple Mail has: while a Focus is on, Petrel shows
+/// only the mailboxes picked for it, and only their mail makes a sound.
+struct PetrelFocusFilter: SetFocusFilterIntent {
+    static let title: LocalizedStringResource = "Set Mailboxes"
+    static let description: IntentDescription? = IntentDescription("Show and notify only these mailboxes while this Focus is on.")
+
+    @Parameter(title: "Mailboxes")
+    var mailboxes: [MailboxEntity]?
+
+    var displayRepresentation: DisplayRepresentation {
+        let names = (mailboxes ?? []).map(\.email)
+        return DisplayRepresentation(title: names.isEmpty ? "All Mailboxes" : "\(names.joined(separator: ", "))")
+    }
+
+    var appContext: FocusFilterAppContext {
+        let ids = (mailboxes ?? []).map { String($0.id) }
+        return FocusFilterAppContext(notificationFilterPredicate: ids.isEmpty ? nil : NSPredicate(format: "SELF IN %@", ids))
+    }
+
+    func perform() async throws -> some IntentResult {
+        let ids = (mailboxes ?? []).map(\.id)
+        await MainActor.run { FocusMailboxes.set(ids) }
+        return .result()
+    }
+}
+
 struct NewMessageIntent: AppIntent {
     static let title: LocalizedStringResource = "New Email"
     static let description = IntentDescription("Starts a new email in Petrel.")

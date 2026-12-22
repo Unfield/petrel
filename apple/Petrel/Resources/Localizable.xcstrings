@@ -1855,6 +1855,26 @@
         }
       }
     },
+    "Focus · %lld mailboxes hidden": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fokus · %lld Postfächer ausgeblendet"
+          }
+        }
+      }
+    },
+    "Focus · 1 mailbox hidden": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Fokus · 1 Postfach ausgeblendet"
+          }
+        }
+      }
+    },
     "Follow Up": {
       "localizations": {
         "de": {
@@ -4325,6 +4345,16 @@
         }
       }
     },
+    "Set Mailboxes": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Postfächer festlegen"
+          }
+        }
+      }
+    },
     "Settings": {
       "localizations": {
         "de": {
@@ -4421,6 +4451,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Initialen der Absender zeigen"
+          }
+        }
+      }
+    },
+    "Show and notify only these mailboxes while this Focus is on.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur diese Postfächer zeigen und von ihnen benachrichtigen, solange dieser Fokus an ist."
           }
         }
       }

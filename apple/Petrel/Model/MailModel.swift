@@ -191,8 +191,15 @@ final class MailModel {
 
     var api: PetrelAPI? { server.map(PetrelAPI.init) }
 
+    /// The mailboxes the current Focus shows (Settings › Focus › Petrel),
+    /// as Apple Mail's Focus filter; nil: all.
+    var focus: Set<Int>? = FocusMailboxes.current
+
     init() {
         server = UserDefaults.standard.string(forKey: "server").flatMap(URL.init(string:))
+        NotificationCenter.default.addObserver(forName: FocusMailboxes.changed, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { self?.focus = FocusMailboxes.current }
+        }
         #if DEBUG
         Self.testSession(&server)
         #endif
@@ -287,6 +294,7 @@ final class MailModel {
         guard let api else { phase = .signedOut; return }
         do {
             accounts = try await api.accounts()
+            FocusMailboxes.remember(accounts)
             phase = .signedIn
             updateBadge()
             Task { await loadExtras() }
@@ -845,6 +853,8 @@ final class MailModel {
     }
 
     private var grouped: [[Summary]] {
+        // In a Focus that shows some mailboxes only, the others' mail stays out.
+        let messages = focus.map { f in self.messages.filter { f.contains($0.accountId) } } ?? self.messages
         if !shared.threads { return messages.map { [$0] } }
         var order: [String] = []
         var groups: [String: [Summary]] = [:]
@@ -1197,9 +1207,13 @@ final class MailModel {
     }
 
     /// The accounts with the main mailbox first, as the web lists them.
+    /// How many mailboxes the current Focus hides.
+    var hiddenByFocus: Int { focus == nil ? 0 : accounts.count - ordered.count }
+
     var ordered: [Account] {
-        guard let p = shared.primary, let a = accounts.first(where: { $0.id == p }) else { return accounts }
-        return [a] + accounts.filter { $0.id != p }
+        let shown = focus.map { f in accounts.filter { f.contains($0.id) } } ?? accounts
+        guard let p = shared.primary, let a = shown.first(where: { $0.id == p }) else { return shown }
+        return [a] + shown.filter { $0.id != p }
     }
 
     private func refreshCounts() async {

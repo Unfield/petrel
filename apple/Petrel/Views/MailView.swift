@@ -737,6 +737,9 @@ struct MessageList: View {
                     .background(.thinMaterial, in: Capsule())
                     .padding(.top, 4)
                     .transition(.move(edge: .top).combined(with: .opacity))
+            } else if model.hiddenByFocus > 0 && !isMailbox(model.folder) {
+                // A Focus shows some mailboxes only: say so, or the inbox seems empty.
+                FocusNotice(hidden: model.hiddenByFocus)
             }
         }
         .animation(.snappy, value: model.offline)
@@ -756,6 +759,25 @@ struct MessageList: View {
             }
         }
     }
+}
+
+/// Says a Focus hides some mailboxes, or the inbox would seem empty.
+private struct FocusNotice: View {
+    let hidden: Int
+    var body: some View {
+        Label(hidden == 1 ? String(localized: "Focus · 1 mailbox hidden") : String(localized: "Focus · \(hidden) mailboxes hidden"), systemImage: "moon.fill")
+            .font(.footnote.weight(.medium))
+            .padding(.horizontal, 12)
+            .padding(.vertical, 6)
+            .background(.thinMaterial, in: Capsule())
+            .padding(.top, 4)
+    }
+}
+
+/// Whether the folder is one mailbox's own (not a view over all of them).
+private func isMailbox(_ f: Folder?) -> Bool {
+    if case .mailbox = f { return true }
+    return false
 }
 
 struct MessageRow: View {
