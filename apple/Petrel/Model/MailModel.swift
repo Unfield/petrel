@@ -147,10 +147,12 @@ final class MailModel {
     /// The inbox's unread count on the app's icon, as Mail shows it.
     private func updateBadge() {
         let n = unread(role: "inbox")
+        // What the open app showed is no news for the background check.
+        if folder == .role("inbox") { NewMail.markSeen(messages.map(\.date).max()) }
         Task {
             let center = UNUserNotificationCenter.current()
             if await center.notificationSettings().authorizationStatus == .notDetermined {
-                _ = try? await center.requestAuthorization(options: [.badge])
+                _ = try? await center.requestAuthorization(options: [.badge, .alert, .sound])
             }
             try? await center.setBadgeCount(n)
         }

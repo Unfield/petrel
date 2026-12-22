@@ -13,8 +13,27 @@ struct PetrelApp: App {
                 // Back in front: new mail may have come meanwhile.
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active, model.phase == .signedIn { Task { await model.reload() } }
+                    if phase == .background, model.phase == .signedIn { NewMail.schedule() }
+                    #if DEBUG && os(iOS)
+                    // Tests: -PetrelTestNewMail runs the background check
+                    // a moment after leaving the app, as iOS would later.
+                    if phase == .background, UserDefaults.standard.bool(forKey: "PetrelTestNewMail") {
+                        let task = UIApplication.shared.beginBackgroundTask()
+                        Task {
+                            try? await Task.sleep(for: .seconds(8))
+                            await NewMail.check()
+                            UIApplication.shared.endBackgroundTask(task)
+                        }
+                    }
+                    #endif
                 }
         }
+        #if os(iOS)
+        .backgroundTask(.appRefresh(NewMail.task)) {
+            await NewMail.check()
+            NewMail.schedule()
+        }
+        #endif
         #if os(macOS)
         .defaultSize(width: 1200, height: 760)
         .commands {

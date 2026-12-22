@@ -61,6 +61,16 @@
         }
       }
     },
+    "%lld new messages": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%lld neue E-Mails"
+          }
+        }
+      }
+    },
     "Accept": {
       "localizations": {
         "de": {
