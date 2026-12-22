@@ -102,6 +102,22 @@ struct MessageMenus: View {
     }
 }
 
+extension Image {
+    /// A coloured dot that keeps its colour in menus, which draw symbols
+    /// in one colour otherwise.
+    static func dot(_ hex: String, checked: Bool = false) -> Image {
+        let name = checked ? "checkmark.circle.fill" : "circle.fill"
+        #if os(iOS)
+        let img = UIImage(systemName: name)?.withTintColor(UIColor(Color(hex: hex)), renderingMode: .alwaysOriginal)
+        return img.map(Image.init(uiImage:)) ?? Image(systemName: name)
+        #else
+        let img = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(paletteColors: [NSColor(Color(hex: hex))]))
+        return img.map(Image.init(nsImage:)) ?? Image(systemName: name)
+        #endif
+    }
+}
+
 extension Color {
     /// A colour from a web hex such as #3b82f6; grey when it can't be read.
     init(hex: String) {

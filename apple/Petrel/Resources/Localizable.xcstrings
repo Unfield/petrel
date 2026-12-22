@@ -247,6 +247,16 @@
         }
       }
     },
+    "Blue": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blau"
+          }
+        }
+      }
+    },
     "Cancel": {
       "localizations": {
         "de": {
@@ -273,6 +283,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Überschneidet sich mit %@"
+          }
+        }
+      }
+    },
+    "Color": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Farbe"
           }
         }
       }
@@ -393,6 +413,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ordner löschen …"
+          }
+        }
+      }
+    },
+    "Delete Label": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Label löschen"
           }
         }
       }
@@ -593,6 +623,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ganz nach links wischen"
+          }
+        }
+      }
+    },
+    "Green": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Grün"
           }
         }
       }
@@ -947,6 +987,16 @@
         }
       }
     },
+    "New Label": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neues Label"
+          }
+        }
+      }
+    },
     "New Message": {
       "localizations": {
         "de": {
@@ -1107,6 +1157,16 @@
         }
       }
     },
+    "Orange": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Orange"
+          }
+        }
+      }
+    },
     "Organizer: %@": {
       "localizations": {
         "de": {
@@ -1157,12 +1217,32 @@
         }
       }
     },
+    "Pink": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Pink"
+          }
+        }
+      }
+    },
     "Print…": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Drucken …"
+          }
+        }
+      }
+    },
+    "Purple": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Lila"
           }
         }
       }
@@ -1243,6 +1323,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ordner umbenennen"
+          }
+        }
+      }
+    },
+    "Rename Label": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Label umbenennen"
           }
         }
       }
@@ -1627,6 +1717,16 @@
         }
       }
     },
+    "Teal": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Türkis"
+          }
+        }
+      }
+    },
     "The forwarded message goes below your text, with %lld attachments.": {
       "localizations": {
         "de": {
@@ -1903,6 +2003,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Mit Anhängen"
+          }
+        }
+      }
+    },
+    "Yellow": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gelb"
           }
         }
       }

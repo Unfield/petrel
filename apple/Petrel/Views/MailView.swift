@@ -110,8 +110,12 @@ struct Sidebar: View {
     enum Naming: Identifiable {
         case create(account: Int)
         case rename(account: Int, box: Mailbox)
+        case newLabel
+        case renameLabel(MailLabel)
         var id: String {
             switch self {
+            case .newLabel: "label"
+            case .renameLabel(let l): "label-" + l.keyword
             case .create(let a): "new-\(a)"
             case .rename(let a, let b): "\(a)-\(b.id)"
             }
@@ -162,7 +166,7 @@ struct Sidebar: View {
                 }
                 .foregroundStyle(.primary)
             }
-            if !model.labels.isEmpty {
+            Group {
                 Section("Labels") {
                     ForEach(model.labels) { l in
                         Label {
@@ -171,8 +175,23 @@ struct Sidebar: View {
                             Image(systemName: "tag.fill").foregroundStyle(Color(hex: l.color))
                         }
                         .tag(Folder.label(name: l.name, keyword: l.keyword))
-                        .contextMenu { favoriteButton("label:" + l.keyword, nil) }
+                        .contextMenu {
+                            favoriteButton("label:" + l.keyword, nil)
+                            Button("Rename…", systemImage: "pencil") { naming = .renameLabel(l); name = l.name }
+                            Menu("Color", systemImage: "paintpalette") {
+                                ForEach(Array(MailModel.labelPalette.enumerated()), id: \.element) { i, c in
+                                    Button { model.editLabel(l, color: c) } label: {
+                                        Label { Text(MailModel.labelColorNames[i]) } icon: { Image.dot(c, checked: c == l.color) }
+                                    }
+                                }
+                            }
+                            Button("Delete Label", systemImage: "trash", role: .destructive) { model.saveLabels(model.labels.filter { $0 != l }) }
+                        }
                     }
+                    Button { naming = .newLabel; name = "" } label: {
+                        Label("New Label", systemImage: "tag")
+                    }
+                    .foregroundStyle(.secondary)
                 }
             }
             ForEach(model.ordered) { account in
@@ -217,7 +236,14 @@ struct Sidebar: View {
         .sheet(isPresented: $showVacation) { VacationView() }
         .sheet(isPresented: $showScheduled) { ScheduledView() }
         .sheet(isPresented: $showSettings) { SettingsView() }
-        .alert(naming.map { if case .create = $0 { String(localized: "New Folder") } else { String(localized: "Rename Folder") } } ?? "", isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
+        .alert(naming.map {
+            switch $0 {
+            case .create: String(localized: "New Folder")
+            case .rename: String(localized: "Rename Folder")
+            case .newLabel: String(localized: "New Label")
+            case .renameLabel: String(localized: "Rename Label")
+            }
+        } ?? "", isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
             TextField("Name", text: $name)
             Button("Cancel", role: .cancel) { naming = nil }
             Button("Save") {
@@ -227,6 +253,8 @@ struct Sidebar: View {
                     switch what {
                     case .create(let a): await model.folderOp("create", account: a, name: n)
                     case .rename(let a, let b): await model.folderOp("rename", account: a, folder: b.id, name: n)
+                    case .newLabel: model.addLabel(n)
+                    case .renameLabel(let l): model.editLabel(l, name: n)
                     }
                 }
             }

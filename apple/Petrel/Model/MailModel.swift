@@ -499,6 +499,30 @@ final class MailModel {
         }
     }
 
+    /// The colours the web app gives new labels, in turn.
+    static let labelPalette = ["#3b82f6", "#e64980", "#2f9e44", "#f59f00", "#7c5cff", "#0f9d8f", "#e8590c"]
+    static let labelColorNames = [String(localized: "Blue"), String(localized: "Pink"), String(localized: "Green"), String(localized: "Yellow"), String(localized: "Purple"), String(localized: "Teal"), String(localized: "Orange")]
+
+    /// Saves the labels, here at once and for the web app. A label keeps
+    /// its messages by its keyword, so a renamed one starts empty, as on the web.
+    func saveLabels(_ list: [MailLabel]) {
+        labels = list
+        let json = list.map { ["name": $0.name, "color": $0.color] }
+        Task {
+            do { try await api?.setPrefs(["labels": json]) } catch { self.error = error.localizedDescription }
+        }
+    }
+
+    func addLabel(_ name: String) {
+        let n = name.trimmingCharacters(in: .whitespaces)
+        guard !n.isEmpty, !labels.contains(where: { $0.keyword == MailLabel(name: n, color: "").keyword }) else { return }
+        saveLabels(labels + [MailLabel(name: n, color: Self.labelPalette[labels.count % Self.labelPalette.count])])
+    }
+
+    func editLabel(_ l: MailLabel, name: String? = nil, color: String? = nil) {
+        saveLabels(labels.map { $0 == l ? MailLabel(name: name?.trimmingCharacters(in: .whitespaces) ?? $0.name, color: color ?? $0.color) : $0 })
+    }
+
     /// Remembers the mailbox just written from, here and for the web app.
     func wroteFrom(_ account: Int) {
         UserDefaults.standard.set(account, forKey: "lastAccount")

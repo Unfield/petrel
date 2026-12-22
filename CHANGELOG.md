@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app: make, rename, recolour and delete labels in the sidebar (New Label, or long-press a label); they are the same labels as in the web app.
 - Native app: make, rename and delete a mailbox's own folders from the sidebar (New Folder under each mailbox, long-press a folder for the rest); the main mailbox's folders come first.
 - Native app: Favorites at the top of the sidebar, the same list as the web app's; long-press a folder, label or mailbox folder to add or remove it.
 - Native app: Undo Send. A sent message waits a few seconds (5 to 30, set in Settings and shared with the web app); Undo opens it again as a draft.
