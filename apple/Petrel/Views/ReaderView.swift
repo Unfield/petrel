@@ -126,6 +126,9 @@ struct ReaderView: View {
                 if summarizing {
                     SummaryCard(text: summaryText, failed: summaryError) { summarizing = false }
                 }
+                if let caution = message?.caution, message?.spoofed != true {
+                    CautionBanner(caution: caution, email: summary.from?.first?.email ?? summary.sender, junk: summary.mailboxRole == "junk" ? nil : { model.junk(summary.id) })
+                }
                 if message?.spoofed == true {
                     // Gmail's "Be careful with this message".
                     HStack(alignment: .top, spacing: 10) {
@@ -1145,6 +1148,47 @@ struct InviteCard: View {
             } catch {
                 model.error = error.localizedDescription
             }
+        }
+    }
+}
+
+/// A sender that looks like someone the user knows, or a new one: Gmail's
+/// "Be careful with this message" and Outlook's first contact tip.
+private struct CautionBanner: View {
+    let caution: Message.Caution
+    let email: String
+    let junk: (() -> Void)?
+
+    var body: some View {
+        if caution.kind == "first" {
+            Label("You don’t often get email from \(email).", systemImage: "person")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        } else {
+            let known = caution.known ?? ""
+            let domain = email.split(separator: "@").last.map(String.init) ?? email
+            HStack(alignment: .top, spacing: 10) {
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.red)
+                VStack(alignment: .leading, spacing: 6) {
+                    Text("Be careful with this message.").bold()
+                    switch caution.kind {
+                    case "impersonation": Text("The name is that of your contact \(known), but this message comes from \(email).")
+                    case "nameEmail": Text("The sender’s name shows \(known), but the message comes from \(email).")
+                    default: Text("\(domain) looks like \(known), but it isn’t.")
+                    }
+                    if let junk {
+                        Button("Move to Spam", systemImage: "xmark.bin", action: junk)
+                            .buttonStyle(.bordered)
+                            .tint(.red)
+                    }
+                }
+            }
+            .font(.footnote)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(12)
+            .background(.red.opacity(0.1), in: .rect(cornerRadius: 10))
+            .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(.red.opacity(0.35)))
+            .accessibilityElement(children: .contain)
         }
     }
 }

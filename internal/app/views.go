@@ -87,6 +87,8 @@ type MessageView struct {
 	ReadReceipt bool `json:"readReceipt,omitempty"`
 	// Spoofed: the receiving server's checks failed; the sender may be forged.
 	Spoofed bool `json:"spoofed,omitempty"`
+	// Caution: the sender looks like someone else, or is new.
+	Caution *CautionView `json:"caution,omitempty"`
 }
 
 // UserID is the signed-in user's ID.

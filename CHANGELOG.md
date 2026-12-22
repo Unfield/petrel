@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Warnings about senders who pretend to be someone else, as Gmail's "Be careful with this message": when the name is one of your contacts but the address isn't theirs, when the name shows another address than the one it came from, and when the domain looks like one you know (kee1.run, rnicrosoft.com, paypal.co, punycode). New senders get a quiet "You don't often get email from…" line, as in Outlook. A warned sender isn't learned as a contact by reading their mail. On the web and in the app.
 - Send separately, as Gmail's multi-send and mail merge: each To recipient gets their own copy and sees only their own address, and @firstname, @lastname, @fullname and @email in the subject or text are filled in for each. Works for sending now and sending later, on the web (the person button in the compose toolbar) and in the app (in the Send menu).
 - The app has Files too: every attachment from your mail in one list, with search and a filter by kind. Tap a file to preview it, swipe to read the email it came with, or save it to keel Office from its menu.
 - Files, as in Outlook: a view in the sidebar with every attachment from your mail, newest first. Search by name, sender or subject, narrow to documents, spreadsheets, presentations, PDFs or pictures, open a file (pictures and PDFs in a tab, attached emails in Petrel), save it to keel Office, or jump to the email it came with.

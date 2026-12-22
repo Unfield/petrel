@@ -56,6 +56,8 @@ export type Message = Summary & {
 	reaction?: string; // an emoji reaction (Gmail's kind) to the message it answers
 	readReceipt?: boolean; // says the message it answers was read
 	spoofed?: boolean; // the receiving server's DMARC or SPF check failed: the sender may be forged
+	/** The sender looks like someone else (impersonation, nameEmail, lookalike) or is new (first). */
+	caution?: { kind: 'impersonation' | 'nameEmail' | 'lookalike' | 'first'; known?: string };
 	invite?: { method: string; part: string; status?: string; event: CalEvent; checked?: boolean; conflicts?: string[] };
 	pgp?: { encrypted: boolean; decrypted: boolean; locked: boolean; error?: string; signature?: { status: 'good' | 'bad' | 'unknown'; email?: string; fingerprint?: string } };
 };

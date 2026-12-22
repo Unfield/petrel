@@ -438,7 +438,12 @@
 			"spoofedTitle": "Be careful with this message.",
 			"spoofed": "The sender couldn’t be verified, so it may not really be from {email}. Don’t open its links or attachments, and don’t reply with personal details.",
 			"printAll": "Print all ({n})",
-			"printCount": "{n} messages"
+			"printCount": "{n} messages",
+			"cTitle": "Be careful with this message.",
+			"cImpersonation": "The name is that of your contact {known}, but this message comes from {email}.",
+			"cNameEmail": "The sender’s name shows {known}, but the message comes from {email}.",
+			"cLookalike": "{domain} looks like {known}, but it isn’t.",
+			"cFirst": "You don’t often get email from {email}."
 		},
 		"fo": {
 			"new": "New folder",

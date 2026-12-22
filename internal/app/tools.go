@@ -323,9 +323,19 @@ func (m *MailAccounts) Message(ctx context.Context, userID int64, message string
 		return nil, MailError(ctx, err)
 	}
 	boxes, _ := m.Boxes(ctx, userID, account, false)
-	m.Remember(ctx, userID, msg.From, 1)
+	sv := View(account, msg.Summary, boxes)
+	// Looked at before reading it makes the sender known.
+	var caution *CautionView
+	if !msg.Spoofed {
+		caution = m.caution(ctx, userID, msg, sv.MailboxRole)
+	}
+	// A sender that pretends to be someone isn't learned by being read:
+	// reading it again would make it known and quiet the warning.
+	if caution == nil || caution.Kind == "first" {
+		m.Remember(ctx, userID, msg.From, 1)
+	}
 	v := &MessageView{
-		SummaryView: View(account, msg.Summary, boxes),
+		SummaryView: sv, Caution: caution,
 		ReplyTo:     msg.ReplyTo, Bcc: msg.Bcc, Body: mail.Clean(msg), Attachments: []AttachmentView{},
 		Unsubscribe: msg.Unsubscribe, Reaction: msg.Reaction, ReadReceipt: msg.ReadReceipt, Spoofed: msg.Spoofed,
 	}

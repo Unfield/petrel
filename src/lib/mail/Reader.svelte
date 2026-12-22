@@ -448,6 +448,16 @@
 										{#if role !== 'junk'}<button class="btn" onclick={() => store.junk(items)}>{t('m.a.junk')}</button>{/if}
 									</div>
 								{/if}
+								{#if full.caution?.kind === 'first'}
+									<div class="first-contact" data-testid="first-contact"><Icon name="user" size={14} />{t('m.r.cFirst', { email: s.email })}</div>
+								{:else if full.caution}
+									{@const c = full.caution}
+									<div class="img-banner spoofed" role="alert" data-testid="caution">
+										<Icon name="alert" size={16} />
+										<span style="flex:1;min-width:180px"><strong>{t('m.r.cTitle')}</strong> {t(c.kind === 'impersonation' ? 'm.r.cImpersonation' : c.kind === 'nameEmail' ? 'm.r.cNameEmail' : 'm.r.cLookalike', { email: s.email, known: c.known ?? '', domain: s.email.split('@').pop() ?? '' })}</span>
+										{#if role !== 'junk'}<button class="btn" onclick={() => store.junk(items)}>{t('m.a.junk')}</button>{/if}
+									</div>
+								{/if}
 								{#if full.pgp}
 									{@const g = full.pgp}
 									<div class="pgp" class:bad={g.signature?.status === 'bad' || g.error}>

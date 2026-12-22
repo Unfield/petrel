@@ -438,7 +438,12 @@
 			"spoofedTitle": "Vorsicht bei dieser Nachricht.",
 			"spoofed": "Der Absender ließ sich nicht bestätigen – sie stammt womöglich nicht wirklich von {email}. Öffne keine Links oder Anhänge und antworte nicht mit persönlichen Daten.",
 			"printAll": "Alle drucken ({n})",
-			"printCount": "{n} Nachrichten"
+			"printCount": "{n} Nachrichten",
+			"cTitle": "Vorsicht bei dieser Nachricht.",
+			"cImpersonation": "Der Name gehört zu deinem Kontakt {known}, aber diese Nachricht kommt von {email}.",
+			"cNameEmail": "Im Absendernamen steht {known}, die Nachricht kommt aber von {email}.",
+			"cLookalike": "{domain} sieht aus wie {known}, ist es aber nicht.",
+			"cFirst": "Du erhältst nicht oft E-Mails von {email}."
 		},
 		"fo": {
 			"new": "Neuer Ordner",

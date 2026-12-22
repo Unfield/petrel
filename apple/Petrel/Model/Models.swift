@@ -148,6 +148,14 @@ struct Message: Codable, Hashable, Identifiable, Sendable {
     var readReceipt: Bool? = nil
     /// The receiving server's checks failed: the sender may be forged.
     var spoofed: Bool? = nil
+    /// The sender looks like someone else, or is new.
+    var caution: Caution? = nil
+
+    struct Caution: Codable, Hashable, Sendable {
+        /// impersonation, nameEmail, lookalike or first.
+        let kind: String
+        var known: String? = nil
+    }
     /// The folder it is in: its ID, and its role ("" for a folder of the user's).
     var mailboxId: String? = nil
     var mailboxRole: String? = nil

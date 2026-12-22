@@ -41,6 +41,16 @@
         }
       }
     },
+    "%@ looks like %@, but it isn’t.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ sieht aus wie %2$@, ist es aber nicht."
+          }
+        }
+      }
+    },
     "%@ reacted": {
       "localizations": {
         "de": {
@@ -5045,6 +5055,16 @@
         }
       }
     },
+    "The name is that of your contact %@, but this message comes from %@.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Name gehört zu deinem Kontakt %1$@, aber diese Nachricht kommt von %2$@."
+          }
+        }
+      }
+    },
     "The rule runs on the mail server, so it also sorts mail that arrives while Petrel is closed.": {
       "localizations": {
         "de": {
@@ -5061,6 +5081,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Der Absender ließ sich nicht bestätigen – sie stammt womöglich nicht wirklich von %@. Öffne keine Links oder Anhänge und antworte nicht mit persönlichen Daten."
+          }
+        }
+      }
+    },
+    "The sender’s name shows %@, but the message comes from %@.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Im Absendernamen steht %1$@, die Nachricht kommt aber von %2$@."
           }
         }
       }
@@ -5621,6 +5651,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ja"
+          }
+        }
+      }
+    },
+    "You don’t often get email from %@.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du erhältst nicht oft E-Mails von %@."
           }
         }
       }
