@@ -49,6 +49,8 @@ struct ComposeView: View {
     @State private var scanning = false
     @State private var sharingTimes = false
     @State private var helping = false
+    /// Save as Template: the name being typed, while asked.
+    @State private var templateName: String?
     /// The text mentions a file, but none is attached: asks first.
     @State private var forgot = false
     /// Send later: when, once picked; the custom time's sheet.
@@ -311,6 +313,13 @@ struct ComposeView: View {
             if focus == nil { focus = to.isEmpty ? .to : .body }
         }
         .task { templates = (try? await model.api?.templates()) ?? [] }
+        .alert("Save as Template", isPresented: Binding(get: { templateName != nil }, set: { if !$0 { templateName = nil } })) {
+            TextField("Name", text: Binding(get: { templateName ?? "" }, set: { templateName = $0 }))
+            Button("Cancel", role: .cancel) { templateName = nil }
+            Button("Save") { saveTemplate() }
+        } message: {
+            Text("The subject and text, to insert into other messages. A template of the same name is replaced.")
+        }
         // Back from the browser, where the file picker was.
         .onChange(of: scenePhase) { _, phase in if phase == .active { takePicked() } }
         .onReceive(NotificationCenter.default.publisher(for: .petrelPicked)) { _ in takePicked() }
@@ -451,14 +460,15 @@ struct ComposeView: View {
             Button("Help Me Write", systemImage: "sparkles") { helping = true }
         }
         Button("Share Availability", systemImage: "calendar.badge.clock") { sharingTimes = true }
-        if !templates.isEmpty {
-            Menu {
-                ForEach(templates) { tpl in
-                    Button(tpl.name) { insert(tpl) }
-                }
-            } label: {
-                Label("Insert Template", systemImage: "text.badge.plus")
+        Menu {
+            ForEach(templates) { tpl in
+                Button(tpl.name) { insert(tpl) }
             }
+            if !templates.isEmpty { Divider() }
+            Button("Save as Template…", systemImage: "square.and.arrow.down") { templateName = subject }
+                .disabled(text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+        } label: {
+            Label("Templates", systemImage: "text.badge.plus")
         }
         if (signature?.isEmpty == false) || answered != nil {
             Menu {
@@ -655,6 +665,24 @@ struct ComposeView: View {
 
     /// Puts a template's text in, after what's written; its subject too
     /// when there is none yet.
+    private func saveTemplate() {
+        let name = (templateName ?? "").trimmingCharacters(in: .whitespaces)
+        templateName = nil
+        guard !name.isEmpty, let api = model.api else { return }
+        let body = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        Task {
+            do {
+                let saved = try await api.saveTemplate(name: name, subject: subject, html: SignatureEditor.html(body))
+                templates.removeAll { $0.id == saved.id || $0.name == saved.name }
+                templates.append(saved)
+                templates.sort { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+                model.undo = .init(text: String(localized: "Template “\(name)” saved"))
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+
     private func insert(_ tpl: Template) {
         let body = Self.text(of: tpl.html)
         text = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? body : text + "\n\n" + body

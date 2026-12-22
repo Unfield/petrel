@@ -1159,6 +1159,15 @@ func TestTemplates(t *testing.T) {
 	if len(list) != 2 {
 		t.Fatalf("another user deleted one: %+v", list)
 	}
+	// Saved with its ID, a template is renamed, not copied; another user's
+	// ID changes nothing of Ada's.
+	api(t, other, "POST", "/api/mail/templates", map[string]any{"id": got.ID, "name": "Stolen", "html": "x"}, nil)
+	var renamed app.Template
+	api(t, c, "POST", "/api/mail/templates", map[string]any{"id": got.ID, "name": "Thank you note", "html": "<p>Many thanks</p>"}, &renamed)
+	api(t, c, "GET", "/api/mail/templates", nil, &list)
+	if renamed.ID != got.ID || len(list) != 2 || list[1].Name != "Thank you note" || list[1].ID != got.ID {
+		t.Fatalf("rename: %+v %+v", renamed, list)
+	}
 	api(t, c, "POST", "/api/mail/templates", map[string]any{"id": got.ID, "delete": true}, nil)
 	api(t, c, "GET", "/api/mail/templates", nil, &list)
 	if len(list) != 2-1 {

@@ -324,6 +324,18 @@ struct PetrelAPI: Sendable {
     /// The user's templates, by name.
     func templates() async throws -> [Template] { try await get("api/mail/templates") }
 
+    /// Keeps a template; one of the same name is replaced, as on the web.
+    @discardableResult
+    func saveTemplate(id: Int = 0, name: String, subject: String, html: String) async throws -> Template {
+        struct Body: Encodable { let id: Int; let name, subject, html: String }
+        return try Self.decoder.decode(Template.self, from: try await request("api/mail/templates", method: "POST", body: Body(id: id, name: name, subject: subject, html: html)))
+    }
+
+    func deleteTemplate(_ id: Int) async throws {
+        struct Body: Encodable { let id: Int; let delete = true }
+        _ = try await request("api/mail/templates", method: "POST", body: Body(id: id))
+    }
+
     /// Sends the read receipt a message asks for, or ignores it.
     func answerReceipt(_ id: String, send: Bool) async throws {
         struct Body: Encodable { let id: String; let send: Bool }

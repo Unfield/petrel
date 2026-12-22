@@ -89,6 +89,9 @@ struct SettingsView: View {
                     NavigationLink { FiltersView() } label: {
                         Label("Filters", systemImage: "line.3.horizontal.decrease.circle")
                     }
+                    NavigationLink { TemplatesView() } label: {
+                        Label("Templates", systemImage: "text.badge.plus")
+                    }
                     NavigationLink { BlockedView() } label: {
                         Label("Blocked Addresses", systemImage: "hand.raised")
                     }
@@ -297,6 +300,144 @@ struct SignatureEditor: View {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if t.isEmpty { return "" }
         return t.components(separatedBy: "\n").map { $0.isEmpty ? "<div><br></div>" : "<div>\(ComposeView.escape($0))</div>" }.joined()
+    }
+}
+
+/// Templates, as Outlook's My Templates: what's kept to insert while
+/// writing. New ones come from a message (Save as Template) or here.
+struct TemplatesView: View {
+    @Environment(MailModel.self) private var model
+    @State private var list: [Template]?
+    @State private var error: String?
+    @State private var adding = false
+
+    var body: some View {
+        List {
+            if let error { Text(error).foregroundStyle(.red) }
+            ForEach(list ?? []) { tpl in
+                NavigationLink {
+                    TemplateEditor(template: tpl) { saved in replace(tpl.id, with: saved) }
+                } label: {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(tpl.name)
+                        let preview = tpl.subject.isEmpty ? ComposeView.text(of: tpl.html) : tpl.subject
+                        Text(preview).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                    }
+                }
+                .swipeActions {
+                    Button("Delete", systemImage: "trash", role: .destructive) { delete(tpl) }
+                }
+                .contextMenu {
+                    Button("Delete", systemImage: "trash", role: .destructive) { delete(tpl) }
+                }
+            }
+        }
+        .overlay {
+            if list == nil {
+                ProgressView()
+            } else if list?.isEmpty == true {
+                ContentUnavailableView("No Templates", systemImage: "text.badge.plus", description: Text("Save a message you write often as a template, from Templates while writing, or add one here."))
+            }
+        }
+        .navigationTitle("Templates")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                Button("New Template", systemImage: "plus") { adding = true }
+            }
+        }
+        .navigationDestination(isPresented: $adding) {
+            TemplateEditor(template: nil) { saved in replace(nil, with: saved) }
+        }
+        .task { await load() }
+    }
+
+    private func load() async {
+        do { list = try await model.api?.templates() ?? [] } catch { self.error = error.localizedDescription; list = list ?? [] }
+    }
+
+    private func replace(_ id: Int?, with saved: Template) {
+        var l = list ?? []
+        l.removeAll { $0.id == saved.id || $0.id == id || $0.name == saved.name }
+        l.append(saved)
+        list = l.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    private func delete(_ tpl: Template) {
+        list?.removeAll { $0.id == tpl.id }
+        Task {
+            do { try await model.api?.deleteTemplate(tpl.id) } catch {
+                self.error = error.localizedDescription
+                await load()
+            }
+        }
+    }
+}
+
+/// One template's name, subject and text. A template with formatting,
+/// links or images is changed on the web, as a signature is.
+struct TemplateEditor: View {
+    @Environment(MailModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    let template: Template?
+    let saved: (Template) -> Void
+    @State private var name = ""
+    @State private var subject = ""
+    @State private var text = ""
+    @State private var busy = false
+    @State private var error: String?
+
+    init(template: Template?, saved: @escaping (Template) -> Void) {
+        self.template = template
+        self.saved = saved
+        _name = State(initialValue: template?.name ?? "")
+        _subject = State(initialValue: template?.subject ?? "")
+        _text = State(initialValue: template.map { ComposeView.text(of: $0.html) } ?? "")
+    }
+
+    private var rich: Bool {
+        (template?.html ?? "").range(of: #"(?i)<(img|a|b|strong|i|em|u|span|font|table|ul|ol|h[1-6])\b|style="#, options: .regularExpression) != nil
+    }
+
+    var body: some View {
+        Form {
+            Section {
+                TextField("Name", text: $name)
+                TextField("Subject", text: $subject)
+            }
+            Section {
+                TextField("Text", text: $text, axis: .vertical).lineLimit(6...16)
+            } footer: {
+                if rich { Text("Saving replaces the formatting, links and images with this text.") }
+            }
+            if let error { Text(error).foregroundStyle(.red) }
+        }
+        .formStyle(.grouped)
+        .navigationTitle(template == nil ? String(localized: "New Template") : (template?.name ?? ""))
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button("Save") { save() }
+                    .disabled(busy || name.trimmingCharacters(in: .whitespaces).isEmpty || text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            }
+        }
+    }
+
+    private func save() {
+        guard let api = model.api else { return }
+        busy = true
+        error = nil
+        Task {
+            do {
+                let t = try await api.saveTemplate(id: template?.id ?? 0, name: name.trimmingCharacters(in: .whitespaces), subject: subject, html: SignatureEditor.html(text))
+                saved(t)
+                dismiss()
+            } catch {
+                self.error = error.localizedDescription
+            }
+            busy = false
+        }
     }
 }
 

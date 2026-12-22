@@ -2477,6 +2477,16 @@
         }
       }
     },
+    "New Template": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue Vorlage"
+          }
+        }
+      }
+    },
     "New email in ${applicationName}": {
       "localizations": {
         "de": {
@@ -2623,6 +2633,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keine Aufgaben"
+          }
+        }
+      }
+    },
+    "No Templates": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Vorlagen"
           }
         }
       }
@@ -3507,6 +3527,16 @@
         }
       }
     },
+    "Save a message you write often as a template, from Templates while writing, or add one here.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sichere Nachrichten, die du oft schreibst, beim Schreiben über „Vorlagen“ – oder leg hier eine an."
+          }
+        }
+      }
+    },
     "Save as Contact": {
       "localizations": {
         "de": {
@@ -3523,6 +3553,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Als Datei sichern …"
+          }
+        }
+      }
+    },
+    "Save as Template": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als Vorlage sichern"
+          }
+        }
+      }
+    },
+    "Save as Template…": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Als Vorlage sichern …"
           }
         }
       }
@@ -4237,6 +4287,26 @@
         }
       }
     },
+    "Template “%@” saved": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorlage „%@“ gesichert"
+          }
+        }
+      }
+    },
+    "Templates": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorlagen"
+          }
+        }
+      }
+    },
     "Text": {
       "localizations": {
         "de": {
@@ -4313,6 +4383,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Der Server hat keinen Anmeldecode geschickt."
+          }
+        }
+      }
+    },
+    "The subject and text, to insert into other messages. A template of the same name is replaced.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Betreff und Text, zum Einfügen in andere Nachrichten. Eine Vorlage gleichen Namens wird ersetzt."
           }
         }
       }

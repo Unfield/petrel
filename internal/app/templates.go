@@ -55,6 +55,21 @@ func (m *MailAccounts) SaveTemplate(ctx context.Context, userID int64, t Templat
 	}
 	t.HTML = pmail.CleanFragment(t.HTML)
 	now := time.Now().UnixMilli()
+	// With its ID, a template keeps it, renamed too; another of the new
+	// name gives way, as saving by name replaces it.
+	if t.ID > 0 {
+		if _, err := m.db.ExecContext(ctx, `DELETE FROM templates WHERE user_id = ? AND name = ? AND id != ?`, userID, t.Name, t.ID); err != nil {
+			return t, err
+		}
+		res, err := m.db.ExecContext(ctx, `UPDATE templates SET name = ?, subject = ?, html = ?, created_at = ? WHERE user_id = ? AND id = ?`, t.Name, t.Subject, t.HTML, now, userID, t.ID)
+		if err != nil {
+			return t, err
+		}
+		if n, _ := res.RowsAffected(); n > 0 {
+			return t, nil
+		}
+		t.ID = 0 // gone meanwhile: kept anew
+	}
 	res, err := m.db.ExecContext(ctx, `UPDATE templates SET subject = ?, html = ?, created_at = ? WHERE user_id = ? AND name = ?`, t.Subject, t.HTML, now, userID, t.Name)
 	if err != nil {
 		return t, err
