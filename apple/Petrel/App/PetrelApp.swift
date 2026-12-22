@@ -89,12 +89,26 @@ struct PetrelApp: App {
                 Button("Get New Mail") { Task { await model.reload() } }
                     .keyboardShortcut("n", modifiers: [.command, .shift])
             }
+            // Apple Mail's ⌘1… for the usual folders, ⌥⌘F to search.
+            CommandMenu("Mailbox") {
+                ForEach(Array(["inbox", "starred", "drafts", "sent", "archive", "trash"].enumerated()), id: \.element) { i, role in
+                    let title = Folder.roles.first { $0.role == role }?.title ?? role
+                    Button(title) { model.folder = .role(role) }
+                        .keyboardShortcut(KeyEquivalent(Character(String(i + 1))))
+                        .disabled(model.phase != .signedIn)
+                }
+                Divider()
+                Button("Search Mail") { NotificationCenter.default.post(name: .petrelSearch, object: nil) }
+                    .keyboardShortcut("f", modifiers: [.command, .option])
+                    .disabled(model.phase != .signedIn)
+            }
         }
     }
 }
 
 extension Notification.Name {
     static let petrelCompose = Notification.Name("petrel.compose")
+    static let petrelSearch = Notification.Name("petrel.search")
 }
 
 struct RootView: View {

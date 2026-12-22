@@ -524,6 +524,8 @@ struct ScheduledView: View {
 }
 
 struct MessageList: View {
+    /// Search opened from the Mailbox menu (⌥⌘F).
+    @State private var searchOpen = false
     @Environment(MailModel.self) private var model
     @State private var managing = false
 
@@ -595,7 +597,8 @@ struct MessageList: View {
             }
         }
         .listStyle(.plain)
-        .searchable(text: $model.search, prompt: "Search")
+        .searchable(text: $model.search, isPresented: $searchOpen, prompt: "Search")
+        .onReceive(NotificationCenter.default.publisher(for: .petrelSearch)) { _ in searchOpen = true }
         .searchSuggestions {
             if model.search.isEmpty {
                 if !model.shared.recentSearches.isEmpty {
