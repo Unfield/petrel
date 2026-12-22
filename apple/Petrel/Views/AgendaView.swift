@@ -169,6 +169,16 @@ struct AgendaView: View {
             }
             Divider()
             DayTimeline(day: day, events: monthEvents, zone2: model.zone2)
+                // A sideways swipe turns the day, as in Apple Calendar;
+                // scrolling up and down stays the timeline's.
+                .simultaneousGesture(
+                    DragGesture(minimumDistance: 30)
+                        .onEnded { g in
+                            let dx = g.translation.width, dy = g.translation.height
+                            guard abs(dx) > 60, abs(dx) > abs(dy) * 2 else { return }
+                            withAnimation(.snappy) { shiftDay(dx < 0 ? 1 : -1) }
+                        }
+                )
         }
         .overlay {
             if loading && monthEvents.isEmpty { ProgressView() }
