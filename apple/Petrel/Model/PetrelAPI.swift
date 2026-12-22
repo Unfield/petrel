@@ -79,6 +79,19 @@ struct PetrelAPI: Sendable {
         return try await get("api/mail/messages", query: query)
     }
 
+    /// A person, or a contact group with its members (and no email of its own).
+    struct Suggestion: Decodable, Hashable, Sendable, Identifiable {
+        let name: String?
+        let email: String
+        let members: [Address]?
+        var id: String { members == nil ? email : "group:" + (name ?? "") }
+    }
+
+    /// Address suggestions while writing, from the address book and mail.
+    func suggest(_ q: String) async throws -> [Suggestion] {
+        try await get("api/mail/contacts", query: [.init(name: "q", value: q)])
+    }
+
     func message(_ id: String) async throws -> Message {
         try await get("api/mail/message", query: [.init(name: "id", value: id)])
     }

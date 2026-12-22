@@ -31,6 +31,11 @@ struct ComposeView: View {
     @State private var importing = false
     /// The text mentions a file, but none is attached: asks first.
     @State private var forgot = false
+    /// Address suggestions for the field being typed in.
+    enum Field { case to, cc }
+    @FocusState private var focus: Field?
+    @State private var suggestions: [PetrelAPI.Suggestion] = []
+    @State private var suggestTask: Task<Void, Never>?
 
     struct Pending: Identifiable {
         let id = UUID()
@@ -55,6 +60,8 @@ struct ComposeView: View {
                     .textInputAutocapitalization(.never)
                     .keyboardType(.emailAddress)
                     #endif
+                    .focused($focus, equals: .to)
+                if focus == .to { suggestionRows }
                 if showCc {
                     TextField("Cc", text: $cc)
                         .autocorrectionDisabled()
@@ -62,6 +69,8 @@ struct ComposeView: View {
                         .textInputAutocapitalization(.never)
                         .keyboardType(.emailAddress)
                         #endif
+                        .focused($focus, equals: .cc)
+                    if focus == .cc { suggestionRows }
                 }
                 TextField("Subject", text: $subject)
                 Section {
@@ -127,6 +136,9 @@ struct ComposeView: View {
         .frame(minWidth: 560, minHeight: 480)
         #endif
         .onAppear(perform: fill)
+        .onChange(of: to) { if focus == .to { suggest(for: to) } }
+        .onChange(of: cc) { if focus == .cc { suggest(for: cc) } }
+        .onChange(of: focus) { suggestions = [] }
         .fileImporter(isPresented: $importing, allowedContentTypes: [.item], allowsMultipleSelection: true) { result in
             guard case .success(let urls) = result else { return }
             for url in urls {
@@ -155,6 +167,61 @@ struct ComposeView: View {
             Button("Send Without") { send() }
             Button("Cancel", role: .cancel) {}
         }
+    }
+
+    @ViewBuilder
+    private var suggestionRows: some View {
+        ForEach(suggestions) { s in
+            Button {
+                choose(s)
+            } label: {
+                HStack {
+                    Image(systemName: s.members == nil ? "person.crop.circle" : "person.2.fill")
+                        .foregroundStyle(Color.accentColor)
+                    VStack(alignment: .leading) {
+                        Text(s.members == nil ? (s.name?.isEmpty == false ? s.name! : s.email) : (s.name ?? ""))
+                            .foregroundStyle(.primary)
+                        Text(s.members.map { "Group · \($0.count) \($0.count == 1 ? "person" : "people")" } ?? (s.name?.isEmpty == false ? s.email : ""))
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    /// The word being typed: what follows the last comma.
+    private static func term(_ field: String) -> String {
+        (field.split(separator: ",", omittingEmptySubsequences: false).last.map(String.init) ?? "").trimmingCharacters(in: .whitespaces)
+    }
+
+    private func suggest(for field: String) {
+        suggestTask?.cancel()
+        let q = Self.term(field)
+        guard !q.isEmpty, let api = model.api else { suggestions = []; return }
+        suggestTask = Task {
+            try? await Task.sleep(for: .milliseconds(150))
+            guard !Task.isCancelled, let found = try? await api.suggest(q), !Task.isCancelled else { return }
+            let have = field.lowercased()
+            suggestions = Array(found.filter { $0.members != nil || !have.contains($0.email.lowercased() + ",") }.prefix(5))
+        }
+    }
+
+    /// Puts a person, or a group's members not yet there, in place of the word typed.
+    private func choose(_ s: PetrelAPI.Suggestion) {
+        let field = focus == .cc ? cc : to
+        var parts = field.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
+        if !parts.isEmpty { parts.removeLast() }
+        let have = parts.joined(separator: ",").lowercased()
+        let people = s.members ?? [Address(name: s.name, email: s.email)]
+        for p in people where s.members == nil || !have.contains(p.email.lowercased()) {
+            let name = (p.name ?? "").replacingOccurrences(of: #"[",<>]"#, with: "", options: .regularExpression)
+            parts.append(name.isEmpty ? p.email : "\(name) <\(p.email)>")
+        }
+        let joined = parts.joined(separator: ", ") + ", "
+        if focus == .cc { cc = joined } else { to = joined }
+        suggestTask?.cancel()
+        suggestions = []
     }
 
     /// Starts uploading a picked file; it shows in the list right away.
