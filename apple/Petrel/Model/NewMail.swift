@@ -9,6 +9,25 @@ import BackgroundTasks
 /// the inboxes with a notification, as Mail does, and sets the badge.
 enum NewMail {
     static let task = "dev.unfield.petrel.refresh"
+    static let category = "message"
+
+    /// Archive and Mark as Read under a message's notification.
+    static func registerActions() {
+        let archive = UNNotificationAction(identifier: "archive", title: String(localized: "Archive"), options: [], icon: UNNotificationActionIcon(systemImageName: "archivebox"))
+        let read = UNNotificationAction(identifier: "read", title: String(localized: "Mark as Read"), options: [], icon: UNNotificationActionIcon(systemImageName: "envelope.open"))
+        UNUserNotificationCenter.current().setNotificationCategories([
+            UNNotificationCategory(identifier: category, actions: [archive, read], intentIdentifiers: []),
+        ])
+    }
+
+    /// An action from a notification, run without opening the app.
+    static func act(_ action: String, on id: String) async {
+        guard let server = UserDefaults.standard.string(forKey: "server").flatMap(URL.init(string:)) else { return }
+        _ = try? await PetrelAPI(server: server).act([id], action)
+        let center = UNUserNotificationCenter.current()
+        let n = (try? await PetrelAPI(server: server).messages(in: .role("inbox"), filter: .unread).total) ?? 0
+        try? await center.setBadgeCount(n)
+    }
     private static let seenKey = "newMailSeen"
 
     /// Asks iOS to wake the app again in a while.
@@ -64,9 +83,40 @@ enum NewMail {
                 c.threadIdentifier = m.threadId
                 c.sound = .default
                 c.userInfo = ["id": m.id]
+                c.categoryIdentifier = category
                 try? await center.add(UNNotificationRequest(identifier: m.id, content: c, trigger: nil))
             }
         }
         markSeen(fresh.last?.date)
+    }
+}
+
+/// Taps on notifications: open the message, or run its action.
+final class NotificationHandler: NSObject, UNUserNotificationCenterDelegate, @unchecked Sendable {
+    static let shared = NotificationHandler()
+    /// Set by the app: shows a message.
+    @MainActor var open: ((String) -> Void)?
+    /// A tap that came before the app was ready.
+    @MainActor var waiting: String?
+
+    // The completion handler, not async: UIKit wants it called on the
+    // main thread, which the async form doesn't do (it crashed).
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler done: @escaping @Sendable () -> Void) {
+        let action = response.actionIdentifier
+        guard let id = response.notification.request.content.userInfo["id"] as? String else { return done() }
+        Task { @MainActor in
+            switch action {
+            case "archive", "read":
+                await NewMail.act(action, on: id)
+            case UNNotificationDefaultActionIdentifier:
+                if let open { open(id) } else { waiting = id }
+            default: break
+            }
+            done()
+        }
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .sound]
     }
 }

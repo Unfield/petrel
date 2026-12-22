@@ -1,15 +1,30 @@
 import SwiftUI
+import UserNotifications
 
 @main
 struct PetrelApp: App {
     @State private var model = MailModel()
     @Environment(\.scenePhase) private var scenePhase
 
+    init() {
+        UNUserNotificationCenter.current().delegate = NotificationHandler.shared
+        NewMail.registerActions()
+    }
+
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environment(model)
-                .task { await model.start() }
+                .task {
+                    await model.start()
+                    // A tapped notification opens its message.
+                    let model = model
+                    NotificationHandler.shared.open = { id in model.open(id) }
+                    if let id = NotificationHandler.shared.waiting {
+                        NotificationHandler.shared.waiting = nil
+                        model.open(id)
+                    }
+                }
                 // Back in front: new mail may have come meanwhile.
                 .onChange(of: scenePhase) { _, phase in
                     if phase == .active, model.phase == .signedIn { Task { await model.reload() } }

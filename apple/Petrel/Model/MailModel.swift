@@ -20,6 +20,8 @@ final class MailModel {
     var messages: [Summary] = []
     var total = 0
     var selection: Summary.ID?
+    /// A message to open once the list shows it (a tapped notification).
+    private var pendingOpen: Summary.ID?
     /// Words to look for in the folder shown; empty shows all of it.
     var search = ""
     /// Muted conversations, by thread ID: new replies skip the inbox.
@@ -97,6 +99,18 @@ final class MailModel {
 
     // MARK: Mail
 
+    /// Shows a message from the inbox, as from a tapped notification.
+    func open(_ id: Summary.ID) {
+        pendingOpen = id
+        search = ""
+        filter = .all
+        if folder == .role("inbox") {
+            Task { await loadList() }
+        } else {
+            folder = .role("inbox") // the folder change loads the list
+        }
+    }
+
     func reload() async {
         guard let api else { phase = .signedOut; return }
         do {
@@ -126,6 +140,10 @@ final class MailModel {
             messages = res.messages ?? []
             total = res.total
             error = res.errors?.first
+            if let id = pendingOpen, messages.contains(where: { $0.id == id }) {
+                pendingOpen = nil
+                selection = id
+            }
         } catch PetrelAPI.Failure.signedOut {
             phase = .signedOut
         } catch {
