@@ -643,6 +643,24 @@
 			"food": "Food & drink",
 			"travel": "Travel & work",
 			"symbols": "Symbols"
+		},
+		"qs": {
+			"title": "Quick steps",
+			"sub": "Several actions in one click, as in Outlook: from the toolbar of an open conversation, the right-click menu, or Ctrl+Shift+1 to 9.",
+			"manage": "Manage…",
+			"done": "{x}: done",
+			"add": "Add quick step",
+			"name": "Name",
+			"read": "Mark read",
+			"star": "Star",
+			"label": "Label",
+			"noLabel": "No label",
+			"labelX": "Label: {x}",
+			"move": "Move",
+			"noMove": "Don't move",
+			"moveX": "Move to {x}",
+			"newName": "Quick step {n}",
+			"doneName": "Done"
 		}
 	},
 	"e": {

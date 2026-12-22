@@ -643,6 +643,24 @@
 			"food": "Essen & Trinken",
 			"travel": "Reisen & Arbeit",
 			"symbols": "Symbole"
+		},
+		"qs": {
+			"title": "Schnellschritte",
+			"sub": "Mehrere Aktionen mit einem Klick, wie in Outlook: in der Leiste einer geöffneten Unterhaltung, im Rechtsklick-Menü oder mit Strg+Umschalt+1 bis 9.",
+			"manage": "Verwalten …",
+			"done": "{x}: erledigt",
+			"add": "Schnellschritt hinzufügen",
+			"name": "Name",
+			"read": "Als gelesen markieren",
+			"star": "Markieren",
+			"label": "Label",
+			"noLabel": "Kein Label",
+			"labelX": "Label: {x}",
+			"move": "Verschieben",
+			"noMove": "Nicht verschieben",
+			"moveX": "Verschieben nach {x}",
+			"newName": "Schnellschritt {n}",
+			"doneName": "Erledigt"
 		}
 	},
 	"e": {

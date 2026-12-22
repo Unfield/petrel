@@ -272,6 +272,16 @@
 			return;
 		}
 		if (store.ui.palette || store.ui.help) return;
+		// Quick Steps, as in Outlook: Ctrl+Shift+1 to 9.
+		if (e.ctrlKey && e.shiftKey && !e.altKey && /^Digit[1-9]$/.test(e.code)) {
+			const s = store.prefs.quickSteps?.[+e.code.slice(5) - 1];
+			const on = store.checked.size ? [...store.checked] : [store.openId ?? store.cursorId].filter((x): x is string => !!x);
+			if (s && on.length) {
+				e.preventDefault();
+				store.quickStep(on, s);
+			}
+			return;
+		}
 		const el = e.target as HTMLElement;
 		if (el.closest?.('input, textarea, select, [contenteditable="true"]') || mod || e.altKey) return;
 		const cur = store.openId ?? store.cursorId;

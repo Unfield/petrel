@@ -2,8 +2,8 @@
 	import { i18n, t } from '@ternkit/tern';
 	import { chooseLocale } from '$lib/shared.svelte';
 	import Icon from './Icon.svelte';
-	import { DEFAULT_PREFS, type MailStore } from './store.svelte';
-	import type { Prefs } from './types';
+	import { DEFAULT_PREFS, keywordOf, type MailStore } from './store.svelte';
+	import type { Prefs, QuickStep } from './types';
 	import { disablePush, enablePush } from '$lib/push';
 	import { registerMailto } from './mailto';
 	const canHandleMail = typeof navigator !== 'undefined' && typeof navigator.registerProtocolHandler === 'function';
@@ -24,6 +24,12 @@
 	const LANGS: Record<string, string> = { en: 'English', de: 'Deutsch' };
 	const custom = $derived(!ACCENTS.some(([, c]) => c === store.prefs.accent.toLowerCase()));
 	const set = <K extends keyof Prefs>(k: K, v: Prefs[K]) => store.setPref(k, v);
+	const steps = $derived(store.prefs.quickSteps ?? []);
+	const setStep = (i: number, p: Partial<QuickStep>) => set('quickSteps', steps.map((x, j) => (j === i ? { ...x, ...p } : x)));
+	// The mailboxes' own folders a step can move to, named with their mailbox when there are several.
+	const moveFolders = $derived(
+		store.accounts.flatMap((a) => a.mailboxes.filter((b) => !b.role).map((b) => ({ id: b.id, name: store.accounts.length > 1 ? `${b.name} (${a.email})` : b.name })))
+	);
 
 	// The browser asks once per site; Petrel only notifies while it's in
 	// the background.
@@ -194,6 +200,36 @@
 			<button class="btn" onclick={() => set('labels', [...store.prefs.labels, { name: `Label ${store.prefs.labels.length + 1}`, color: '#7c5cff' }])}><Icon name="plus" size={16} />{t('m.s.addLabel')}</button>
 		</div>
 
+		<h3>{t('m.qs.title')}</h3>
+		<div class="s-row" data-testid="qs-settings">
+			<div class="s-hint" style="margin:0 0 10px">{t('m.qs.sub')}</div>
+			{#each steps as s, i (i)}
+				<div class="qs-step">
+					<div class="label-row">
+						<span class="qs-key">{i < 9 ? `⌃⇧${i + 1}` : ''}</span>
+						<input type="text" value={s.name} onchange={(e) => setStep(i, { name: e.currentTarget.value.trim() || s.name })} aria-label={t('m.qs.name')} />
+						<button class="icon-btn sm" onclick={() => set('quickSteps', steps.filter((_, j) => j !== i))} aria-label={t('m.s.remove')}><Icon name="trash" size={16} /></button>
+					</div>
+					<div class="qs-acts">
+						<label><input type="checkbox" checked={!!s.read} onchange={(e) => setStep(i, { read: e.currentTarget.checked })} />{t('m.qs.read')}</label>
+						<label><input type="checkbox" checked={!!s.star} onchange={(e) => setStep(i, { star: e.currentTarget.checked })} />{t('m.qs.star')}</label>
+						<select value={s.label ?? ''} onchange={(e) => setStep(i, { label: e.currentTarget.value || undefined })} aria-label={t('m.qs.label')}>
+							<option value="">{t('m.qs.noLabel')}</option>
+							{#each store.prefs.labels as l (l.name)}<option value={keywordOf(l.name)}>{t('m.qs.labelX', { x: l.name })}</option>{/each}
+						</select>
+						<select value={s.move ?? ''} onchange={(e) => setStep(i, { move: e.currentTarget.value || undefined })} aria-label={t('m.qs.move')}>
+							<option value="">{t('m.qs.noMove')}</option>
+							<option value="archive">{t('m.qs.moveX', { x: t('m.archive') })}</option>
+							<option value="trash">{t('m.qs.moveX', { x: t('m.trash') })}</option>
+							<option value="inbox">{t('m.qs.moveX', { x: t('m.inbox') })}</option>
+							{#each moveFolders as f (f.id)}<option value={f.id}>{t('m.qs.moveX', { x: f.name })}</option>{/each}
+						</select>
+					</div>
+				</div>
+			{/each}
+			<button class="btn" onclick={() => set('quickSteps', [...steps, { name: steps.length ? t('m.qs.newName', { n: steps.length + 1 }) : t('m.qs.doneName'), read: true, move: 'archive' }])} data-testid="qs-add"><Icon name="plus" size={16} />{t('m.qs.add')}</button>
+		</div>
+
 		<h3>{t('m.s.language')}</h3>
 		<div class="s-row">
 			<div class="seg" role="radiogroup">
@@ -246,4 +282,9 @@
 <style>
 	.work-hours { display: flex; align-items: center; gap: 8px; }
 	.work-hours select { height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+	.qs-step { margin-bottom: 12px; }
+	.qs-key { width: 34px; flex: none; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
+	.qs-acts { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding-inline-start: 42px; font-size: 13px; color: var(--text-2); }
+	.qs-acts label { display: inline-flex; align-items: center; gap: 6px; }
+	.qs-acts select { font: inherit; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); }
 </style>

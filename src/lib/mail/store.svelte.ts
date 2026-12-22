@@ -1,6 +1,6 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
-import type { Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, Scheduled, Summary, Task, Template, Toast, Category, Subscription } from './types';
+import type { Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, Scheduled, Summary, Task, Template, Toast, Category, Subscription, QuickStep } from './types';
 import { dataURL, display, escapeHTML, quoteHeader, signatureBlock } from './util';
 import { findWhen } from './when';
 import type { PushState } from '$lib/push';
@@ -914,6 +914,19 @@ export class MailStore {
 		const fits = itemIds.filter((id) => this.idsOf([id]).every((m) => m.accountId === owner.id));
 		if (fits.length < itemIds.length) this.notify(t('m.dnd.otherMailbox'), undefined, true);
 		if (fits.length) this.move(fits, 'move', 'm.t.moved', target);
+	}
+
+	/** Runs a Quick Step on conversations: what it marks first, then where it moves them. */
+	quickStep(itemIds: string[], s: QuickStep) {
+		itemIds = itemIds.filter((id) => this.item(id));
+		if (!itemIds.length) return;
+		const ids = this.idsOf(itemIds).map((m) => m.id);
+		if (s.read) this.setSeen(ids, true);
+		if (s.star) this.setFlag(ids, true);
+		if (s.label) this.label(itemIds, s.label, true);
+		// Moving says so itself, with Undo.
+		if (s.move && s.move !== this.folder) this.dropOn(itemIds, s.move);
+		else this.notify(t('m.qs.done', { x: s.name, n: itemIds.length }));
 	}
 
 	label(itemIds: string[], keyword: string, on: boolean) {

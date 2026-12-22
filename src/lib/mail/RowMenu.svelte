@@ -75,6 +75,10 @@
 			<button role="menuitem" onclick={run(() => store.setSeen(msgIds(), unread))} data-testid="rm-read"><Icon name={unread ? 'mailOpen' : 'mail'} size={16} />{unread ? t('m.a.read') : t('m.a.unread')}</button>
 			<button role="menuitem" onclick={run(() => store.setFlag(msgIds(), !flagged))}><Icon name="star" size={16} />{flagged ? t('m.a.unstar') : t('m.a.star')}</button>
 			<hr />
+			{#each store.prefs.quickSteps ?? [] as s, i (i)}
+				<button role="menuitem" onclick={run(() => store.quickStep(ids, s))}><Icon name="bolt" size={16} />{s.name}</button>
+			{/each}
+			{#if store.prefs.quickSteps?.length}<hr />{/if}
 			<button role="menuitem" onclick={() => open('label')} data-testid="rm-label"><Icon name="tag" size={16} />{t('m.a.label')}<span class="sub">›</span></button>
 			{#if !draft}<button role="menuitem" onclick={() => open('snooze')}><Icon name="clock" size={16} />{t('m.a.snooze')}<span class="sub">›</span></button>{/if}
 			{#if !draft}<button role="menuitem" onclick={run(() => (muted ? store.unmute(ids) : store.mute(ids)))}><Icon name={muted ? 'bell' : 'bellOff'} size={16} />{muted ? t('m.a.unmute') : t('m.a.mute')}</button>{/if}

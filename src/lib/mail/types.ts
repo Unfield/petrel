@@ -87,7 +87,12 @@ export type Prefs = {
 	workStart?: number; // working hours, for Share availability: from this hour (default 9)
 	workEnd?: number; // to this hour (default 17)
 	tabs?: boolean; // the inbox in tabs as Gmail sorts it: primary, newsletters, notifications (default on)
+	quickSteps?: QuickStep[]; // the user's one-click actions, as Outlook's Quick Steps
 };
+
+/** Several actions in one click, as Outlook's Quick Steps: mark read, star,
+ * label, then move (archive, trash, inbox or a folder's ID). */
+export type QuickStep = { name: string; read?: boolean; star?: boolean; label?: string; move?: string };
 
 /** A newsletter sender, as Manage subscriptions lists them. */
 export type Subscription = { name: string; email: string; count: number; unread: number; latest: string; subject: string; message: string; ids: string[] };

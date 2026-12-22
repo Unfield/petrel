@@ -54,6 +54,17 @@ type Prefs struct {
 	// Working hours, for Share availability.
 	WorkStart *int `json:"workStart,omitempty"`
 	WorkEnd   *int `json:"workEnd,omitempty"`
+	// One-click actions, as Outlook's Quick Steps.
+	QuickSteps []QuickStep `json:"quickSteps,omitempty"`
+}
+
+// QuickStep marks conversations read, starred or labelled, then moves them.
+type QuickStep struct {
+	Name  string `json:"name"`
+	Read  bool   `json:"read,omitempty"`
+	Star  bool   `json:"star,omitempty"`
+	Label string `json:"label,omitempty"`
+	Move  string `json:"move,omitempty"`
 }
 
 // Favorite is a folder kept in Favorites: F a role, label or folder ID, A a

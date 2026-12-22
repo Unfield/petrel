@@ -87,6 +87,7 @@
 	const role = $derived(it?.latest.mailboxRole ?? '');
 	const offList = $derived(store.prefs.layout === 'off' || mobile);
 	let moveOpen = $state(false);
+	let stepsOpen = $state(false);
 	let labelOpen = $state(false);
 	let snoozeOpen = $state(false);
 	let moreOpen = $state(false);
@@ -277,6 +278,20 @@
 				<button class="tb" onclick={() => ((labelOpen = !labelOpen), (moveOpen = snoozeOpen = moreOpen = false))} title={t('m.a.label')} aria-expanded={labelOpen}><Icon name="tag" /></button>
 				{#if labelOpen}<LabelMenu {store} {items} onclose={() => (labelOpen = false)} />{/if}
 			</div>
+			{#if store.prefs.quickSteps?.length}
+				<div class="pop-wrap">
+					<button class="tb" onclick={() => ((stepsOpen = !stepsOpen), (moveOpen = labelOpen = snoozeOpen = moreOpen = false))} title={t('m.qs.title')} aria-expanded={stepsOpen} data-testid="quick-steps"><Icon name="bolt" /></button>
+					{#if stepsOpen}
+						<div class="pop" role="menu">
+							<div class="pop-title">{t('m.qs.title')}</div>
+							{#each store.prefs.quickSteps as s, i (i)}
+								<button role="menuitem" onclick={() => ((stepsOpen = false), store.quickStep(items, s))}><Icon name="bolt" size={16} />{s.name}{#if i < 9}<span class="kbd" style="margin-inline-start:auto">⌃⇧{i + 1}</span>{/if}</button>
+							{/each}
+							<button role="menuitem" onclick={() => ((stepsOpen = false), (store.ui.settings = true))}><Icon name="sliders" size={16} />{t('m.qs.manage')}</button>
+						</div>
+					{/if}
+				</div>
+			{/if}
 			{#if role !== 'snoozed'}
 				<div class="pop-wrap">
 					<button class="tb" onclick={() => ((snoozeOpen = !snoozeOpen), (moveOpen = labelOpen = moreOpen = false))} title={t('m.a.snooze')} aria-expanded={snoozeOpen}><Icon name="clock" /></button>

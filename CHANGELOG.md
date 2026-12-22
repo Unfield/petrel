@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Quick steps, as in Outlook: one click marks conversations read, stars and labels them, then archives or moves them. Make them in Settings → Quick steps; run them from the ⚡ button of an open conversation, the right-click menu, or Ctrl+Shift+1 to 9.
 - App: Calendar has a Month view beside the List: a month grid with a dot under each day that has events (swipe or arrows for other months, Today to come back); pick a day to see its events. The reader header shows the sender's initials in their colour.
 - App: sender initials in the message list, on the same colour per address as on the web (in Sent and Drafts: the recipient). Settings → Show Sender Initials turns them off.
 - App: List Preview in Settings, as in Apple Mail: none, 1, 2 or 3 lines of each message in the list.
