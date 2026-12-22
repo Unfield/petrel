@@ -998,7 +998,8 @@
 		"videoCall": "Video call",
 		"addCall": "Add a video call",
 		"join": "Join",
-		"removeCall": "Remove the video call"
+		"removeCall": "Remove the video call",
+		"going": "Going?"
 	},
 	"native": {
 		"title": "Signed in. Back to the app…",

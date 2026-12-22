@@ -225,6 +225,23 @@
 		if (!c || c.shared) return false;
 		return !ed.organizer || ed.organizer.email.toLowerCase() === c.email.toLowerCase();
 	}
+	// My place on someone else's invitation, to answer it from here.
+	function myAttendee(ed: Edit) {
+		const c = calOf(ed.calendar);
+		const mine = new Set([c?.email, ...store.accounts.map((a) => a.email)].filter(Boolean).map((e) => e!.toLowerCase()));
+		return ed.attendees.find((a) => mine.has(a.email.toLowerCase()));
+	}
+	let answering = $state(false);
+	async function answer(status: 'accepted' | 'tentative' | 'declined') {
+		if (!editing?.id) return;
+		answering = true;
+		if (await store.answerEvent(editing.id, status)) {
+			const me = myAttendee(editing);
+			if (me) me.status = status.toUpperCase();
+			load();
+		}
+		answering = false;
+	}
 	let meeting = $state(false);
 	async function addMeeting(room = '') {
 		if (!editing) return;
@@ -400,6 +417,15 @@
 		</select>
 		{#if editing.organizer && !mayInvite(editing)}
 			<div class="people"><div><b>{t('cal.organizer')}</b> {editing.organizer.name || editing.organizer.email}</div></div>
+			{@const me = myAttendee(editing)}
+			{#if me && editing.id}
+				<div class="ev-answer" data-testid="ev-answer">
+					<span>{t('cal.going')}</span>
+					{#each [['accepted', 'cal.accept', 'ACCEPTED'], ['tentative', 'cal.maybe', 'TENTATIVE'], ['declined', 'cal.decline', 'DECLINED']] as const as [s, label, code] (s)}
+						<button class="btn sm" class:primary={me.status === code} disabled={answering} onclick={() => answer(s)}>{t(label)}</button>
+					{/each}
+				</div>
+			{/if}
 		{/if}
 		{#if mayInvite(editing) || editing.attendees.length}
 			<EventPeople {store} calendar={editing.calendar} start={startOf(editing)} end={endOf(editing)} allDay={editing.allDay} bind:attendees={editing.attendees} editable={mayInvite(editing)} />
@@ -483,6 +509,8 @@
 	.check { display: flex; align-items: center; gap: 6px; font-size: 14px; margin-inline-end: auto; }
 	.ev-note { margin: -2px 0 0; font-size: 12.5px; color: var(--text-3); }
 	.people { font-size: 13px; display: grid; gap: 2px; color: var(--text-2); }
+	.ev-answer { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--text-2); }
+	.ev-answer span { margin-right: auto; }
 	.ev-call { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 6px 8px; border-radius: 9px; background: var(--surface-2); }
 	.ev-call a:not(.btn) { color: var(--accent-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 	.ev-addcall { justify-self: start; }

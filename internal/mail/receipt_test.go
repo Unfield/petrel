@@ -36,9 +36,9 @@ func TestReadReceiptRoundTrip(t *testing.T) {
 func TestDisplayed(t *testing.T) {
 	for body, want := range map[string]bool{
 		"Reporting-UA: Outlook\r\nDisposition: automatic-action/MDN-sent-automatically; displayed\r\n": true,
-		"Disposition: manual-action/MDN-sent-manually;displayed/error\r\n":                                true,
-		"Disposition: automatic-action/MDN-sent-automatically; deleted\r\n":                              false,
-		"Final-Recipient: rfc822;a@b\r\n": false,
+		"Disposition: manual-action/MDN-sent-manually;displayed/error\r\n":                             true,
+		"Disposition: automatic-action/MDN-sent-automatically; deleted\r\n":                            false,
+		"Final-Recipient: rfc822;a@b\r\n":                                                              false,
 	} {
 		if got := displayed([]byte(body)); got != want {
 			t.Errorf("displayed(%q) = %v", body, got)

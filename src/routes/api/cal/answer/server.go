@@ -1,0 +1,19 @@
+// Package answer answers an invitation that is in my calendar.
+package answer
+
+import (
+	"github.com/Unfield/Tern/kit"
+
+	"petrel/internal/app"
+)
+
+var Access = kit.SignedIn
+
+type In struct {
+	ID     string `json:"id" validate:"required"`
+	Status string `json:"status" validate:"required,oneof=accepted|tentative|declined"`
+}
+
+func POST(ctx *kit.Ctx, in In) (struct{}, error) {
+	return struct{}{}, app.Current.Mail.AnswerEvent(ctx, app.UserID(ctx), in.ID, in.Status)
+}

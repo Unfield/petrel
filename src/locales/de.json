@@ -1317,7 +1317,8 @@
 		"videoCall": "Videokonferenz",
 		"addCall": "Videokonferenz hinzufügen",
 		"join": "Beitreten",
-		"removeCall": "Videokonferenz entfernen"
+		"removeCall": "Videokonferenz entfernen",
+		"going": "Teilnehmen?"
 	},
 	"native": {
 		"title": "Angemeldet. Zurück zur App …",

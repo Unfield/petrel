@@ -545,6 +545,18 @@ export class MailStore {
 		}
 	}
 
+	/** Answers an invitation in my calendar; the organizer hears by mail. */
+	async answerEvent(id: string, status: 'accepted' | 'tentative' | 'declined'): Promise<boolean> {
+		try {
+			await post('/api/cal/answer', { id, status });
+			this.notify(t(`cal.sent.${status}`));
+			return true;
+		} catch (err) {
+			this.#failed(err);
+			return false;
+		}
+	}
+
 	async deleteEvent(id: string): Promise<boolean> {
 		try {
 			await post('/api/cal/delete', { id });

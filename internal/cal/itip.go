@@ -1,6 +1,7 @@
 package cal
 
 import (
+	"context"
 	"strings"
 	"time"
 
@@ -110,4 +111,35 @@ func Accepted(inv *ical.Calendar, me, name, status string) *ical.Calendar {
 		out.Children = append(out.Children, ch)
 	}
 	return out
+}
+
+// Object is the event stored at href as it is, with the event it holds
+// (the main one, not a changed occurrence).
+func (c *Client) Object(ctx context.Context, href string) (*ical.Calendar, *Event, error) {
+	obj, err := c.c.GetCalendarObject(ctx, href)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, ch := range obj.Data.Children {
+		if ch.Name == ical.CompEvent && ch.Props.Get(ical.PropRecurrenceID) == nil {
+			e := Event{}
+			if s, err := ch.Props.Text(ical.PropSummary); err == nil {
+				e.Title = s
+			}
+			if p := ch.Props.Get(ical.PropOrganizer); p != nil {
+				e.Organizer = person(p)
+			}
+			for _, p := range ch.Props[ical.PropAttendee] {
+				e.Attendees = append(e.Attendees, *person(&p))
+			}
+			return obj.Data, &e, nil
+		}
+	}
+	return nil, nil, ErrNoCalendar
+}
+
+// PutAt stores a calendar object at href, replacing what is there.
+func (c *Client) PutAt(ctx context.Context, href string, data *ical.Calendar) error {
+	_, err := c.c.PutCalendarObject(ctx, href, data)
+	return err
 }

@@ -583,3 +583,69 @@ func (m *MailAccounts) Rooms(ctx context.Context, userID int64, calendar string)
 	}
 	return rooms, nil
 }
+
+// AnswerEvent answers an invitation already in my calendar, as Outlook's
+// Accept, Tentative and Decline do: the organizer gets my answer by mail
+// and the event keeps it.
+func (m *MailAccounts) AnswerEvent(ctx context.Context, userID int64, id, status string) error {
+	status = strings.ToUpper(status)
+	if !cal.Answers[status] {
+		return kit.Error(http.StatusBadRequest, tr(ctx, "e.calAnswer"))
+	}
+	account, href, ok := SplitID(id)
+	if !ok {
+		return kit.NotFound()
+	}
+	client, _, err := m.calClient(ctx, userID, account)
+	if err != nil {
+		return calError(ctx, err)
+	}
+	raw, ev, err := client.Object(ctx, href)
+	if err != nil {
+		return calError(ctx, err)
+	}
+	p, acc, err := m.Provider(ctx, userID, account)
+	if err != nil {
+		return MailError(ctx, err)
+	}
+	// Answer as whichever of my addresses was invited.
+	mine := map[string]string{strings.ToLower(acc.Email): acc.DisplayName}
+	if ids, err := m.Identities(ctx, userID); err == nil {
+		for _, i := range ids {
+			if i.AccountID == account {
+				mine[strings.ToLower(i.Email)] = i.Name
+			}
+		}
+	}
+	me, name := "", ""
+	for _, a := range ev.Attendees {
+		if n, ok := mine[strings.ToLower(a.Email)]; ok {
+			me, name = a.Email, firstNonEmpty(n, acc.DisplayName)
+			break
+		}
+	}
+	if me == "" || ev.Organizer == nil {
+		return kit.Error(http.StatusBadRequest, tr(ctx, "e.calNotInvite"))
+	}
+	if _, organizing := mine[strings.ToLower(ev.Organizer.Email)]; !organizing {
+		reply, err := cal.Reply(raw, me, name, status)
+		if err != nil {
+			return kit.Error(http.StatusBadRequest, tr(ctx, "e.calNotInvite"))
+		}
+		ics, err := cal.Encode(reply)
+		if err != nil {
+			return err
+		}
+		word := map[string]string{"ACCEPTED": "cal.accepted", "TENTATIVE": "cal.tentative", "DECLINED": "cal.declined"}[status]
+		err = p.Send(ctx, mail.Outgoing{From: mail.Address{Name: name, Email: me}, To: []mail.Address{{Name: ev.Organizer.Name, Email: ev.Organizer.Email}},
+			Subject: tr(ctx, word) + ": " + ev.Title, Text: tr(ctx, word+"Text", map[string]any{"name": firstNonEmpty(name, me), "title": ev.Title}),
+			Calendar: ics, CalendarMethod: "REPLY"})
+		if err != nil {
+			return MailError(ctx, err)
+		}
+	}
+	if err := client.PutAt(ctx, href, cal.Accepted(raw, me, name, status)); err != nil {
+		return calError(ctx, err)
+	}
+	return nil
+}
