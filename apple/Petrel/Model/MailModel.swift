@@ -617,6 +617,27 @@ final class MailModel {
         }
     }
 
+    /// Makes, renames or deletes a folder; a deleted one that was open
+    /// leaves for the inbox.
+    func folderOp(_ op: String, account: Int, folder: String = "", name: String = "") async {
+        guard let api else { return }
+        do {
+            try await api.folderOp(op, account: account, folder: folder, name: name)
+            if op != "create", case .mailbox(account, folder, _) = self.folder {
+                self.folder = op == "delete" ? .role("inbox") : .mailbox(account: account, id: folder, name: name)
+            }
+            await refreshCounts()
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    /// The accounts with the main mailbox first, as the web lists them.
+    var ordered: [Account] {
+        guard let p = shared.primary, let a = accounts.first(where: { $0.id == p }) else { return accounts }
+        return [a] + accounts.filter { $0.id != p }
+    }
+
     private func refreshCounts() async {
         if let fresh = try? await api?.accounts() { accounts = fresh }
         updateBadge()

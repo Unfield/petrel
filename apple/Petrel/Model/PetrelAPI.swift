@@ -131,6 +131,12 @@ struct PetrelAPI: Sendable {
 
     /// Empties a folder (Trash or Spam) for good; answers how many went.
     @discardableResult
+    /// Makes, renames or deletes a mailbox's own folder.
+    func folderOp(_ op: String, account: Int, folder: String = "", name: String = "") async throws {
+        struct Body: Encodable { let op: String; let account: Int; let folder: String; let name: String }
+        _ = try await request("api/mail/folders", method: "POST", body: Body(op: op, account: account, folder: folder, name: name))
+    }
+
     func emptyFolder(_ id: String) async throws -> Int {
         struct Body: Encodable { let op = "empty"; let folder: String }
         struct Answer: Decodable { let changed: Int }

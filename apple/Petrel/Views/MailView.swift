@@ -102,6 +102,21 @@ struct Sidebar: View {
     @State private var showVacation = false
     @State private var showScheduled = false
     @State private var showSettings = false
+    /// A folder being made or renamed, and its name as typed.
+    @State private var naming: Naming?
+    @State private var name = ""
+    @State private var deleting: (account: Int, box: Mailbox)?
+
+    enum Naming: Identifiable {
+        case create(account: Int)
+        case rename(account: Int, box: Mailbox)
+        var id: String {
+            switch self {
+            case .create(let a): "new-\(a)"
+            case .rename(let a, let b): "\(a)-\(b.id)"
+            }
+        }
+    }
 
     var body: some View {
         @Bindable var model = model
@@ -160,10 +175,10 @@ struct Sidebar: View {
                     }
                 }
             }
-            ForEach(model.accounts) { account in
+            ForEach(model.ordered) { account in
                 // Only a mailbox's own folders: the usual ones are above.
                 let own = (account.mailboxes ?? []).filter { $0.role.isEmpty }
-                if !own.isEmpty || account.error != nil {
+                Group {
                     Section(account.email) {
                         if let error = account.error {
                             Label(error, systemImage: "exclamationmark.triangle")
@@ -174,7 +189,17 @@ struct Sidebar: View {
                             Label(box.name, systemImage: "folder")
                                 .badge(box.unread)
                                 .tag(Folder.mailbox(account: account.id, id: box.id, name: box.name))
-                                .contextMenu { favoriteButton(box.id, account.id) }
+                                .contextMenu {
+                                    favoriteButton(box.id, account.id)
+                                    Button("Rename…", systemImage: "pencil") { naming = .rename(account: account.id, box: box); name = box.name }
+                                    Button("Delete Folder…", systemImage: "trash", role: .destructive) { deleting = (account.id, box) }
+                                }
+                        }
+                        if account.error == nil {
+                            Button { naming = .create(account: account.id); name = "" } label: {
+                                Label("New Folder", systemImage: "folder.badge.plus")
+                            }
+                            .foregroundStyle(.secondary)
                         }
                     }
                 }
@@ -192,6 +217,28 @@ struct Sidebar: View {
         .sheet(isPresented: $showVacation) { VacationView() }
         .sheet(isPresented: $showScheduled) { ScheduledView() }
         .sheet(isPresented: $showSettings) { SettingsView() }
+        .alert(naming.map { if case .create = $0 { String(localized: "New Folder") } else { String(localized: "Rename Folder") } } ?? "", isPresented: Binding(get: { naming != nil }, set: { if !$0 { naming = nil } })) {
+            TextField("Name", text: $name)
+            Button("Cancel", role: .cancel) { naming = nil }
+            Button("Save") {
+                let n = name.trimmingCharacters(in: .whitespaces)
+                guard let what = naming, !n.isEmpty else { return }
+                Task {
+                    switch what {
+                    case .create(let a): await model.folderOp("create", account: a, name: n)
+                    case .rename(let a, let b): await model.folderOp("rename", account: a, folder: b.id, name: n)
+                    }
+                }
+            }
+        }
+        .alert(deleting.map { String(localized: "Delete “\($0.box.name)”?") } ?? "", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+            Button("Cancel", role: .cancel) {}
+            Button("Delete Folder", role: .destructive) {
+                if let d = deleting { Task { await model.folderOp("delete", account: d.account, folder: d.box.id) } }
+            }
+        } message: {
+            Text("Its messages are deleted with it. This can’t be undone.")
+        }
     }
 }
 
