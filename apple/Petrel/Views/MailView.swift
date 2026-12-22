@@ -26,7 +26,7 @@ struct MailView: View {
                 }
         } detail: {
             if let id = model.selection, let summary = model.messages.first(where: { $0.id == id }) {
-                ReaderView(summary: summary)
+                ReaderView(summary: summary, earlier: model.thread(of: id).filter { $0.id != id })
                     .id(id)
             } else {
                 ContentUnavailableView("No message selected", systemImage: "envelope")
@@ -53,7 +53,7 @@ struct MailView: View {
             Task { await model.loadList() }
         }
         .onChange(of: model.selection) { _, id in
-            if let id { model.markSeen(id) }
+            if let id { model.markSeen(model.expand([id]), true) }
         }
     }
 }
@@ -204,8 +204,8 @@ struct MessageList: View {
             if selecting { selectionBar }
             ToolbarItem(placement: .cancellationAction) {
                 if selecting {
-                    Button(picked.count == model.messages.count ? "Deselect All" : "Select All") {
-                        picked = picked.count == model.messages.count ? [] : Set(model.messages.map(\.id))
+                    Button(picked.count == model.threads.count ? "Deselect All" : "Select All") {
+                        picked = picked.count == model.threads.count ? [] : Set(model.threads.compactMap(\.last?.id))
                     }
                 }
             }
@@ -260,18 +260,26 @@ struct MessageList: View {
 
 struct MessageRow: View {
     let message: Summary
+    /// Messages in its conversation, this one included.
+    var count = 1
+    /// Some message of the conversation is unread.
+    var unread: Bool? = nil
+    private var seen: Bool { !(unread ?? !message.seen) }
 
     var body: some View {
         HStack(alignment: .top, spacing: 8) {
             Circle()
-                .fill(message.seen ? Color.clear : Color.accentColor)
+                .fill(seen ? Color.clear : Color.accentColor)
                 .frame(width: 8, height: 8)
                 .padding(.top, 6)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(message.sender)
-                        .fontWeight(message.seen ? .regular : .semibold)
+                        .fontWeight(seen ? .regular : .semibold)
                         .lineLimit(1)
+                    if count > 1 {
+                        Text("\(count)").font(.caption).foregroundStyle(.secondary)
+                    }
                     Spacer()
                     if message.flagged {
                         Image(systemName: "star.fill").foregroundStyle(.yellow).font(.caption)
@@ -289,7 +297,7 @@ struct MessageRow: View {
                 }
                 Text(message.subject.isEmpty ? "(no subject)" : message.subject)
                     .font(.subheadline)
-                    .fontWeight(message.seen ? .regular : .medium)
+                    .fontWeight(seen ? .regular : .medium)
                     .lineLimit(1)
                 Text(message.preview)
                     .font(.caption)
@@ -311,34 +319,37 @@ struct MessageRow: View {
 
 extension MessageList {
     @ViewBuilder var rows: some View {
-        ForEach(model.messages) { m in
-            MessageRow(message: m)
+        ForEach(model.threads, id: \.last!.id) { t in
+            let m = t.last!
+            let ids = Set(t.map(\.id))
+            let unread = t.contains { !$0.seen }
+            MessageRow(message: m, count: t.count, unread: unread)
                 .tag(m.id)
                 .swipeActions(edge: .trailing) {
-                    Button("Trash", systemImage: "trash", role: .destructive) { model.delete(m.id) }
-                    Button("Archive", systemImage: "archivebox") { model.archive(m.id) }
+                    Button("Trash", systemImage: "trash", role: .destructive) { model.remove(ids, action: "trash") }
+                    Button("Archive", systemImage: "archivebox") { model.remove(ids, action: "archive") }
                         .tint(.indigo)
                 }
                 .swipeActions(edge: .leading) {
-                    Button(m.seen ? "Unread" : "Read", systemImage: m.seen ? "envelope.badge" : "envelope.open") { model.markSeen(m.id, !m.seen) }
+                    Button(unread ? "Read" : "Unread", systemImage: unread ? "envelope.open" : "envelope.badge") { model.markSeen(ids, unread) }
                         .tint(.accentColor)
                 }
                 .contextMenu {
-                    Button(m.seen ? "Mark as Unread" : "Mark as Read") { model.markSeen(m.id, !m.seen) }
+                    Button(unread ? "Mark as Read" : "Mark as Unread") { model.markSeen(ids, unread) }
                     Button(m.flagged ? "Unstar" : "Star") { model.toggleFlag(m.id) }
                     Divider()
-                    Button("Archive") { model.archive(m.id) }
+                    Button("Archive") { model.remove(ids, action: "archive") }
                     MessageMenus(summary: m)
-                    Button("Move to Spam") { model.junk(m.id) }
-                    Button("Move to Trash", role: .destructive) { model.delete(m.id) }
+                    Button("Move to Spam") { model.remove(ids, action: "junk") }
+                    Button("Move to Trash", role: .destructive) { model.remove(ids, action: "trash") }
                 }
                 .onAppear {
-                    if m.id == model.messages.last?.id { Task { await model.loadMore() } }
+                    if m.id == model.threads.last?.last?.id { Task { await model.loadMore() } }
                 }
         }
     }
 
-    private var pickedMessages: [Summary] { model.messages.filter { picked.contains($0.id) } }
+    private var pickedMessages: [Summary] { model.messages.filter { model.expand(picked).contains($0.id) } }
 
     /// The actions for the messages picked, in the bottom bar.
     @ToolbarContentBuilder var selectionBar: some ToolbarContent {
@@ -350,7 +361,7 @@ extension MessageList {
         ToolbarItemGroup(placement: placement) {
             let unread = pickedMessages.contains { !$0.seen }
             Button(unread ? "Read" : "Unread", systemImage: unread ? "envelope.open" : "envelope.badge") {
-                model.markSeen(picked, unread)
+                model.markSeen(model.expand(picked), unread)
                 done()
             }
             Spacer()
@@ -359,11 +370,11 @@ extension MessageList {
                 done()
             }
             Spacer()
-            Button("Archive", systemImage: "archivebox") { model.remove(picked, action: "archive"); done() }
+            Button("Archive", systemImage: "archivebox") { model.remove(model.expand(picked), action: "archive"); done() }
             Spacer()
-            Button("Move to Spam", systemImage: "xmark.bin") { model.remove(picked, action: "junk"); done() }
+            Button("Move to Spam", systemImage: "xmark.bin") { model.remove(model.expand(picked), action: "junk"); done() }
             Spacer()
-            Button("Move to Trash", systemImage: "trash", role: .destructive) { model.remove(picked, action: "trash"); done() }
+            Button("Move to Trash", systemImage: "trash", role: .destructive) { model.remove(model.expand(picked), action: "trash"); done() }
         }
     }
 

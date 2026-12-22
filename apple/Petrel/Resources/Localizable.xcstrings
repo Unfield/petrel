@@ -941,6 +941,16 @@
         }
       }
     },
+    "Shows the whole message": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Zeigt die ganze E-Mail"
+          }
+        }
+      }
+    },
     "Sign Out": {
       "localizations": {
         "de": {

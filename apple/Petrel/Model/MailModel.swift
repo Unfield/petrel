@@ -237,6 +237,32 @@ final class MailModel {
         }
     }
 
+    // MARK: Conversations
+
+    /// The list as conversations, as Gmail groups them: the messages of a
+    /// thread together, oldest first, in the order the list has them.
+    var threads: [[Summary]] {
+        var order: [String] = []
+        var groups: [String: [Summary]] = [:]
+        for m in messages {
+            if groups[m.threadId] == nil { order.append(m.threadId) }
+            groups[m.threadId, default: []].append(m)
+        }
+        return order.map { groups[$0]!.sorted { $0.date < $1.date } }
+    }
+
+    /// The conversation a message is in, oldest first.
+    func thread(of id: Summary.ID) -> [Summary] {
+        guard let m = messages.first(where: { $0.id == id }) else { return [] }
+        return messages.filter { $0.threadId == m.threadId }.sorted { $0.date < $1.date }
+    }
+
+    /// The messages given and the rest of their conversations.
+    func expand(_ ids: Set<Summary.ID>) -> Set<Summary.ID> {
+        let threadIds = Set(messages.filter { ids.contains($0.id) }.map(\.threadId))
+        return ids.union(messages.filter { threadIds.contains($0.threadId) }.map(\.id))
+    }
+
     // MARK: Several at once
 
     /// Archives, trashes, marks spam, moves or snoozes messages in one

@@ -5,6 +5,8 @@ import SwiftUI
 struct ReaderView: View {
     @Environment(MailModel.self) private var model
     let summary: Summary
+    /// The conversation's earlier messages, oldest first.
+    var earlier: [Summary] = []
 
     @State private var message: Message?
     @State private var error: String?
@@ -35,6 +37,10 @@ struct ReaderView: View {
                 Text(summary.subject.isEmpty ? "(no subject)" : summary.subject)
                     .font(.title2.bold())
                     .textSelection(.enabled)
+                ForEach(earlier) { e in
+                    EarlierMessage(summary: e)
+                    Divider()
+                }
                 header
                 Divider()
                 if let message, let server = model.server {
@@ -208,6 +214,55 @@ struct ReaderView: View {
                 fileError = error.localizedDescription
             }
             fetching = nil
+        }
+    }
+}
+
+/// An earlier message of the conversation: a line with its sender, date
+/// and start, which opens to the whole message.
+struct EarlierMessage: View {
+    @Environment(MailModel.self) private var model
+    let summary: Summary
+    @State private var open = false
+    @State private var message: Message?
+    @State private var height: CGFloat = 120
+    @State private var failed = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Button {
+                withAnimation(.snappy) { open.toggle() }
+            } label: {
+                HStack(alignment: .firstTextBaseline) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(summary.sender).font(.subheadline.weight(.semibold))
+                        if !open {
+                            Text(summary.preview).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                        }
+                    }
+                    Spacer()
+                    Text(summary.date, format: .dateTime.day().month(.abbreviated).hour().minute())
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                }
+                .contentShape(.rect)
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint(open ? "" : String(localized: "Shows the whole message"))
+            if open {
+                if let message, let server = model.server {
+                    MessageBodyView(html: message.body.html, server: server, height: $height)
+                        .frame(height: height)
+                } else if failed {
+                    Text("Couldn’t open the message").font(.footnote).foregroundStyle(.secondary)
+                } else {
+                    ProgressView().frame(maxWidth: .infinity)
+                }
+            }
+        }
+        .task(id: open) {
+            guard open, message == nil, let api = model.api else { return }
+            do { message = try await api.message(summary.id) } catch { failed = true }
         }
     }
 }
