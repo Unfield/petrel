@@ -141,6 +141,17 @@ struct ReaderView: View {
                 }
             }
         }
+        // Handoff: the message goes on in Petrel, or in the browser, on
+        // the user's other devices.
+        .userActivity("dev.unfield.petrel.message", isActive: message != nil) { act in
+            guard let message, let server = model.api?.server else { return }
+            act.title = message.subject
+            act.userInfo = ["id": message.id]
+            var url = server.appending(path: "mail")
+            url.append(queryItems: [URLQueryItem(name: "open", value: message.id)])
+            act.webpageURL = url
+            act.isEligibleForHandoff = true
+        }
         .sheet(isPresented: $eventing) {
             if let message { EventFromMailView(message: message) }
         }

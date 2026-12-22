@@ -1167,6 +1167,16 @@
         }
       }
     },
+    "New Email": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue E-Mail"
+          }
+        }
+      }
+    },
     "New Event": {
       "localizations": {
         "de": {
@@ -1203,6 +1213,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Neue E-Mail"
+          }
+        }
+      }
+    },
+    "New email in ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Neue E-Mail in ${applicationName}"
           }
         }
       }
@@ -1697,12 +1717,52 @@
         }
       }
     },
+    "Search ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Durchsuche ${applicationName}"
+          }
+        }
+      }
+    },
     "Search For": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Suchen nach"
+          }
+        }
+      }
+    },
+    "Search Mail": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mails suchen"
+          }
+        }
+      }
+    },
+    "Search mail in ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "E-Mails in ${applicationName} suchen"
+          }
+        }
+      }
+    },
+    "Searches all your mail in Petrel.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Durchsucht alle deine E-Mails in Petrel."
           }
         }
       }
@@ -1963,6 +2023,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Beginn"
+          }
+        }
+      }
+    },
+    "Starts a new email in Petrel.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Beginnt eine neue E-Mail in Petrel."
           }
         }
       }
@@ -2267,12 +2337,32 @@
         }
       }
     },
+    "What should Petrel look for?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wonach soll Petrel suchen?"
+          }
+        }
+      }
+    },
     "With Attachments": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Mit Anhängen"
+          }
+        }
+      }
+    },
+    "Write an email with ${applicationName}": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Schreib eine E-Mail mit ${applicationName}"
           }
         }
       }

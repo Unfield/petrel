@@ -20,10 +20,20 @@ struct PetrelApp: App {
                     // A tapped notification opens its message.
                     let model = model
                     NotificationHandler.shared.open = { id in model.open(id) }
+                    #if DEBUG
+                    // Tests: -PetrelTestIntent compose or search:<words>.
+                    if let t = UserDefaults.standard.string(forKey: "PetrelTestIntent") {
+                        AppRoute.shared.perform(t.hasPrefix("search:") ? .search(String(t.dropFirst(7))) : .compose)
+                    }
+                    #endif
                     if let id = NotificationHandler.shared.waiting {
                         NotificationHandler.shared.waiting = nil
                         model.open(id)
                     }
+                }
+                // Handoff from another device: open that message.
+                .onContinueUserActivity("dev.unfield.petrel.message") { act in
+                    if let id = act.userInfo?["id"] as? String { model.open(id) }
                 }
                 // Back in front: new mail may have come meanwhile.
                 .onChange(of: scenePhase) { _, phase in

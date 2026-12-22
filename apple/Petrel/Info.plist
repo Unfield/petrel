@@ -3,6 +3,10 @@
 <plist version="1.0">
 <dict>
 	<!-- New-mail checks in the background (NewMail.swift). -->
+	<key>NSUserActivityTypes</key>
+	<array>
+		<string>dev.unfield.petrel.message</string>
+	</array>
 	<key>BGTaskSchedulerPermittedIdentifiers</key>
 	<array>
 		<string>dev.unfield.petrel.refresh</string>

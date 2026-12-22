@@ -50,6 +50,22 @@ struct MailView: View {
         }
         .animation(.snappy, value: model.undo?.id)
         .onReceive(NotificationCenter.default.publisher(for: .petrelCompose)) { _ in composing = true }
+        // Siri and Shortcuts: a new email, or a search.
+        .onAppear {
+            let route = AppRoute.shared
+            route.run = { action in
+                switch action {
+                case .compose: composing = true
+                case .search(let q):
+                    if model.folder != .role("inbox") { model.folder = .role("inbox") }
+                    model.search = q
+                }
+            }
+            if let action = route.waiting {
+                route.waiting = nil
+                route.run?(action)
+            }
+        }
         .task(id: model.phase) { if model.phase == .signedIn { await model.watch() } }
         .onChange(of: model.folder) {
             model.selection = nil
