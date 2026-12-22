@@ -228,6 +228,58 @@
 		return ok;
 	}
 
+	// Search, as Gmail's and Outlook's: titles, places, notes and people of
+	// the events half a year back and seven months ahead; of a series the
+	// next occurrence (or the last, once it's over).
+	let query = $state('');
+	let pool = $state<CalEvent[] | null>(null);
+	let searching = $state(false);
+	let searchInput = $state<HTMLInputElement>();
+	async function ensurePool() {
+		if (pool || searching) return;
+		searching = true;
+		try {
+			const now = startOfDay(new Date());
+			pool = await store.loadEvents(addDays(now, -180), addDays(now, 210));
+		} catch (e) {
+			failed = (e as Error).message;
+		} finally {
+			searching = false;
+		}
+	}
+	const results = $derived.by(() => {
+		const q = query.trim().toLowerCase();
+		if (!q || !pool) return [];
+		const words = q.split(/\s+/);
+		const now = Date.now();
+		const best = new Map<string, CalEvent>();
+		for (const e of pool) {
+			if (store.hiddenCalendars.has(e.calendar)) continue;
+			const text = [e.title, e.location, e.description, e.organizer?.name, e.organizer?.email, ...(e.attendees ?? []).flatMap((a) => [a.name, a.email])].filter(Boolean).join(' ').toLowerCase();
+			if (!words.every((w) => text.includes(w))) continue;
+			const k = e.calendar + ' ' + e.uid;
+			const had = best.get(k);
+			const future = +new Date(e.end) >= now;
+			if (!had) best.set(k, e);
+			else if (future && (+new Date(had.end) < now || +new Date(e.start) < +new Date(had.start))) best.set(k, e);
+			else if (!future && +new Date(had.end) < now && +new Date(e.start) > +new Date(had.start)) best.set(k, e);
+		}
+		return [...best.values()].sort((a, b) => +new Date(a.start) - +new Date(b.start));
+	});
+	function openFound(e: CalEvent) {
+		cursor = startOfDay(new Date(e.start));
+		query = '';
+		open(e);
+	}
+
+	/** A copy of the open event, as a new one: same time, people and
+	 * details, its own video call later. */
+	function duplicate() {
+		if (!editing) return;
+		const ed = editing;
+		editing = { ...ed, id: '', uid: crypto.randomUUID(), title: t('cal.copyOf', { x: ed.title }), url: '', organizer: undefined, attendees: mayInvite(ed) ? ed.attendees.map((a) => ({ ...a, status: 'NEEDS-ACTION' })) : [] };
+	}
+
 	// Dragging an event in the day and week views, as in Gmail and Outlook:
 	// its body moves it (to another day too), its bottom edge changes its
 	// end; in quarter hours. Only my own single events: a series, someone
@@ -353,6 +405,10 @@
 		<h2>{title}</h2>
 		{#if loading}<span class="spinner"></span>{/if}
 		<span class="spacer"></span>
+		<label class="cal-search">
+			<Icon name="search" size={15} />
+			<input bind:this={searchInput} bind:value={query} type="search" placeholder={t('cal.search')} aria-label={t('cal.search')} onfocus={ensurePool} onkeydown={(e) => e.key === 'Escape' && ((query = ''), searchInput?.blur())} data-testid="cal-search" />
+		</label>
 		<div class="views" role="radiogroup" aria-label={t('cal.view')}>
 			{#each ['day', 'week', 'month', 'agenda'] as const as v (v)}
 				<button class:on={view === v} role="radio" aria-checked={view === v} onclick={() => (view = v)}>{t(`cal.${v}` as MessageKey)}</button>
@@ -362,7 +418,29 @@
 	</div>
 
 	{#if failed}<div class="list-error"><Icon name="alert" size={16} />{failed}</div>{/if}
-	{#if !store.calendars.length && !loading}
+	{#if query.trim()}
+		<div class="agenda" data-testid="cal-results">
+			{#if searching || !pool}
+				<div class="cal-empty"><span class="spinner"></span></div>
+			{:else if !results.length}
+				<div class="cal-empty"><Icon name="search" size={28} /><b>{t('cal.noResults')}</b></div>
+			{:else}
+				{#each results as e (e.id + e.start)}
+					{@const d = new Date(e.start)}
+					<div class="aday" class:today={sameDay(d, today)} class:past={+new Date(e.end) < Date.now()}>
+						<div class="adate"><b>{d.getDate()}</b><span>{fmt({ weekday: 'short', month: 'short', ...(d.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}) }, d)}</span></div>
+						<div class="alist">
+							<button class="aev" style:--c={e.color} onclick={() => openFound(e)}>
+								<span class="dot"></span>
+								<span class="atime">{e.allDay ? t('cal.allDay') : `${time(d)} – ${time(new Date(e.end))}`}</span>
+								<b>{e.title || t('cal.untitled')}</b>{#if e.repeat}<span class="aloc" title={t('cal.repeats')}><Icon name="refresh" size={13} /></span>{/if}{#if e.location}<span class="aloc">{e.location}</span>{/if}
+							</button>
+						</div>
+					</div>
+				{/each}
+			{/if}
+		</div>
+	{:else if !store.calendars.length && !loading}
 		<div class="cal-empty"><Icon name="clock" size={28} /><b>{t('cal.none')}</b><span>{t('cal.noneSub')}</span></div>
 	{:else if view === 'month'}
 		<div class="month">
@@ -514,6 +592,7 @@
 		{/if}
 		<div class="ev-foot">
 			{#if editing.id}<button class="btn" onclick={remove}><Icon name="trash" size={16} />{t('cal.delete')}</button>{/if}
+			{#if editing.id}<button class="btn" onclick={duplicate} data-testid="ev-duplicate"><Icon name="copy" size={16} />{t('cal.duplicate')}</button>{/if}
 			<span class="spacer"></span>
 			<button class="btn" onclick={() => (editing = null)}>{t('acc.box.cancel')}</button>
 			<button class="btn primary" onclick={save} disabled={saving}>{t('acc.settings.save')}</button>
@@ -599,7 +678,11 @@
 	.ev-call { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 6px 8px; border-radius: 9px; background: var(--surface-2); }
 	.ev-call a:not(.btn) { color: var(--accent-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 	.ev-addcall { justify-self: start; }
-	.ev-foot { display: flex; gap: 8px; align-items: center; margin-top: 4px; }
+	.ev-foot { display: flex; gap: 8px; align-items: center; margin-top: 4px; flex-wrap: wrap; }
+	.cal-search { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text-3); }
+	.cal-search:focus-within { border-color: var(--accent); }
+	.cal-search input { border: 0; outline: 0; background: none; font: inherit; font-size: 13.5px; color: var(--text); width: 150px; }
+	.aday.past { opacity: .6; }
 	.ev-cal { position: absolute; top: 18px; inset-inline-end: 18px; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
 	@media (max-width: 720px) {
 		.cal-head h2 { font-size: 15px; width: 100%; order: 10; margin: 4px 0 0; }

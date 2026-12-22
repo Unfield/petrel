@@ -10,6 +10,9 @@ struct EventFromMailView: View {
     var message: Message? = nil
     /// The event to change, instead of making a new one.
     var editing: EventItem? = nil
+    /// An event to start a new one from, as Duplicate does: its time,
+    /// details and (if it is mine) its guests.
+    var copying: EventItem? = nil
 
     @State private var calendars: [PetrelAPI.CalendarInfo] = []
     @State private var calendar = ""
@@ -216,6 +219,26 @@ struct EventFromMailView: View {
             repeating = e.`repeat` ?? ""
             away = e.away ?? false
             reminder = e.reminder ?? -1
+            return
+        }
+        if let e = copying {
+            title = String(localized: "\(e.title) (copy)")
+            location = e.location ?? ""
+            notes = e.description ?? ""
+            allDay = e.allDay
+            start = e.allDay ? e.day : e.start
+            let last = e.allDay ? Calendar.current.date(byAdding: .day, value: -1, to: e.day.addingTimeInterval(e.end.timeIntervalSince(e.start))) ?? start : e.end
+            length = max(0, last.timeIntervalSince(start))
+            end = last
+            repeating = e.`repeat` ?? ""
+            away = e.away ?? false
+            reminder = e.reminder ?? -1
+            if e.organizer.map({ model.isMine($0.email) }) ?? true {
+                people = (e.attendees ?? []).filter { !model.isMine($0.email) }.map { Address(name: $0.name, email: $0.email) }
+                invited = Set(people.map(\.email))
+            }
+            await loadCalendars(account: e.account)
+            if let c = e.calendar, calendars.contains(where: { $0.id == c }) { calendar = c }
             return
         }
         guard let message else {

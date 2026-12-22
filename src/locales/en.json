@@ -1251,7 +1251,12 @@
 			"toast": "Reminder: {x} at {t}",
 			"today": "today",
 			"toastDay": "Reminder: {x} today"
-		}
+		},
+		"search": "Search events",
+		"noResults": "No events found",
+		"duplicate": "Duplicate",
+		"copyOf": "{x} (copy)",
+		"repeats": "Repeats"
 	},
 	"native": {
 		"title": "Signed in. Back to the app…",

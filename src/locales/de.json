@@ -1570,7 +1570,12 @@
 			"toast": "Erinnerung: {x} um {t}",
 			"today": "heute",
 			"toastDay": "Erinnerung: {x} heute"
-		}
+		},
+		"search": "Termine suchen",
+		"noResults": "Keine Termine gefunden",
+		"duplicate": "Duplizieren",
+		"copyOf": "{x} (Kopie)",
+		"repeats": "Wiederholt sich"
 	},
 	"native": {
 		"title": "Angemeldet. Zurück zur App …",

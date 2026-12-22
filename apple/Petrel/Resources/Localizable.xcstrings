@@ -31,6 +31,16 @@
         }
       }
     },
+    "%@ (copy)": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ (Kopie)"
+          }
+        }
+      }
+    },
     "%@ added to Contacts": {
       "localizations": {
         "de": {
@@ -1681,6 +1691,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Fällig"
+          }
+        }
+      }
+    },
+    "Duplicate": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Duplizieren"
           }
         }
       }

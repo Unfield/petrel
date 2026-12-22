@@ -222,6 +222,7 @@ struct EventDetailView: View {
     @Environment(MailModel.self) private var model
     @Environment(\.openURL) private var openURL
     @State private var editing = false
+    @State private var copying = false
     @State private var answering = false
 
     /// My place on someone else's invitation, to answer it here.
@@ -314,8 +315,10 @@ struct EventDetailView: View {
             if editable {
                 ToolbarItem(placement: .primaryAction) { Button("Edit") { editing = true } }
             }
+            ToolbarItem(placement: .secondaryAction) { Button("Duplicate", systemImage: "plus.square.on.square") { copying = true } }
         }
         .sheet(isPresented: $editing, onDismiss: reload) { EventFromMailView(editing: event) }
+        .sheet(isPresented: $copying) { EventFromMailView(copying: event) }
     }
 
     /// Shows the event as saved, after Edit.
