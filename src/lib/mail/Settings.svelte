@@ -1,14 +1,44 @@
 <script lang="ts">
-	import { i18n, t } from '@ternkit/tern';
+	import { i18n, t, type MessageKey } from '@ternkit/tern';
 	import { chooseLocale } from '$lib/shared.svelte';
 	import Icon from './Icon.svelte';
-	import { DEFAULT_PREFS, keywordOf, type MailStore } from './store.svelte';
+	import { DEFAULT_PREFS, keywordOf, ROLE_FOLDERS, type MailStore } from './store.svelte';
 	import type { Prefs, QuickStep } from './types';
 	import { disablePush, enablePush } from '$lib/push';
 	import { registerMailto } from './mailto';
 	const canHandleMail = typeof navigator !== 'undefined' && typeof navigator.registerProtocolHandler === 'function';
 
 	let { store, dark }: { store: MailStore; dark: boolean } = $props();
+
+	// Import and export: a folder of one mailbox, as an mbox file.
+	let ioPicked = $state(0);
+	const ioAccount = $derived(store.accounts.some((a) => a.id === ioPicked) ? ioPicked : (store.accounts[0]?.id ?? 0));
+	const ioBoxes = $derived(store.accounts.find((a) => a.id === ioAccount)?.mailboxes ?? []);
+	let ioBox = $state('');
+	$effect(() => {
+		if (!ioBoxes.some((b) => b.id === ioBox)) ioBox = (ioBoxes.find((b) => b.role === 'archive') ?? ioBoxes.find((b) => b.role === 'inbox') ?? ioBoxes[0])?.id ?? '';
+	});
+	const boxName = (b: { name: string; role: string }) => (b.role && ROLE_FOLDERS.some((f) => f.id === b.role) ? t(`m.${b.role}` as MessageKey) : b.name);
+	let importing = $state(false);
+	let ioFile = $state<HTMLInputElement>();
+	async function importFiles(files: FileList | null) {
+		if (!files?.length || !ioBox) return;
+		const form = new FormData();
+		for (const f of files) form.append('file', f);
+		importing = true;
+		try {
+			const res = await fetch(`/api/mail/import?account=${ioAccount}&mailbox=${encodeURIComponent(ioBox)}`, { method: 'POST', body: form });
+			const out = await res.json();
+			if (!res.ok) throw new Error(out.message ?? res.statusText);
+			store.notify(t('m.io.done', { n: out.imported, failed: out.failed }), undefined, out.failed > 0);
+			void store.loadAccounts();
+		} catch (e) {
+			store.notify(t('m.io.failed', { x: (e as Error).message }), undefined, true);
+		} finally {
+			importing = false;
+			if (ioFile) ioFile.value = '';
+		}
+	}
 	// Fresh each time the drawer opens: a block from a message adds one.
 	$effect(() => {
 		if (store.ui.settings) void store.loadBlocked();
@@ -286,6 +316,25 @@
 				{/each}
 			{/if}
 		</div>
+		<h3>{t('m.io.title')}</h3>
+		<div class="s-row" data-testid="import-export">
+			<div class="s-hint" style="margin:0 0 8px">{t('m.io.sub')}</div>
+			<div class="io-pick">
+				{#if store.accounts.length > 1}
+					<select value={ioAccount} onchange={(e) => (ioPicked = Number(e.currentTarget.value))} aria-label={t('m.a.mailboxes')}>
+						{#each store.accounts as a (a.id)}<option value={a.id}>{a.email}</option>{/each}
+					</select>
+				{/if}
+				<select bind:value={ioBox} aria-label={t('m.io.folder')} data-testid="io-folder">
+					{#each ioBoxes as b (b.id)}<option value={b.id}>{boxName(b)}</option>{/each}
+				</select>
+			</div>
+			<div class="io-acts">
+				<a class="btn" href={`/api/mail/export?account=${ioAccount}&mailbox=${encodeURIComponent(ioBox)}`} download data-testid="io-export"><Icon name="download" size={16} />{t('m.io.export')}</a>
+				<button class="btn" disabled={importing} onclick={() => ioFile?.click()} data-testid="io-import"><Icon name="upload" size={16} />{importing ? t('m.io.importing') : t('m.io.import')}</button>
+				<input bind:this={ioFile} type="file" accept=".mbox,.eml,.mbx,application/mbox,message/rfc822" multiple hidden onchange={(e) => importFiles(e.currentTarget.files)} data-testid="io-file" />
+			</div>
+		</div>
 		<h3>{t('m.a.account')}</h3>
 		<div class="s-links">
 			<a class="btn" href="/settings/mailboxes"><Icon name="inbox" size={16} />{t('m.a.mailboxes')}</a>
@@ -303,6 +352,8 @@
 	.work-hours { display: flex; align-items: center; gap: 8px; }
 	.work-hours select { height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 	.qs-step { margin-bottom: 12px; }
+	.io-pick, .io-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+	.io-pick select { height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; max-width: 100%; }
 	.qs-key { width: 34px; flex: none; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 	.qs-acts { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding-inline-start: 42px; font-size: 13px; color: var(--text-2); }
 	.qs-acts label { display: inline-flex; align-items: center; gap: 6px; }

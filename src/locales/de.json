@@ -737,6 +737,16 @@
 			"yesNoMaybe": "Ja; Nein; Vielleicht",
 			"approve": "Genehmigen; Ablehnen",
 			"hint": "Jeder Empfänger bekommt eine Schaltfläche pro Option; die Antworten werden an deiner gesendeten Nachricht gezählt."
+		},
+		"io": {
+			"title": "Importieren & Exportieren",
+			"sub": "Lade einen Ordner als .mbox-Datei herunter, die Thunderbird, Apple Mail und andere Mailprogramme öffnen, oder hole Mails aus Gmail (Takeout), Outlook oder Thunderbird mit .mbox- und .eml-Dateien herüber.",
+			"folder": "Ordner",
+			"export": "Als .mbox exportieren",
+			"import": ".mbox oder .eml importieren …",
+			"importing": "Importiere …",
+			"done": "{n, plural, one {# Nachricht} other {# Nachrichten}} importiert{failed, plural, =0 {} other {, # fehlgeschlagen}}.",
+			"failed": "Der Import ist fehlgeschlagen: {x}"
 		}
 	},
 	"e": {
@@ -824,7 +834,8 @@
 		"separatelyCc": "Einzeln senden geht nur an die Empfänger unter „An“: Verschiebe Cc und Bcc nach „An“.",
 		"separatelyMany": "Einzeln senden geht an höchstens {n} Empfänger.",
 		"separatelyPart": "An {n} Empfänger gesendet, dann bei {x} abgebrochen: {err}",
-		"vote": "Eine Abstimmung braucht 2 bis {n} Optionen."
+		"vote": "Eine Abstimmung braucht 2 bis {n} Optionen.",
+		"importFile": "Wähle .mbox- oder .eml-Dateien zum Importieren."
 	},
 	"acc": {
 		"settings": {

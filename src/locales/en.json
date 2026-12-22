@@ -737,6 +737,16 @@
 			"yesNoMaybe": "Yes; No; Maybe",
 			"approve": "Approve; Reject",
 			"hint": "Each recipient gets a button for every choice; their answers are counted on your sent message."
+		},
+		"io": {
+			"title": "Import & export",
+			"sub": "Download a folder as an .mbox file, which Thunderbird, Apple Mail and other mail programs open, or bring mail over from Gmail (Takeout), Outlook or Thunderbird with .mbox and .eml files.",
+			"folder": "Folder",
+			"export": "Export as .mbox",
+			"import": "Import .mbox or .eml…",
+			"importing": "Importing…",
+			"done": "Imported {n, plural, one {# message} other {# messages}}{failed, plural, =0 {} other {, # failed}}.",
+			"failed": "The import failed: {x}"
 		}
 	},
 	"e": {
@@ -824,7 +834,8 @@
 		"separatelyCc": "Sending separately goes to the To recipients only: move Cc and Bcc into To.",
 		"separatelyMany": "Sending separately works for up to {n} recipients.",
 		"separatelyPart": "Sent to {n} recipients, then stopped at {x}: {err}",
-		"vote": "Votes need 2 to {n} choices."
+		"vote": "Votes need 2 to {n} choices.",
+		"importFile": "Choose .mbox or .eml files to import."
 	},
 	"acc": {
 		"settings": {
