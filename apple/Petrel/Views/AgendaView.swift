@@ -12,6 +12,11 @@ struct AgendaView: View {
     @State private var weeks = 4
     @State private var adding = false
     @State private var deleting: EventItem?
+    /// A month to pick days from, as Apple Calendar, or the list of what's coming.
+    @AppStorage("calendarMonth") private var monthView = false
+    @State private var day = Calendar.current.startOfDay(for: .now)
+    @State private var monthEvents: [EventItem] = []
+    @State private var loadedMonth: Date?
 
     private var days: [(day: Date, events: [EventItem])] {
         let groups = Dictionary(grouping: events, by: \.day)
@@ -22,6 +27,93 @@ struct AgendaView: View {
 
     var body: some View {
         NavigationStack {
+            Group {
+                if monthView { month } else { agenda }
+            }
+            .navigationTitle("Calendar")
+            .navigationDestination(for: EventItem.self) { EventDetailView(event: $0) { Task { await reloadAll() } } }
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .principal) {
+                    Picker("View", selection: $monthView) {
+                        Text("List").tag(false)
+                        Text("Month").tag(true)
+                    }
+                    .pickerStyle(.segmented)
+                    .fixedSize()
+                }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("New Event", systemImage: "plus") { adding = true }
+                }
+            }
+            .sheet(isPresented: $adding, onDismiss: { Task { await reloadAll() } }) { EventFromMailView() }
+            .alert(deleting.map { String(localized: "Delete “\($0.title)”?") } ?? "", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+                Button("Cancel", role: .cancel) {}
+                Button("Delete", role: .destructive) {
+                    if let e = deleting { delete(e) }
+                }
+            } message: {
+                Text("It goes from your calendar everywhere, keel included.")
+            }
+        }
+        #if os(macOS)
+        .frame(minWidth: 480, minHeight: 520)
+        #endif
+    }
+
+    /// The month, then the picked day's events.
+    private var month: some View {
+        let cal = Calendar.current
+        let dayEnd = cal.date(byAdding: .day, value: 1, to: day) ?? day
+        let todays = monthEvents.filter { $0.start < dayEnd && ($0.end > day || ($0.allDay && cal.isDate($0.start, inSameDayAs: day))) }
+            .sorted { ($0.allDay ? 0 : 1, $0.start) < ($1.allDay ? 0 : 1, $1.start) }
+        return List {
+            Section {
+                DatePicker("Day", selection: $day, displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .labelsHidden()
+            }
+            Section {
+                if todays.isEmpty {
+                    Text(loading ? "…" : String(localized: "No Events"))
+                        .foregroundStyle(.secondary)
+                }
+                ForEach(todays) { e in
+                    NavigationLink(value: e) { row(e) }
+                        .swipeActions {
+                            Button("Delete", systemImage: "trash", role: .destructive) { deleting = e }
+                        }
+                }
+            } header: {
+                Text(Self.dayTitle(day))
+            }
+        }
+        .refreshable { await loadMonth(force: true) }
+        .task(id: cal.dateInterval(of: .month, for: day)?.start) { await loadMonth() }
+    }
+
+    private func loadMonth(force: Bool = false) async {
+        guard let api = model.api, let m = Calendar.current.dateInterval(of: .month, for: day) else { return }
+        if !force && loadedMonth == m.start { return }
+        loading = true
+        defer { loading = false }
+        do {
+            monthEvents = try await api.events(from: m.start, to: m.end)
+            loadedMonth = m.start
+            error = nil
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func reloadAll() async {
+        if monthView { await loadMonth(force: true) } else { await load() }
+    }
+
+    private var agenda: some View {
             List {
                 ForEach(days, id: \.day) { d in
                     Section {
@@ -54,32 +146,8 @@ struct AgendaView: View {
                     ContentUnavailableView("Nothing Coming Up", systemImage: "calendar", description: Text("Events in your calendars show here, keel’s too."))
                 }
             }
-            .navigationTitle("Calendar")
-            .navigationDestination(for: EventItem.self) { EventDetailView(event: $0) { Task { await load() } } }
-            #if os(iOS)
-            .navigationBarTitleDisplayMode(.inline)
-            #endif
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-                ToolbarItem(placement: .primaryAction) {
-                    Button("New Event", systemImage: "plus") { adding = true }
-                }
-            }
-            .sheet(isPresented: $adding, onDismiss: { Task { await load() } }) { EventFromMailView() }
-            .alert(deleting.map { String(localized: "Delete “\($0.title)”?") } ?? "", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
-                Button("Cancel", role: .cancel) {}
-                Button("Delete", role: .destructive) {
-                    if let e = deleting { delete(e) }
-                }
-            } message: {
-                Text("It goes from your calendar everywhere, keel included.")
-            }
             .refreshable { await load() }
             .task { await load() }
-        }
-        #if os(macOS)
-        .frame(minWidth: 480, minHeight: 520)
-        #endif
     }
 
     private func row(_ e: EventItem) -> some View {
@@ -122,6 +190,7 @@ struct AgendaView: View {
 
     private func delete(_ e: EventItem) {
         events.removeAll { $0.id == e.id }
+        monthEvents.removeAll { $0.id == e.id }
         Task {
             do { try await model.api?.deleteCalendarItem(e.id) } catch {
                 self.error = error.localizedDescription

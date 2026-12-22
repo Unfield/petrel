@@ -987,6 +987,16 @@
         }
       }
     },
+    "Day": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Tag"
+          }
+        }
+      }
+    },
     "Decline": {
       "localizations": {
         "de": {
@@ -1837,6 +1847,16 @@
         }
       }
     },
+    "List": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Liste"
+          }
+        }
+      }
+    },
     "List Preview": {
       "localizations": {
         "de": {
@@ -2013,6 +2033,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Montag früh"
+          }
+        }
+      }
+    },
+    "Month": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Monat"
           }
         }
       }
@@ -2253,6 +2283,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kein Fälligkeitsdatum"
+          }
+        }
+      }
+    },
+    "No Events": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Termine"
           }
         }
       }
@@ -4083,6 +4123,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Version"
+          }
+        }
+      }
+    },
+    "View": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ansicht"
           }
         }
       }

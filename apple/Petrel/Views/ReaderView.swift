@@ -454,11 +454,7 @@ struct ReaderView: View {
 
     private var header: some View {
         HStack(alignment: .top, spacing: 10) {
-            Text(String(summary.sender.prefix(1)).uppercased())
-                .font(.headline)
-                .foregroundStyle(.white)
-                .frame(width: 36, height: 36)
-                .background(Color.accentColor.gradient, in: .circle)
+            SenderAvatar(name: summary.sender, key: summary.from?.first?.email ?? summary.sender, size: 40)
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 6) {
                     senderMenu

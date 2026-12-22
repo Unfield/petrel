@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- App: Calendar has a Month view beside the List: pick a day in the month and see its events. The reader header shows the sender's initials in their colour.
 - App: sender initials in the message list, on the same colour per address as on the web (in Sent and Drafts: the recipient). Settings → Show Sender Initials turns them off.
 - App: List Preview in Settings, as in Apple Mail: none, 1, 2 or 3 lines of each message in the list.
 - Emoji while writing, as in Gmail and Outlook: the smiley button in the compose bar opens a panel by kind, with the recently used first. Picks go in where the cursor was, and the panel stays open for more.
