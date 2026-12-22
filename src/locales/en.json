@@ -134,7 +134,8 @@
 			"uploadFailed": "Couldn’t attach {x}: {y}",
 			"tooBig": "{x} is over 25 MB",
 			"muted": "{n, plural, one {Conversation muted} other {# conversations muted}}: new replies skip the inbox",
-			"unmuted": "{n, plural, one {Conversation unmuted} other {# conversations unmuted}}"
+			"unmuted": "{n, plural, one {Conversation unmuted} other {# conversations unmuted}}",
+			"sentArchived": "Sent and archived"
 		},
 		"undo": "Undo",
 		"empty": {
@@ -209,7 +210,8 @@
 			"forgot": "You mention an attachment, but nothing is attached.",
 			"forgotAttach": "Attach a file",
 			"forgotSend": "Send without",
-			"groupOf": "{n, plural, one {Group · 1 person} other {Group · # people}}"
+			"groupOf": "{n, plural, one {Group · 1 person} other {Group · # people}}",
+			"sendArchive": "Send and archive"
 		},
 		"s": {
 			"title": "Settings",
@@ -293,7 +295,8 @@
 			"unread": "Mark as unread",
 			"send": "Send (in compose)",
 			"close": "Close / go back",
-			"mute": "Mute conversation"
+			"mute": "Mute conversation",
+			"sendArchive": "Send and archive (reply)"
 		},
 		"snoozed": "Snoozed",
 		"labels": "Labels",

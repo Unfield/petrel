@@ -1058,7 +1058,7 @@ export class MailStore {
 	}
 
 	/** Sends after a few seconds, so "Undo" can still stop it. */
-	send(c: Compose, html: string, text: string) {
+	send(c: Compose, html: string, text: string, archive = false) {
 		this.closeCompose(c.key);
 		let cancelled = false;
 		const timer = setTimeout(async () => {
@@ -1072,6 +1072,9 @@ export class MailStore {
 				this.#used(c.accountId);
 				if (c.followUp) void this.loadFollowUps();
 				if (c.replyTo) this.#patch([c.replyTo], { answered: true });
+				// Send and archive: the conversation answered leaves the inbox.
+				const it = archive && c.replyTo ? this.itemFor(c.replyTo) : null;
+				if (it && it.msgs.some((m) => m.mailboxRole === 'inbox')) this.move([it.id], 'archive', 'm.t.sentArchived');
 				this.refreshSoon(800);
 			} catch (e) {
 				this.notify(t('m.t.error', { x: (e as Error).message }), undefined, true);

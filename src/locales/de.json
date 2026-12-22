@@ -134,7 +134,8 @@
 			"uploadFailed": "{x} konnte nicht angehängt werden: {y}",
 			"tooBig": "{x} ist größer als 25 MB",
 			"muted": "{n, plural, one {Konversation stummgeschaltet} other {# Konversationen stummgeschaltet}}: neue Antworten landen nicht im Posteingang",
-			"unmuted": "{n, plural, one {Stummschaltung aufgehoben} other {Stummschaltung für # Konversationen aufgehoben}}"
+			"unmuted": "{n, plural, one {Stummschaltung aufgehoben} other {Stummschaltung für # Konversationen aufgehoben}}",
+			"sentArchived": "Gesendet und archiviert"
 		},
 		"undo": "Rückgängig",
 		"empty": {
@@ -209,7 +210,8 @@
 			"forgot": "Du erwähnst einen Anhang, aber es ist nichts angehängt.",
 			"forgotAttach": "Datei anhängen",
 			"forgotSend": "Ohne Anhang senden",
-			"groupOf": "{n, plural, one {Gruppe · 1 Person} other {Gruppe · # Personen}}"
+			"groupOf": "{n, plural, one {Gruppe · 1 Person} other {Gruppe · # Personen}}",
+			"sendArchive": "Senden und archivieren"
 		},
 		"s": {
 			"title": "Einstellungen",
@@ -293,7 +295,8 @@
 			"unread": "Als ungelesen markieren",
 			"send": "Senden (beim Schreiben)",
 			"close": "Schließen / zurück",
-			"mute": "Konversation stummschalten"
+			"mute": "Konversation stummschalten",
+			"sendArchive": "Senden und archivieren (Antwort)"
 		},
 		"snoozed": "Zurückgestellt",
 		"labels": "Labels",

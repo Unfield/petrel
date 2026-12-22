@@ -7,7 +7,7 @@
 	let { store }: { store: MailStore } = $props();
 	const mod = isMac() ? '⌘' : 'Ctrl';
 	const nav: [string, string[]][] = [['next', ['J']], ['prev', ['K']], ['open', ['Enter']], ['back', ['U']], ['search', ['/']], ['palette', [mod, 'K']], ['help', ['?']], ['close', ['Esc']]];
-	const acts: [string, string[]][] = [['compose', ['C']], ['reply', ['R']], ['replyAll', ['A']], ['forward', ['F']], ['archive', ['E']], ['delete', ['#']], ['star', ['S']], ['mute', ['M']], ['select', ['X']], ['read', ['Shift', 'I']], ['unread', ['Shift', 'U']], ['send', [mod, 'Enter']]];
+	const acts: [string, string[]][] = [['compose', ['C']], ['reply', ['R']], ['replyAll', ['A']], ['forward', ['F']], ['archive', ['E']], ['delete', ['#']], ['star', ['S']], ['mute', ['M']], ['select', ['X']], ['read', ['Shift', 'I']], ['unread', ['Shift', 'U']], ['send', [mod, 'Enter']], ['sendArchive', [mod, 'Shift', 'Enter']]];
 	const close = () => (store.ui.help = false);
 </script>
 

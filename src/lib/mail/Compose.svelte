@@ -153,6 +153,13 @@
 		clearTimeout(saveTimer);
 		store.send({ ...c, attachments: c.attachments.filter((a) => !a.error) }, html(), text());
 	}
+	/** A reply that's also the end of the conversation: off the inbox once sent. */
+	function sendArchive() {
+		if (!ready(sendArchive)) return;
+		laterOpen = false;
+		clearTimeout(saveTimer);
+		store.send({ ...c, attachments: c.attachments.filter((a) => !a.error) }, html(), text(), true);
+	}
 
 	// ─── Templates ────────────────────────────────────────
 	let tplOpen = $state(false);
@@ -561,7 +568,8 @@
 		}
 		if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
 			e.preventDefault();
-			send();
+			if (e.shiftKey && c.replyTo) sendArchive();
+			else send();
 		}
 	}
 
@@ -697,6 +705,9 @@
 		</div>
 		{#if laterOpen}
 			<div class="pop later-pop" bind:this={laterPop} popover="manual" role="menu" tabindex="-1">
+				{#if c.replyTo}
+					<button role="menuitem" onclick={sendArchive} data-testid="send-archive"><Icon name="archive" size={16} /><span class="grow">{t('m.c.sendArchive')}</span><span class="when">{mod}+Shift+Enter</span></button>
+				{/if}
 				<div class="pop-title">{t('m.sl.menu')}</div>
 				{#each presets as p (p.label)}
 					<button role="menuitem" onclick={() => later(p.at)}><Icon name="clock" size={16} /><span class="grow">{p.label}</span><span class="when">{p.at.toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span></button>
