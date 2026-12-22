@@ -356,7 +356,7 @@
 .c-field { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--border); padding-inline: 16px; height: 44px; flex: none; }
 .c-field label { color: var(--text-3); font-size: 13.5px; min-width: 44px; }
 .c-field input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font: inherit; font-size: 14.5px; color: var(--text); }
-.c-field .from { color: var(--text-2); font-size: 13.5px; }
+.c-field .from { color: var(--text-2); font-size: 14px; }
 .c-body { flex: 1; padding: 14px 16px; overflow: auto; outline: none; font-size: 15px; line-height: 1.6; }
 .c-body:empty::before { content: attr(data-placeholder); color: var(--text-3); pointer-events: none; }
 .c-body blockquote { margin: 12px 0 0; padding-inline-start: 12px; border-inline-start: 3px solid var(--border); color: var(--text-2); }
@@ -665,3 +665,6 @@ button.lchip:hover { filter: brightness(1.08); }
 	overflow: hidden;
 	text-overflow: ellipsis;
 }
+
+.speak-bar { position: fixed; bottom: 20px; inset-inline: 0; margin-inline: auto; width: fit-content; z-index: 40; display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 14px; border-radius: 24px; background: var(--surface); border: 1px solid var(--border); box-shadow: var(--shadow), 0 12px 30px rgb(0 0 0/.14); color: var(--text-2); font-size: 14px; }
+.speak-bar > span { margin-inline-end: 4px; white-space: nowrap; }

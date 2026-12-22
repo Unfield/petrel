@@ -624,6 +624,14 @@
 			"close": "Schließen",
 			"prev": "Zurück",
 			"next": "Weiter"
+		},
+		"speak": {
+			"read": "Vorlesen",
+			"stop": "Vorlesen beenden",
+			"reading": "Wird vorgelesen …",
+			"paused": "Angehalten",
+			"pause": "Anhalten",
+			"resume": "Fortsetzen"
 		}
 	},
 	"e": {

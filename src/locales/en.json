@@ -624,6 +624,14 @@
 			"close": "Close",
 			"prev": "Previous",
 			"next": "Next"
+		},
+		"speak": {
+			"read": "Read aloud",
+			"stop": "Stop reading",
+			"reading": "Reading aloud …",
+			"paused": "Paused",
+			"pause": "Pause",
+			"resume": "Resume"
 		}
 	},
 	"e": {

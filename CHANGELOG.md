@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Read aloud, as Outlook has it: More → Read aloud speaks the sender, subject and message without the quoted history, in the message's language where the browser can tell it. A bar at the bottom pauses or stops it; opening another conversation stops it.
 - App: tapping a file chip in the message list opens the message and shows that file in Quick Look.
 - Smart Reply on the web, as in Gmail and the app: three short answers under a message, written by the browser's own on-device model (Chrome's Prompt API) when it is on the device already. A click starts the reply with that text. Not for newsletters, encrypted mail or your own messages.
 - Right-click a message in the list for a menu, as in Gmail and Outlook: reply, reply all, forward, archive, delete, read/unread, star, labels, snooze, mute and spam. With several checked it acts on all of them. Shift+right-click still opens the browser's own menu.

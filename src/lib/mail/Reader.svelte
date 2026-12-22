@@ -5,6 +5,7 @@
 	import { filePicker, openPicker } from './filepicker.svelte';
 	import Icon from './Icon.svelte';
 	import Lightbox from './Lightbox.svelte';
+	import { canSpeak, pauseSpeaking, readableText, speak, speech, stopSpeaking } from './speak.svelte';
 	import LabelMenu from './LabelMenu.svelte';
 	import MessageBody from './MessageBody.svelte';
 	import PersonCard from './PersonCard.svelte';
@@ -45,6 +46,17 @@
 		suggestReplies(display(a.from[0]), full.subject, plainText(full.body.html), locale())
 			.then((r) => smart.set(a.id, r))
 			.catch(() => {});
+	});
+	// Read aloud; it stops when another conversation opens or the reader goes.
+	function readAloud(m: Summary) {
+		const full = store.full.get(m.id);
+		if (!full) return;
+		const head = [display(m.from[0]), full.subject].filter(Boolean).map((x) => (/[.!?…]$/.test(x) ? x : x + '.')).join(' ');
+		void speak(m.id, head + '\n' + readableText(full.body.html), locale());
+	}
+	$effect(() => {
+		void it?.id;
+		return () => speech.id && stopSpeaking();
 	});
 	// Key points written on the device (Chrome's Summarizer).
 	const summaries = new SvelteMap<string, { text?: string; error?: string }>();
@@ -287,6 +299,9 @@
 							<a role="menuitem" href="/mail/print?id={encodeURIComponent(last.id)}{imagesOn(last) ? '&images=1' : ''}" target="_blank" rel="noopener" onclick={() => (moreOpen = false)}><Icon name="printer" size={16} />{t('m.r.print')}</a>
 							{#if canSummarize()}
 								<button role="menuitem" onclick={() => ((moreOpen = false), summarize(last.id))} data-testid="summarize"><Icon name="sparkles" size={16} />{t('m.sum.summarize')}</button>
+							{/if}
+							{#if canSpeak()}
+								<button role="menuitem" onclick={() => ((moreOpen = false), speech.id ? stopSpeaking() : readAloud(answer ?? last))} data-testid="read-aloud"><Icon name="speaker" size={16} />{speech.id ? t('m.speak.stop') : t('m.speak.read')}</button>
 							{/if}
 							{#if canTranslate()}
 								<button role="menuitem" onclick={() => ((moreOpen = false), translate(last.id))} data-testid="translate"><Icon name="globe" size={16} />{t('m.tr.translate')}</button>
@@ -538,6 +553,14 @@
 
 
 {#if lightbox}<Lightbox files={lightbox.files} bind:index={lightbox.index} close={() => (lightbox = null)} />{/if}
+
+{#if speech.id}
+	<div class="speak-bar" role="status" data-testid="speak-bar">
+		<Icon name="speaker" size={16} /><span>{speech.state === 'paused' ? t('m.speak.paused') : t('m.speak.reading')}</span>
+		<button class="tb" onclick={pauseSpeaking} title={speech.state === 'paused' ? t('m.speak.resume') : t('m.speak.pause')} data-testid="speak-pause"><Icon name={speech.state === 'paused' ? 'play' : 'pause'} size={16} /></button>
+		<button class="tb" onclick={stopSpeaking} title={t('m.speak.stop')} data-testid="speak-stop"><Icon name="x" size={16} /></button>
+	</div>
+{/if}
 
 <style>
 	.emoji-pop {
