@@ -517,6 +517,16 @@
         }
       }
     },
+    "Delete Draft": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Entwurf löschen"
+          }
+        }
+      }
+    },
     "Delete Folder": {
       "localizations": {
         "de": {

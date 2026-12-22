@@ -54,6 +54,10 @@ struct ComposeView: View {
     @State private var leaving = false
     /// The draft this message replaces when saved or sent.
     @State private var draftId = ""
+    /// Autosave: the draft now in Drafts is one this window saved, and
+    /// what it held then.
+    @State private var autoSaved = false
+    @State private var lastSaved = ""
     /// A draft's own attachments, which go along again.
     @State private var kept: [Attachment] = []
     /// Address suggestions for the field being typed in.
@@ -177,7 +181,11 @@ struct ComposeView: View {
                     Button("Cancel") { if written { leaving = true } else { dismiss() } }
                         .confirmationDialog("Save this message as a draft?", isPresented: $leaving, titleVisibility: .visible) {
                             Button("Save Draft") { saveDraft() }
-                            Button(draftId.isEmpty ? "Delete" : "Discard Changes", role: .destructive) { dismiss() }
+                            if autoSaved {
+                                Button("Delete Draft", role: .destructive) { deleteDraft() }
+                            } else {
+                                Button(draftId.isEmpty ? "Delete" : "Discard Changes", role: .destructive) { dismiss() }
+                            }
                             Button("Keep Writing", role: .cancel) {}
                         }
                 }
@@ -244,7 +252,12 @@ struct ComposeView: View {
             .frame(minWidth: 380, minHeight: 440)
             #endif
         }
-        .onAppear(perform: fill)
+        .onAppear {
+            fill()
+            lastSaved = fingerprint
+        }
+        // As Gmail and Outlook do: a pause in writing keeps it in Drafts.
+        .task(id: fingerprint) { await autosave() }
         .task {
             // As in Mail: the cursor where typing starts, the body once the
             // recipients are known. A sheet takes focus only once it is up.
@@ -581,6 +594,33 @@ struct ComposeView: View {
         // The draft goes once this is sent or saved, in its own mailbox only.
         if draftId.hasPrefix("\(accountId)~") { out.draftId = draftId }
         return out
+    }
+
+    /// What autosave compares: the message as written.
+    private var fingerprint: String {
+        [to, cc, subject, text, String(accountId), files.compactMap { $0.upload?.id }.joined(separator: ","), String(kept.count), String(files.count)].joined(separator: "\u{1}")
+    }
+
+    private func autosave() async {
+        try? await Task.sleep(for: .seconds(4))
+        guard !Task.isCancelled, !sending, written, fingerprint != lastSaved, let api = model.api,
+              !files.contains(where: { $0.upload == nil && $0.failed == nil }) else { return }
+        let now = fingerprint
+        guard let id = try? await api.saveDraft(outgoing()), !sending else { return }
+        if id.hasPrefix("\(accountId)~") { draftId = id }
+        autoSaved = true
+        lastSaved = now
+    }
+
+    /// Cancel after autosave: the saved draft goes too.
+    private func deleteDraft() {
+        let id = draftId
+        dismiss()
+        guard let api = model.api, !id.isEmpty else { return }
+        Task {
+            _ = try? await api.act([id], "delete")
+            await model.reload()
+        }
     }
 
     private func saveDraft() {
