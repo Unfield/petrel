@@ -33,6 +33,12 @@ struct ComposeView: View {
     @State private var importing = false
     /// The text mentions a file, but none is attached: asks first.
     @State private var forgot = false
+    /// Send later: when, once picked; the custom time's sheet.
+    @State private var sendAt: Date?
+    @State private var picking = false
+    @State private var pickedAt = Calendar.current.date(byAdding: .hour, value: 1, to: .now) ?? .now
+    /// Days to wait for a reply before a reminder; 0: none.
+    @State private var followUp = 0
     /// Cancel with something written: keep it as a draft, or not.
     @State private var leaving = false
     /// The draft this message replaces when saved or sent.
@@ -151,8 +157,29 @@ struct ComposeView: View {
                     if sending {
                         ProgressView()
                     } else {
-                        Button("Send", systemImage: "paperplane.fill", action: trySend)
-                            .disabled(to.trimmingCharacters(in: .whitespaces).isEmpty || files.contains { $0.upload == nil && $0.failed == nil })
+                        Menu {
+                            Section("Send Later") {
+                                ForEach(Self.presets(), id: \.0) { name, at in
+                                    Button { later(at) } label: {
+                                        Text(name)
+                                        Text(at.formatted(.dateTime.weekday().hour().minute()))
+                                    }
+                                }
+                                Button("Pick Date & Time…", systemImage: "calendar") { picking = true }
+                            }
+                            Picker("Remind If No Reply", systemImage: "bell", selection: $followUp) {
+                                Text("Off").tag(0)
+                                Text("After 1 Day").tag(1)
+                                Text("After 3 Days").tag(3)
+                                Text("After 7 Days").tag(7)
+                            }
+                        } label: {
+                            Label("Send", systemImage: followUp > 0 ? "paperplane.circle.fill" : "paperplane.fill")
+                        } primaryAction: {
+                            sendAt = nil
+                            trySend()
+                        }
+                        .disabled(to.trimmingCharacters(in: .whitespaces).isEmpty || files.contains { $0.upload == nil && $0.failed == nil })
                     }
                 }
             }
@@ -160,6 +187,28 @@ struct ComposeView: View {
         #if os(macOS)
         .frame(minWidth: 560, minHeight: 480)
         #endif
+        .sheet(isPresented: $picking) {
+            NavigationStack {
+                Form {
+                    DatePicker("Send at", selection: $pickedAt, in: Date.now..., displayedComponents: [.date, .hourAndMinute])
+                        .datePickerStyle(.graphical)
+                }
+                .navigationTitle("Send Later")
+                .toolbar {
+                    ToolbarItem(placement: .cancellationAction) { Button("Cancel") { picking = false } }
+                    ToolbarItem(placement: .confirmationAction) {
+                        Button("Schedule") {
+                            picking = false
+                            later(pickedAt)
+                        }
+                        .disabled(pickedAt <= .now)
+                    }
+                }
+            }
+            #if os(macOS)
+            .frame(minWidth: 380, minHeight: 440)
+            #endif
+        }
         .onAppear(perform: fill)
         .onChange(of: to) { if focus == .to { suggest(for: to) } }
         .onChange(of: cc) { if focus == .cc { suggest(for: cc) } }
@@ -441,10 +490,12 @@ struct ComposeView: View {
         guard let api = model.api else { return }
         sending = true
         error = nil
-        let out = outgoing()
+        var out = outgoing()
+        out.followUp = followUp
+        let at = sendAt
         Task {
             do {
-                try await api.send(out)
+                if let at { try await api.schedule(out, at: at) } else { try await api.send(out) }
                 lastAccount = out.accountId
                 // The sent copy, or a message to oneself, shows without a pull.
                 Task {
@@ -457,5 +508,25 @@ struct ComposeView: View {
             }
             sending = false
         }
+    }
+
+    private func later(_ at: Date) {
+        sendAt = at
+        trySend()
+    }
+
+    /// Tomorrow morning and afternoon, and Monday morning, as the web app offers.
+    private static func presets() -> [(String, Date)] {
+        let cal = Calendar.current
+        let tomorrow = cal.startOfDay(for: cal.date(byAdding: .day, value: 1, to: .now)!)
+        var list: [(String, Date)] = [
+            ("Tomorrow Morning", cal.date(byAdding: .hour, value: 8, to: tomorrow)!),
+            ("Tomorrow Afternoon", cal.date(byAdding: .hour, value: 13, to: tomorrow)!),
+        ]
+        if let monday = cal.nextDate(after: .now, matching: DateComponents(hour: 8, minute: 0, weekday: 2), matchingPolicy: .nextTime),
+           !cal.isDate(monday, inSameDayAs: tomorrow) {
+            list.append(("Monday Morning", monday))
+        }
+        return list
     }
 }

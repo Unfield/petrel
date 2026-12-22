@@ -146,6 +146,17 @@ struct PetrelAPI: Sendable {
         var attachments: [FileRef] = []
         var encrypt = false
         var sign = false
+        /// Days to wait for a reply before reminding; 0: don't.
+        var followUp = 0
+        /// When to send it, for /api/mail/schedule (ISO 8601).
+        var sendAt: String?
+    }
+
+    /// Keeps a message on the server to send at a time.
+    func schedule(_ m: Outgoing, at: Date) async throws {
+        var m = m
+        m.sendAt = at.ISO8601Format()
+        _ = try await request("api/mail/schedule", method: "POST", body: m)
     }
 
     func send(_ m: Outgoing) async throws {
