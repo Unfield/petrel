@@ -171,6 +171,16 @@
         }
       }
     },
+    "1 message": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "1 E-Mail"
+          }
+        }
+      }
+    },
     "1 message waiting to send": {
       "localizations": {
         "de": {
@@ -607,6 +617,16 @@
         }
       }
     },
+    "Couldn’t Look Through the Inbox": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posteingang konnte nicht durchsucht werden"
+          }
+        }
+      }
+    },
     "Couldn’t load mail": {
       "localizations": {
         "de": {
@@ -733,6 +753,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Label löschen"
+          }
+        }
+      }
+    },
+    "Delete all %lld from %@?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Alle %lld von %@ löschen?"
           }
         }
       }
@@ -1307,6 +1337,16 @@
         }
       }
     },
+    "Manage Subscriptions": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abos verwalten"
+          }
+        }
+      }
+    },
     "Mark All as Read": {
       "localizations": {
         "de": {
@@ -1577,6 +1617,16 @@
         }
       }
     },
+    "Newsletters in your inbox show here by sender.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Newsletter in deinem Posteingang erscheinen hier nach Absender."
+          }
+        }
+      }
+    },
     "Next Week": {
       "localizations": {
         "de": {
@@ -1603,6 +1653,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keine E-Mails"
+          }
+        }
+      }
+    },
+    "No Newsletters": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Newsletter"
           }
         }
       }
@@ -2873,6 +2933,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Von %@ abmelden?"
+          }
+        }
+      }
+    },
+    "Unsubscribe leaves the list in one tap. Delete All puts what they sent in the trash.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "„Abbestellen“ meldet dich mit einem Tipp ab. „Alle löschen“ legt alles von ihnen in den Papierkorb."
           }
         }
       }

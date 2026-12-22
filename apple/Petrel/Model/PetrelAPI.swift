@@ -175,6 +175,20 @@ struct PetrelAPI: Sendable {
         return (try? Self.decoder.decode(Answer.self, from: data).changed) ?? 0
     }
 
+    /// A newsletter sender in the inbox, as Manage Subscriptions lists them.
+    struct Subscription: Decodable, Hashable, Identifiable, Sendable {
+        let name: String
+        let email: String
+        let count: Int
+        let unread: Int
+        let latest: Date
+        let subject: String
+        let message: String
+        var id: String { email }
+    }
+
+    func subscriptions() async throws -> [Subscription] { try await get("api/mail/subscriptions") }
+
     /// Leaves a message's mailing list: done, or a page to finish it on.
     func unsubscribe(_ id: String) async throws -> (done: Bool, url: URL?) {
         struct Body: Encodable { let id: String }

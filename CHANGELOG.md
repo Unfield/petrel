@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app: Manage Subscriptions in the Newsletters tab: each newsletter sender with how many they sent, Unsubscribe in one tap (marked on every device), and Delete All with Undo.
 - Manage subscriptions, as in Gmail: from the Newsletters tab, every newsletter sender in the inbox with how many they sent, most first; unsubscribe in one click (it stays marked), or Delete all to put what they sent in the trash.
 - Native app: the inbox's Primary, Newsletters and Updates tabs, as on the web; turning them off on the web turns them off here too.
 - Inbox categories, as Gmail's tabs: Primary, Newsletters and Notifications above the inbox, sorted by the messages' headers (List-Unsubscribe, Precedence, Auto-Submitted, no-reply senders) and filtered on the server, so each tab fills up. Search with category:newsletters (or promotions, updates, primary) anywhere; turn the tabs off in Settings.

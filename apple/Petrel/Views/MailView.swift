@@ -519,6 +519,7 @@ struct ScheduledView: View {
 
 struct MessageList: View {
     @Environment(MailModel.self) private var model
+    @State private var managing = false
 
     /// The inbox's tabs, as Gmail sorts it: a row above the messages.
     @ViewBuilder private var tabPicker: some View {
@@ -533,6 +534,14 @@ struct MessageList: View {
             .labelsHidden()
             .listRowSeparator(.hidden)
             .selectionDisabled()
+            if model.tab == .newsletters {
+                Button { managing = true } label: {
+                    Label("Manage Subscriptions", systemImage: "bell.slash")
+                        .font(.subheadline)
+                }
+                .listRowSeparator(.hidden)
+                .selectionDisabled()
+            }
         }
     }
     /// A full swipe to the left archives instead of deleting.
@@ -621,6 +630,7 @@ struct MessageList: View {
             Text("The messages will be deleted for good. This can’t be undone.")
         }
         .onChange(of: model.filter) { Task { await model.loadList() } }
+        .sheet(isPresented: $managing, onDismiss: { Task { await model.loadList() } }) { SubscriptionsView() }
         .onChange(of: model.tab) {
             model.messages = []
             Task { await model.loadList() }

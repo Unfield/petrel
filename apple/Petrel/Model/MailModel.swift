@@ -53,6 +53,8 @@ final class MailModel {
         var lastCalendar: String?
         /// The inbox in tabs, as Gmail sorts it (on unless turned off on the web).
         var tabs = true
+        /// Newsletters left from Manage Subscriptions, on any device.
+        var unsubscribed: [String] = []
         /// Where the reader goes once its message is archived or deleted:
         /// "older", "newer" or "list", as the web keeps it.
         var advance = "older"
@@ -377,6 +379,7 @@ final class MailModel {
                             recentSearches: p["recentSearches"] as? [String] ?? [],
                             lastCalendar: p["lastCalendar"] as? String,
                             tabs: p["tabs"] as? Bool ?? true,
+                            unsubscribed: p["unsubscribed"] as? [String] ?? [],
                             advance: p["advance"] as? String ?? "older")
             // Tabs turned on or off on the web: the inbox shows all again, or the tab.
             if shared.tabs != tabsBefore, folder == .role("inbox") { await loadList() }
