@@ -86,7 +86,7 @@ Petrel reads its settings from the environment, and `tern dev` also from a `.env
 | `PETREL_AUTH_MODE`, `PETREL_DIRECT_SERVERS` | sign in with the mailbox itself: see [Direct sign-in](#direct-sign-in) |
 | `PETREL_KEEL_ISSUER`, `PETREL_KEEL_CLIENT_ID`, `PETREL_KEEL_CLIENT_SECRET`, `PETREL_KEEL_JMAP_URL`, `PETREL_KEEL_CALDAV_URL`, `PETREL_KEEL_ONLY` | sign in with keel, with every mailbox of the account: see [Sign-in with keel](#sign-in-with-keel) |
 | `PETREL_APPS` | The provider's other web apps for the app switcher in the top bar, as `Name=https://…` pairs, comma-separated, e.g. `Office=https://office.keel.run,keel.run=https://app.keel.run`. Empty: no switcher |
-| `PETREL_FILES` | The provider's file picker, as one `Name=https://…` pair, e.g. `keel Office=https://office.keel.run/pick`. Compose gets a button to attach files from it, as attachments or as links, and the reader a button to save attachments to it. The picker runs in a popup and talks to Petrel with `postMessage` (see “File picker” below). Empty: no buttons |
+| `PETREL_FILES` | The provider's file picker, as one `Name=https://…` pair, e.g. `keel Office=https://office.keel.run/pick`. Compose gets a button to attach files from it, as attachments or as links, and the reader buttons to save attachments to it and to open a copy of an Office attachment in it. The picker runs in a popup and talks to Petrel with `postMessage` (see “File picker” below). Empty: no buttons |
 | `PETREL_TEAMS` | `true` shows teams: invitations, roles and a Team page. Off by default; everyone has a team of their own either way |
 | `PETREL_PUSH_CONTACT` | who push services may contact about this instance's notifications, a `mailto:` or `https:` URL. Defaults to `BASE_URL` |
 | `PETREL_CA_FILE` | a PEM file of extra certificate authorities to trust for mail servers, such as a company's own CA or a local test server's self-signed certificate |
@@ -231,11 +231,12 @@ If your change is something people running Petrel would notice, add a line under
 
 ## File picker
 
-With `PETREL_FILES`, Petrel opens the picker in a popup at `<url>?mode=open|save&origin=<Petrel's origin>`. The picker should accept messages only from that origin and only from its opener, and send its answers to that origin only:
+With `PETREL_FILES`, Petrel opens the picker in a popup at `<url>?mode=open|save|edit&origin=<Petrel's origin>`. The picker should accept messages only from that origin and only from its opener, and send its answers to that origin only:
 
-- The picker sends `{type: "filepicker.ready"}` once it listens.
+- The picker sends `{type: "filepicker.ready", mode}` once it listens.
 - `mode=open`: it answers `{type: "filepicker.files", files: [{name, type, data: Blob}]}`, which Petrel attaches, or `{type: "filepicker.links", links: [{name, url}]}`, which Petrel puts into the message as links (https only).
 - `mode=save`: Petrel sends `{type: "filepicker.save", files: [{name, type, data: Blob}]}`, and the picker answers `{type: "filepicker.saved", count, location}`.
+- `mode=edit` (an Office attachment's “Open a copy in …” button, in a tab): as `save`, with one file. The picker keeps a copy, answers `{type: "filepicker.saved", count, location, items: [{id, name, url}]}` and goes to the copy's editor itself. A picker that answers `filepicker.ready` with another mode doesn't know `edit`: Petrel then loads it again with `mode=save`.
 - `{type: "filepicker.cancel"}` closes it without a result.
 
 So the popup keeps its opener, Petrel then sends `Cross-Origin-Opener-Policy: same-origin-allow-popups`, and the picker's page has to allow it, too.

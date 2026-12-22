@@ -308,7 +308,10 @@
 			"saveTo": "Save to {x}",
 			"saveAllTo": "Save all to {x}",
 			"savedTo": "{n, plural, one {1 file} other {# files}} saved to {x}",
-			"saveFailed": "Saving failed: {x}"
+			"saveFailed": "Saving failed: {x}",
+			"editCopy": "Open a copy in {x}",
+			"editCopyHint": "Opens a copy of the file for editing. Your changes don't change the attachment in this message.",
+			"editOpened": "Copy opened in {x}"
 		},
 		"fo": {
 			"new": "New folder",

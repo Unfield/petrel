@@ -48,6 +48,25 @@
 			savingAtts = false;
 		}
 	}
+	// Office documents open as a copy in the provider's editor (keel Office).
+	const OFFICE = /\.(docx?|xlsx?|pptx?|odt|ods|odp|rtf|csv)$/i;
+	async function editInPicker(a: { name: string; type: string; url: string }) {
+		// The popup opens on the click; the file follows once it's loaded.
+		const file = fetch(a.url + '&download=1').then(async (res) => {
+			if (!res.ok) throw new Error(res.statusText);
+			return [{ name: a.name, type: a.type, data: await res.blob() }];
+		});
+		let r;
+		try {
+			r = await openPicker('edit', file);
+		} catch {
+			return store.notify(t('m.c.popupBlocked'), undefined, true);
+		}
+		file.catch((e) => store.notify(t('m.r.saveFailed', { x: e instanceof Error ? e.message : '' }), undefined, true));
+		if (r?.type !== 'filepicker.saved') return;
+		if (r.edited) store.notify(t('m.r.editOpened', { x: filePicker.name }));
+		else store.notify(t('m.r.savedTo', { n: r.count, x: r.location || filePicker.name }));
+	}
 	async function unlock() {
 		if (pass && (await store.unlock(pass))) pass = '';
 	}
@@ -275,6 +294,9 @@
 												<span class="att-ic" class:img={a.type.startsWith('image/')} class:doc={!a.type.startsWith('image/') && a.type !== 'application/pdf'}>{ext.slice(0, 4)}</span>
 												<span style="min-width:0"><div class="att-name">{a.name}</div><div class="att-size">{fmtSize(a.size)}</div></span>
 											</a>
+											{#if filePicker.url && OFFICE.test(a.name)}
+												<button class="btn sm" onclick={() => editInPicker(a)} title={t('m.r.editCopyHint')} data-testid="edit-in-picker"><Icon name="edit" size={14} />{t('m.r.editCopy', { x: filePicker.name })}</button>
+											{/if}
 											{#if a.type === 'application/pgp-keys' || a.name.endsWith('.asc') && a.name.includes('key')}
 												<button class="btn sm" onclick={() => store.importKey(m.id, a.id)}><Icon name="lock" size={14} />{t('m.pgp.importKey')}</button>
 											{/if}
