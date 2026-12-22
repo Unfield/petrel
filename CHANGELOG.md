@@ -76,6 +76,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `PETREL_EXTRA_PORTS` allows more ports on public addresses, for servers outside the usual ports, such as a calendar server on 8443.
 
 ### Fixed
+- Native app: newsletters laid out wider than the screen are scaled to fit instead of being cut off at the right.
 - The calendar kept loading forever, without its “no calendars” note, when there were no calendars. A new event asked for then (from a message or keel Chat) says there's no calendar instead of doing nothing.
 - In a message's More menu, the buttons were dimmer than the links above them.
 
@@ -110,10 +111,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - **Settings:** the resend-confirmation button sits beside the unconfirmed address, not pressed against the field under it.
   - **Encryption:** "Import private key" sits beside "Create key".
   - **Contacts:** the toolbar buttons have the same height.
-
-### Fixed
-
-- Native app: newsletters laid out wider than the screen are scaled to fit instead of being cut off at the right.
 
 ## [0.1.0] - 2026-11-17
 
