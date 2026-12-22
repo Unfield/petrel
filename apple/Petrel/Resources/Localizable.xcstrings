@@ -1,6 +1,26 @@
 {
   "sourceLanguage": "en",
   "strings": {
+    " and ": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " und "
+          }
+        }
+      }
+    },
+    " or ": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": " oder "
+          }
+        }
+      }
+    },
     "%@ added to Contacts": {
       "localizations": {
         "de": {
@@ -937,6 +957,16 @@
         }
       }
     },
+    "Copy to %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopieren nach %@"
+          }
+        }
+      }
+    },
     "Copy to Clipboard": {
       "localizations": {
         "de": {
@@ -1547,6 +1577,26 @@
         }
       }
     },
+    "Filters": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter"
+          }
+        }
+      }
+    },
+    "Filters run on the mail server, top to bottom. Make new ones with Create Rule in a sender’s menu; edit them in full on the web.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Filter laufen auf dem Mailserver, von oben nach unten. Neue Filter erstellst du mit „Regel erstellen“ im Menü eines Absenders, alle Details bearbeitest du im Web."
+          }
+        }
+      }
+    },
     "Follow Up": {
       "localizations": {
         "de": {
@@ -1583,6 +1633,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Weiterleiten"
+          }
+        }
+      }
+    },
+    "Forward to %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weiterleiten an %@"
           }
         }
       }
@@ -1927,6 +1987,16 @@
         }
       }
     },
+    "Label %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Label %@"
+          }
+        }
+      }
+    },
     "Labeled %@": {
       "localizations": {
         "de": {
@@ -2057,12 +2127,32 @@
         }
       }
     },
+    "Mailing List": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verteiler"
+          }
+        }
+      }
+    },
     "Main Mailbox": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Hauptpostfach"
+          }
+        }
+      }
+    },
+    "Make one with Create Rule in a sender’s menu: move, label or mark their mail as it arrives.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erstelle einen mit „Regel erstellen“ im Menü eines Absenders: Mails verschieben, mit Label versehen oder markieren, sobald sie ankommen."
           }
         }
       }
@@ -2223,6 +2313,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Verschieben nach"
+          }
+        }
+      }
+    },
+    "Move to %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Verschieben nach %@"
           }
         }
       }
@@ -2467,6 +2567,16 @@
         }
       }
     },
+    "No Filters": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine Filter"
+          }
+        }
+      }
+    },
     "No Messages": {
       "localizations": {
         "de": {
@@ -2583,6 +2693,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Keine E-Mails von %@ im Posteingang"
+          }
+        }
+      }
+    },
+    "No messages in the inbox matched": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine passenden Nachrichten im Posteingang"
           }
         }
       }
@@ -3297,6 +3417,26 @@
         }
       }
     },
+    "Run Now": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Anwenden"
+          }
+        }
+      }
+    },
+    "Run Now on the Inbox": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Jetzt auf den Posteingang anwenden"
+          }
+        }
+      }
+    },
     "Save": {
       "localizations": {
         "de": {
@@ -3837,6 +3977,16 @@
         }
       }
     },
+    "Size": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Größe"
+          }
+        }
+      }
+    },
     "Snooze": {
       "localizations": {
         "de": {
@@ -3913,6 +4063,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Beginnt eine neue E-Mail in Petrel."
+          }
+        }
+      }
+    },
+    "Stop": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Weitere Filter überspringen"
           }
         }
       }
@@ -4023,6 +4183,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Sagt, wie viele ungelesene E-Mails im Posteingang sind, und nennt die neuesten."
+          }
+        }
+      }
+    },
+    "Text": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Text"
           }
         }
       }
@@ -4153,6 +4323,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Der Server dieses Postfachs führt keine Filter aus. Es können nur die Nachrichten sortiert werden, die jetzt im Posteingang liegen."
+          }
+        }
+      }
+    },
+    "This mailbox’s server doesn’t run filters.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Server dieses Postfachs führt keine Filter aus."
           }
         }
       }
@@ -4613,6 +4793,46 @@
           "stringUnit": {
             "state": "translated",
             "value": "Du hast zu der Zeit nichts vor"
+          }
+        }
+      }
+    },
+    "contains": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "enthält"
+          }
+        }
+      }
+    },
+    "doesn’t contain": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "enthält nicht"
+          }
+        }
+      }
+    },
+    "is": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "ist"
+          }
+        }
+      }
+    },
+    "matches": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "passt zu"
           }
         }
       }

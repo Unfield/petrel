@@ -86,6 +86,9 @@ struct SettingsView: View {
                     }
                 }
                 Section {
+                    NavigationLink { FiltersView() } label: {
+                        Label("Filters", systemImage: "line.3.horizontal.decrease.circle")
+                    }
                     NavigationLink { BlockedView() } label: {
                         Label("Blocked Addresses", systemImage: "hand.raised")
                     }
@@ -292,5 +295,179 @@ struct SignatureEditor: View {
         let t = text.trimmingCharacters(in: .whitespacesAndNewlines)
         if t.isEmpty { return "" }
         return t.components(separatedBy: "\n").map { $0.isEmpty ? "<div><br></div>" : "<div>\(ComposeView.escape($0))</div>" }.joined()
+    }
+}
+
+/// A mailbox's filters, as the web's settings list them: switch one off,
+/// run it on the inbox now, or delete it. New ones come from a sender's
+/// menu (Create Rule) or the web, which edits them in full.
+struct FiltersView: View {
+    @Environment(MailModel.self) private var model
+    @State private var account = 0
+    @State private var list: [PetrelAPI.Rule]?
+    @State private var supported = true
+    @State private var error: String?
+    @State private var running: String?
+
+    var body: some View {
+        List {
+            if model.accounts.count > 1 {
+                Picker("Mailbox", selection: $account) {
+                    ForEach(model.accounts) { Text($0.email).tag($0.id) }
+                }
+            }
+            if let list, supported {
+                Section {
+                    ForEach(list) { r in
+                        Toggle(isOn: Binding(get: { r.enabled }, set: { on in change { $0 = $0.map { $0.id == r.id ? with($0, enabled: on) : $0 } } })) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(r.name)
+                                Text(Self.summary(r, folders: folders, labels: model.labels))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(2)
+                            }
+                        }
+                        .swipeActions {
+                            Button("Delete", role: .destructive) { change { $0.removeAll { $0.id == r.id } } }
+                            if r.canRun {
+                                Button("Run Now") { run(r) }.tint(.accentColor)
+                            }
+                        }
+                        .contextMenu {
+                            if r.canRun {
+                                Button("Run Now on the Inbox", systemImage: "play") { run(r) }
+                            }
+                            Button("Delete", systemImage: "trash", role: .destructive) { change { $0.removeAll { $0.id == r.id } } }
+                        }
+                        .disabled(running != nil)
+                    }
+                    .onMove { from, to in change { $0.move(fromOffsets: from, toOffset: to) } }
+                } footer: {
+                    if !list.isEmpty {
+                        Text("Filters run on the mail server, top to bottom. Make new ones with Create Rule in a sender’s menu; edit them in full on the web.")
+                    }
+                }
+            }
+        }
+        .overlay {
+            if !supported {
+                ContentUnavailableView("No Filters", systemImage: "line.3.horizontal.decrease.circle", description: Text("This mailbox’s server doesn’t run filters."))
+            } else if list?.isEmpty == true {
+                ContentUnavailableView("No Filters", systemImage: "line.3.horizontal.decrease.circle", description: Text("Make one with Create Rule in a sender’s menu: move, label or mark their mail as it arrives."))
+            } else if list == nil {
+                if let error {
+                    ContentUnavailableView("Couldn’t Load", systemImage: "exclamationmark.triangle", description: Text(error))
+                } else {
+                    ProgressView()
+                }
+            }
+        }
+        // The list's bar sits under this sheet: say the result here.
+        .overlay(alignment: .bottom) {
+            if let undo = model.undo {
+                UndoBar(undo: undo).transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.snappy, value: model.undo?.id)
+        .navigationTitle("Filters")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar { if list?.isEmpty == false { EditButton() } }
+        #endif
+        .task(id: account) {
+            if account == 0 { account = model.shared.primary ?? model.accounts.first?.id ?? 0 }
+            await load()
+        }
+        .refreshable { await load() }
+    }
+
+    private var folders: [Mailbox] { model.accounts.first { $0.id == account }?.mailboxes ?? [] }
+
+    private func with(_ r: PetrelAPI.Rule, enabled: Bool) -> PetrelAPI.Rule {
+        var r = r
+        r.enabled = enabled
+        return r
+    }
+
+    private func load() async {
+        guard account != 0, let api = model.api else { return }
+        do {
+            let res = try await api.rules(account: account)
+            list = res.rules
+            supported = res.supported
+            error = nil
+        } catch {
+            list = nil
+            self.error = error.localizedDescription
+        }
+    }
+
+    /// Changes the list here at once, then saves it.
+    private func change(_ edit: (inout [PetrelAPI.Rule]) -> Void) {
+        guard var next = list else { return }
+        edit(&next)
+        list = next
+        let acc = account
+        Task {
+            do { try await model.api?.saveRules(account: acc, next) } catch {
+                model.error = error.localizedDescription
+                await load()
+            }
+        }
+    }
+
+    private func run(_ r: PetrelAPI.Rule) {
+        running = r.id
+        let acc = account
+        Task {
+            defer { running = nil }
+            do {
+                let n = try await model.api?.addRule(account: acc, r, save: false, apply: true) ?? 0
+                model.undo = .init(text: n == 0 ? String(localized: "No messages in the inbox matched") : String(localized: "\(n) messages sorted"))
+                if n > 0 { await model.reload() }
+            } catch {
+                model.error = error.localizedDescription
+            }
+        }
+    }
+
+    /// "From contains ada@… → Move to Archive, Mark as Read", as the web shows it.
+    static func summary(_ r: PetrelAPI.Rule, folders: [Mailbox], labels: [MailLabel]) -> String {
+        let conds = r.conditions.map { c -> String in
+            let field: String = switch c.field {
+            case "from": String(localized: "From")
+            case "to": String(localized: "To")
+            case "subject": String(localized: "Subject")
+            case "body": String(localized: "Text")
+            case "list": String(localized: "Mailing List")
+            case "size": String(localized: "Size")
+            default: String(c.field.dropFirst("header:".count))
+            }
+            let op: String = switch c.op {
+            case "contains": String(localized: "contains")
+            case "notContains": String(localized: "doesn’t contain")
+            case "is": String(localized: "is")
+            case "matches": String(localized: "matches")
+            case "over": ">"
+            default: "<"
+            }
+            return c.field == "size" ? "\(field) \(op) \(c.value) KB" : "\(field) \(op) „\(c.value)“"
+        }
+        let acts = r.actions.map { a -> String in
+            let box = folders.first { $0.path == a.value || $0.name == a.value }?.title ?? a.value
+            return switch a.type {
+            case "move": String(localized: "Move to \(box)")
+            case "copy": String(localized: "Copy to \(box)")
+            case "label": String(localized: "Label \(labels.first { $0.keyword == a.value }?.name ?? a.value)")
+            case "read": String(localized: "Mark as Read")
+            case "star": String(localized: "Star")
+            case "forward": String(localized: "Forward to \(a.value)")
+            case "delete": String(localized: "Move to Trash")
+            default: String(localized: "Stop")
+            }
+        }
+        let join = r.any ? String(localized: " or ") : String(localized: " and ")
+        return conds.joined(separator: join) + " → " + acts.joined(separator: ", ")
     }
 }

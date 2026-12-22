@@ -43,6 +43,10 @@ type In struct {
 	// for a rule already saved or a server without filters.
 	Apply     bool `json:"apply"`
 	ApplyOnly bool `json:"applyOnly"`
+	// Replace saves Rules as the mailbox's whole list instead (to switch
+	// rules off, reorder or remove them), keeping their IDs.
+	Replace bool        `json:"replace"`
+	Rules   []mail.Rule `json:"rules"`
 }
 
 // POST adds a rule after the mailbox's others; they and its vacation reply
@@ -63,14 +67,19 @@ func POST(ctx *kit.Ctx, in In) (Out, error) {
 	if !f.Supported {
 		return Out{}, kit.Error(http.StatusBadRequest, ctx.T("e.noSieve"))
 	}
-	in.Rule.ID = ""
-	in.Rule.Enabled = true
-	rules := append(f.Rules, in.Rule)
+	rules := in.Rules
+	if !in.Replace {
+		in.Rule.ID = ""
+		in.Rule.Enabled = true
+		rules = append(f.Rules, in.Rule)
+	} else if rules == nil {
+		rules = []mail.Rule{}
+	}
 	if err := app.Current.Mail.SaveFilters(ctx, user, in.Account, rules, f.Vacation); err != nil {
 		return Out{}, err
 	}
 	out := Out{Rules: rules, Supported: true}
-	if in.Apply {
+	if in.Apply && !in.Replace {
 		if out.Applied, err = app.Current.Mail.ApplyRule(ctx, user, in.Account, in.Rule); err != nil {
 			return out, err
 		}

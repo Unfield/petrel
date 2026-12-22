@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- App: Settings › Filters lists a mailbox's filters: switch one off, run it on the inbox now, reorder or delete it (`/api/mail/rules` with `replace`).
 - Run filters on the inbox now: "Run now" beside each filter in a mailbox's settings (Outlook's Run rules now), and the app's Create Rule sorts the inbox with the same rule, also on servers without filters. Filters that test sender, recipients and subject can run; forwarding and copying are left out for old mail.
 - App: Create Rule from a sender's menu, as in Outlook: move, label, mark as read, star or trash their mail. It is saved as a filter on the mail server and can also sort what's in the inbox now (`/api/mail/rules`).
 - App: Expand All and Collapse All for a conversation's earlier messages, in the reader's menu.
@@ -174,6 +175,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The filter list on the web names the usual folders in your language (Archiv instead of Archive).
 - App: the usual folders in "Move to" have their names in the app's language (Archiv, Spam …).
 - Printouts show the full date with the year instead of "an hour ago".
 - A new message opened by a link (from the address book, or a mailto: link) had no sender until the mailbox list had loaded.

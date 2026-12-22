@@ -576,20 +576,42 @@ struct PetrelAPI: Sendable {
     // MARK: Rules
 
     /// A mail filter, as the web's settings make them; it runs on the server.
-    struct Rule: Encodable, Sendable {
-        struct Condition: Encodable, Sendable { var field: String; var op: String; var value: String }
-        struct Action: Encodable, Sendable { var type: String; var value = "" }
+    /// Read and sent back whole, so what the app can't edit stays as it is.
+    struct Rule: Codable, Sendable, Identifiable, Hashable {
+        struct Condition: Codable, Sendable, Hashable { var field: String; var op: String; var value: String }
+        struct Action: Codable, Sendable, Hashable { var type: String; var value = "" }
+        var id = ""
         var name: String
+        var enabled = true
+        var any = false
         var conditions: [Condition]
         var actions: [Action]
-        enum CodingKeys: String, CodingKey { case name, conditions = "if", actions = "then" }
+        enum CodingKeys: String, CodingKey { case id, name, enabled, any, conditions = "if", actions = "then" }
+
+        /// The server can run it on mail already received: it tests only
+        /// sender, recipients and subject.
+        var canRun: Bool { conditions.allSatisfy { ["from", "to", "subject"].contains($0.field) } }
+    }
+
+    struct RuleList: Decodable, Sendable {
+        let rules: [Rule]
+        /// The mailbox's server runs filters (Sieve).
+        let supported: Bool
+    }
+
+    func rules(account: Int) async throws -> RuleList {
+        try await get("api/mail/rules", query: [.init(name: "account", value: String(account))])
     }
 
     /// Whether a mailbox's server runs filters (Sieve).
     func rulesSupported(account: Int) async throws -> Bool {
-        struct State: Decodable { let supported: Bool }
-        let s: State = try await get("api/mail/rules", query: [.init(name: "account", value: String(account))])
-        return s.supported
+        try await rules(account: account).supported
+    }
+
+    /// Saves a mailbox's whole list of filters: switched off, reordered or removed.
+    func saveRules(account: Int, _ rules: [Rule]) async throws {
+        struct Body: Encodable { let account: Int; let replace = true; let rules: [Rule] }
+        _ = try await request("api/mail/rules", method: "POST", body: Body(account: account, rules: rules))
     }
 
     /// Adds a rule after the mailbox's others (save), runs it on the inbox

@@ -51,7 +51,8 @@
 			.join(r.any ? ` ${t('acc.f.or')} ` : ` ${t('acc.f.and')} `);
 		const act = r.then
 			.map((a) => {
-				const name = folders.find((f) => f.path === a.value)?.name ?? a.value;
+				const f = folders.find((f) => f.path === a.value);
+				const name = f ? (f.role ? t(`m.${f.role}` as MessageKey) : f.path) : a.value;
 				return t(`acc.f.do.${a.type}` as MessageKey) + (needsValue(a.type) ? ` ${a.type === 'move' || a.type === 'copy' ? name : a.value}` : '');
 			})
 			.join(', ');
