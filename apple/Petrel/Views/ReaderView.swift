@@ -9,6 +9,9 @@ struct ReaderView: View {
     var earlier: [Summary] = []
 
     @State private var message: Message?
+    /// What Reply answers when the message is an emoji reaction: the
+    /// conversation's latest real message, as the web does.
+    @State private var answer: Message?
     @State private var error: String?
     @State private var height: CGFloat = 200
     @State private var remote = false
@@ -42,6 +45,9 @@ struct ReaderView: View {
     }
 
     var body: some View {
+        // Read here, not only in the sheet: SwiftUI hands a sheet the
+        // values its last body pass saw.
+        let target = answer ?? message
         ScrollView {
             VStack(alignment: .leading, spacing: 14) {
                 Text(summary.subject.isEmpty ? "(no subject)" : summary.subject)
@@ -161,8 +167,8 @@ struct ReaderView: View {
         .sheet(item: $composing) { kind in
             if let message {
                 switch kind {
-                case .reply: ComposeView(mode: .reply(message))
-                case .replyAll: ComposeView(mode: .replyAll(message))
+                case .reply: ComposeView(mode: .reply(target ?? message))
+                case .replyAll: ComposeView(mode: .replyAll(target ?? message))
                 case .forward: ComposeView(mode: .forward(message))
                 case .draft: ComposeView(mode: .draft(message))
                 }
@@ -256,6 +262,12 @@ struct ReaderView: View {
                 if (error as? URLError)?.code == .cancelled || error is CancellationError { return }
                 if message != nil, MailModel.isOffline(error) { return }
                 self.error = error.localizedDescription
+            }
+            if message?.reaction != nil {
+                for e in earlier.reversed() {
+                    guard let m = try? await api.message(e.id) else { continue }
+                            if m.reaction == nil { answer = m; break }
+                }
             }
         }
     }
