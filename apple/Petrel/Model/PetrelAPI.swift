@@ -236,6 +236,17 @@ struct PetrelAPI: Sendable {
         let name: String
         let color: String
         var shared: Bool? = nil
+        /// Its events can get a keel Chat video call.
+        var meetings: Bool? = nil
+    }
+
+    struct Meeting: Decodable, Sendable { let callUrl: String; let chatUrl: String }
+
+    /// Makes an event's video call in keel Chat, with a room for the people invited.
+    func meeting(calendar: String, uid: String, title: String, start: Date, end: Date, attendees: [String]) async throws -> Meeting {
+        struct Body: Encodable { let calendar, uid, title, start, end: String; let attendees: [String] }
+        let iso = ISO8601DateFormatter()
+        return try Self.decoder.decode(Meeting.self, from: try await request("api/cal/meeting", method: "POST", body: Body(calendar: calendar, uid: uid, title: title, start: iso.string(from: start), end: iso.string(from: end), attendees: attendees)))
     }
 
     func calendars() async throws -> [CalendarInfo] { try await get("api/cal/calendars") }
@@ -250,9 +261,9 @@ struct PetrelAPI: Sendable {
     @discardableResult
     /// Adds an event, or with id changes one (keeping how it repeats, its
     /// link and who is invited).
-    func createEvent(id: String = "", calendar: String, title: String, start: Date, end: Date, allDay: Bool, location: String, description: String, attendees: [Address] = [], repeating: String = "", url: String = "", away: Bool = false) async throws -> String {
+    func createEvent(id: String = "", calendar: String, title: String, start: Date, end: Date, allDay: Bool, location: String, description: String, attendees: [Address] = [], repeating: String = "", url: String = "", away: Bool = false, uid: String = "") async throws -> String {
         struct Person: Encodable { let email: String; let name: String; let status = "NEEDS-ACTION" }
-        struct Body: Encodable { let id: String; let calendar, title: String; let start, end: String; let allDay: Bool; let location, description: String; let invite: Bool; let attendees: [Person]; let `repeat`: String; let url: String; let away: Bool }
+        struct Body: Encodable { let id: String; let calendar, title: String; let start, end: String; let allDay: Bool; let location, description: String; let invite: Bool; let attendees: [Person]; let `repeat`: String; let url: String; let away: Bool; let uid: String }
         struct Answer: Decodable { let id: String }
         let iso = ISO8601DateFormatter()
         var s = start, e = end
@@ -266,7 +277,7 @@ struct PetrelAPI: Sendable {
             s = utc.date(from: d) ?? start
             e = (utc.date(from: d2) ?? s).addingTimeInterval(86400)
         }
-        let data = try await request("api/cal/event", method: "POST", body: Body(id: id, calendar: calendar, title: title, start: iso.string(from: s), end: iso.string(from: e), allDay: allDay, location: location, description: description, invite: !attendees.isEmpty, attendees: attendees.map { Person(email: $0.email, name: $0.name ?? "") }, repeat: repeating, url: url, away: away))
+        let data = try await request("api/cal/event", method: "POST", body: Body(id: id, calendar: calendar, title: title, start: iso.string(from: s), end: iso.string(from: e), allDay: allDay, location: location, description: description, invite: !attendees.isEmpty, attendees: attendees.map { Person(email: $0.email, name: $0.name ?? "") }, repeat: repeating, url: url, away: away, uid: uid))
         return (try? JSONDecoder().decode(Answer.self, from: data).id) ?? ""
     }
 

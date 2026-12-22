@@ -25,11 +25,19 @@ struct EventFromMailView: View {
     /// The message's people, to invite (Outlook's "Reply with Meeting").
     @State private var people: [Address] = []
     @State private var invited = Set<String>()
+    /// A keel Chat video call for the event, made when it's added.
+    @State private var videoCall = false
+    /// Answer mail automatically while it runs (keel).
+    @State private var away = false
+    /// A guest typed in, with suggestions from the address book.
+    @State private var guest = ""
+    @State private var guestSuggestions: [PetrelAPI.Suggestion] = []
     /// How long the event runs, kept when the start moves.
     @State private var length: TimeInterval = 3600
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { proxy in
             Form {
                 Section {
                     TextField("Title", text: $title)
@@ -47,7 +55,7 @@ struct EventFromMailView: View {
                         }
                     }
                 }
-                if !people.isEmpty {
+                if editing == nil || !people.isEmpty {
                     Section {
                         ForEach(people, id: \.email) { p in
                             Toggle(isOn: Binding(get: { invited.contains(p.email) }, set: { on in
@@ -59,10 +67,44 @@ struct EventFromMailView: View {
                                 }
                             }
                         }
+                        if editing == nil {
+                            // Above the field, so the keyboard doesn't cover them.
+                            ForEach(guestSuggestions) { s in
+                                Button {
+                                    for a in s.members ?? [Address(name: s.name, email: s.email)] { addGuest(a) }
+                                } label: {
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(s.name ?? s.email)
+                                        Text(s.members.map { String(localized: "\($0.count) people") } ?? s.email).font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
+                            }
+                            TextField("Add Guest", text: $guest)
+                                .textContentType(.emailAddress)
+                                #if os(iOS)
+                                .keyboardType(.emailAddress)
+                                .textInputAutocapitalization(.never)
+                                #endif
+                                .autocorrectionDisabled()
+                                .onSubmit { addGuest(Address(name: nil, email: guest)) }
+                                .onChange(of: guest) { _, q in suggestGuests(q) }
+                                .id("guest")
+                        }
                     } header: {
                         Text("Invite")
                     } footer: {
                         if !invited.isEmpty { Text("Invitations go out by email when you add the event.") }
+                    }
+                }
+                if editing == nil {
+                    Section {
+                        if calendars.first(where: { $0.id == calendar })?.meetings == true {
+                            Toggle(isOn: $videoCall) { Label("Video Call", systemImage: "video") }
+                        }
+                        Toggle(isOn: $away) { Label("Away", systemImage: "airplane") }
+                    } footer: {
+                        if videoCall { Text("The call gets a keel Chat room with the people invited; its link goes into the event.") }
+                        else if away { Text("While the event runs, your mailbox answers mail automatically if the server supports it (keel). The reply is the notes, or else a short note with the day you are back.") }
                     }
                 }
                 Section("Notes") {
@@ -71,6 +113,9 @@ struct EventFromMailView: View {
                 if let error {
                     Text(error).foregroundStyle(.red)
                 }
+            }
+            // New suggestions push the field down: keep it above the keyboard.
+            .onChange(of: guestSuggestions) { withAnimation { proxy.scrollTo("guest", anchor: .center) } }
             }
             .navigationTitle(editing == nil ? "New Event" : "Edit Event")
             #if os(iOS)
@@ -153,13 +198,43 @@ struct EventFromMailView: View {
                     return
                 }
                 let guests = people.filter { invited.contains($0.email) }
-                try await model.api?.createEvent(calendar: calendar, title: title.trimmingCharacters(in: .whitespaces), start: start, end: max(end, start), allDay: allDay, location: location, description: notes, attendees: guests)
+                let name = title.trimmingCharacters(in: .whitespaces)
+                let uid = UUID().uuidString.lowercased()
+                var url = "", text = notes
+                if videoCall, let api = model.api {
+                    // The call first, so the event carries its link.
+                    let m = try await api.meeting(calendar: calendar, uid: uid, title: name, start: start, end: max(end, start), attendees: guests.map(\.email))
+                    url = m.callUrl
+                    let line = String(localized: "Video call") + ": " + m.callUrl
+                    text = text.isEmpty ? line : text + "\n\n" + line
+                }
+                try await model.api?.createEvent(calendar: calendar, title: name, start: start, end: max(end, start), allDay: allDay, location: location, description: text, attendees: guests, url: url, away: away, uid: uid)
                 model.setShared("lastCalendar", calendar) { $0.lastCalendar = calendar }
                 model.undo = MailModel.Undo(text: guests.isEmpty ? String(localized: "Event added") : String(localized: "Event added, \(guests.count) invited"), restore: nil)
                 dismiss()
             } catch {
                 self.error = error.localizedDescription
                 saving = false
+            }
+        }
+    }
+
+    private func addGuest(_ a: Address) {
+        let e = a.email.trimmingCharacters(in: .whitespaces)
+        guest = ""
+        guestSuggestions = []
+        guard e.contains("@"), !model.isMine(e) else { return }
+        if !people.contains(where: { $0.email.lowercased() == e.lowercased() }) { people.append(Address(name: a.name, email: e)) }
+        invited.insert(people.first { $0.email.lowercased() == e.lowercased() }?.email ?? e)
+    }
+
+    private func suggestGuests(_ q: String) {
+        let q = q.trimmingCharacters(in: .whitespaces)
+        guard q.count >= 2 else { guestSuggestions = []; return }
+        Task {
+            let found = (try? await model.api?.suggest(q)) ?? []
+            if guest.trimmingCharacters(in: .whitespaces) == q {
+                guestSuggestions = Array(found.filter { s in s.members != nil || !people.contains { $0.email.lowercased() == s.email.lowercased() } }.prefix(5))
             }
         }
     }

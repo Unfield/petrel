@@ -211,6 +211,28 @@
         }
       }
     },
+    "%lld people": {
+      "localizations": {
+        "de": {
+          "variations": {
+            "plural": {
+              "one": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Person"
+                }
+              },
+              "other": {
+                "stringUnit": {
+                  "state": "translated",
+                  "value": "%lld Personen"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld seconds": {
       "localizations": {
         "de": {
@@ -357,6 +379,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Hinzufügen"
+          }
+        }
+      }
+    },
+    "Add Guest": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Gast hinzufügen"
           }
         }
       }
@@ -673,6 +705,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Automatische Antwort"
+          }
+        }
+      }
+    },
+    "Away": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abwesend"
           }
         }
       }
@@ -4417,6 +4459,16 @@
         }
       }
     },
+    "The call gets a keel Chat room with the people invited; its link goes into the event.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Konferenz bekommt einen keel-Chat-Raum mit den Eingeladenen; ihr Link kommt in den Termin."
+          }
+        }
+      }
+    },
     "The forwarded message goes below your text, with %lld attachments.": {
       "localizations": {
         "de": {
@@ -4847,6 +4899,26 @@
         }
       }
     },
+    "Video Call": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videokonferenz"
+          }
+        }
+      }
+    },
+    "Video call": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Videokonferenz"
+          }
+        }
+      }
+    },
     "View": {
       "localizations": {
         "de": {
@@ -4893,6 +4965,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Wenn eine Nachricht kommt von"
+          }
+        }
+      }
+    },
+    "While the event runs, your mailbox answers mail automatically if the server supports it (keel). The reply is the notes, or else a short note with the day you are back.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Während des Termins beantwortet dein Postfach Mails automatisch, wenn der Server das kann (keel). Der Text kommt aus den Notizen, sonst ein kurzer Hinweis mit dem Tag deiner Rückkehr."
           }
         }
       }
