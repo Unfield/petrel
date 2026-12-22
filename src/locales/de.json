@@ -632,6 +632,17 @@
 			"paused": "Angehalten",
 			"pause": "Anhalten",
 			"resume": "Fortsetzen"
+		},
+		"emoji": {
+			"title": "Emoji einfügen",
+			"recent": "Zuletzt verwendet",
+			"smileys": "Smileys",
+			"gestures": "Menschen & Gesten",
+			"hearts": "Herzen & Feiern",
+			"nature": "Wetter & Natur",
+			"food": "Essen & Trinken",
+			"travel": "Reisen & Arbeit",
+			"symbols": "Symbole"
 		}
 	},
 	"e": {

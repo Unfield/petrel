@@ -632,6 +632,17 @@
 			"paused": "Paused",
 			"pause": "Pause",
 			"resume": "Resume"
+		},
+		"emoji": {
+			"title": "Insert emoji",
+			"recent": "Recently used",
+			"smileys": "Smileys",
+			"gestures": "People & gestures",
+			"hearts": "Hearts & celebration",
+			"nature": "Weather & nature",
+			"food": "Food & drink",
+			"travel": "Travel & work",
+			"symbols": "Symbols"
 		}
 	},
 	"e": {

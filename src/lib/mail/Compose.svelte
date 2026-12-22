@@ -4,6 +4,7 @@
 	import { filePicker, openPicker } from './filepicker.svelte';
 	import Availability from './Availability.svelte';
 	import HelpWrite from './HelpWrite.svelte';
+	import EmojiPicker from './EmojiPicker.svelte';
 	import { plainText } from './translate';
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
@@ -228,6 +229,11 @@
 		}
 		tplRange = null;
 		insertTemplate({ subject: '', html });
+	}
+	function insertEmoji(e: string) {
+		tplRange = avRange;
+		insertTemplate({ subject: '', html: escapeHTML(e) });
+		rememberCursor(); // the next one goes after this one
 	}
 	function insertAvailability(html: string) {
 		tplRange = avRange;
@@ -949,6 +955,7 @@
 			</div>
 		{/if}
 		<HelpWrite context={writeContext} insert={insertWritten} />
+		<span class="av-wrap" style="display:contents" onmousedown={rememberCursor} role="presentation"><EmojiPicker insert={insertEmoji} /></span>
 		<span class="av-wrap" style="display:contents" onmousedown={rememberCursor} role="presentation"><Availability {store} insert={insertAvailability} /></span>
 		<button class="tb" onclick={() => fileInput?.click()} title={t('m.c.attach')}><Icon name="clip" size={17} /></button>
 		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => pictureInput?.click()} title={t('m.c.picture')} data-testid="insert-picture"><Icon name="image" size={17} /></button>

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Emoji while writing, as in Gmail and Outlook: the smiley button in the compose bar opens a panel by kind, with the recently used first. Picks go in where the cursor was, and the panel stays open for more.
 - App on Mac and iPad: a Mailbox menu with Apple Mail's shortcuts, ⌘1 to ⌘6 for Inbox, Starred, Drafts, Sent, Archive and Trash, and ⌥⌘F to search.
 - App: Read Aloud in a message's More menu, in the message's language, with a bar to pause or stop.
 - Read aloud, as Outlook has it: More → Read aloud speaks the sender, subject and message without the quoted history, in the message's language where the browser can tell it. A bar at the bottom pauses or stops it; opening another conversation stops it.
