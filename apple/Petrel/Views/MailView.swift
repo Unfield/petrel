@@ -528,6 +528,26 @@ struct MessageList: View {
     @State private var managing = false
 
     /// The inbox's tabs, as Gmail sorts it: a row above the messages.
+    private struct SearchFilter { let title: LocalizedStringKey; let icon: String; let query: String }
+    /// What Petrel can search for without typing operators, as Gmail's chips.
+    private static let searchFilters: [SearchFilter] = [
+        .init(title: "Unread", icon: "envelope.badge", query: "is:unread"),
+        .init(title: "Starred", icon: "star", query: "is:starred"),
+        .init(title: "Has Attachment", icon: "paperclip", query: "has:attachment"),
+        .init(title: "Last 7 Days", icon: "calendar", query: "newer_than:7d"),
+        .init(title: "Larger Than 5 MB", icon: "externaldrive", query: "larger:5M"),
+    ]
+
+    static func lastWord(_ s: String) -> String {
+        guard let last = s.last, !last.isWhitespace else { return "" }
+        return String(s.split(separator: " ").last ?? "")
+    }
+
+    static func replacingLastWord(_ s: String, with w: String) -> String {
+        let word = lastWord(s)
+        return String(s.dropLast(word.count)) + w
+    }
+
     @ViewBuilder private var tabPicker: some View {
         if model.tabbed {
             @Bindable var model = model
@@ -556,6 +576,8 @@ struct MessageList: View {
     @AppStorage("swipeRight") var swipeRight = "read"
     @State private var confirmEmpty = false
     @State private var searched = ""
+    /// People matching the word being typed in search, for "From …".
+    @State private var people: [PetrelAPI.Suggestion] = []
     /// Choosing several messages for one action, as Mail's Select does.
     @State private var selecting = false
     @State private var picked = Set<Summary.ID>()
@@ -585,11 +607,31 @@ struct MessageList: View {
                     } header: { Text("Recent Searches") }
                 }
                 Section {
-                    ForEach(["is:unread", "has:attachment", "is:starred"], id: \.self) { h in
-                        Label { Text(verbatim: h) } icon: { Image(systemName: "line.3.horizontal.decrease.circle") }.searchCompletion(h + " ")
+                    ForEach(Self.searchFilters, id: \.query) { f in
+                        Label(f.title, systemImage: f.icon).searchCompletion(f.query + " ")
                     }
                 } header: { Text("Search For") }
+            } else if !people.isEmpty {
+                // Gmail's people in search: the word typed becomes from:.
+                Section {
+                    ForEach(people) { p in
+                        Label {
+                            Text(p.name?.isEmpty == false ? p.name! : p.email)
+                            if p.name?.isEmpty == false { Text(p.email) }
+                        } icon: {
+                            Image(systemName: "person.crop.circle")
+                        }
+                        .searchCompletion(Self.replacingLastWord(model.search, with: "from:" + p.email) + " ")
+                    }
+                } header: { Text("From") }
             }
+        }
+        .task(id: model.search) {
+            let word = Self.lastWord(model.search)
+            guard word.count >= 2, !word.contains(":"), let api = model.api else { people = []; return }
+            try? await Task.sleep(for: .milliseconds(200))
+            guard !Task.isCancelled else { return }
+            people = Array(((try? await api.suggest(word)) ?? []).filter { $0.members == nil }.prefix(4))
         }
         .onSubmit(of: .search) { model.rememberSearch() }
         .searchScopes(Binding(get: { model.searchHere }, set: { model.searchHere = $0; Task { await model.loadList() } }), activation: .onSearchPresentation) {

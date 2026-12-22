@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app: search suggestions as in Gmail — while you type a name, people from your address book and mail appear and become `from:` with a tap; with an empty field, plain-language filters (Unread, Starred, Has Attachment, Last 7 Days, Larger Than 5 MB) next to recent searches.
 - Search options, as in Gmail: a filter button in the search box opens a form (From, To, Subject, Has the words, Date, Size, Has attachment, Unread, Starred) that writes the search for you, and reads the current search back when opened again.
 - Native app: Signatures in Settings — each sending address's name and signature, written as text (shared with the web app). A signature with formatting, links or a logo is shown first and only replaced with text when you choose Edit as Plain Text. New JSON endpoint `/api/mail/identity`.
 - "Be careful with this message" warning, as in Gmail, on the web and in the app: when the receiving server's DMARC check failed, or SPF failed with no DKIM pass, the reader says the sender may be forged and offers Move to Spam. Read from the topmost Authentication-Results header (IMAP, POP3 and JMAP); softfail and missing results stay quiet.

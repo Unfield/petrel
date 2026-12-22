@@ -1397,6 +1397,16 @@
         }
       }
     },
+    "Has Attachment": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit Anhang"
+          }
+        }
+      }
+    },
     "High Importance": {
       "localizations": {
         "de": {
@@ -1557,12 +1567,32 @@
         }
       }
     },
+    "Larger Than 5 MB": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Größer als 5 MB"
+          }
+        }
+      }
+    },
     "Larger than 25 MB": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Größer als 25 MB"
+          }
+        }
+      }
+    },
+    "Last 7 Days": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Letzte 7 Tage"
           }
         }
       }
