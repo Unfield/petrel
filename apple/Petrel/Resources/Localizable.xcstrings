@@ -727,6 +727,16 @@
         }
       }
     },
+    "Event added, %lld invited": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termin hinzugefügt, %lld eingeladen"
+          }
+        }
+      }
+    },
     "Event cancelled": {
       "localizations": {
         "de": {
@@ -933,6 +943,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Einladung"
+          }
+        }
+      }
+    },
+    "Invitations go out by email when you add the event.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die Einladungen gehen per E-Mail raus, sobald du den Termin hinzufügst."
+          }
+        }
+      }
+    },
+    "Invite": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Einladen"
           }
         }
       }

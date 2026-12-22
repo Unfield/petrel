@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app: Create Event from a message can invite the message's people, as the web does (Outlook's Reply with Meeting); everyone is picked, and each can be left out.
 - Pictures in the text of a message, as in Gmail and Outlook: paste them, drop them on the text or use the new Insert picture button. Large photos are made smaller (1600 px) and arrive as embedded images.
 - Native app on iPad and Mac: drag messages onto a folder, Inbox, Archive, Spam, Trash, Starred or a label in the sidebar; picked messages go together.
 - Drag messages from the list onto a folder, Inbox, Archive, Spam, Trash, Starred or a label in the sidebar, as in Gmail and Outlook; selected messages go together, and moves can be undone.

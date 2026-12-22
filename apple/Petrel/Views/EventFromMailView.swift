@@ -19,6 +19,9 @@ struct EventFromMailView: View {
     @State private var saving = false
     @State private var error: String?
     @State private var loaded = false
+    /// The message's people, to invite (Outlook's "Reply with Meeting").
+    @State private var people: [Address] = []
+    @State private var invited = Set<String>()
     /// How long the event runs, kept when the start moves.
     @State private var length: TimeInterval = 3600
 
@@ -39,6 +42,24 @@ struct EventFromMailView: View {
                         ForEach(calendars) { c in
                             Label { Text(c.name) } icon: { Image.dot(c.color) }.tag(c.id)
                         }
+                    }
+                }
+                if !people.isEmpty {
+                    Section {
+                        ForEach(people, id: \.email) { p in
+                            Toggle(isOn: Binding(get: { invited.contains(p.email) }, set: { on in
+                                if on { invited.insert(p.email) } else { invited.remove(p.email) }
+                            })) {
+                                VStack(alignment: .leading, spacing: 1) {
+                                    Text(p.display)
+                                    if p.display != p.email { Text(p.email).font(.caption).foregroundStyle(.secondary) }
+                                }
+                            }
+                        }
+                    } header: {
+                        Text("Invite")
+                    } footer: {
+                        if !invited.isEmpty { Text("Invitations go out by email when you add the event.") }
                     }
                 }
                 Section("Notes") {
@@ -76,6 +97,12 @@ struct EventFromMailView: View {
         allDay = when?.allDay ?? false
         length = allDay ? 0 : 3600
         end = start.addingTimeInterval(length)
+        var seen = Set<String>()
+        people = ((message.from ?? []) + (message.to ?? []) + (message.cc ?? [])).filter { a in
+            let e = a.email.lowercased()
+            return !e.isEmpty && !model.isMine(e) && seen.insert(e).inserted
+        }.prefix(100).map { $0 }
+        invited = Set(people.map(\.email))
         let excerpt = text.count > 2000 ? String(text.prefix(2000)) + "…" : text
         notes = excerpt + "\n\n" + String(localized: "From the email") + ": " + (model.api?.server.appending(path: "mail").absoluteString ?? "") + "?open=" + (message.id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? message.id)
         do {
@@ -91,9 +118,10 @@ struct EventFromMailView: View {
         error = nil
         Task {
             do {
-                try await model.api?.createEvent(calendar: calendar, title: title.trimmingCharacters(in: .whitespaces), start: start, end: max(end, start), allDay: allDay, location: location, description: notes)
+                let guests = people.filter { invited.contains($0.email) }
+                try await model.api?.createEvent(calendar: calendar, title: title.trimmingCharacters(in: .whitespaces), start: start, end: max(end, start), allDay: allDay, location: location, description: notes, attendees: guests)
                 model.setShared("lastCalendar", calendar) { $0.lastCalendar = calendar }
-                model.undo = MailModel.Undo(text: String(localized: "Event added"), restore: nil)
+                model.undo = MailModel.Undo(text: guests.isEmpty ? String(localized: "Event added") : String(localized: "Event added, \(guests.count) invited"), restore: nil)
                 dismiss()
             } catch {
                 self.error = error.localizedDescription
