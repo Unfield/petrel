@@ -8,7 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- Emoji reactions, compatible with Gmail: react to a message with 👍 ❤️ 😂 😮 😢 🙏 🎉 from the smiley next to Reply. Reactions you get, from Petrel or Gmail, show as a small line in the conversation instead of a whole message; other mail programs see a short text.
+- Emoji reactions, compatible with Gmail: react to a message with 👍 ❤️ 😂 😮 😢 🙏 from the smiley next to Reply on the web, or React under a message in the app. Reactions you get, from Petrel or Gmail, show as a small line in the conversation instead of a whole message; other mail programs see a short text.
 - Native app: reply to a new mail right from its notification (long-press, Reply); the reply goes from the mailbox it came to and the mail is marked read. If it can't be sent, a notification says so.
 - Native app: mail shows up in Spotlight (subject, sender and preview of the messages in the folders you opened), and tapping a result opens it in Petrel. Signing out removes it.
 - Native app outbox: a message sent without a connection waits on the device ("1 message waiting to send" above the list) and goes as soon as the app is online again, as in Apple Mail.

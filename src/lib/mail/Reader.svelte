@@ -23,7 +23,7 @@
 	let snoozeOpen = $state(false);
 	let moreOpen = $state(false);
 	let reactFor = $state(''); // the message whose emoji picker is open
-	const EMOJI = ['👍', '❤️', '😂', '😮', '😢', '🙏', '🎉'];
+	const EMOJI = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 	let pass = $state('');
 	let savingAtts = $state(false);
 

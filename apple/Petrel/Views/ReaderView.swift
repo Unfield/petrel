@@ -81,9 +81,35 @@ struct ReaderView: View {
                         .padding(10)
                         .background(.quaternary, in: .rect(cornerRadius: 8))
                     }
-                    MessageBodyView(html: message.body.html, server: server, remote: remote, height: $height)
-                        .frame(height: height)
-                    attachments(message)
+                    if let emoji = message.reaction {
+                        // A reaction: the emoji, not its fallback text.
+                        HStack(spacing: 12) {
+                            Text(emoji).font(.system(size: 44))
+                            Text(message.from?.contains { model.isMine($0.email) } == true ? String(localized: "You reacted") : String(localized: "\(summary.sender) reacted"))
+                                .foregroundStyle(.secondary)
+                        }
+                        .accessibilityElement(children: .combine)
+                    } else {
+                        MessageBodyView(html: message.body.html, server: server, remote: remote, height: $height)
+                            .frame(height: height)
+                        attachments(message)
+                        if !(message.from ?? []).contains(where: { model.isMine($0.email) }) {
+                            Menu {
+                                // Side by side, as a palette of emoji.
+                                ControlGroup {
+                                    ForEach(MailModel.reactions, id: \.self) { e in
+                                        Button(e) { model.react(to: message, with: e) }
+                                    }
+                                }
+                                .controlGroupStyle(.palette)
+                            } label: {
+                                Label("React", systemImage: "face.smiling")
+                                    .font(.subheadline)
+                            }
+                            .menuStyle(.borderlessButton)
+                            .fixedSize()
+                        }
+                    }
                 } else if let error {
                     ContentUnavailableView("Couldn’t open the message", systemImage: "exclamationmark.triangle", description: Text(error))
                 } else {

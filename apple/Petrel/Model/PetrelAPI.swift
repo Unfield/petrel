@@ -356,6 +356,8 @@ struct PetrelAPI: Sendable {
         var important = false
         /// Asks for a read receipt.
         var receipt = false
+        /// Sends it as an emoji reaction to replyTo.
+        var reaction = ""
         /// When to send it, for /api/mail/schedule (ISO 8601).
         var sendAt: String?
     }

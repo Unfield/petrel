@@ -770,6 +770,40 @@ final class MailModel {
         }
     }
 
+    /// The emoji a message can be reacted with, as in the web app.
+    static let reactions = ["👍", "❤️", "😂", "😮", "😢", "🙏"]
+
+    /// Reacts to a message with an emoji, as Gmail does: a short reply to
+    /// everyone on it that Gmail and Petrel show as a reaction, and other
+    /// mail programs as its text.
+    func react(to m: Message, with emoji: String) {
+        let from = m.from ?? []
+        let mine = from.contains { isMine($0.email) }
+        let target = mine ? (m.to ?? []) : ((m.replyTo?.isEmpty == false ? m.replyTo : nil) ?? from)
+        var seen = Set(target.map { $0.email.lowercased() })
+        var cc: [String] = []
+        for a in (m.to ?? []) + (m.cc ?? []) where !isMine(a.email) && !seen.contains(a.email.lowercased()) {
+            seen.insert(a.email.lowercased())
+            cc.append(a.email)
+        }
+        let acc = accounts.first { $0.id == m.accountId }
+        let who = (acc?.displayName).flatMap { $0.isEmpty ? nil : $0 } ?? acc?.email ?? ""
+        let text = String(localized: "\(who) reacted with \(emoji)")
+        let escaped = text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
+        let subject = m.subject.replacing(try! Regex("(?i)^((re|aw)\\s*:\\s*)+"), with: "")
+        var out = PetrelAPI.Outgoing(accountId: m.accountId, to: target.map(\.email).joined(separator: ", "), subject: "Re: " + subject, html: "<p>\(escaped)</p>", text: text)
+        out.cc = cc.joined(separator: ", ")
+        out.replyTo = m.id
+        out.reaction = emoji
+        Task {
+            do {
+                try await api?.send(out)
+                undo = Undo(text: String(localized: "Reacted with \(emoji)"), restore: nil)
+                await loadList()
+            } catch { self.error = error.localizedDescription }
+        }
+    }
+
     /// Whether an address is one of the user's own mailboxes or identities.
     func isMine(_ email: String) -> Bool {
         let e = email.lowercased()

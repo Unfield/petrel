@@ -124,6 +124,8 @@ struct Message: Codable, Hashable, Identifiable, Sendable {
     var receipt: Receipt? = nil
     /// How to leave the mailing list it came from (List-Unsubscribe).
     var unsubscribe: Unsubscribe? = nil
+    /// The message is an emoji reaction (Gmail's kind) to the one it answers.
+    var reaction: String? = nil
 
     /// A calendar invitation (iTIP) in the message, with my answer so far.
     var invite: Invite? = nil

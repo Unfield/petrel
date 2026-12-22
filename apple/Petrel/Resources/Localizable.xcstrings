@@ -21,6 +21,26 @@
         }
       }
     },
+    "%@ reacted": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%@ hat reagiert"
+          }
+        }
+      }
+    },
+    "%@ reacted with %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "%1$@ hat mit %2$@ reagiert"
+          }
+        }
+      }
+    },
     "%lld Messages": {
       "localizations": {
         "de": {
@@ -1687,6 +1707,26 @@
         }
       }
     },
+    "React": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Reagieren"
+          }
+        }
+      }
+    },
+    "Reacted with %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mit %@ reagiert"
+          }
+        }
+      }
+    },
     "Read": {
       "localizations": {
         "de": {
@@ -2603,6 +2643,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Du erwähnst einen Anhang, aber es ist nichts angehängt."
+          }
+        }
+      }
+    },
+    "You reacted": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Du hast reagiert"
           }
         }
       }
