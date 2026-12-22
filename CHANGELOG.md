@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Event reminders also come by push to browsers that turned on notifications, so they arrive with Petrel closed, like the new-mail ones (“Standup – In 10 min · Room 2”). A browser that has Petrel open as well shows the reminder once.
 - Reminders for tasks due today: the web app says so once a day when it's open (“2 tasks due today”, a desktop notification in the background), and the iOS app notifies at 9:00 on a task's due day, even with the app closed.
 - Event reminders, as in Outlook and Gmail: pick one in the event dialog (at start, 5 minutes to 1 week before; new timed events get 15 minutes). They're kept in the event (VALARM), so Apple Calendar, Thunderbird and phones that sync the calendar remind too. The web app reminds while it's open (a notice, and a desktop notification in the background); the iOS app schedules them as notifications that come on time even with the app closed. API: `reminder` on events (minutes, -1 for none).
 - iOS/macOS app: events can repeat every day, week, month or year (Repeat in the event editor, also when editing), the event shows how it repeats, and Away can be turned on or off on existing events too.

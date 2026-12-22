@@ -205,6 +205,7 @@ func (p *Push) watch(userID int64) {
 	ctx, cancel := context.WithCancel(context.Background())
 	p.users[userID] = cancel
 	go p.run(ctx, userID)
+	go p.reminders(ctx, userID)
 }
 
 // resubscribe is how often the watching starts over: it picks up mailboxes
