@@ -177,6 +177,16 @@
         }
       }
     },
+    "Automatic Reply": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatische Antwort"
+          }
+        }
+      }
+    },
     "Block %@?": {
       "localizations": {
         "de": {
@@ -617,6 +627,16 @@
         }
       }
     },
+    "Mailbox": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Postfach"
+          }
+        }
+      }
+    },
     "Mailboxes": {
       "localizations": {
         "de": {
@@ -897,12 +917,32 @@
         }
       }
     },
+    "Only during a time span": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nur in einem Zeitraum"
+          }
+        }
+      }
+    },
     "Organizer: %@": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Organisator: %@"
+          }
+        }
+      }
+    },
+    "Out of Office": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Abwesenheitsnotiz"
           }
         }
       }
@@ -1027,12 +1067,32 @@
         }
       }
     },
+    "Reply Text": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Antworttext"
+          }
+        }
+      }
+    },
     "Request Read Receipt": {
       "localizations": {
         "de": {
           "stringUnit": {
             "state": "translated",
             "value": "Lesebestätigung anfordern"
+          }
+        }
+      }
+    },
+    "Save": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Sichern"
           }
         }
       }
@@ -1163,6 +1223,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Senden am"
+          }
+        }
+      }
+    },
+    "Send automatic replies": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Automatisch antworten"
           }
         }
       }
@@ -1357,6 +1427,16 @@
         }
       }
     },
+    "This mailbox's server can't send automatic replies.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Server dieses Postfachs kann keine automatischen Antworten senden."
+          }
+        }
+      }
+    },
     "To": {
       "localizations": {
         "de": {
@@ -1493,6 +1573,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Abbestellt"
+          }
+        }
+      }
+    },
+    "Until": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Bis"
           }
         }
       }

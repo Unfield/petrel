@@ -10,6 +10,7 @@
 		02F143C1B4484A400077710F /* SignInView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 07156CE9E73B72926FEE8F85 /* SignInView.swift */; };
 		256B53B446FEC248BED24384 /* WebView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B4F2C9B6C1FF305680E12479 /* WebView.swift */; };
 		35C7B9F670C9DFED258DE583 /* PKCE.swift in Sources */ = {isa = PBXBuildFile; fileRef = 41C3ACBDB711A0C7ACBF389C /* PKCE.swift */; };
+		395F807C2F3707A259F0C9B3 /* VacationView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D72CBD036B0CFFE9FDEC5823 /* VacationView.swift */; };
 		47C81B3A81B96FA49DC181A8 /* ComposeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7A4DB46219062F29D589968F /* ComposeView.swift */; };
 		4ACC5D0DFB2C732104E9F94C /* PetrelAPI.swift in Sources */ = {isa = PBXBuildFile; fileRef = AF54A8A922B0745DC1A8834A /* PetrelAPI.swift */; };
 		5DE0491D64ACAE8535022FCC /* ReaderView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95E290576AADA8C6068ADCF9 /* ReaderView.swift */; };
@@ -42,6 +43,7 @@
 		C50CBC60FE3127FF616FC032 /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		CA4728B0EA05756565D627DD /* PetrelApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PetrelApp.swift; sourceTree = "<group>"; };
 		CBB5271CF55537ECB3A111BF /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		D72CBD036B0CFFE9FDEC5823 /* VacationView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VacationView.swift; sourceTree = "<group>"; };
 		E8139616D020D4E29DDF8AB2 /* Petrel.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Petrel.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
@@ -71,6 +73,7 @@
 				1393FD2ACC285F32359D28F2 /* PrintMessage.swift */,
 				95E290576AADA8C6068ADCF9 /* ReaderView.swift */,
 				07156CE9E73B72926FEE8F85 /* SignInView.swift */,
+				D72CBD036B0CFFE9FDEC5823 /* VacationView.swift */,
 				B4F2C9B6C1FF305680E12479 /* WebView.swift */,
 			);
 			path = Views;
@@ -203,6 +206,7 @@
 				D6233B23905BBD94BF4D9DE0 /* PrintMessage.swift in Sources */,
 				5DE0491D64ACAE8535022FCC /* ReaderView.swift in Sources */,
 				02F143C1B4484A400077710F /* SignInView.swift in Sources */,
+				395F807C2F3707A259F0C9B3 /* VacationView.swift in Sources */,
 				256B53B446FEC248BED24384 /* WebView.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;

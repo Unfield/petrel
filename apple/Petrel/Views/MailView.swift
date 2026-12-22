@@ -84,6 +84,7 @@ struct UndoBar: View {
 struct Sidebar: View {
     @Environment(MailModel.self) private var model
     @State private var showFollowUps = false
+    @State private var showVacation = false
 
     var body: some View {
         @Bindable var model = model
@@ -134,6 +135,7 @@ struct Sidebar: View {
                 }
             }
             Section {
+                Button("Out of Office", systemImage: "airplane.departure") { showVacation = true }
                 Button("Sign Out", systemImage: "rectangle.portrait.and.arrow.right") {
                     Task { await model.signOut() }
                 }
@@ -141,6 +143,7 @@ struct Sidebar: View {
         }
         .refreshable { await model.reload() }
         .sheet(isPresented: $showFollowUps) { FollowUpsView() }
+        .sheet(isPresented: $showVacation) { VacationView() }
     }
 }
 

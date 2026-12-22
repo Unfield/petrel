@@ -281,6 +281,28 @@ struct PetrelAPI: Sendable {
         return out
     }
 
+    /// A mailbox's vacation reply (out of office).
+    struct Vacation: Codable, Sendable {
+        var enabled = false
+        var from = ""   // 2006-01-02, or empty
+        var until = ""
+        var subject = ""
+        var text = ""
+    }
+    struct VacationState: Decodable, Sendable {
+        let vacation: Vacation
+        let supported: Bool
+    }
+
+    func vacation(account: Int) async throws -> VacationState {
+        try await get("api/mail/vacation", query: [.init(name: "account", value: String(account))])
+    }
+
+    func setVacation(account: Int, _ v: Vacation) async throws {
+        struct Body: Encodable { let account: Int; let enabled: Bool; let from, until, subject, text: String }
+        _ = try await request("api/mail/vacation", method: "POST", body: Body(account: account, enabled: v.enabled, from: v.from, until: v.until, subject: v.subject, text: v.text))
+    }
+
     /// Sends a message's sender to the trash from now on; answers the address.
     func block(_ id: String) async throws -> String {
         struct Body: Encodable { let id: String }
