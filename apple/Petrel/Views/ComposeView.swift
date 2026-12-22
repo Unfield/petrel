@@ -31,6 +31,7 @@ struct ComposeView: View {
     /// The mailbox last written from: new messages start there.
     @State private var to = ""
     @State private var cc = ""
+    @State private var bcc = ""
     @State private var showCc = false
     @State private var subject = ""
     @State private var text = ""
@@ -72,7 +73,7 @@ struct ComposeView: View {
     /// A draft's own attachments, which go along again.
     @State private var kept: [Attachment] = []
     /// Address suggestions for the field being typed in.
-    enum Field { case to, cc, body }
+    enum Field { case to, cc, bcc, body }
     @FocusState private var focus: Field?
     @State private var suggestions: [PetrelAPI.Suggestion] = []
     @State private var suggestTask: Task<Void, Never>?
@@ -112,6 +113,16 @@ struct ComposeView: View {
                                 .focused($focus, equals: .cc)
                         }
                         if focus == .cc { suggestionList }
+                        line("Bcc:") {
+                            TextField("", text: $bcc)
+                                .autocorrectionDisabled()
+                                #if os(iOS)
+                                .textInputAutocapitalization(.never)
+                                .keyboardType(.emailAddress)
+                                #endif
+                                .focused($focus, equals: .bcc)
+                        }
+                        if focus == .bcc { suggestionList }
                         line("From:") {
                             if senders.count > 1 {
                                 Picker("", selection: sender) {
@@ -130,7 +141,7 @@ struct ComposeView: View {
                             showCc = true
                             focus = .cc
                         } label: {
-                            line(senders.count > 1 ? "Cc, From:" : "Cc:") {
+                            line(senders.count > 1 ? "Cc/Bcc, From:" : "Cc/Bcc:") {
                                 Text(senders.count > 1 ? sender.wrappedValue.label : "")
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
@@ -297,6 +308,7 @@ struct ComposeView: View {
         .task { templates = (try? await model.api?.templates()) ?? [] }
         .onChange(of: to) { if focus == .to { suggest(for: to) } }
         .onChange(of: cc) { if focus == .cc { suggest(for: cc) } }
+        .onChange(of: bcc) { if focus == .bcc { suggest(for: bcc) } }
         .onChange(of: focus) { suggestions = [] }
         .onChange(of: text) { if focus == .body { mentionCheck() } }
         .safeAreaInset(edge: .bottom) {
@@ -531,7 +543,7 @@ struct ComposeView: View {
     /// Puts a person, or a group's members not yet there, in place of the word typed.
     private func choose(_ s: PetrelAPI.Suggestion) {
         if focus == .body { return mention(s) }
-        let field = focus == .cc ? cc : to
+        let field = focus == .cc ? cc : focus == .bcc ? bcc : to
         var parts = field.split(separator: ",").map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }
         if !parts.isEmpty { parts.removeLast() }
         let have = parts.joined(separator: ",").lowercased()
@@ -541,7 +553,7 @@ struct ComposeView: View {
             parts.append(name.isEmpty ? p.email : "\(name) <\(p.email)>")
         }
         let joined = parts.joined(separator: ", ") + ", "
-        if focus == .cc { cc = joined } else { to = joined }
+        if focus == .cc { cc = joined } else if focus == .bcc { bcc = joined } else { to = joined }
         suggestTask?.cancel()
         suggestions = []
     }
@@ -724,7 +736,8 @@ struct ComposeView: View {
             draftId = m.id
             to = (m.to ?? []).map(\.email).joined(separator: ", ")
             cc = (m.cc ?? []).map(\.email).joined(separator: ", ")
-            showCc = !cc.isEmpty
+            bcc = (m.bcc ?? []).map(\.email).joined(separator: ", ")
+            showCc = !cc.isEmpty || !bcc.isEmpty
             subject = m.subject
             text = Self.text(of: m.body.html)
             kept = (m.attachments ?? []).filter { !$0.inline }
@@ -808,6 +821,7 @@ struct ComposeView: View {
             break
         }
         out.cc = cc
+        out.bcc = bcc
         out.html = html
         out.text = plain
         // The draft goes once this is sent or saved, in its own mailbox only.

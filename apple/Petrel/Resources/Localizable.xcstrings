@@ -567,6 +567,16 @@
         }
       }
     },
+    "Bcc:": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Blindkopie:"
+          }
+        }
+      }
+    },
     "Be careful with this message.": {
       "localizations": {
         "de": {
@@ -673,6 +683,26 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kopie, Von:"
+          }
+        }
+      }
+    },
+    "Cc/Bcc, From:": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopie/Blindkopie, Von:"
+          }
+        }
+      }
+    },
+    "Cc/Bcc:": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kopie/Blindkopie:"
           }
         }
       }

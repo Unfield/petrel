@@ -115,6 +115,8 @@ struct Message: Codable, Hashable, Identifiable, Sendable {
     let from: [Address]?
     let to: [Address]?
     let cc: [Address]?
+    /// Only on my own messages, such as drafts.
+    var bcc: [Address]? = nil
     let replyTo: [Address]?
     let subject: String
     let date: Date
