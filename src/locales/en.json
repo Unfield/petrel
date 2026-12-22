@@ -597,6 +597,16 @@
 			"working": "Summarizing on this device…",
 			"failed": "Couldn’t summarize: {x}",
 			"close": "Close summary"
+		},
+		"av": {
+			"title": "Share availability",
+			"length": "Length",
+			"min": "{n} min",
+			"none": "No free time in your working hours (9–17) on the next five workdays.",
+			"failed": "Couldn’t load your calendar.",
+			"hint": "Pick the times to offer.",
+			"insert": "Insert",
+			"intro": "I’m free at these times ({tz}):"
 		}
 	},
 	"e": {

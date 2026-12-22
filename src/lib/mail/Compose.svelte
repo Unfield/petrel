@@ -2,6 +2,7 @@
 	import { t } from '@ternkit/tern';
 	import { onDestroy, onMount } from 'svelte';
 	import { filePicker, openPicker } from './filepicker.svelte';
+	import Availability from './Availability.svelte';
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Compose, OutFile } from './types';
@@ -203,6 +204,16 @@
 		document.execCommand('insertHTML', false, tpl.html);
 		if (!c.subject.trim() && tpl.subject) update({ subject: tpl.subject });
 		changed();
+	}
+	/** Free times from the calendar: where the cursor was, else at the top. */
+	let avRange: Range | null = null;
+	function rememberCursor() {
+		const sel = getSelection();
+		avRange = sel?.rangeCount && body?.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
+	}
+	function insertAvailability(html: string) {
+		tplRange = avRange;
+		insertTemplate({ subject: '', html });
 	}
 	async function saveTemplate(e: SubmitEvent) {
 		e.preventDefault();
@@ -919,6 +930,7 @@
 				{#if store.templates?.some((x) => x.name.toLowerCase() === tplName.trim().toLowerCase())}<div class="tpl-hint">{t('m.tpl.replace')}</div>{/if}
 			</div>
 		{/if}
+		<span class="av-wrap" style="display:contents" onmousedown={rememberCursor} role="presentation"><Availability {store} insert={insertAvailability} /></span>
 		<button class="tb" onclick={() => fileInput?.click()} title={t('m.c.attach')}><Icon name="clip" size={17} /></button>
 		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => pictureInput?.click()} title={t('m.c.picture')} data-testid="insert-picture"><Icon name="image" size={17} /></button>
 		<button class="tb" class:imp={c.important} aria-pressed={!!c.important} onclick={() => update({ important: !c.important })} title={c.important ? t('m.c.importantOn') : t('m.c.important')} data-testid="important"><Icon name="important" size={17} /></button>
