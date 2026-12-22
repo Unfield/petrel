@@ -109,10 +109,10 @@ func (m *MailAccounts) calClient(ctx context.Context, userID, account int64) (*c
 	if isKeel(creds) {
 		// keel's mailboxes share the user's grant; its calendars serve the
 		// account Keel-Account names.
-		if err := m.keelCreds(ctx, userID, &creds); err != nil {
+		if err := m.keelCreds(ctx, s.owner, &creds); err != nil {
 			return nil, nil, err
 		}
-		opts.Refresh = m.keelRefresher(userID)
+		opts.Refresh = m.keelRefresher(s.owner)
 	}
 	auth := func(r *http.Request) error {
 		if isKeel(s.creds) && s.settings.AccountID != "" {

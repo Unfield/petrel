@@ -34,6 +34,9 @@ const maxRules = 200
 
 // Filters returns a mailbox's filters, asking its server what it supports.
 func (m *MailAccounts) Filters(ctx context.Context, userID, accountID int64) (*Filters, error) {
+	if err := m.owns(ctx, userID, accountID); err != nil {
+		return nil, err
+	}
 	f := &Filters{Rules: []mail.Rule{}}
 	var rules, vacation string
 	err := m.db.QueryRowContext(ctx, `SELECT rules, vacation FROM mail_rules WHERE account_id = ? AND user_id = ?`, accountID, userID).Scan(&rules, &vacation)
@@ -89,6 +92,9 @@ func contains(list []string, s string) bool {
 // SaveFilters checks rules and a vacation reply, has the server run them,
 // and keeps them. Nothing is kept if the server refuses.
 func (m *MailAccounts) SaveFilters(ctx context.Context, userID, accountID int64, rules []mail.Rule, v mail.Vacation) error {
+	if err := m.owns(ctx, userID, accountID); err != nil {
+		return err
+	}
 	if len(rules) > maxRules {
 		return kit.FormError(tr(ctx, "e.tooManyRules"))
 	}
@@ -172,6 +178,9 @@ func (m *MailAccounts) SaveFilters(ctx context.Context, userID, accountID int64,
 // and copying are left out, so old mail isn't sent on or doubled. Answers
 // how many messages matched.
 func (m *MailAccounts) ApplyRule(ctx context.Context, userID, accountID int64, r mail.Rule) (int, error) {
+	if err := m.owns(ctx, userID, accountID); err != nil {
+		return 0, err
+	}
 	if r.Valid() != "" {
 		return 0, kit.Error(http.StatusBadRequest, tr(ctx, "e.rule", map[string]any{"name": r.Name}))
 	}

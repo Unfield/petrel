@@ -780,7 +780,7 @@ struct ComposeView: View {
     /// Every address one can send from: each mailbox's senders, or the
     /// mailbox itself when it has none.
     private var senders: [Sender] {
-        model.accounts.flatMap { a -> [Sender] in
+        model.accounts.filter(\.canSend).flatMap { a -> [Sender] in
             let ids = a.identities ?? []
             if ids.isEmpty { return [Sender(account: a.id, identity: 0, label: a.email)] }
             return ids.map { Sender(account: a.id, identity: $0.id, label: $0.display) }
@@ -858,7 +858,9 @@ struct ComposeView: View {
 
     private func fill() {
         defer { if !initialText.isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { text = initialText + "\n\n" } }
-        accountId = original?.accountId ?? model.defaultAccount
+        // A shared mailbox I may only read: answer from my own.
+        let from = original?.accountId
+        accountId = from.flatMap { id in model.accounts.first { $0.id == id && $0.canSend }?.id } ?? model.defaultAccount
         identityId = defaultIdentity(accountId)
         // A draft's text has its signature already.
         if case .draft = mode { signed = false }

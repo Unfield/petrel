@@ -25,6 +25,17 @@ type MailAccount struct {
 	DisplayName string `json:"displayName"`
 	Protocol    string `json:"protocol"`
 	Color       string `json:"color"`
+	// Shared is set on a mailbox someone else shared with the user.
+	Shared *SharedFrom `json:"shared,omitempty"`
+}
+
+// SharedFrom says whose a shared mailbox is and what the user may do with it.
+type SharedFrom struct {
+	Owner     string `json:"owner"`     // their name, or address
+	OwnerMail string `json:"ownerMail"` // their address
+	// Send is "none", "as" (From is the mailbox) or "behalf" (From is the
+	// mailbox, Sender is the user).
+	Send string `json:"send"`
 }
 
 // Change tells a user's open tabs that an account's mail changed.
@@ -80,10 +91,16 @@ func NewMailAccounts(db *sql.DB, logger *slog.Logger, allowPrivate bool) *MailAc
 // AllowPrivate says whether servers on private addresses may be used.
 func (m *MailAccounts) AllowPrivate() bool { return m.opts.AllowPrivate }
 
-// List returns the user's mailboxes in the order they arranged them.
+// List returns the user's mailboxes in the order they arranged them, then
+// those shared with them.
 func (m *MailAccounts) List(ctx context.Context, userID int64) ([]MailAccount, error) {
 	rows, err := m.db.QueryContext(ctx,
-		`SELECT id, email, display_name, protocol, color FROM mail_accounts WHERE user_id = ? ORDER BY position, id`, userID)
+		`SELECT a.id, a.email, a.display_name, a.protocol, a.color, a.user_id = ?, COALESCE(s.send, ''), COALESCE(u.name, ''), COALESCE(u.email, '')
+		 FROM mail_accounts a
+		 LEFT JOIN mailbox_shares s ON s.account_id = a.id AND a.user_id <> ? AND s.email = (SELECT email FROM tern_users WHERE id = ?)
+		 LEFT JOIN tern_users u ON u.id = a.user_id AND a.user_id <> ?
+		 WHERE a.user_id = ? OR s.account_id IS NOT NULL
+		 ORDER BY a.user_id <> ?, a.position, a.id`, userID, userID, userID, userID, userID, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -91,8 +108,16 @@ func (m *MailAccounts) List(ctx context.Context, userID int64) ([]MailAccount, e
 	list := []MailAccount{}
 	for rows.Next() {
 		var a MailAccount
-		if err := rows.Scan(&a.ID, &a.Email, &a.DisplayName, &a.Protocol, &a.Color); err != nil {
+		var own bool
+		var sh SharedFrom
+		if err := rows.Scan(&a.ID, &a.Email, &a.DisplayName, &a.Protocol, &a.Color, &own, &sh.Send, &sh.Owner, &sh.OwnerMail); err != nil {
 			return nil, err
+		}
+		if !own {
+			if sh.Owner == "" {
+				sh.Owner = sh.OwnerMail
+			}
+			a.Shared = &sh
 		}
 		list = append(list, a)
 	}
@@ -104,6 +129,7 @@ var ErrNoAccount = errors.New("app: no such mail account")
 
 type stored struct {
 	MailAccount
+	owner    int64 // the user whose mailbox it is
 	settings mail.Settings
 	creds    mail.Credentials
 	version  int64
@@ -113,14 +139,20 @@ func (m *MailAccounts) get(ctx context.Context, userID, id int64) (*stored, erro
 	var s stored
 	var settings string
 	var secret sealed.String
+	var send sql.NullString
 	err := m.db.QueryRowContext(ctx,
-		`SELECT id, email, display_name, protocol, color, settings, secret, updated_at FROM mail_accounts WHERE id = ? AND user_id = ?`, id, userID).
-		Scan(&s.ID, &s.Email, &s.DisplayName, &s.Protocol, &s.Color, &settings, &secret, &s.version)
-	if errors.Is(err, sql.ErrNoRows) {
+		`SELECT a.id, a.email, a.display_name, a.protocol, a.color, a.settings, a.secret, a.updated_at, a.user_id,
+		   (SELECT s.send FROM mailbox_shares s WHERE s.account_id = a.id AND a.user_id <> ? AND s.email = (SELECT email FROM tern_users WHERE id = ?))
+		 FROM mail_accounts a WHERE a.id = ?`, userID, userID, id).
+		Scan(&s.ID, &s.Email, &s.DisplayName, &s.Protocol, &s.Color, &settings, &secret, &s.version, &s.owner, &send)
+	if errors.Is(err, sql.ErrNoRows) || err == nil && s.owner != userID && !send.Valid {
 		return nil, ErrNoAccount
 	}
 	if err != nil {
 		return nil, err
+	}
+	if s.owner != userID {
+		s.Shared = &SharedFrom{Send: send.String}
 	}
 	if err := json.Unmarshal([]byte(settings), &s.settings); err != nil {
 		return nil, err
@@ -176,6 +208,7 @@ func (m *MailAccounts) Delete(ctx context.Context, userID, id int64) error {
 	_, _ = m.db.ExecContext(ctx, `DELETE FROM pop3_flags WHERE account_id = ?`, id)
 	_, _ = m.db.ExecContext(ctx, `DELETE FROM identities WHERE account_id = ?`, id)
 	_, _ = m.db.ExecContext(ctx, `DELETE FROM mail_rules WHERE account_id = ?`, id)
+	_, _ = m.db.ExecContext(ctx, `DELETE FROM mailbox_shares WHERE account_id = ?`, id)
 	forgetCalendars(id)
 	m.mu.Lock()
 	if c, ok := m.providers[id]; ok {
@@ -208,11 +241,11 @@ func (m *MailAccounts) Provider(ctx context.Context, userID, id int64) (mail.Pro
 	opts := m.opts
 	opts.Flags = pop3Flags{db: m.db, account: id}
 	if isKeel(s.creds) {
-		// keel's mailboxes share the user's grant.
-		if err := m.keelCreds(ctx, userID, &s.creds); err != nil {
+		// keel's mailboxes share their owner's grant, also when shared.
+		if err := m.keelCreds(ctx, s.owner, &s.creds); err != nil {
 			return nil, nil, err
 		}
-		opts.Refresh = m.keelRefresher(userID)
+		opts.Refresh = m.keelRefresher(s.owner)
 	} else if s.creds.OAuth != nil {
 		creds := s.creds
 		opts.Refresh = m.refresher(id, m.oauth, &creds)
@@ -279,8 +312,12 @@ func (m *MailAccounts) Subscribe(ctx context.Context, userID int64) (<-chan Chan
 }
 
 func (m *MailAccounts) watch(ctx context.Context, userID, id int64) {
-	topic := "user:" + strconv.FormatInt(userID, 10)
-	publish := func() { _ = m.Hub.Publish(topic, Change{AccountID: id}) }
+	// Everyone the mailbox is shared with hears of its changes too.
+	publish := func() {
+		for _, u := range m.usersOf(context.WithoutCancel(ctx), id, userID) {
+			_ = m.Hub.Publish("user:"+strconv.FormatInt(u, 10), Change{AccountID: id})
+		}
+	}
 	p, _, err := m.Provider(ctx, userID, id)
 	if err != nil {
 		return

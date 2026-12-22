@@ -97,6 +97,13 @@ var Actions = kit.Actions{
 		return Done{Done: "connected", Email: in.Email}, nil
 	}),
 	"remove": kit.FormAction(func(ctx *kit.Ctx, in Remove) (Done, error) {
+		// A mailbox shared with me: leave it.
+		if a, err := app.Current.Mail.Account(ctx, app.UserID(ctx), in.ID); err == nil && a.Shared != nil {
+			if err := app.Current.Mail.DropShare(ctx, app.UserID(ctx), in.ID, ""); err != nil {
+				return Done{}, err
+			}
+			return Done{Done: "removed"}, nil
+		}
 		if app.Current.Mail.Managed(ctx, app.UserID(ctx), in.ID) {
 			return Done{}, kit.FormError(ctx.T("acc.mb.keelManaged"))
 		}

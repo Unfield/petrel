@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Shared mailboxes and delegates, as in Outlook: in a mailbox's settings, Sharing gives other people on this Petrel access by address. It shows under their own mailboxes (“Shared by …”, in the web and the app); they read and sort its mail through your connection, also for keel mailboxes. Per person: read and sort only, also send as the mailbox, or also send on your behalf (From is the mailbox, Sender is them). Filters, the vacation reply and sharing stay with the owner; they can leave it again. A share made before they sign up shows once they do.
 - App: move an event by long-pressing it in Calendar's Day or Week view and dragging it to another time or day, in quarter hours, as in Apple Calendar and on the web. Your own single events only; Undo puts it back.
 - App: a Week view in Calendar, as Outlook and Apple Calendar have it: seven days side by side on iPad and Mac, three on iPhone, with all-day events above. Tap a free slot to add an event there, a day's name to open it alone, or swipe to the next days.
 - Address suggestions while writing now include colleagues and contacts from the accounts' address books (keel's team directory and your keel contacts over CardDAV), after your own contacts, as Outlook suggests from the global address list. Searching Contacts shows them too, under "From your address books", to write to or keep. Works on the web and in the app.

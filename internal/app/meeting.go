@@ -74,11 +74,11 @@ func (m *MailAccounts) Meeting(ctx context.Context, userID int64, in MeetingInpu
 		return out, kit.Error(http.StatusConflict, tr(ctx, "e.calNoMeeting"))
 	}
 	creds := s.creds
-	if err := m.keelCreds(ctx, userID, &creds); err != nil {
+	if err := m.keelCreds(ctx, s.owner, &creds); err != nil {
 		return out, err
 	}
 	opts := m.opts
-	opts.Refresh = m.keelRefresher(userID)
+	opts.Refresh = m.keelRefresher(s.owner)
 	tok, err := mail.AccessToken(ctx, &creds, opts)
 	if err != nil {
 		return out, err

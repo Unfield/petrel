@@ -65,6 +65,9 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 const post = <T>(url: string, body: unknown) => api<T>(url, { method: 'POST', body: JSON.stringify(body) });
 
 /** The mail app's state: what's shown, and every action on it. */
+/** Whether I may send from a mailbox: mine, or shared with send rights. */
+export const canSend = (a: Account) => !a.shared || a.shared.send !== 'none';
+
 export class MailStore {
 	accounts = $state<Account[]>([]);
 	accountsLoaded = $state(false);
@@ -1190,10 +1193,11 @@ export class MailStore {
 	/** The mailbox a new message is from: the one last written from, else
 	 * the one being looked at, else the first. */
 	defaultAccount(): number {
+		const sendable = this.accounts.filter(canSend);
 		const last = this.prefs.lastAccount;
-		if (last && this.accounts.some((a) => a.id === last)) return last;
-		if (this.account !== 'all') return this.account;
-		return this.accounts[0]?.id ?? 0;
+		if (last && sendable.some((a) => a.id === last)) return last;
+		if (this.account !== 'all' && sendable.some((a) => a.id === this.account)) return this.account;
+		return sendable[0]?.id ?? this.accounts[0]?.id ?? 0;
 	}
 
 	/** The calendar a new event goes in: the one last used, else one of the
@@ -1273,7 +1277,10 @@ export class MailStore {
 	/** above: text of the user's own to start with, such as a mailto:
 	 * link's body, which goes above the signature. */
 	compose(c: Partial<Compose> = {}, above = '') {
-		const accountId = c.accountId ?? this.defaultAccount();
+		let accountId = c.accountId ?? this.defaultAccount();
+		// A shared mailbox I may only read: answer from my own.
+		const acc = this.accountById(accountId);
+		if (acc && !canSend(acc)) accountId = this.defaultAccount();
 		const id = this.identity(accountId, c.identityId);
 		let html = c.html ?? '';
 		// A new message, reply or forward starts with the sender's signature,

@@ -270,7 +270,7 @@ struct Sidebar: View {
                 // Only a mailbox's own folders: the usual ones are above.
                 let own = (account.mailboxes ?? []).filter { $0.role.isEmpty }
                 Group {
-                    Section(account.email) {
+                    Section(account.shared.map { "\(account.email) · " + String(localized: "Shared by \($0.owner)") } ?? account.email) {
                         if let error = account.error {
                             Label(error, systemImage: "exclamationmark.triangle")
                                 .foregroundStyle(.red)

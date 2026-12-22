@@ -4,6 +4,7 @@ package mailbox
 
 import (
 	"encoding/json"
+	"net/http"
 	"strconv"
 
 	"github.com/Unfield/Tern/kit"
@@ -18,6 +19,9 @@ type Page struct {
 	Filters    app.Filters     `json:"filters"`
 	// Folders are the mailboxes filters can file into.
 	Folders []Folder `json:"folders"`
+	// Shares are the people the mailbox is shared with; nil when it is
+	// shared with me.
+	Shares []app.Share `json:"shares"`
 }
 
 type Folder struct {
@@ -43,12 +47,18 @@ func Load(ctx *kit.Ctx) (Page, error) {
 	if err != nil {
 		return Page{}, err
 	}
-	p := Page{Account: *a, Identities: []app.Identity{}, Folders: []Folder{}}
-	f, err := app.Current.Mail.Filters(ctx, app.UserID(ctx), a.ID)
-	if err != nil {
-		return Page{}, err
+	p := Page{Account: *a, Identities: []app.Identity{}, Folders: []Folder{}, Filters: app.Filters{Rules: []mail.Rule{}}}
+	if a.Shared == nil {
+		// Filters and sharing are the owner's.
+		f, err := app.Current.Mail.Filters(ctx, app.UserID(ctx), a.ID)
+		if err != nil {
+			return Page{}, err
+		}
+		p.Filters = *f
+		if p.Shares, err = app.Current.Mail.Shares(ctx, app.UserID(ctx), a.ID); err != nil {
+			return Page{}, err
+		}
 	}
-	p.Filters = *f
 	if boxes, err := app.Current.Mail.Boxes(ctx, app.UserID(ctx), a.ID, false); err == nil {
 		for _, b := range boxes {
 			if b.Path != "" && b.Role != mail.RoleDrafts && b.Role != mail.RoleSent {
@@ -89,6 +99,15 @@ type VacationForm struct {
 
 type Remove struct {
 	ID int64 `form:"id" validate:"required"`
+}
+
+type ShareForm struct {
+	Email string `form:"email" validate:"required,max=254"`
+	Send  string `form:"send" validate:"required,oneof=none|as|behalf"`
+}
+
+type UnshareForm struct {
+	Email string `form:"email" validate:"max=254"`
 }
 
 type Done struct {
@@ -142,6 +161,31 @@ var Actions = kit.Actions{
 			return Done{}, err
 		}
 		return Done{Done: "vacation"}, nil
+	}),
+	"share": kit.FormAction(func(ctx *kit.Ctx, in ShareForm) (Done, error) {
+		a, err := account(ctx)
+		if err != nil {
+			return Done{}, err
+		}
+		if err := app.Current.Mail.SaveShare(ctx, app.UserID(ctx), a.ID, in.Email, in.Send); err != nil {
+			return Done{}, err
+		}
+		return Done{Done: "shared"}, nil
+	}),
+	// unshare stops sharing with an address, or leaves a mailbox shared
+	// with me.
+	"unshare": kit.FormAction(func(ctx *kit.Ctx, in UnshareForm) (Done, error) {
+		a, err := account(ctx)
+		if err != nil {
+			return Done{}, err
+		}
+		if err := app.Current.Mail.DropShare(ctx, app.UserID(ctx), a.ID, in.Email); err != nil {
+			return Done{}, err
+		}
+		if a.Shared != nil {
+			return Done{}, kit.Redirect(http.StatusSeeOther, "/settings/mailboxes")
+		}
+		return Done{Done: "unshared"}, nil
 	}),
 	"remove": kit.FormAction(func(ctx *kit.Ctx, in Remove) (Done, error) {
 		if _, err := account(ctx); err != nil {

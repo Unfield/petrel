@@ -369,6 +369,9 @@ func (m *MailAccounts) reconcileKeel(ctx context.Context, userID int64, found []
 	byAccount := map[string]*stored{}
 	byEmail := map[string]*stored{}
 	for _, a := range list {
+		if a.Shared != nil {
+			continue // someone else's, kept by their sign-in
+		}
 		s, err := m.get(ctx, userID, a.ID)
 		if err != nil {
 			return err

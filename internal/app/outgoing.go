@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	gomail "net/mail"
+	netmail "net/mail"
 	"strings"
 
 	"github.com/Unfield/Tern/kit"
@@ -77,11 +78,25 @@ func (m *MailAccounts) Outgoing(ctx *kit.Ctx, userID int64, d Draft, strict bool
 		return nil, mail.Outgoing{}, MailError(ctx, err)
 	}
 	out := mail.Outgoing{From: mail.Address{Name: acc.DisplayName, Email: acc.Email}, Subject: d.Subject, HTML: d.HTML, Text: d.Text}
+	if acc.Shared != nil && acc.Shared.Send == "none" && strict {
+		return nil, out, kit.Error(http.StatusForbidden, tr(ctx, "e.shareNoSend"))
+	}
 	if id, err := m.fromIdentity(ctx, userID, d); err != nil {
 		return nil, out, err
 	} else if id != nil {
 		out.From = mail.Address{Name: id.Name, Email: id.Email}
 		out.ReplyTo, _ = parseList(ctx, id.ReplyTo, "Reply-To")
+	}
+	if acc.Shared != nil && acc.Shared.Send == "behalf" {
+		// On behalf: the mailbox in From, the person who wrote in Sender,
+		// as Outlook shows "X on behalf of Y".
+		var name, email string
+		if m.db.QueryRowContext(ctx, `SELECT name, email FROM tern_users WHERE id = ?`, userID).Scan(&name, &email) == nil {
+			if out.Headers == nil {
+				out.Headers = map[string]string{}
+			}
+			out.Headers["Sender"] = (&netmail.Address{Name: name, Address: email}).String()
+		}
 	}
 	for _, f := range []struct {
 		raw, name string

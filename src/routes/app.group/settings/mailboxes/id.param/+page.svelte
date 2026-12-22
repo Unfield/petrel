@@ -19,6 +19,8 @@
 	const today = new Date().toISOString().slice(0, 10);
 	// ?filter=<sender> comes from "Filter messages like these" in the mail.
 	const filterFrom = $derived(page.url.searchParams.get('filter') ?? undefined);
+	const shared = $derived(data.account.shared);
+	const sendLabel = (s: string) => (s === 'as' ? t('acc.sh.as') : s === 'behalf' ? t('acc.sh.behalf') : t('acc.sh.none'));
 </script>
 
 <svelte:head><title>{data.account.email} · Petrel</title></svelte:head>
@@ -26,6 +28,12 @@
 <p class="back"><a href="/settings/mailboxes">← {t('acc.mb.title')}</a></p>
 <h1><span class="dot" style:background={data.account.color}></span>{data.account.displayName || data.account.email}</h1>
 <p class="lead">{t('acc.box.lead', { email: data.account.email })}</p>
+
+{#snippet sendSelect(value: string)}
+	<select name="send" aria-label={t('acc.sh.may')}>
+		{#each ['none', 'as', 'behalf'] as s (s)}<option value={s} selected={value === s}>{sendLabel(s)}</option>{/each}
+	</select>
+{/snippet}
 
 {#snippet identityForm(i: { id: number; name: string; email: string; replyTo: string; signature: string; default: boolean })}
 	<form
@@ -64,6 +72,15 @@
 {/snippet}
 
 <div class="sections">
+	{#if shared}
+		<Card title={t('acc.sh.sharedTitle')} level={2}>
+			<p class="muted intro">{t('acc.sh.sharedLead', { owner: shared.owner })}</p>
+			<p class="may"><Badge>{sendLabel(shared.send)}</Badge> <span class="hint">{shared.send === 'as' ? t('acc.sh.asHint') : shared.send === 'behalf' ? t('acc.sh.behalfHint') : t('acc.sh.noneHint')}</span></p>
+			<form method="POST" action="?/unshare" use:enhance>
+				<Button type="submit" size="sm" variant="secondary">{t('acc.sh.leave')}</Button>
+			</form>
+		</Card>
+	{/if}
 	{#each data.identities as i (i.id)}
 		<Card level={2}>
 			<div class="head">
@@ -78,6 +95,49 @@
 			{@render identityForm(i)}
 		</Card>
 	{/each}
+
+	{#if !shared}
+	<Card title={t('acc.sh.title')} level={2}>
+		<p class="muted intro">{t('acc.sh.lead')}</p>
+		{#if data.shares?.length}
+			<ul class="shares">
+				{#each data.shares as sh (sh.email)}
+					<li>
+						<div class="who"><b>{sh.name || sh.email}</b>{#if sh.name}<span>{sh.email}</span>{:else}<span>{t('acc.sh.pending')}</span>{/if}</div>
+						<form method="POST" action="?/share" use:enhance={() => async ({ update }) => update({ reset: false })}>
+							<input type="hidden" name="email" value={sh.email} />
+							{@render sendSelect(sh.send)}
+							<Button type="submit" size="sm" variant="secondary">{t('acc.settings.save')}</Button>
+						</form>
+						<form method="POST" action="?/unshare" use:enhance>
+							<input type="hidden" name="email" value={sh.email} />
+							<Button type="submit" size="sm" variant="ghost">{t('acc.sh.remove')}</Button>
+						</form>
+					</li>
+				{/each}
+			</ul>
+		{:else}
+			<p class="muted intro">{t('acc.sh.nobody')}</p>
+		{/if}
+		<form
+			class="addshare"
+			method="POST"
+			action="?/share"
+			use:enhance={() => {
+				editing = -3;
+				return async ({ update }) => update();
+			}}
+		>
+			<label>{t('acc.sh.email')}<input name="email" type="email" required spellcheck="false" placeholder={t('acc.sh.emailPlaceholder')} /></label>
+			<label>{t('acc.sh.may')}{@render sendSelect('none')}</label>
+			<Button type="submit">{t('acc.sh.add')}</Button>
+		</form>
+		{#if editing === -3 && f?.errors?.email}<span class="err">{f.errors.email}</span>{/if}
+		{#if editing === -3 && f?.message && !f.done}<Alert tone="danger" live>{f.message}</Alert>{/if}
+		{#if f?.done === 'shared'}<Alert tone="success" live>{t('acc.sh.shared')}</Alert>{/if}
+		{#if f?.done === 'unshared'}<Alert tone="success" live>{t('acc.sh.unshared')}</Alert>{/if}
+		<p class="hint note">{t('acc.sh.behalfNote')}</p>
+	</Card>
 
 	<Card title={t('acc.v.title')} level={2}>
 		{#if !data.filters.vacationSupported}
@@ -125,8 +185,9 @@
 			/>
 		{/if}
 	</Card>
+	{/if}
 
-	{#if adding}
+	{#if shared}{:else if adding}
 		<Card title={t('acc.box.add')} level={2}>
 			{@render identityForm({ id: 0, name: data.identities[0]?.name ?? '', email: '', replyTo: '', signature: data.identities[0]?.signature ?? '', default: false })}
 		</Card>
@@ -165,4 +226,17 @@
 		border: 1px solid var(--tern-border-strong); background: var(--tern-surface); color: var(--tern-fg);
 	}
 	input:disabled, textarea:disabled { opacity: 0.55; }
+	select {
+		font: inherit; font-weight: 400; height: var(--tern-control-height, 2.5rem); padding-inline: 0.6rem; border-radius: var(--tern-radius-sm, 8px);
+		border: 1px solid var(--tern-border-strong); background: var(--tern-surface); color: var(--tern-fg);
+	}
+	.shares { list-style: none; margin: 0 0 1rem; padding: 0; display: grid; gap: 0.5rem; }
+	.shares li { display: flex; align-items: center; gap: 0.75rem; flex-wrap: wrap; padding: 0.5rem 0; border-bottom: 1px solid var(--tern-border); }
+	.shares form { display: flex; gap: 0.5rem; align-items: center; }
+	.who { display: grid; flex: 1; min-width: 12rem; }
+	.who span { color: var(--tern-muted); font-size: 0.85rem; }
+	.addshare { display: flex; gap: 0.75rem; align-items: end; flex-wrap: wrap; }
+	.addshare label { flex: 1; min-width: 12rem; }
+	.note { margin: 0.75rem 0 0; }
+	.may { display: flex; gap: 0.5rem; align-items: center; margin: 0 0 0.75rem; }
 </style>

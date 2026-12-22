@@ -81,8 +81,13 @@
 					<li>
 						<span class="dot" style:background={a.color}></span>
 						<a class="who" href="/settings/mailboxes/{a.id}"><b>{a.displayName || a.email}</b>{#if a.displayName}<span>{a.email}</span>{/if}</a>
-						<Badge>{a.protocol.toUpperCase()}</Badge>
-						{#if !data.direct}
+						{#if a.shared}<Badge>{t('acc.sh.badge')}</Badge><span class="owner">{t('acc.sh.from', { owner: a.shared.owner })}</span>{:else}<Badge>{a.protocol.toUpperCase()}</Badge>{/if}
+						{#if a.shared}
+							<form method="POST" action="?/remove" use:enhance>
+								<input type="hidden" name="id" value={a.id} />
+								<Button type="submit" variant="ghost" size="sm">{t('acc.sh.leave')}</Button>
+							</form>
+						{:else if !data.direct}
 							<form method="POST" action="?/remove" use:enhance>
 								<input type="hidden" name="id" value={a.id} />
 								<Button type="submit" variant="ghost" size="sm">{t('acc.mb.disconnect')}</Button>
@@ -218,4 +223,5 @@
 	fieldset { border: 1px solid var(--tern-border); border-radius: var(--tern-radius); padding: 0.75rem 1rem 1rem; display: grid; grid-template-columns: 1fr 6rem 9rem; gap: 0.75rem; margin: 0; }
 	legend { font-weight: 650; font-size: 0.85rem; padding-inline: 0.25rem; }
 	@media (max-width: 40rem) { fieldset { grid-template-columns: 1fr 1fr; } fieldset label:first-of-type { grid-column: 1 / -1; } }
+	.owner { color: var(--tern-muted); font-size: 0.85rem; }
 </style>

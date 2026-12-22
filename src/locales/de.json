@@ -763,7 +763,8 @@
 			"subject": "Betreff enthält",
 			"toMe": "An mich",
 			"add": "Regel hinzufügen"
-		}
+		},
+		"sharedFrom": "Geteilt von {owner}"
 	},
 	"e": {
 		"auth": "Der Mailserver hat Benutzername oder Passwort abgelehnt. Prüfe sie unter Einstellungen → Postfächer.",
@@ -852,7 +853,11 @@
 		"separatelyPart": "An {n} Empfänger gesendet, dann bei {x} abgebrochen: {err}",
 		"vote": "Eine Abstimmung braucht 2 bis {n} Optionen.",
 		"importFile": "Wähle .mbox- oder .eml-Dateien zum Importieren.",
-		"importBusy": "Auf diesem Server laufen gerade andere Importe. Versuch es in einer Minute noch einmal."
+		"importBusy": "Auf diesem Server laufen gerade andere Importe. Versuch es in einer Minute noch einmal.",
+		"shareEmail": "Gib die Adresse der Person ein, mit der du es teilen willst.",
+		"shareSelf": "Das ist schon dein eigenes Postfach.",
+		"shareNoSend": "Dieses geteilte Postfach darfst du lesen, aber nicht daraus senden. Frag die Person, der es gehört.",
+		"shareOwner": "Das kann nur die Person ändern, der das Postfach gehört."
 	},
 	"acc": {
 		"settings": {
@@ -1150,6 +1155,32 @@
 				"wkd": "Auf ihrer Domain gefunden (WKD)",
 				"autocrypt": "Aus ihren Mails (Autocrypt)"
 			}
+		},
+		"sh": {
+			"title": "Freigabe",
+			"lead": "Teile dieses Postfach mit Leuten auf diesem Petrel, wie geteilte Postfächer und Stellvertretung in Outlook: Sie sehen es unter ihren eigenen Postfächern und lesen und sortieren seine Mail. Filter, Abwesenheitsnotiz und diese Einstellungen bleiben bei dir.",
+			"email": "Ihre Adresse",
+			"emailPlaceholder": "name@beispiel.de",
+			"may": "Darf",
+			"none": "Lesen und sortieren",
+			"as": "Auch als das Postfach senden",
+			"behalf": "Auch in deinem Auftrag senden",
+			"add": "Teilen",
+			"remove": "Freigabe beenden",
+			"nobody": "Noch mit niemandem geteilt.",
+			"pending": "Noch nicht bei Petrel angemeldet: Es erscheint, sobald die Person sich anmeldet.",
+			"shared": "Geteilt.",
+			"unshared": "Nicht mehr geteilt.",
+			"badge": "Geteilt",
+			"from": "von {owner}",
+			"sharedTitle": "Mit dir geteilt",
+			"sharedLead": "{owner} teilt dieses Postfach mit dir. Filter, Abwesenheitsnotiz und Freigabe kann nur diese Person ändern.",
+			"noneHint": "Du kannst seine Mail lesen und sortieren, aber nicht daraus senden.",
+			"asHint": "Was du daraus sendest, kommt sichtbar vom Postfach.",
+			"behalfHint": "Was du daraus sendest, kommt vom Postfach, gesendet von dir – „im Auftrag von“, wie in Outlook.",
+			"leave": "Postfach verlassen",
+			"asNote": "Als das Postfach: Der Mailserver muss mit dessen Zugang als diese Adresse senden lassen, was er für die eigene Adresse tut.",
+			"behalfNote": "In deinem Auftrag: Von zeigt das Postfach, Sender zeigt, wer geschrieben hat."
 		}
 	},
 	"tern": {

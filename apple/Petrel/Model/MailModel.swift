@@ -647,9 +647,11 @@ final class MailModel {
     /// The mailbox a new message starts in: the one last written from (on
     /// any device), else the main one, else the first.
     var defaultAccount: Int {
-        let ids = Set(accounts.map(\.id))
+        // Not a shared mailbox I may only read.
+        let sendable = accounts.filter(\.canSend)
+        let ids = Set(sendable.map(\.id))
         let local = UserDefaults.standard.integer(forKey: "lastAccount")
-        return [shared.lastAccount, local, shared.primary].compactMap { $0 }.first { ids.contains($0) } ?? accounts.first?.id ?? 0
+        return [shared.lastAccount, local, shared.primary].compactMap { $0 }.first { ids.contains($0) } ?? sendable.first?.id ?? accounts.first?.id ?? 0
     }
 
     /// Saves a shared setting, here at once and for the web app.

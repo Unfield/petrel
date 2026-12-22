@@ -38,6 +38,19 @@ struct Account: Codable, Hashable, Identifiable, Sendable {
     let error: String?
     /// The names and addresses it sends as, with their signatures.
     var identities: [Identity]? = nil
+    /// Set on a mailbox someone else shares with me.
+    var shared: SharedFrom? = nil
+
+    /// Mine, or shared with me to send from.
+    var canSend: Bool { shared.map { $0.send != "none" } ?? true }
+}
+
+/// Whose a shared mailbox is and what I may do with it: send is "none",
+/// "as" (as the mailbox) or "behalf" (on its owner's behalf).
+struct SharedFrom: Codable, Hashable, Sendable {
+    let owner: String
+    let ownerMail: String
+    let send: String
 }
 
 /// Text kept to insert while writing.

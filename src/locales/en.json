@@ -763,7 +763,8 @@
 			"subject": "Subject contains",
 			"toMe": "To me",
 			"add": "Add rule"
-		}
+		},
+		"sharedFrom": "Shared by {owner}"
 	},
 	"e": {
 		"auth": "The mail server refused the username or password. Check them in Settings → Mailboxes.",
@@ -852,7 +853,11 @@
 		"separatelyPart": "Sent to {n} recipients, then stopped at {x}: {err}",
 		"vote": "Votes need 2 to {n} choices.",
 		"importFile": "Choose .mbox or .eml files to import.",
-		"importBusy": "Other imports are running on this server right now. Try again in a minute."
+		"importBusy": "Other imports are running on this server right now. Try again in a minute.",
+		"shareEmail": "Enter the address of the person to share it with.",
+		"shareSelf": "It is your own mailbox already.",
+		"shareNoSend": "You may read this shared mailbox but not send from it. Ask its owner.",
+		"shareOwner": "Only the mailbox's owner can change that."
 	},
 	"acc": {
 		"settings": {
@@ -1150,6 +1155,32 @@
 				"wkd": "Found on their domain (WKD)",
 				"autocrypt": "From their mail (Autocrypt)"
 			}
+		},
+		"sh": {
+			"title": "Sharing",
+			"lead": "Share this mailbox with people on this Petrel, as Outlook’s shared mailboxes and delegates: they see it under their own mailboxes and read and sort its mail. Filters, the vacation reply and these settings stay yours.",
+			"email": "Their address",
+			"emailPlaceholder": "name@example.com",
+			"may": "May",
+			"none": "Read and sort",
+			"as": "Also send as the mailbox",
+			"behalf": "Also send on your behalf",
+			"add": "Share",
+			"remove": "Stop sharing",
+			"nobody": "Not shared with anyone yet.",
+			"pending": "Hasn’t signed in to Petrel yet: it shows once they do.",
+			"shared": "Shared.",
+			"unshared": "No longer shared.",
+			"badge": "Shared",
+			"from": "from {owner}",
+			"sharedTitle": "Shared with you",
+			"sharedLead": "{owner} shares this mailbox with you. Its filters, vacation reply and sharing are theirs to change.",
+			"noneHint": "You can read and sort its mail, not send from it.",
+			"asHint": "Mail you send from it shows as from the mailbox.",
+			"behalfHint": "Mail you send from it shows as from the mailbox, sent by you – “on behalf of”, as in Outlook.",
+			"leave": "Leave this mailbox",
+			"asNote": "As the mailbox: the mail server must let its password send as it, which it does for its own address.",
+			"behalfNote": "On your behalf: From shows the mailbox, Sender shows who wrote."
 		}
 	},
 	"cal": {

@@ -294,7 +294,7 @@
 					onclick={() => store.go('inbox', a.id)}
 				>
 					{#if a.error}<span class="warn"><Icon name="alert" size={16} /></span>{:else}<span class="dot" style:background={a.color} style:margin-inline="4px"></span>{/if}
-					<span class="label">{a.displayName || a.email.split('@')[0]}<span class="sub">{a.error ?? (main ? `${t('m.main.tag')} · ${a.email}` : a.email)}</span></span>
+					<span class="label">{a.displayName || a.email.split('@')[0]}<span class="sub">{a.error ?? (a.shared ? t('m.sharedFrom', { owner: a.shared.owner }) : main ? `${t('m.main.tag')} · ${a.email}` : a.email)}</span></span>
 					{#if n}<span class="count">{n}</span>{/if}
 				</button>
 				{@render more('acc:' + a.id, [

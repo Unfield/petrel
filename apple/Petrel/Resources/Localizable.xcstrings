@@ -4915,6 +4915,16 @@
         }
       }
     },
+    "Shared by %@": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Geteilt von %@"
+          }
+        }
+      }
+    },
     "Show": {
       "localizations": {
         "de": {

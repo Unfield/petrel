@@ -14,6 +14,8 @@ export type Account = {
 	error?: string;
 	quota?: { used: number; limit: number };
 	identities?: Identity[];
+	/** Set on a mailbox someone else shares with me. */
+	shared?: { owner: string; ownerMail: string; send: string } | null;
 };
 
 /** A name and address a mailbox sends as, with its signature (HTML). */

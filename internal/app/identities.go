@@ -31,15 +31,18 @@ const maxSignature = 256 << 10 // room for an embedded logo
 // Identities returns the user's identities, defaults first, making the
 // default of each mailbox that has none yet.
 func (m *MailAccounts) Identities(ctx context.Context, userID int64) ([]Identity, error) {
+	// Their own mailboxes, and those shared with them to send from.
+	sendable := `SELECT a.id FROM mail_accounts a WHERE a.user_id = ? OR EXISTS (SELECT 1 FROM mailbox_shares s
+		WHERE s.account_id = a.id AND s.send <> 'none' AND s.email = (SELECT email FROM tern_users WHERE id = ?))`
 	if _, err := m.db.ExecContext(ctx, `INSERT INTO identities (user_id, account_id, name, email, is_default, created_at)
-		SELECT a.user_id, a.id, a.display_name, a.email, 1, ? FROM mail_accounts a
-		WHERE a.user_id = ? AND NOT EXISTS (SELECT 1 FROM identities i WHERE i.account_id = a.id AND i.is_default = 1)`,
-		time.Now().UnixMilli(), userID); err != nil {
+		SELECT ?, a.id, a.display_name, a.email, 1, ? FROM mail_accounts a
+		WHERE a.id IN (`+sendable+`) AND NOT EXISTS (SELECT 1 FROM identities i WHERE i.account_id = a.id AND i.user_id = ? AND i.is_default = 1)`,
+		userID, time.Now().UnixMilli(), userID, userID, userID); err != nil {
 		return nil, err
 	}
 	rows, err := m.db.QueryContext(ctx, `SELECT id, account_id, name, email, reply_to, signature, is_default FROM identities
-		WHERE user_id = ? AND account_id IN (SELECT id FROM mail_accounts WHERE user_id = ?)
-		ORDER BY account_id, is_default DESC, id`, userID, userID)
+		WHERE user_id = ? AND account_id IN (`+sendable+`)
+		ORDER BY account_id, is_default DESC, id`, userID, userID, userID)
 	if err != nil {
 		return nil, err
 	}
