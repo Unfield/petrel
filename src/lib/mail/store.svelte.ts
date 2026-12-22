@@ -564,10 +564,12 @@ export class MailStore {
 
 	// ─── Actions ───────────────────────────────────────────
 
-	notify(msg: string, undo?: () => void, error = false) {
+	/** Shows a message at the bottom; one with Undo stays a little longer,
+	 * or for `ms` when given. */
+	notify(msg: string, undo?: () => void, error = false, ms?: number) {
 		clearTimeout(this.#toastTimer);
 		this.toast = { id: ++this.#seq, msg, undo, error };
-		this.#toastTimer = setTimeout(() => (this.toast = null), undo ? 6500 : error ? 7000 : 3500);
+		this.#toastTimer = setTimeout(() => (this.toast = null), ms ?? (undo ? 6500 : error ? 7000 : 3500));
 	}
 
 	idsOf(itemIds: string[]): Summary[] {
@@ -1085,12 +1087,35 @@ export class MailStore {
 		});
 	}
 
-	/** Sends after a few seconds, so "Undo" can still stop it. */
+	/** Messages waiting out their Undo time: each sends now when called. */
+	#outbox = new Set<() => void>();
+
+	/** Whether a message is still waiting to go: leaving the page sends it
+	 * at once, and asks to stay until it has. */
+	get sending() {
+		return this.#outbox.size > 0;
+	}
+
+	/** Sends every waiting message now, as the page is about to close. */
+	flushOutbox() {
+		for (const go of [...this.#outbox]) go();
+	}
+
+	/** Sends after a few seconds (Settings: Undo send), so "Undo" can still stop it. */
 	send(c: Compose, html: string, text: string, archive = false) {
 		this.closeCompose(c.key);
 		let cancelled = false;
-		const timer = setTimeout(async () => {
+		const wait = Math.min(30, Math.max(5, this.prefs.undoSend ?? 5)) * 1000;
+		const go = () => {
+			clearTimeout(timer);
+			this.#outbox.delete(go);
+			void deliver();
+		};
+		const timer = setTimeout(() => go(), wait);
+		this.#outbox.add(go);
+		const deliver = async () => {
 			if (cancelled) return;
+			cancelled = true; // once only
 			try {
 				// Sending deletes the draft: the one the last save made.
 				const draftId = await this.#settled(c);
@@ -1108,12 +1133,19 @@ export class MailStore {
 				this.notify(t('m.t.error', { x: (e as Error).message }), undefined, true);
 				this.composes = [...this.composes, { ...c, draftId: this.#draftOf(c), html, min: false }];
 			}
-		}, 5000);
-		this.notify(t('m.t.sending'), () => {
-			cancelled = true;
-			clearTimeout(timer);
-			this.composes = [...this.composes, { ...c, draftId: this.#draftOf(c), html, min: false }];
-		});
+		};
+		this.notify(
+			t('m.t.sending'),
+			() => {
+				if (cancelled) return;
+				cancelled = true;
+				clearTimeout(timer);
+				this.#outbox.delete(go);
+				this.composes = [...this.composes, { ...c, draftId: this.#draftOf(c), html, min: false }];
+			},
+			false,
+			wait
+		);
 	}
 
 	// ─── Templates ─────────────────────────────────────────

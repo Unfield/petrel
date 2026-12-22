@@ -108,7 +108,16 @@
 			store.fromURL(new URL(location.href));
 		};
 		navigator.serviceWorker?.addEventListener('message', onWorker);
+		// Closing the tab while a message waits out its Undo time sends it
+		// now, and asks to stay until the request has gone.
+		const onLeave = (e: BeforeUnloadEvent) => {
+			if (!store.sending) return;
+			store.flushOutbox();
+			e.preventDefault();
+		};
+		addEventListener('beforeunload', onLeave);
 		return () => {
+			removeEventListener('beforeunload', onLeave);
 			removeEventListener('popstate', onPop);
 			navigator.serviceWorker?.removeEventListener('message', onWorker);
 			mq.removeEventListener('change', onMq);

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Undo send time in Settings: a sent message waits 5, 10, 20 or 30 seconds before it goes, as in Gmail. Closing the tab in that time sends it at once instead of losing it.
 - Native app: Select in the message list picks several messages, with Select All, and a bar to mark them read or unread, star, archive, move to spam or trash them at once.
 - Quoted history folds away, as in Gmail: a reply's quoted earlier messages (from Gmail, Outlook, Apple Mail, Thunderbird, Yahoo, Petrel or plain-text ">" quotes) hide behind a “···” button that shows them again.
 - Native app in German: every text of the app has a German translation, shown when the device's language is German.

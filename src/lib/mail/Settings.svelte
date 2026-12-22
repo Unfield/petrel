@@ -115,6 +115,16 @@
 		</div>
 
 		<div class="s-row">
+			<div class="s-label">{t('m.s.undoSend')}</div>
+			<div class="seg" role="radiogroup" aria-label={t('m.s.undoSend')} data-testid="undo-send">
+				{#each [5, 10, 20, 30] as v (v)}
+					<button class:on={(store.prefs.undoSend ?? 5) === v} role="radio" aria-checked={(store.prefs.undoSend ?? 5) === v} onclick={() => set('undoSend', v)}>{t('m.s.seconds', { n: v })}</button>
+				{/each}
+			</div>
+			<div class="s-hint">{t('m.s.undoSendSub')}</div>
+		</div>
+
+		<div class="s-row">
 			<button class="switch-row" onclick={toggleNotify} role="switch" aria-checked={store.prefs.notify}>
 				<div><div class="s-label" style="margin:0">{t('m.s.notify')}</div><div class="s-hint">{t('m.s.notifySub')}</div></div>
 				<span class="switch" class:on={store.prefs.notify}></span>

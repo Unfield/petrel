@@ -255,7 +255,10 @@
 			"pushSub": "Neue Mails im Posteingang, auch wenn Petrel geschlossen ist",
 			"pushInstall": "Auf iPhone und iPad füge Petrel zuerst zum Home-Bildschirm hinzu: Teilen, dann „Zum Home-Bildschirm“. Öffne es von dort, um das einzuschalten.",
 			"pushNone": "Dieser Browser kann hier keine Push-Benachrichtigungen empfangen.",
-			"pushFailed": "Push-Benachrichtigungen ließen sich nicht einschalten: {x}"
+			"pushFailed": "Push-Benachrichtigungen ließen sich nicht einschalten: {x}",
+			"undoSend": "Senden rückgängig machen",
+			"undoSendSub": "So viele Sekunden wartet eine gesendete E-Mail, damit du sie noch stoppen kannst.",
+			"seconds": "{n} s"
 		},
 		"p": {
 			"placeholder": "Befehl eingeben…",

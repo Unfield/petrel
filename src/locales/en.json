@@ -255,7 +255,10 @@
 			"pushSub": "New mail in your inbox, even while Petrel is closed",
 			"pushInstall": "On iPhone and iPad, add Petrel to the home screen first: Share, then “Add to Home Screen”. Open it from there to turn this on.",
 			"pushNone": "This browser can’t get push notifications here.",
-			"pushFailed": "Couldn’t turn on push notifications: {x}"
+			"pushFailed": "Couldn’t turn on push notifications: {x}",
+			"undoSend": "Undo send",
+			"undoSendSub": "Seconds a sent message waits, so you can still stop it.",
+			"seconds": "{n} s"
 		},
 		"p": {
 			"placeholder": "Type a command…",
