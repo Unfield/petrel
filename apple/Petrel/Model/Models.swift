@@ -32,6 +32,14 @@ struct Account: Codable, Hashable, Identifiable, Sendable {
     var identities: [Identity]? = nil
 }
 
+/// Text kept to insert while writing.
+struct Template: Codable, Hashable, Identifiable, Sendable {
+    let id: Int
+    let name: String
+    let subject: String
+    let html: String
+}
+
 /// A name and address a mailbox sends as, with its signature (HTML).
 struct Identity: Codable, Hashable, Identifiable, Sendable {
     let id: Int

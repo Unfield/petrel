@@ -22,6 +22,8 @@ struct ComposeView: View {
     @State private var identityId = 0
     /// The sender's signature goes below the text.
     @State private var signed = true
+    /// Saved templates to insert, loaded on first showing.
+    @State private var templates: [Template] = []
     /// The mailbox last written from: new messages start there.
     @AppStorage("lastAccount") private var lastAccount = 0
     @State private var to = ""
@@ -135,6 +137,15 @@ struct ComposeView: View {
                 Section {
                     TextEditor(text: $text)
                         .frame(minHeight: 220)
+                    if !templates.isEmpty {
+                        Menu {
+                            ForEach(templates) { tpl in
+                                Button(tpl.name) { insert(tpl) }
+                            }
+                        } label: {
+                            Label("Insert Template", systemImage: "text.badge.plus")
+                        }
+                    }
                 } footer: {
                     if case .forward(let m) = mode {
                         Text(forwardNote(m))
@@ -234,6 +245,7 @@ struct ComposeView: View {
             #endif
         }
         .onAppear(perform: fill)
+        .task { templates = (try? await model.api?.templates()) ?? [] }
         .onChange(of: to) { if focus == .to { suggest(for: to) } }
         .onChange(of: cc) { if focus == .cc { suggest(for: cc) } }
         .onChange(of: focus) { suggestions = [] }
@@ -356,6 +368,14 @@ struct ComposeView: View {
         } else {
             send()
         }
+    }
+
+    /// Puts a template's text in, after what's written; its subject too
+    /// when there is none yet.
+    private func insert(_ tpl: Template) {
+        let body = Self.text(of: tpl.html)
+        text = text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? body : text + "\n\n" + body
+        if subject.trimmingCharacters(in: .whitespaces).isEmpty, !tpl.subject.isEmpty { subject = tpl.subject }
     }
 
     /// A mailbox and one of its senders, for the From menu.

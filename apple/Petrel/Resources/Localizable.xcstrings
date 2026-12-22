@@ -371,6 +371,16 @@
         }
       }
     },
+    "Insert Template": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Vorlage einfügen"
+          }
+        }
+      }
+    },
     "Junk": {
       "localizations": {
         "de": {

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app: Insert Template while writing puts in a template saved on the web, and its subject when there is none yet.
 - Native app: From lists every sender address of every mailbox (identities), and the chosen sender's signature goes below the text, with a switch to leave it out.
 - Native app: Request Read Receipt in the Send menu, and Send Receipt / Ignore on messages that ask for one.
 - Read receipts, as in Outlook: the ✓✓ button while writing asks for one (Disposition-Notification-To); a received message that asks for one shows “… asks for a read receipt” with Send receipt and Ignore, asked once per message, never for your own mail.

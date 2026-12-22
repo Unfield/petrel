@@ -123,6 +123,9 @@ struct PetrelAPI: Sendable {
         try await get("api/mail/followups", query: recheck ? [.init(name: "recheck", value: "true")] : [])
     }
 
+    /// The user's templates, by name.
+    func templates() async throws -> [Template] { try await get("api/mail/templates") }
+
     /// Sends the read receipt a message asks for, or ignores it.
     func answerReceipt(_ id: String, send: Bool) async throws {
         struct Body: Encodable { let id: String; let send: Bool }
