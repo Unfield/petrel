@@ -443,7 +443,8 @@
 			"cImpersonation": "The name is that of your contact {known}, but this message comes from {email}.",
 			"cNameEmail": "The sender’s name shows {known}, but the message comes from {email}.",
 			"cLookalike": "{domain} looks like {known}, but it isn’t.",
-			"cFirst": "You don’t often get email from {email}."
+			"cFirst": "You don’t often get email from {email}.",
+			"linkWarn": "Careful: this link shows “{shown}” but goes to “{real}”. Open it anyway?"
 		},
 		"fo": {
 			"new": "New folder",

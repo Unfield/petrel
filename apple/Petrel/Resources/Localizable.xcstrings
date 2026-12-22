@@ -3515,6 +3515,16 @@
         }
       }
     },
+    "Open Anyway": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Trotzdem öffnen"
+          }
+        }
+      }
+    },
     "Open Message": {
       "localizations": {
         "de": {
@@ -3551,6 +3561,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Öffne sie stattdessen mit der Übersicht oder in einer anderen Mail-App."
+          }
+        }
+      }
+    },
+    "Open this link?": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Link öffnen?"
           }
         }
       }
@@ -5411,6 +5431,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Am Wochenende"
+          }
+        }
+      }
+    },
+    "This link shows “%@” but goes to “%@”.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Link zeigt „%1$@“ an, führt aber zu „%2$@“."
           }
         }
       }

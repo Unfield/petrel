@@ -78,6 +78,9 @@ struct MessageBodyView: PlatformViewRepresentable {
     final class Coordinator: NSObject, WKNavigationDelegate {
         @Binding var height: CGFloat
         var loaded: String?
+        /// Each link's text, by where it goes, to catch one that shows
+        /// another site than it opens.
+        var linkTexts: [String: String] = [:]
         init(height: Binding<CGFloat>) { _height = height }
 
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
@@ -99,11 +102,20 @@ struct MessageBodyView: PlatformViewRepresentable {
             webView.evaluateJavaScript(js) { value, _ in
                 if let h = (value as? NSNumber).map({ CGFloat($0.doubleValue) }), h > 0 { Task { @MainActor in self.height = h } }
             }
+            webView.evaluateJavaScript("[...document.querySelectorAll('a[href]')].slice(0, 500).map(a => [a.href, (a.textContent || '').trim().slice(0, 200)])") { value, _ in
+                var texts: [String: String] = [:]
+                for pair in value as? [[String]] ?? [] where pair.count == 2 && !pair[1].isEmpty { texts[pair[0]] = pair[1] }
+                Task { @MainActor in self.linkTexts = texts }
+            }
         }
 
         /// Links open in the browser, never inside the message.
         func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
             if action.navigationType == .linkActivated, let url = action.request.url {
+                if let text = linkTexts[url.absoluteString], let shown = LinkCheck.deceptive(text: text, url: url),
+                   !(await Self.ask(String(localized: "This link shows “\(shown)” but goes to “\(url.host() ?? "")”."))) {
+                    return .cancel
+                }
                 #if os(iOS)
                 await UIApplication.shared.open(url)
                 #else
@@ -113,5 +125,58 @@ struct MessageBodyView: PlatformViewRepresentable {
             }
             return .allow
         }
+
+        /// Whether to open a link that names another site, as Thunderbird asks.
+        @MainActor private static func ask(_ message: String) async -> Bool {
+            #if os(iOS)
+            guard let scene = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState == .foregroundActive }),
+                  var top = scene.keyWindow?.rootViewController else { return false }
+            while let next = top.presentedViewController { top = next }
+            return await withCheckedContinuation { done in
+                let alert = UIAlertController(title: String(localized: "Open this link?"), message: message, preferredStyle: .alert)
+                alert.addAction(UIAlertAction(title: String(localized: "Cancel"), style: .cancel) { _ in done.resume(returning: false) })
+                alert.addAction(UIAlertAction(title: String(localized: "Open Anyway"), style: .destructive) { _ in done.resume(returning: true) })
+                top.present(alert, animated: true)
+            }
+            #else
+            let alert = NSAlert()
+            alert.alertStyle = .warning
+            alert.messageText = String(localized: "Open this link?")
+            alert.informativeText = message
+            alert.addButton(withTitle: String(localized: "Cancel"))
+            alert.addButton(withTitle: String(localized: "Open Anyway"))
+            return alert.runModal() == .alertSecondButtonReturn
+            #endif
+        }
+    }
+}
+
+/// Links whose text shows a web address of another site than they open
+/// (text "paypal.com", target evil.example), as the web reader checks.
+enum LinkCheck {
+    /// Endings the text must have to count as an address, so a file name
+    /// such as report.docx is not taken for one.
+    private static let webTLDs: Set<String> = Set("com net org de io run at ch uk eu fr it nl es be pl dk se no fi cz info biz app dev co me us online shop store email cloud ai tv xyz".split(separator: " ").map(String.init))
+    private static let secondLevel: Set<String> = ["co", "com", "net", "org", "gov", "ac", "edu", "ne", "or"]
+    private static let address = try! NSRegularExpression(pattern: #"^(https?://)?((?:[\p{L}\p{N}-]+\.)+(\p{L}{2,}))(?::\d+)?(?:[/?#]\S*)?$"#, options: [.caseInsensitive])
+
+    /// A host's registrable part: example.co.uk for www.example.co.uk.
+    static func site(_ host: String) -> String {
+        let labels = host.lowercased().trimmingCharacters(in: CharacterSet(charactersIn: ".")).split(separator: ".").map(String.init)
+        let n = labels.count >= 3 && secondLevel.contains(labels[labels.count - 2]) && labels[labels.count - 1].count == 2 ? 3 : 2
+        return labels.suffix(n).joined(separator: ".")
+    }
+
+    /// The address the text shows when the link goes elsewhere; nil if none.
+    static func deceptive(text: String, url: URL) -> String? {
+        var shown = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        while let last = shown.last, ".,;:!)]".contains(last) { shown.removeLast() }
+        guard !shown.isEmpty, shown.count <= 200, ["http", "https"].contains(url.scheme?.lowercased() ?? ""), let host = url.host(),
+              let m = address.firstMatch(in: shown, range: NSRange(shown.startIndex..., in: shown)),
+              let domainRange = Range(m.range(at: 2), in: shown), let tldRange = Range(m.range(at: 3), in: shown) else { return nil }
+        let domain = shown[domainRange].lowercased()
+        if m.range(at: 1).location == NSNotFound && !domain.hasPrefix("www.") && !webTLDs.contains(shown[tldRange].lowercased()) { return nil }
+        let shownHost = URL(string: "http://" + domain)?.host() ?? domain
+        return site(shownHost) == site(host) ? nil : (domain.hasPrefix("www.") ? String(domain.dropFirst(4)) : domain)
     }
 }

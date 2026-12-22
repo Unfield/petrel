@@ -118,3 +118,42 @@ export async function pictureURL(f: File, max = 1600): Promise<string> {
 		URL.revokeObjectURL(url);
 	}
 }
+
+// Endings a link's text must have to count as a web address, so a file
+// name such as report.docx is not taken for one.
+const WEB_TLDS = new Set('com net org de io run at ch uk eu fr it nl es be pl dk se no fi cz info biz app dev co me us online shop store email cloud ai tv xyz'.split(' '));
+const SECOND_LEVEL = new Set(['co', 'com', 'net', 'org', 'gov', 'ac', 'edu', 'ne', 'or']);
+
+/** A host's registrable part: example.com for mail.example.com, example.co.uk for www.example.co.uk. */
+export function siteOf(host: string): string {
+	const labels = host.toLowerCase().replace(/\.$/, '').split('.');
+	const n = labels.length >= 3 && SECOND_LEVEL.has(labels.at(-2)!) && labels.at(-1)!.length === 2 ? 3 : 2;
+	return labels.slice(-n).join('.');
+}
+
+/**
+ * The web address a link's text shows when the link goes to another site
+ * (text "paypal.com", target evil.example), as Thunderbird and Outlook
+ * warn; null when it shows no address or the same site.
+ */
+export function deceptiveLink(text: string, href: string): string | null {
+	const shown = text.trim().replace(/[.,;:!)\]]+$/, '');
+	if (!shown || shown.length > 200) return null;
+	const m = /^(https?:\/\/)?((?:[\p{L}\p{N}-]+\.)+([\p{L}]{2,}))(?::\d+)?(?:[/?#]\S*)?$/iu.exec(shown);
+	if (!m) return null;
+	if (!m[1] && !/^www\./i.test(m[2]) && !WEB_TLDS.has(m[3].toLowerCase())) return null;
+	let real: URL;
+	try {
+		real = new URL(href);
+	} catch {
+		return null;
+	}
+	if (real.protocol !== 'http:' && real.protocol !== 'https:') return null;
+	let shownHost = m[2].toLowerCase();
+	try {
+		shownHost = new URL('http://' + shownHost).hostname; // the same punycode as the target
+	} catch {
+		return null;
+	}
+	return siteOf(shownHost) === siteOf(real.hostname) ? null : m[2].toLowerCase().replace(/^www\./, '');
+}

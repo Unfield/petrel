@@ -443,7 +443,8 @@
 			"cImpersonation": "Der Name gehört zu deinem Kontakt {known}, aber diese Nachricht kommt von {email}.",
 			"cNameEmail": "Im Absendernamen steht {known}, die Nachricht kommt aber von {email}.",
 			"cLookalike": "{domain} sieht aus wie {known}, ist es aber nicht.",
-			"cFirst": "Du erhältst nicht oft E-Mails von {email}."
+			"cFirst": "Du erhältst nicht oft E-Mails von {email}.",
+			"linkWarn": "Vorsicht: Der Link zeigt „{shown}“ an, führt aber zu „{real}“. Trotzdem öffnen?"
 		},
 		"fo": {
 			"new": "Neuer Ordner",

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Deceptive links: a link whose text shows one web address but opens another site (text “paypal.com”, target elsewhere) asks before it opens, on the web and in the app, as Thunderbird and Outlook warn.
 - Search the calendar in the app too, as on the web: pull down in Calendar and type; a series shows its next time.
 - Search the calendar on the web: titles, places, notes and people of events from half a year back to seven months ahead; a series shows its next time.
 - Duplicate an event, on the web and in the app: a new event with the same time, details and guests, to change before saving.

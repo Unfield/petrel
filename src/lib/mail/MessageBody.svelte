@@ -3,6 +3,7 @@
 	// Content-Security-Policy that loads no remote content until the reader
 	// allows images. Links open in a new tab, outside the sandbox.
 	import { t } from '@ternkit/tern';
+	import { deceptiveLink } from './util';
 
 	let { html, plain, images, messageId, dark = false }: { html: string; plain: boolean; images: boolean; messageId: string; dark?: boolean } = $props();
 
@@ -123,6 +124,13 @@
 			d.documentElement.style.colorScheme = getComputedStyle(frame!).colorScheme;
 		}
 		for (const a of d.querySelectorAll('a[href]')) a.setAttribute('rel', 'noopener noreferrer');
+		// A link whose text names another site than it opens asks first.
+		d.addEventListener('click', (e) => {
+			const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+			if (!a) return;
+			const shown = deceptiveLink(a.textContent ?? '', a.href);
+			if (shown && !confirm(t('m.r.linkWarn', { shown, real: new URL(a.href).hostname }))) e.preventDefault();
+		});
 		foldQuote(d);
 		measure();
 		new ResizeObserver(measure).observe(d.documentElement);
