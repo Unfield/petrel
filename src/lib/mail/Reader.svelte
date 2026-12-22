@@ -298,7 +298,7 @@
 										<div class="inv-main">
 											<div class="inv-kind">{inv.method === 'CANCEL' ? t('cal.cancelled') : t('cal.invite')}</div>
 											<b class:struck={inv.method === 'CANCEL'}>{ev.title}</b>
-											<span>{ev.allDay ? new Intl.DateTimeFormat(locale(), { dateStyle: 'full' }).format(new Date(ev.start)) : `${new Intl.DateTimeFormat(locale(), { dateStyle: 'full', timeStyle: 'short' }).format(new Date(ev.start))} – ${new Intl.DateTimeFormat(locale(), { timeStyle: 'short' }).format(new Date(ev.end))}`}</span>
+											<span>{ev.allDay ? new Intl.DateTimeFormat(locale(), { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(ev.start)) : `${new Intl.DateTimeFormat(locale(), { dateStyle: 'full', timeStyle: 'short' }).format(new Date(ev.start))} – ${new Intl.DateTimeFormat(locale(), { timeStyle: 'short' }).format(new Date(ev.end))}`}</span>
 											{#if ev.location}<span>{ev.location}</span>{/if}
 											{#if ev.organizer}<span>{t('cal.organizer')}: {ev.organizer.name || ev.organizer.email}</span>{/if}
 											{#if inv.method === 'REQUEST' && inv.checked}

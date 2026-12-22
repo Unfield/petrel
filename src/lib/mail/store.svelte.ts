@@ -498,8 +498,15 @@ export class MailStore {
 		return post<Record<string, Busy[]>>('/api/cal/freebusy', { calendar, emails, from: from.toISOString(), to: to.toISOString() }).catch(() => ({}) as Record<string, Busy[]>);
 	}
 
-	loadEvents(from: Date, to: Date) {
-		return api<CalEvent[]>(`/api/cal/events?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`);
+	async loadEvents(from: Date, to: Date) {
+		const list = await api<CalEvent[]>(`/api/cal/events?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`);
+		// All-day events come as midnight UTC of their dates: here they are
+		// those dates' local midnights.
+		const local = (s: string) => {
+			const d = new Date(s);
+			return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).toISOString();
+		};
+		return list.map((e) => (e.allDay ? { ...e, start: local(e.start), end: local(e.end) } : e));
 	}
 
 	async saveEvent(e: { id: string; calendar: string; title: string; start: string; end: string; allDay: boolean; location: string; description: string; repeat: string; away: boolean; uid?: string; url?: string; invite?: boolean; attendees?: Person[] }): Promise<boolean> {

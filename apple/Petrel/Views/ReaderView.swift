@@ -406,7 +406,12 @@ struct InviteCard: View {
     }
 
     private var when: String {
-        if ev.allDay == true { return ev.start.formatted(date: .complete, time: .omitted) }
+        if ev.allDay == true {
+            // All-day dates come as midnight UTC.
+            var style = Date.FormatStyle(date: .complete, time: .omitted)
+            style.timeZone = TimeZone(identifier: "UTC")!
+            return ev.start.formatted(style)
+        }
         return "\(ev.start.formatted(date: .complete, time: .shortened)) – \(ev.end.formatted(date: .omitted, time: .shortened))"
     }
 

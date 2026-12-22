@@ -181,6 +181,7 @@ func read(comp *ical.Component) Event {
 	e.End, _ = ev.DateTimeEnd(time.Local)
 	if p := comp.Props.Get(ical.PropDateTimeStart); p != nil && p.ValueType() == ical.ValueDate {
 		e.AllDay = true
+		e.Start, e.End = DayOf(e.Start), DayOf(e.End)
 	}
 	if e.End.IsZero() || !e.End.After(e.Start) {
 		if e.AllDay {
@@ -270,10 +271,32 @@ func expand(data *ical.Calendar, href, calendar string, from, to time.Time) []Ev
 			continue
 		}
 		o := e
+		if e.AllDay {
+			start = DayOf(start)
+		}
 		o.Start, o.End = start, start.Add(length)
 		out = append(out, o)
 	}
 	return out
+}
+
+// DayOf is midnight UTC of t's calendar date: how all-day events go out,
+// whatever zone the server runs in, so clients read the date in UTC.
+func DayOf(t time.Time) time.Time {
+	if t.IsZero() {
+		return t
+	}
+	return time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC)
+}
+
+// NearestDay is the date an all-day start or end means: clients send the
+// day's local midnight, which in any zone from UTC-12 to UTC+12 lies
+// within twelve hours of that date's midnight UTC.
+func NearestDay(t time.Time) time.Time {
+	if t.IsZero() {
+		return t
+	}
+	return t.UTC().Add(12 * time.Hour).Truncate(24 * time.Hour)
 }
 
 func newUID() string {
@@ -353,6 +376,7 @@ func (c *Client) Save(ctx context.Context, in Input) (string, error) {
 	}
 	comp.Props.Del(ical.PropDuration)
 	if in.AllDay {
+		in.Start, in.End = NearestDay(in.Start), NearestDay(in.End)
 		comp.Props.SetDate(ical.PropDateTimeStart, in.Start)
 		end := in.End
 		if !end.After(in.Start) {
