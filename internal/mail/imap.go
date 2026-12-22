@@ -357,6 +357,7 @@ func (p *imapProvider) queryBox(cl *imapclient.Client, name string, q Query, n i
 	if !q.Before.IsZero() {
 		crit.Before = q.Before
 	}
+	crit.Larger, crit.Smaller = q.Larger, q.Smaller
 	if c := imapCategory(q.Category); c != nil {
 		crit.And(c)
 	}

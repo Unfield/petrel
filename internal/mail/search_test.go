@@ -54,3 +54,22 @@ func TestSearchLabel(t *testing.T) {
 		t.Fatalf("l: gave %q", l)
 	}
 }
+
+func TestSearchSize(t *testing.T) {
+	now := time.Now()
+	s := ParseSearch("larger:10M kleiner:1,5MB size:x invoice", now)
+	if s.Larger != 10<<20 || s.Smaller != 3<<19 {
+		t.Errorf("sizes: %d %d", s.Larger, s.Smaller)
+	}
+	if !slices.Equal(s.Text, []string{"size:x", "invoice"}) {
+		t.Errorf("text: %q", s.Text)
+	}
+	if s := ParseSearch("größer:500K", now); s.Larger != 500<<10 {
+		t.Errorf("german: %d", s.Larger)
+	}
+	q := Query{}
+	ParseSearch("larger:2M", now).Apply(&q)
+	if q.Larger != 2<<20 {
+		t.Errorf("apply: %d", q.Larger)
+	}
+}

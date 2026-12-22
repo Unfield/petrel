@@ -198,8 +198,11 @@ type Query struct {
 	From, To, Subject []string
 	Phrases           []string
 	Before            time.Time
-	Offset            int
-	Limit             int
+	// Larger and Smaller are sizes in bytes the message is above or
+	// below, 0 for any (larger:10M).
+	Larger, Smaller int64
+	Offset          int
+	Limit           int
 }
 
 // Page is a page of a query's results, newest first.

@@ -446,6 +446,12 @@ func (p *jmapProvider) Query(ctx context.Context, q Query) (Page, error) {
 	if !q.Before.IsZero() {
 		conds = append(conds, map[string]any{"before": q.Before.UTC().Format(time.RFC3339)})
 	}
+	if q.Larger > 0 {
+		conds = append(conds, map[string]any{"minSize": q.Larger + 1})
+	}
+	if q.Smaller > 0 {
+		conds = append(conds, map[string]any{"maxSize": q.Smaller - 1})
+	}
 	if q.Unread {
 		conds = append(conds, map[string]any{"notKeyword": "$seen"})
 	}

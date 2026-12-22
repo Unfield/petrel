@@ -347,7 +347,8 @@
 			"selectAll": "Alle auswählen",
 			"selectNone": "Auswahl aufheben",
 			"spam": "Als Spam melden",
-			"undo": "Letzte Aktion rückgängig"
+			"undo": "Letzte Aktion rückgängig",
+			"sLarger": "Größer als (K, M, G; auch smaller:)"
 		},
 		"snoozed": "Zurückgestellt",
 		"labels": "Labels",

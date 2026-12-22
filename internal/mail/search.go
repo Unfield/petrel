@@ -11,8 +11,8 @@ import (
 // Search is a search box's text read the way Gmail reads it: words to find
 // anywhere, and operators such as from:ada, to:bob, subject:"Q3 plan",
 // has:attachment, is:unread, is:starred, before:2026-12-01, after:…,
-// newer_than:7d and older_than:1m. German names work too (von:, an:,
-// betreff:, is:ungelesen, has:anhang …). Quotes keep a phrase together.
+// newer_than:7d, older_than:1m, larger:10M and smaller:500K. German names work too (von:, an:,
+// betreff:, is:ungelesen, has:anhang, größer: …). Quotes keep a phrase together.
 type Search struct {
 	Text     []string // words and phrases to find anywhere
 	From     []string
@@ -25,6 +25,27 @@ type Search struct {
 	Before   time.Time // before this
 	Label    string    // a label's keyword, as the web app makes it
 	Category string    // category:newsletters and the like
+	Larger   int64     // bytes the message is bigger than, larger:10M
+	Smaller  int64     // bytes it is smaller than
+}
+
+// searchSize reads 10M, 500K, 2MB, 1G or plain bytes, as Gmail's larger:.
+func searchSize(s string) (int64, bool) {
+	s = strings.ToUpper(strings.TrimSuffix(strings.ToUpper(s), "B"))
+	mult := int64(1)
+	switch {
+	case strings.HasSuffix(s, "K"):
+		mult, s = 1<<10, s[:len(s)-1]
+	case strings.HasSuffix(s, "M"):
+		mult, s = 1<<20, s[:len(s)-1]
+	case strings.HasSuffix(s, "G"):
+		mult, s = 1<<30, s[:len(s)-1]
+	}
+	f, err := strconv.ParseFloat(strings.ReplaceAll(s, ",", "."), 64)
+	if err != nil || f <= 0 || f > 100*(1<<30)/float64(mult) {
+		return 0, false
+	}
+	return int64(f * float64(mult)), true
 }
 
 // tokens splits on spaces, keeping quoted phrases, also after an operator
@@ -140,6 +161,16 @@ func ParseSearch(s string, now time.Time) Search {
 			if known = good; good {
 				out.Before = t
 			}
+		case "larger", "size", "größer", "groesser":
+			n, good := searchSize(val)
+			if known = good; good {
+				out.Larger = n
+			}
+		case "smaller", "kleiner":
+			n, good := searchSize(val)
+			if known = good; good {
+				out.Smaller = n
+			}
 		case "newer_than", "newer":
 			t, good := searchAge(val, now)
 			if known = good; good {
@@ -172,6 +203,7 @@ func (s Search) Apply(q *Query) {
 		q.Since = s.Since
 	}
 	q.Before = s.Before
+	q.Larger, q.Smaller = s.Larger, s.Smaller
 	if s.Label != "" && q.Keyword == "" {
 		q.Keyword = s.Label
 	}

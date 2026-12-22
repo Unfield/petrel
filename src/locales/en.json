@@ -347,7 +347,8 @@
 			"selectAll": "Select all",
 			"selectNone": "Select none",
 			"spam": "Report spam",
-			"undo": "Undo last action"
+			"undo": "Undo last action",
+			"sLarger": "Larger than (K, M, G; also smaller:)"
 		},
 		"snoozed": "Snoozed",
 		"labels": "Labels",
