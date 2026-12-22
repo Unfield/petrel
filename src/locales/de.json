@@ -753,7 +753,8 @@
 		"followUp": "Eine Erinnerung kann höchstens {n} Tage warten.",
 		"noReceipt": "Diese E-Mail fordert keine Lesebestätigung an.",
 		"reaction": "Das ist keine Emoji-Reaktion auf eine E-Mail.",
-		"taskTitle": "Eine Aufgabe braucht einen Titel."
+		"taskTitle": "Eine Aufgabe braucht einen Titel.",
+		"ruleApply": "Dieser Filter prüft mehr als Absender, Empfänger und Betreff. Er lässt sich daher nicht auf schon empfangene Mails anwenden."
 	},
 	"acc": {
 		"settings": {
@@ -981,7 +982,12 @@
 				"delete": "Löschen",
 				"stop": "Weitere Filter stoppen"
 			},
-			"blocked": "Blockiert: {email}"
+			"blocked": "Blockiert: {email}",
+			"run": "Jetzt anwenden",
+			"running": "Läuft …",
+			"runHint": "Diesen Filter jetzt auf die Nachrichten im Posteingang anwenden",
+			"ran": "„{name}“: {n, plural, one {# Nachricht sortiert} other {# Nachrichten sortiert}}.",
+			"ranNone": "„{name}“: keine passenden Nachrichten im Posteingang."
 		},
 		"c": {
 			"title": "Kontakte",

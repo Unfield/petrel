@@ -753,7 +753,8 @@
 		"followUp": "A reminder can wait at most {n} days.",
 		"noReceipt": "This message asks for no read receipt.",
 		"reaction": "That isn’t an emoji reaction to a message.",
-		"taskTitle": "A task needs a title."
+		"taskTitle": "A task needs a title.",
+		"ruleApply": "This filter tests more than sender, recipients and subject, so it can’t be run on mail already received."
 	},
 	"acc": {
 		"settings": {
@@ -981,7 +982,12 @@
 				"delete": "Delete",
 				"stop": "Stop other filters"
 			},
-			"blocked": "Blocked: {email}"
+			"blocked": "Blocked: {email}",
+			"run": "Run now",
+			"running": "Running …",
+			"runHint": "Run this filter on the messages in the inbox now",
+			"ran": "“{name}”: {n, plural, one {# message sorted} other {# messages sorted}}.",
+			"ranNone": "“{name}”: no messages in the inbox matched."
 		},
 		"c": {
 			"title": "Contacts",

@@ -468,6 +468,22 @@ func TestIdentities(t *testing.T) {
 	if s := api(t, c, "GET", "/api/mail/rules?account=999999", nil, nil); s == 200 {
 		t.Error("another user's mailbox answered")
 	}
+	// Run now: no Sieve needed. The mail from Ada at work gets read and starred.
+	run := map[string]any{"account": acc, "applyOnly": true, "rule": map[string]any{"name": "Ada", "if": []any{map[string]any{"field": "from", "op": "contains", "value": "ADA.WORK@"}}, "then": []any{map[string]any{"type": "read"}, map[string]any{"type": "star"}, map[string]any{"type": "forward", "value": "x@example.test"}}}}
+	var ran struct {
+		Applied int `json:"applied"`
+	}
+	if s := api(t, c, "POST", "/api/mail/rules", run, &ran); s != 200 || ran.Applied != 1 {
+		t.Errorf("run now: %d, %d matched", s, ran.Applied)
+	}
+	api(t, c, "GET", "/api/mail/message?id="+url.QueryEscape(in.Messages[0].ID), nil, &msg)
+	if !msg.Seen || !msg.Flagged {
+		t.Errorf("run now left the message: seen %v, flagged %v", msg.Seen, msg.Flagged)
+	}
+	run["rule"] = map[string]any{"name": "Body", "if": []any{map[string]any{"field": "body", "op": "contains", "value": "x"}}, "then": []any{map[string]any{"type": "read"}}}
+	if s := api(t, c, "POST", "/api/mail/rules", run, nil); s != 400 {
+		t.Errorf("run now on the body: %d", s)
+	}
 }
 
 // TestFolderTools: folders, emptying the trash, marking all as read, the

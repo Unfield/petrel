@@ -9,7 +9,7 @@
 
 	// startFrom opens a new filter for that sender, as "Filter messages like
 	// these" in the reading pane asks.
-	let { rules, folders, message, saved, startFrom }: { rules: Rule[]; folders: Folder[]; message?: string; saved: boolean; startFrom?: string } = $props();
+	let { rules, folders, account, message, saved, startFrom }: { rules: Rule[]; folders: Folder[]; account: number; message?: string; saved: boolean; startFrom?: string } = $props();
 
 	const FIELDS = ['from', 'to', 'subject', 'body', 'list', 'size', 'header'];
 	const TEXT_OPS = ['contains', 'notContains', 'is', 'matches'];
@@ -81,6 +81,30 @@
 		save(next);
 	}
 
+	// Outlook's "Run rules now": a filter on what's in the inbox already.
+	// The server can test only sender, recipients and subject there.
+	const canRun = (r: Rule) => r.if.every((c) => ['from', 'to', 'subject'].includes(c.field));
+	let running = $state(-1);
+	let ran = $state<{ ok: boolean; text: string } | null>(null);
+	async function runNow(i: number) {
+		running = i;
+		ran = null;
+		const r = list[i];
+		try {
+			const res = await fetch('/api/mail/rules', {
+				method: 'POST',
+				headers: { accept: 'application/json', 'content-type': 'application/json' },
+				body: JSON.stringify({ account, rule: $state.snapshot(r), applyOnly: true })
+			});
+			const body = await res.json().catch(() => ({}));
+			ran = res.ok ? { ok: true, text: body.applied ? t('acc.f.ran', { name: r.name, n: body.applied }) : t('acc.f.ranNone', { name: r.name }) } : { ok: false, text: body.message || res.statusText };
+		} catch (e) {
+			ran = { ok: false, text: (e as Error).message };
+		} finally {
+			running = -1;
+		}
+	}
+
 	function move(i: number, d: number) {
 		const next = [...list];
 		[next[i], next[i + d]] = [next[i + d], next[i]];
@@ -105,6 +129,7 @@
 
 {#if message}<Alert tone="danger" live>{message}</Alert>{/if}
 {#if saved}<Alert tone="success" live>{t('acc.f.saved')}</Alert>{/if}
+{#if ran}<Alert tone={ran.ok ? 'success' : 'danger'} live>{ran.text}</Alert>{/if}
 
 {#if list.length}
 	<ol class="rules">
@@ -127,6 +152,9 @@
 				<div class="tools">
 					<button type="button" class="icon" disabled={i === 0 || busy} onclick={() => move(i, -1)} aria-label={t('acc.f.up')}>↑</button>
 					<button type="button" class="icon" disabled={i === list.length - 1 || busy} onclick={() => move(i, 1)} aria-label={t('acc.f.down')}>↓</button>
+					{#if canRun(r)}
+						<Button size="sm" variant="ghost" disabled={busy || running >= 0} onclick={() => runNow(i)} title={t('acc.f.runHint')} data-testid="run-rule">{running === i ? t('acc.f.running') : t('acc.f.run')}</Button>
+					{/if}
 					<Button size="sm" variant="ghost" onclick={() => edit(i)}>{t('acc.f.edit')}</Button>
 					<Button size="sm" variant="ghost" disabled={busy} onclick={() => save(list.filter((_, j) => j !== i))}>{t('acc.box.remove')}</Button>
 				</div>

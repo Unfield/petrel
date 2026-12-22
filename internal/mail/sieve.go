@@ -2,6 +2,7 @@ package mail
 
 import (
 	"fmt"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -295,4 +296,76 @@ func test(c Condition, need map[string]bool) string {
 		return "not " + t
 	}
 	return t
+}
+
+// MatchSummary tests a rule against what a message list knows: sender,
+// recipients and subject, as the Sieve script tests those headers. ok is
+// false when the rule tests anything else (body, size, list or another
+// header), so it can't be run on mail already received.
+func (r Rule) MatchSummary(s Summary) (match, ok bool) {
+	if len(r.If) == 0 {
+		return false, false
+	}
+	for i, c := range r.If {
+		var vals []string
+		switch c.Field {
+		case "from":
+			vals = []string{addrHeader(s.From)}
+		case "to":
+			vals = []string{addrHeader(s.To), addrHeader(s.Cc)}
+		case "subject":
+			vals = []string{s.Subject}
+		default:
+			return false, false
+		}
+		hit := false
+		op := c.Op
+		if op == "notContains" {
+			op = "contains"
+		}
+		for _, v := range vals {
+			if v != "" && sieveCompare(v, op, c.Value) {
+				hit = true
+			}
+		}
+		if c.Op == "notContains" {
+			hit = !hit
+		}
+		if i == 0 {
+			match = hit
+		} else if r.Any {
+			match = match || hit
+		} else {
+			match = match && hit
+		}
+	}
+	return match, true
+}
+
+// addrHeader writes addresses as their header shows them.
+func addrHeader(as []Address) string {
+	parts := make([]string, 0, len(as))
+	for _, a := range as {
+		if a.Name != "" {
+			parts = append(parts, a.Name+" <"+a.Email+">")
+		} else {
+			parts = append(parts, a.Email)
+		}
+	}
+	return strings.Join(parts, ", ")
+}
+
+// sieveCompare compares as Sieve's default comparator does: ignoring case.
+func sieveCompare(v, op, want string) bool {
+	switch op {
+	case "is":
+		return strings.EqualFold(v, want)
+	case "matches":
+		re := regexp.QuoteMeta(want)
+		re = strings.ReplaceAll(strings.ReplaceAll(re, `\*`, ".*"), `\?`, ".")
+		ok, _ := regexp.MatchString("(?is)^"+re+"$", v)
+		return ok
+	default:
+		return strings.Contains(strings.ToLower(v), strings.ToLower(want))
+	}
 }

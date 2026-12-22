@@ -19,6 +19,8 @@ type GetIn struct {
 
 type Out struct {
 	Rules []mail.Rule `json:"rules"`
+	// Applied: how many messages in the inbox the rule was run on.
+	Applied int `json:"applied"`
 	// Supported: the mailbox's server runs filters (Sieve).
 	Supported bool `json:"supported"`
 }
@@ -37,6 +39,10 @@ func GET(ctx *kit.Ctx, in GetIn) (Out, error) {
 type In struct {
 	Account int64     `json:"account" validate:"required"`
 	Rule    mail.Rule `json:"rule"`
+	// Apply also runs the rule on the inbox now; ApplyOnly does only that,
+	// for a rule already saved or a server without filters.
+	Apply     bool `json:"apply"`
+	ApplyOnly bool `json:"applyOnly"`
 }
 
 // POST adds a rule after the mailbox's others; they and its vacation reply
@@ -45,6 +51,10 @@ func POST(ctx *kit.Ctx, in In) (Out, error) {
 	user := app.UserID(ctx)
 	if _, err := app.Current.Mail.Account(ctx, user, in.Account); err != nil {
 		return Out{}, err
+	}
+	if in.ApplyOnly {
+		n, err := app.Current.Mail.ApplyRule(ctx, user, in.Account, in.Rule)
+		return Out{Rules: []mail.Rule{}, Applied: n}, err
 	}
 	f, err := app.Current.Mail.Filters(ctx, user, in.Account)
 	if err != nil {
@@ -59,5 +69,11 @@ func POST(ctx *kit.Ctx, in In) (Out, error) {
 	if err := app.Current.Mail.SaveFilters(ctx, user, in.Account, rules, f.Vacation); err != nil {
 		return Out{}, err
 	}
-	return Out{Rules: rules, Supported: true}, nil
+	out := Out{Rules: rules, Supported: true}
+	if in.Apply {
+		if out.Applied, err = app.Current.Mail.ApplyRule(ctx, user, in.Account, in.Rule); err != nil {
+			return out, err
+		}
+	}
+	return out, nil
 }

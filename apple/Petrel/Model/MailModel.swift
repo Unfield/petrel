@@ -954,37 +954,28 @@ final class MailModel {
     /// their messages in the inbox now (Gmail's "Also apply to matching
     /// conversations"). Answers how many messages it sorted.
     func createRule(account: Int, from email: String, steps s: RuleSteps, onServer: Bool, existing: Bool) async throws -> Int {
-        guard let api else { return 0 }
-        if onServer {
-            var acts: [PetrelAPI.Rule.Action] = []
-            if s.read { acts.append(.init(type: "read")) }
-            if s.star { acts.append(.init(type: "star")) }
-            if let l = s.label { acts.append(.init(type: "label", value: l.keyword)) }
-            if s.trash {
-                acts.append(.init(type: "delete"))
-            } else if let m = s.move {
-                acts.append(.init(type: "move", value: m.path ?? m.name))
-            }
-            try await api.addRule(account: account, .init(name: email, conditions: [.init(field: "from", op: "contains", value: email)], actions: acts))
-        }
-        guard existing else { return 0 }
-        let res = try await api.messages(in: .role("inbox"), search: "from:" + email)
-        let ids = (res.messages ?? []).filter { m in
-            m.accountId == account && (m.from?.contains { $0.email.lowercased().contains(email.lowercased()) } ?? false)
-        }.map(\.id)
-        guard !ids.isEmpty else { return 0 }
-        if s.read { _ = try await api.act(ids, "read") }
-        if s.star { _ = try await api.act(ids, "flag") }
-        if let l = s.label { try await api.setLabel(ids, l, on: true) }
+        guard let api, onServer || existing else { return 0 }
+        var acts: [PetrelAPI.Rule.Action] = []
+        if s.read { acts.append(.init(type: "read")) }
+        if s.star { acts.append(.init(type: "star")) }
+        if let l = s.label { acts.append(.init(type: "label", value: l.keyword)) }
         if s.trash {
-            _ = try await api.act(ids, "trash")
+            acts.append(.init(type: "delete"))
         } else if let m = s.move {
-            _ = try await api.act(ids, "move", mailbox: m.id)
+            acts.append(.init(type: "move", value: m.path ?? m.name))
         }
-        if let sel = selection, ids.contains(sel), s.trash || s.move != nil { selection = nil }
-        await loadList()
-        await refreshCounts()
-        return ids.count
+        // The server runs it on the inbox too, with the filter's own tests.
+        let rule = PetrelAPI.Rule(name: email, conditions: [.init(field: "from", op: "contains", value: email)], actions: acts)
+        let n = try await api.addRule(account: account, rule, save: onServer, apply: existing)
+        if n > 0 {
+            if s.trash || s.move != nil, let sel = selection, let m = messages.first(where: { $0.id == sel }),
+               m.accountId == account, m.from?.contains(where: { $0.email.lowercased().contains(email.lowercased()) }) == true {
+                selection = nil
+            }
+            await loadList()
+            await refreshCounts()
+        }
+        return n
     }
 
     func sweep(from email: String, name: String, action: String) {

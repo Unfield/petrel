@@ -38,6 +38,8 @@ type MailboxView struct {
 	Role   string `json:"role"`
 	Total  int    `json:"total"`
 	Unread int    `json:"unread"`
+	// Path is the full name on the server, which filters use.
+	Path string `json:"path,omitempty"`
 }
 
 // AccountView is an account and its folders. Error is set when its server
@@ -189,7 +191,7 @@ func (m *MailAccounts) Accounts(ctx context.Context, userID int64) ([]AccountVie
 				return
 			}
 			for _, b := range boxes {
-				out[i].Mailboxes = append(out[i].Mailboxes, MailboxView{ID: GlobalID(a.ID, b.ID), Name: b.Name, Role: b.Role, Total: b.Total, Unread: b.Unread})
+				out[i].Mailboxes = append(out[i].Mailboxes, MailboxView{ID: GlobalID(a.ID, b.ID), Name: b.Name, Role: b.Role, Total: b.Total, Unread: b.Unread, Path: b.Path})
 			}
 			out[i].Quota = m.quota(cctx, userID, a.ID)
 		}()

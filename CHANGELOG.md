@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Run filters on the inbox now: "Run now" beside each filter in a mailbox's settings (Outlook's Run rules now), and the app's Create Rule sorts the inbox with the same rule, also on servers without filters. Filters that test sender, recipients and subject can run; forwarding and copying are left out for old mail.
 - App: Create Rule from a sender's menu, as in Outlook: move, label, mark as read, star or trash their mail. It is saved as a filter on the mail server and can also sort what's in the inbox now (`/api/mail/rules`).
 - App: Expand All and Collapse All for a conversation's earlier messages, in the reader's menu.
 - Print all: a conversation's messages on one printout, oldest first, from the reader's More menu (as Gmail's Print all).

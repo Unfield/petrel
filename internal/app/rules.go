@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"net/http"
 	"time"
 
 	"github.com/Unfield/Tern/kit"
@@ -163,4 +164,120 @@ func (m *MailAccounts) SaveFilters(ctx context.Context, userID, accountID int64,
 		ON CONFLICT (account_id) DO UPDATE SET rules = excluded.rules, vacation = excluded.vacation, updated_at = excluded.updated_at`,
 		accountID, userID, string(rj), string(vj), time.Now().UnixMilli())
 	return err
+}
+
+// ApplyRule runs a rule on the messages in a mailbox's inbox now, as
+// Gmail's "Also apply filter to matching conversations" and Outlook's "Run
+// rules now". It can test only sender, recipients and subject; forwarding
+// and copying are left out, so old mail isn't sent on or doubled. Answers
+// how many messages matched.
+func (m *MailAccounts) ApplyRule(ctx context.Context, userID, accountID int64, r mail.Rule) (int, error) {
+	if r.Valid() != "" {
+		return 0, kit.Error(http.StatusBadRequest, tr(ctx, "e.rule", map[string]any{"name": r.Name}))
+	}
+	if _, ok := r.MatchSummary(mail.Summary{}); !ok {
+		return 0, kit.Error(http.StatusBadRequest, tr(ctx, "e.ruleApply"))
+	}
+	p, _, err := m.Provider(ctx, userID, accountID)
+	if err != nil {
+		return 0, MailError(ctx, err)
+	}
+	inbox, err := m.RoleBox(ctx, userID, accountID, mail.RoleInbox)
+	if err != nil {
+		return 0, err
+	}
+	const page, most = 200, 2000
+	var ids []string
+	for off := 0; off < most; off += page {
+		res, err := p.Query(ctx, mail.Query{MailboxID: inbox, Offset: off, Limit: page})
+		if err != nil {
+			return 0, MailError(ctx, err)
+		}
+		for _, s := range res.Messages {
+			if ok, _ := r.MatchSummary(s); ok {
+				ids = append(ids, s.ID)
+			}
+		}
+		if len(res.Messages) < page {
+			break
+		}
+	}
+	if len(ids) == 0 {
+		return 0, nil
+	}
+	yes := true
+	var seen, flagged *bool
+	var labels []string
+	var move string
+	trash := false
+	for _, a := range r.Then {
+		switch a.Type {
+		case "read":
+			seen = &yes
+		case "star":
+			flagged = &yes
+		case "label":
+			labels = append(labels, a.Value)
+		case "move":
+			if move == "" {
+				move = a.Value
+			}
+		case "delete":
+			trash = true
+		}
+	}
+	if seen != nil || flagged != nil {
+		if err := p.SetFlags(ctx, ids, seen, flagged); err != nil {
+			return 0, MailError(ctx, err)
+		}
+	}
+	if len(labels) > 0 {
+		if err := p.SetKeywords(ctx, ids, labels, nil); err != nil {
+			return 0, MailError(ctx, err)
+		}
+	}
+	switch {
+	case trash:
+		box, err := m.RoleBox(ctx, userID, accountID, mail.RoleTrash)
+		var noTrash *kit.HTTPError
+		switch {
+		case errors.As(err, &noTrash):
+			err = p.Destroy(ctx, ids) // no Trash folder: delete, as the actions do
+		case err == nil:
+			_, err = p.Move(ctx, ids, box)
+			if errors.Is(err, mail.ErrUnsupported) {
+				err = p.Destroy(ctx, ids) // POP3 can't move
+			}
+		}
+		if err != nil {
+			return 0, MailError(ctx, err)
+		}
+	case move != "":
+		boxes, err := p.Mailboxes(ctx)
+		if err != nil {
+			return 0, MailError(ctx, err)
+		}
+		// The filter's path; an app that only knows the name sends that.
+		to := ""
+		for _, b := range boxes {
+			if b.Path == move {
+				to = b.ID
+				break
+			}
+		}
+		for _, b := range boxes {
+			if to == "" && b.Name == move {
+				to = b.ID
+			}
+		}
+		if to == "" {
+			return 0, kit.Error(http.StatusBadRequest, tr(ctx, "e.rule", map[string]any{"name": r.Name}))
+		}
+		if to != inbox {
+			if _, err := p.Move(ctx, ids, to); err != nil {
+				return 0, MailError(ctx, err)
+			}
+		}
+	}
+	return len(ids), nil
 }

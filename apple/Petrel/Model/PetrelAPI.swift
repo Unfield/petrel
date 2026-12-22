@@ -592,10 +592,13 @@ struct PetrelAPI: Sendable {
         return s.supported
     }
 
-    /// Adds a rule after the mailbox's others.
-    func addRule(account: Int, _ rule: Rule) async throws {
-        struct Body: Encodable { let account: Int; let rule: Rule }
-        _ = try await request("api/mail/rules", method: "POST", body: Body(account: account, rule: rule))
+    /// Adds a rule after the mailbox's others (save), runs it on the inbox
+    /// now (apply), or both. Answers how many messages it was run on.
+    func addRule(account: Int, _ rule: Rule, save: Bool, apply: Bool) async throws -> Int {
+        struct Body: Encodable { let account: Int; let rule: Rule; let apply: Bool; let applyOnly: Bool }
+        struct Answer: Decodable { let applied: Int? }
+        let data = try await request("api/mail/rules", method: "POST", body: Body(account: account, rule: rule, apply: apply, applyOnly: !save))
+        return (try? Self.decoder.decode(Answer.self, from: data).applied) ?? 0
     }
 
     /// Sends a message's sender to the trash from now on; answers the address.

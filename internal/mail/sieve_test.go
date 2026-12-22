@@ -203,3 +203,35 @@ func TestUnsubscribe(t *testing.T) {
 		t.Errorf("javascript: %+v", u)
 	}
 }
+
+func TestMatchSummary(t *testing.T) {
+	s := Summary{
+		From:    []Address{{Name: "Ada Lovelace", Email: "ada@example.test"}},
+		To:      []Address{{Email: "sam@example.test"}},
+		Cc:      []Address{{Email: "team@example.test"}},
+		Subject: "Invoice 42 for December",
+	}
+	rule := func(any bool, cs ...Condition) Rule {
+		return Rule{Any: any, If: cs, Then: []Action{{Type: "read"}}}
+	}
+	for _, c := range []struct {
+		r         Rule
+		match, ok bool
+	}{
+		{rule(false, Condition{"from", "contains", "ADA@example"}), true, true},
+		{rule(false, Condition{"from", "contains", "Lovelace"}), true, true},
+		{rule(false, Condition{"from", "notContains", "ada"}), false, true},
+		{rule(false, Condition{"to", "is", "team@example.test"}), true, true}, // Cc counts as to
+		{rule(false, Condition{"subject", "matches", "invoice * for *"}), true, true},
+		{rule(false, Condition{"subject", "matches", "invoice"}), false, true},
+		{rule(false, Condition{"subject", "contains", "Invoice"}, Condition{"from", "contains", "bob"}), false, true},
+		{rule(true, Condition{"subject", "contains", "Invoice"}, Condition{"from", "contains", "bob"}), true, true},
+		{rule(false, Condition{"body", "contains", "x"}), false, false},
+		{rule(false, Condition{"subject", "contains", "x"}, Condition{"size", "over", "10"}), false, false},
+		{Rule{}, false, false},
+	} {
+		if m, ok := c.r.MatchSummary(s); m != c.match || ok != c.ok {
+			t.Errorf("%+v: got %v %v, want %v %v", c.r.If, m, ok, c.match, c.ok)
+		}
+	}
+}

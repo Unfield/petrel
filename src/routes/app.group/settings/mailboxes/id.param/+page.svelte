@@ -118,6 +118,7 @@
 			<Filters
 				rules={data.filters.rules}
 				folders={data.folders}
+				account={data.account.id}
 				saved={f?.done === 'filters'}
 				message={filtersError}
 				startFrom={filterFrom}
