@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Pictures in the text of a message, as in Gmail and Outlook: paste them, drop them on the text or use the new Insert picture button. Large photos are made smaller (1600 px) and arrive as embedded images.
 - Native app on iPad and Mac: drag messages onto a folder, Inbox, Archive, Spam, Trash, Starred or a label in the sidebar; picked messages go together.
 - Drag messages from the list onto a folder, Inbox, Archive, Spam, Trash, Starred or a label in the sidebar, as in Gmail and Outlook; selected messages go together, and moves can be undone.
 - Native app: a message you're writing saves itself to Drafts a few seconds after you stop typing, as on the web, so nothing is lost if the app closes. Cancel then offers Delete Draft.
@@ -99,6 +100,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - `PETREL_EXTRA_PORTS` allows more ports on public addresses, for servers outside the usual ports, such as a calendar server on 8443.
 
 ### Fixed
+- Replies, forwards and reopened drafts keep the pictures in the quoted text instead of showing broken images.
 - Native app: notices such as "Event added" no longer offer an Undo that does nothing.
 - All-day events no longer land a day early in time zones east of UTC (such as Germany), and they show on the right day in every time zone, in the calendar and in invitations.
 - Native app: newsletters laid out wider than the screen are scaled to fit instead of being cut off at the right.

@@ -82,3 +82,39 @@ export const escapeHTML = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&
 /** A signature in a message being written, marked so switching the sender
  * can swap it. The HTML was sanitized by the server. */
 export const signatureBlock = (html: string) => `<div data-signature>${html}</div>`;
+
+/** A file as a data: URL. */
+export function dataURL(b: Blob): Promise<string> {
+	return new Promise((resolve, reject) => {
+		const r = new FileReader();
+		r.onload = () => resolve(String(r.result));
+		r.onerror = () => reject(r.error);
+		r.readAsDataURL(b);
+	});
+}
+
+/** Pictures that can go in a message's text. */
+export const isPicture = (f: File) => /^image\/(png|jpe?g|gif|webp)$/i.test(f.type);
+
+/**
+ * A picture for a message's text, as a data: URL: large photos are made
+ * smaller, as Gmail and Outlook do; animations stay as they are.
+ */
+export async function pictureURL(f: File, max = 1600): Promise<string> {
+	if (/gif$/i.test(f.type)) return dataURL(f);
+	const url = URL.createObjectURL(f);
+	try {
+		const img = new Image();
+		img.src = url;
+		await img.decode();
+		const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+		if (scale === 1 && f.size < 1_500_000) return dataURL(f);
+		const canvas = document.createElement('canvas');
+		canvas.width = Math.round(img.naturalWidth * scale);
+		canvas.height = Math.round(img.naturalHeight * scale);
+		canvas.getContext('2d')?.drawImage(img, 0, 0, canvas.width, canvas.height);
+		return canvas.toDataURL(/png$/i.test(f.type) && f.size < 1_500_000 ? 'image/png' : 'image/jpeg', 0.85);
+	} finally {
+		URL.revokeObjectURL(url);
+	}
+}

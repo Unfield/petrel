@@ -229,7 +229,9 @@
 			"important": "High importance",
 			"importantOn": "High importance: on",
 			"receipt": "Request a read receipt",
-			"receiptOn": "Read receipt requested"
+			"receiptOn": "Read receipt requested",
+			"picture": "Insert picture",
+			"notPicture": "not a picture this browser can show"
 		},
 		"s": {
 			"title": "Settings",

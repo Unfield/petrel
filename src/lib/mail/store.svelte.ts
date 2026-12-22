@@ -1,7 +1,7 @@
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
-import type { Account, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, Scheduled, Summary, Template, Toast } from './types';
-import { display, escapeHTML, quoteHeader, signatureBlock } from './util';
+import type { Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, Scheduled, Summary, Template, Toast } from './types';
+import { dataURL, display, escapeHTML, quoteHeader, signatureBlock } from './util';
 import { findWhen } from './when';
 import type { PushState } from '$lib/push';
 
@@ -1072,7 +1072,7 @@ export class MailStore {
 	async reply(m: Summary, mode: 'reply' | 'replyAll' | 'forward') {
 		await this.load(m.id);
 		const full = this.full.get(m.id);
-		const body = full?.body.html ?? escapeHTML(m.preview);
+		const body = full ? await this.#withImages(m.id, full.body.html, full.attachments) : escapeHTML(m.preview);
 		const subj = (m.subject || '').replace(/^((re|fwd?|aw|wg)\s*:\s*)+/i, '');
 		const from = m.from[0];
 		if (mode === 'forward') {
@@ -1199,13 +1199,32 @@ export class MailStore {
 		const full = this.full.get(m.id);
 		if (!full) return;
 		const list = (l: { name?: string; email: string }[]) => l.map((a) => (a.name ? `${a.name} <${a.email}>` : a.email)).join(', ');
+		// Its images in the text stay there, not as attachments.
+		const shown = (a: Attachment) => a.inline && a.cid && full.body.html.includes('cid:' + a.cid);
+		const html = await this.#withImages(m.id, full.body.html, full.attachments);
 		this.compose({
 			accountId: m.accountId, to: list(full.to), cc: list(full.cc), bcc: list(full.bcc), showCc: full.cc.length + full.bcc.length > 0,
-			subject: full.subject, html: full.body.plain ? full.body.html.replace(/^<div class="petrel-plain">|<\/div>$/g, '') : full.body.html, draftId: m.id,
+			subject: full.subject, html: full.body.plain ? html.replace(/^<div class="petrel-plain">|<\/div>$/g, '') : html, draftId: m.id,
 			important: !!full.important,
 			identityId: this.accountById(m.accountId)?.identities?.find((i) => i.email === full.from[0]?.email.toLowerCase())?.id,
-			attachments: full.attachments.map((a) => ({ key: ++this.#seq, name: a.name, size: a.size, type: a.type, message: m.id, part: a.id }))
+			attachments: full.attachments.filter((a) => !shown(a)).map((a) => ({ key: ++this.#seq, name: a.name, size: a.size, type: a.type, message: m.id, part: a.id }))
 		});
+	}
+
+	/** A message's HTML with its images (cid:) as data: URLs, so a reply,
+	 * forward or reopened draft shows them, and sending takes them along. */
+	async #withImages(id: string, html: string, atts: Attachment[]): Promise<string> {
+		for (const a of atts) {
+			if (!a.cid || !a.type.startsWith('image/') || !html.includes('cid:' + a.cid)) continue;
+			try {
+				const res = await fetch(`/api/mail/attachment?id=${encodeURIComponent(id)}&part=${encodeURIComponent('cid:' + a.cid)}`);
+				if (!res.ok) continue;
+				html = html.split('cid:' + a.cid).join(await dataURL(await res.blob()));
+			} catch {
+				/* the image stays a reference */
+			}
+		}
+		return html;
 	}
 
 	/** Messages waiting out their Undo time: each sends now when called. */

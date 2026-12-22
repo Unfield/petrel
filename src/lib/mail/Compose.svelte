@@ -5,13 +5,14 @@
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Compose, OutFile } from './types';
-	import { fmtSize, isMac, signatureBlock } from './util';
+	import { escapeHTML, fmtSize, isMac, isPicture, pictureURL, signatureBlock } from './util';
 
 	let { store, c }: { store: MailStore; c: Compose } = $props();
 
 	let body = $state<HTMLDivElement>();
 	let toInput = $state<HTMLInputElement>();
 	let fileInput = $state<HTMLInputElement>();
+	let pictureInput = $state<HTMLInputElement>();
 	let shake = $state(false);
 	let dragging = $state(false);
 	let savedAt = $state<Date | null>(null);
@@ -510,8 +511,54 @@
 		const files = [...(e.clipboardData?.files ?? [])];
 		if (files.length) {
 			e.preventDefault();
-			attach(files);
+			// Pictures go in the text, as in Gmail and Outlook; other files attach.
+			void insertPictures(files.filter(isPicture));
+			attach(files.filter((f) => !isPicture(f)));
 		}
+	}
+
+	/** Puts pictures in the text at the cursor, or at its end. */
+	async function insertPictures(files: File[], at?: { x: number; y: number }) {
+		if (!files.length || !body) return;
+		const urls: string[] = [];
+		for (const f of files) {
+			if (f.size > 25 * 1024 * 1024) {
+				store.notify(t('m.t.tooBig', { x: f.name }), undefined, true);
+				continue;
+			}
+			try {
+				urls.push(`<img src="${await pictureURL(f)}" alt="${escapeHTML(f.name)}" style="max-width:100%;height:auto">`);
+			} catch {
+				store.notify(t('m.t.uploadFailed', { x: f.name, y: t('m.c.notPicture') }), undefined, true);
+			}
+		}
+		if (!urls.length) return;
+		const sel = window.getSelection();
+		const caret = at ? document.caretRangeFromPoint?.(at.x, at.y) : null;
+		if (caret && body.contains(caret.startContainer)) {
+			sel?.removeAllRanges();
+			sel?.addRange(caret);
+		} else if (!sel?.rangeCount || !body.contains(sel.anchorNode)) {
+			const r = document.createRange();
+			r.selectNodeContents(body);
+			r.collapse(false);
+			sel?.removeAllRanges();
+			sel?.addRange(r);
+		}
+		body.focus();
+		document.execCommand('insertHTML', false, urls.join(''));
+		changed();
+	}
+
+	/** Files dropped on the window: pictures on the text go in it. */
+	function dropped(e: DragEvent) {
+		e.preventDefault();
+		dragging = false;
+		const files = [...(e.dataTransfer?.files ?? [])];
+		const onText = !!body && e.target instanceof Node && body.contains(e.target);
+		if (!onText) return attach(files);
+		void insertPictures(files.filter(isPicture), { x: e.clientX, y: e.clientY });
+		attach(files.filter((f) => !isPicture(f)));
 	}
 
 	// ─── Address suggestions ──────────────────────────────
@@ -631,7 +678,7 @@
 	onkeydown={keydown}
 	ondragover={(e) => (e.preventDefault(), (dragging = true))}
 	ondragleave={(e) => e.currentTarget === e.target && (dragging = false)}
-	ondrop={(e) => (e.preventDefault(), (dragging = false), attach(e.dataTransfer?.files ?? null))}
+	ondrop={dropped}
 	aria-label={c.subject || t('m.c.new')}
 >
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -798,6 +845,7 @@
 			</div>
 		{/if}
 		<button class="tb" onclick={() => fileInput?.click()} title={t('m.c.attach')}><Icon name="clip" size={17} /></button>
+		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => pictureInput?.click()} title={t('m.c.picture')} data-testid="insert-picture"><Icon name="image" size={17} /></button>
 		<button class="tb" class:imp={c.important} aria-pressed={!!c.important} onclick={() => update({ important: !c.important })} title={c.important ? t('m.c.importantOn') : t('m.c.important')} data-testid="important"><Icon name="important" size={17} /></button>
 		<button class="tb" class:on={c.receipt} aria-pressed={!!c.receipt} onclick={() => update({ receipt: !c.receipt })} title={c.receipt ? t('m.c.receiptOn') : t('m.c.receipt')} data-testid="receipt"><Icon name="checkCheck" size={17} /></button>
 		{#if filePicker.url}
@@ -809,6 +857,7 @@
 			<button class="tb" class:on={c.sign} aria-pressed={!!c.sign} onclick={() => update({ sign: !c.sign })} title={c.sign ? t('m.pgp.signOn') : t('m.pgp.sign')}><Icon name="seal" size={17} /></button>
 		{/if}
 		<input type="file" multiple hidden bind:this={fileInput} onchange={(e) => (attach(e.currentTarget.files), (e.currentTarget.value = ''))} />
+		<input type="file" multiple hidden accept="image/png,image/jpeg,image/gif,image/webp" bind:this={pictureInput} onchange={(e) => (insertPictures([...(e.currentTarget.files ?? [])]), (e.currentTarget.value = ''))} />
 		<span class="c-saved">{savedAt ? t('m.c.saved') : ''}</span><span class="spacer"></span>
 		<button class="tb" onclick={discard} title={t('m.c.discard')}><Icon name="trash" size={17} /></button>
 	</footer>

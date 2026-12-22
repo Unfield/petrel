@@ -229,7 +229,9 @@
 			"important": "Hohe Wichtigkeit",
 			"importantOn": "Hohe Wichtigkeit: an",
 			"receipt": "Lesebestätigung anfordern",
-			"receiptOn": "Lesebestätigung angefordert"
+			"receiptOn": "Lesebestätigung angefordert",
+			"picture": "Bild einfügen",
+			"notPicture": "kein Bild, das dieser Browser anzeigen kann"
 		},
 		"s": {
 			"title": "Einstellungen",
