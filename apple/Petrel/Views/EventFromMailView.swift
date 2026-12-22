@@ -6,7 +6,8 @@ import SwiftUI
 struct EventFromMailView: View {
     @Environment(MailModel.self) private var model
     @Environment(\.dismiss) private var dismiss
-    let message: Message
+    /// The message it is made from; none for a new, blank event.
+    var message: Message? = nil
 
     @State private var calendars: [PetrelAPI.CalendarInfo] = []
     @State private var calendar = ""
@@ -89,6 +90,14 @@ struct EventFromMailView: View {
     private func load() async {
         guard !loaded else { return }
         loaded = true
+        guard let message else {
+            let hour = Calendar.current.nextDate(after: .now, matching: DateComponents(minute: 0), matchingPolicy: .nextTime) ?? .now
+            start = hour
+            length = 3600
+            end = start.addingTimeInterval(length)
+            await loadCalendars(account: nil)
+            return
+        }
         title = message.subject.replacing(try! Regex("(?i)^((re|fwd?|aw|wg)\\s*:\\s*)+"), with: "")
         let text = Self.text(of: message)
         let when = Self.firstDate(in: message.subject + "\n" + text)
@@ -105,9 +114,13 @@ struct EventFromMailView: View {
         invited = Set(people.map(\.email))
         let excerpt = text.count > 2000 ? String(text.prefix(2000)) + "…" : text
         notes = excerpt + "\n\n" + String(localized: "From the email") + ": " + (model.api?.server.appending(path: "mail").absoluteString ?? "") + "?open=" + (message.id.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? message.id)
+        await loadCalendars(account: message.accountId)
+    }
+
+    private func loadCalendars(account: Int?) async {
         do {
             calendars = (try await model.api?.calendars() ?? []).filter { $0.shared != true }
-            let mine = calendars.filter { $0.account == message.accountId }
+            let mine = calendars.filter { $0.account == account }
             calendar = [model.shared.lastCalendar].compactMap { $0 }.first { id in calendars.contains { $0.id == id } } ?? mine.first?.id ?? calendars.first?.id ?? ""
             if calendars.isEmpty { error = String(localized: "None of your mailboxes has a calendar.") }
         } catch { self.error = error.localizedDescription }

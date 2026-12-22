@@ -151,6 +151,16 @@
         }
       }
     },
+    "(no title)": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "(kein Titel)"
+          }
+        }
+      }
+    },
     "1 message waiting to send": {
       "localizations": {
         "de": {
@@ -463,6 +473,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kalender"
+          }
+        }
+      }
+    },
+    "Calendar Unavailable": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kalender nicht erreichbar"
           }
         }
       }
@@ -847,6 +867,16 @@
         }
       }
     },
+    "Event": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termin"
+          }
+        }
+      }
+    },
     "Event added": {
       "localizations": {
         "de": {
@@ -873,6 +903,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Termin abgesagt"
+          }
+        }
+      }
+    },
+    "Events in your calendars show here, keel’s too.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Termine aus deinen Kalendern erscheinen hier, auch die aus keel."
           }
         }
       }
@@ -1093,6 +1133,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Einladen"
+          }
+        }
+      }
+    },
+    "It goes from your calendar everywhere, keel included.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Der Termin verschwindet überall aus deinem Kalender, auch in keel."
           }
         }
       }
@@ -1617,6 +1667,16 @@
         }
       }
     },
+    "Nothing Coming Up": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Keine anstehenden Termine"
+          }
+        }
+      }
+    },
     "Nothing Scheduled": {
       "localizations": {
         "de": {
@@ -1743,6 +1803,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Überfällig · %@"
+          }
+        }
+      }
+    },
+    "People": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Personen"
           }
         }
       }
@@ -1933,6 +2003,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Umbenennen …"
+          }
+        }
+      }
+    },
+    "Repeats": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Wiederholt sich"
           }
         }
       }
@@ -2273,6 +2353,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Anzeigen"
+          }
+        }
+      }
+    },
+    "Show More": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Mehr anzeigen"
           }
         }
       }

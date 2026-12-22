@@ -169,6 +169,40 @@ struct ScheduledMail: Codable, Hashable, Identifiable, Sendable {
     var error: String? = nil
 }
 
+/// An event in one of the user's calendars, as the web's calendar shows it.
+struct EventItem: Codable, Hashable, Identifiable, Sendable {
+    let id: String
+    let account: Int
+    let title: String
+    let start: Date
+    let end: Date
+    let allDay: Bool
+    var location: String? = nil
+    var description: String? = nil
+    var color: String? = nil
+    var url: String? = nil
+    var `repeat`: String? = nil
+    var organizer: Address? = nil
+    var attendees: [Attendee]? = nil
+
+    struct Attendee: Codable, Hashable, Sendable {
+        var name: String?
+        var email: String
+        var status: String?
+    }
+
+    /// The day it starts on in the user's calendar: an all-day event's
+    /// date is midnight UTC.
+    var day: Date {
+        if allDay {
+            var utc = Calendar(identifier: .gregorian)
+            utc.timeZone = TimeZone(identifier: "UTC")!
+            return Calendar.current.date(from: utc.dateComponents([.year, .month, .day], from: start)) ?? start
+        }
+        return Calendar.current.startOfDay(for: start)
+    }
+}
+
 /// A to-do in one of the user's calendars (VTODO), as the web app's
 /// Tasks: keel keeps them beside the events.
 struct TaskItem: Codable, Hashable, Identifiable, Sendable {

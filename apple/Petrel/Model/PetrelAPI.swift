@@ -225,6 +225,12 @@ struct PetrelAPI: Sendable {
 
     func calendars() async throws -> [CalendarInfo] { try await get("api/cal/calendars") }
 
+    /// The events in the user's calendars between two times.
+    func events(from: Date, to: Date) async throws -> [EventItem] {
+        let iso = ISO8601DateFormatter()
+        return try await get("api/cal/events", query: [.init(name: "from", value: iso.string(from: from)), .init(name: "to", value: iso.string(from: to))])
+    }
+
     /// Saves a new event; answers its ID.
     @discardableResult
     func createEvent(calendar: String, title: String, start: Date, end: Date, allDay: Bool, location: String, description: String, attendees: [Address] = []) async throws -> String {

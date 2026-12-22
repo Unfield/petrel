@@ -1,0 +1,230 @@
+import SwiftUI
+
+/// The user's coming events, day by day, from the calendars Petrel finds
+/// for their mailboxes (keel's included): what the web's calendar shows,
+/// as a list that fits a phone.
+struct AgendaView: View {
+    @Environment(MailModel.self) private var model
+    @Environment(\.dismiss) private var dismiss
+    @State private var events: [EventItem] = []
+    @State private var loading = true
+    @State private var error: String?
+    @State private var weeks = 4
+    @State private var adding = false
+    @State private var deleting: EventItem?
+
+    private var days: [(day: Date, events: [EventItem])] {
+        let groups = Dictionary(grouping: events, by: \.day)
+        return groups.keys.sorted().map { d in
+            (d, groups[d]!.sorted { ($0.allDay ? 0 : 1, $0.start) < ($1.allDay ? 0 : 1, $1.start) })
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                ForEach(days, id: \.day) { d in
+                    Section {
+                        ForEach(d.events) { e in
+                            NavigationLink(value: e) { row(e) }
+                                .swipeActions {
+                                    Button("Delete", systemImage: "trash", role: .destructive) { deleting = e }
+                                }
+                                .contextMenu {
+                                    Button("Delete", systemImage: "trash", role: .destructive) { deleting = e }
+                                }
+                        }
+                    } header: {
+                        Text(Self.dayTitle(d.day))
+                    }
+                }
+                if !events.isEmpty || !loading {
+                    Button("Show More") {
+                        weeks += 4
+                        Task { await load() }
+                    }
+                }
+            }
+            .overlay {
+                if loading && events.isEmpty {
+                    ProgressView()
+                } else if let error, events.isEmpty {
+                    ContentUnavailableView("Calendar Unavailable", systemImage: "calendar.badge.exclamationmark", description: Text(error))
+                } else if events.isEmpty {
+                    ContentUnavailableView("Nothing Coming Up", systemImage: "calendar", description: Text("Events in your calendars show here, keel’s too."))
+                }
+            }
+            .navigationTitle("Calendar")
+            .navigationDestination(for: EventItem.self) { EventDetailView(event: $0) }
+            #if os(iOS)
+            .navigationBarTitleDisplayMode(.inline)
+            #endif
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
+                ToolbarItem(placement: .primaryAction) {
+                    Button("New Event", systemImage: "plus") { adding = true }
+                }
+            }
+            .sheet(isPresented: $adding, onDismiss: { Task { await load() } }) { EventFromMailView() }
+            .alert(deleting.map { String(localized: "Delete “\($0.title)”?") } ?? "", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } })) {
+                Button("Cancel", role: .cancel) {}
+                Button("Delete", role: .destructive) {
+                    if let e = deleting { delete(e) }
+                }
+            } message: {
+                Text("It goes from your calendar everywhere, keel included.")
+            }
+            .refreshable { await load() }
+            .task { await load() }
+        }
+        #if os(macOS)
+        .frame(minWidth: 480, minHeight: 520)
+        #endif
+    }
+
+    private func row(_ e: EventItem) -> some View {
+        HStack(alignment: .top, spacing: 10) {
+            RoundedRectangle(cornerRadius: 2)
+                .fill(e.color.map { Color(hex: $0) } ?? .accentColor)
+                .frame(width: 4)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(e.title.isEmpty ? String(localized: "(no title)") : e.title)
+                    .font(.body)
+                    .lineLimit(2)
+                Text(Self.time(e))
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                if let l = e.location, !l.isEmpty {
+                    Text("\(Image(systemName: "mappin")) \(l)")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+        }
+        .padding(.vertical, 2)
+    }
+
+    private func load() async {
+        guard let api = model.api else { return }
+        loading = true
+        defer { loading = false }
+        let from = Calendar.current.startOfDay(for: .now)
+        let to = Calendar.current.date(byAdding: .day, value: weeks * 7, to: from) ?? from
+        do {
+            // Today's events that are over are left out, as in an agenda.
+            events = try await api.events(from: from, to: to).filter { $0.allDay || $0.end > .now }
+            error = nil
+        } catch {
+            self.error = error.localizedDescription
+        }
+    }
+
+    private func delete(_ e: EventItem) {
+        events.removeAll { $0.id == e.id }
+        Task {
+            do { try await model.api?.deleteCalendarItem(e.id) } catch {
+                self.error = error.localizedDescription
+                await load()
+            }
+        }
+    }
+
+    static func dayTitle(_ d: Date) -> String {
+        let cal = Calendar.current
+        if cal.isDateInToday(d) { return String(localized: "Today") }
+        if cal.isDateInTomorrow(d) { return String(localized: "Tomorrow") }
+        return d.formatted(.dateTime.weekday(.wide).day().month(.wide))
+    }
+
+    static func time(_ e: EventItem) -> String {
+        if e.allDay { return String(localized: "All Day") }
+        let t = Date.FormatStyle.dateTime.hour().minute()
+        if Calendar.current.isDate(e.start, inSameDayAs: e.end) {
+            return "\(e.start.formatted(t)) – \(e.end.formatted(t))"
+        }
+        return "\(e.start.formatted(t)) – \(e.end.formatted(.dateTime.day().month().hour().minute()))"
+    }
+}
+
+/// One event: when, where, who, and its notes, with links in them live.
+struct EventDetailView: View {
+    let event: EventItem
+    @Environment(\.openURL) private var openURL
+
+    var body: some View {
+        Form {
+            Section {
+                Text(event.title.isEmpty ? String(localized: "(no title)") : event.title)
+                    .font(.title3.bold())
+                    .textSelection(.enabled)
+                Label {
+                    VStack(alignment: .leading) {
+                        Text(AgendaView.dayTitle(event.day))
+                        Text(AgendaView.time(event)).foregroundStyle(.secondary)
+                    }
+                } icon: { Image(systemName: "clock") }
+                if let r = event.`repeat`, !r.isEmpty {
+                    Label(String(localized: "Repeats"), systemImage: "repeat")
+                }
+                if let l = event.location, !l.isEmpty {
+                    Label {
+                        if let u = URL(string: l), u.scheme?.hasPrefix("http") == true {
+                            Link(l, destination: u)
+                        } else {
+                            Text(l).textSelection(.enabled)
+                        }
+                    } icon: { Image(systemName: "mappin.and.ellipse") }
+                }
+            }
+            if let people = event.attendees, !people.isEmpty {
+                Section("People") {
+                    if let o = event.organizer {
+                        Label(o.display, systemImage: "person.crop.circle.badge.checkmark")
+                    }
+                    ForEach(people, id: \.email) { p in
+                        Label((p.name?.isEmpty == false ? p.name! : p.email), systemImage: Self.icon(p.status))
+                            .foregroundStyle(p.status == "DECLINED" ? .secondary : .primary)
+                    }
+                }
+            }
+            if let d = event.description, !d.isEmpty {
+                Section("Notes") {
+                    Text(.init(Self.linked(d)))
+                        .textSelection(.enabled)
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .navigationTitle("Event")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
+    }
+
+    static func icon(_ status: String?) -> String {
+        switch status {
+        case "ACCEPTED": "checkmark.circle.fill"
+        case "DECLINED": "xmark.circle"
+        case "TENTATIVE": "questionmark.circle"
+        default: "circle"
+        }
+    }
+
+    /// The notes as Markdown with their links tappable, as a message
+    /// made into an event links back to it.
+    static func linked(_ text: String) -> String {
+        let escaped = text.replacingOccurrences(of: "\\", with: "\\\\").replacingOccurrences(of: "*", with: "\\*").replacingOccurrences(of: "_", with: "\\_")
+        guard let re = try? NSRegularExpression(pattern: #"https?://[^\s<>()]+"#) else { return escaped }
+        let ns = escaped as NSString
+        var out = ""
+        var last = 0
+        for m in re.matches(in: escaped, range: NSRange(location: 0, length: ns.length)) {
+            out += ns.substring(with: NSRange(location: last, length: m.range.location - last))
+            let url = ns.substring(with: m.range)
+            out += "[\(url)](\(url.replacingOccurrences(of: "\\_", with: "_")))"
+            last = m.range.location + m.range.length
+        }
+        return out + ns.substring(from: last)
+    }
+}
