@@ -116,15 +116,16 @@ struct PetrelAPI: Sendable {
         Offline.load(server: server, name: "msg-" + id).flatMap { try? Self.decoder.decode(Message.self, from: $0) }
     }
 
-    func messages(in folder: Folder, offset: Int = 0, search: String = "", filter: ListFilter = .all, everywhere: Bool = false) async throws -> ListResult {
+    func messages(in folder: Folder, offset: Int = 0, search: String = "", filter: ListFilter = .all, everywhere: Bool = false, category: InboxTab? = nil) async throws -> ListResult {
         let all = everywhere && !search.isEmpty && folder.searchesEverywhere
         var query = (all ? folder.everywhereQuery : folder.query) + [.init(name: "limit", value: "50"), .init(name: "offset", value: String(offset))]
         if !search.isEmpty { query.append(.init(name: "q", value: search)) }
         if let name = filter.query { query.append(.init(name: name, value: "true")) }
+        if let category { query.append(.init(name: "category", value: category.rawValue)) }
         let data = try await request("api/mail/messages", query: query)
         let res = try Self.decoder.decode(ListResult.self, from: data)
         // The folder as it opens, kept for reading offline.
-        if offset == 0, search.isEmpty, filter == .all { Offline.save(data, server: server, name: folder.offlineName) }
+        if offset == 0, search.isEmpty, filter == .all, category == nil || category == .primary { Offline.save(data, server: server, name: folder.offlineName) }
         return res
     }
 

@@ -51,6 +51,8 @@ final class MailModel {
         var recentSearches: [String] = []
         /// The calendar last given an event: new events start there.
         var lastCalendar: String?
+        /// The inbox in tabs, as Gmail sorts it (on unless turned off on the web).
+        var tabs = true
         /// Where the reader goes once its message is archived or deleted:
         /// "older", "newer" or "list", as the web keeps it.
         var advance = "older"
@@ -129,6 +131,10 @@ final class MailModel {
     var scheduled: [ScheduledMail] = []
     /// Unread, starred or with attachments only.
     var filter: ListFilter = .all
+    /// The inbox tab shown, when the inbox is in tabs.
+    var tab: InboxTab = .primary
+    /// The inbox is sorted into tabs: the setting is on and nothing is searched.
+    var tabbed: Bool { folder == .role("inbox") && shared.tabs && search.trimmingCharacters(in: .whitespaces).isEmpty }
     var loading = false
     var error: String?
     /// The last move, which Undo can still take back.
@@ -274,16 +280,17 @@ final class MailModel {
         loading = true
         defer { loading = false }
         // The folder as last seen shows at once, until the server answers.
-        if messages.isEmpty, search.trimmingCharacters(in: .whitespaces).isEmpty, filter == .all, let saved = api.savedList(folder) {
+        if messages.isEmpty, search.trimmingCharacters(in: .whitespaces).isEmpty, filter == .all, !tabbed || tab == .primary, let saved = api.savedList(folder) {
             messages = saved.messages ?? []
             total = saved.total
         }
         do {
             let query = search.trimmingCharacters(in: .whitespaces)
             let shown = filter
-            let res = try await api.messages(in: folder, search: query, filter: shown, everywhere: !searchHere)
-            // Another folder, search or filter was picked meanwhile.
-            guard folder == self.folder, query == search.trimmingCharacters(in: .whitespaces), shown == filter else { return }
+            let category = tabbed ? tab : nil
+            let res = try await api.messages(in: folder, search: query, filter: shown, everywhere: !searchHere, category: category)
+            // Another folder, search, filter or tab was picked meanwhile.
+            guard folder == self.folder, query == search.trimmingCharacters(in: .whitespaces), shown == filter, category == (tabbed ? tab : nil) else { return }
             messages = res.messages ?? []
             total = res.total
             offline = false
@@ -316,7 +323,7 @@ final class MailModel {
         guard let api, let folder, messages.count < total, !loading else { return }
         loading = true
         defer { loading = false }
-        if let res = try? await api.messages(in: folder, offset: messages.count, search: search.trimmingCharacters(in: .whitespaces), filter: filter, everywhere: !searchHere), folder == self.folder {
+        if let res = try? await api.messages(in: folder, offset: messages.count, search: search.trimmingCharacters(in: .whitespaces), filter: filter, everywhere: !searchHere, category: tabbed ? tab : nil), folder == self.folder {
             let have = Set(messages.map(\.id))
             messages += (res.messages ?? []).filter { !have.contains($0.id) }
         }
@@ -361,6 +368,7 @@ final class MailModel {
         if let f = try? await api.followUps(recheck: recheck) { followUps = f }
         await loadTasks()
         if let p = try? await api.prefs() {
+            let tabsBefore = shared.tabs
             shared = Shared(threads: p["threads"] as? Bool ?? true, primary: p["primary"] as? Int, lastAccount: p["lastAccount"] as? Int, undoSend: p["undoSend"] as? Int ?? 5,
                             favorites: (p["favorites"] as? [[String: Any]] ?? []).compactMap { d in
                                 guard let f = d["f"] as? String else { return nil }
@@ -368,7 +376,10 @@ final class MailModel {
                             },
                             recentSearches: p["recentSearches"] as? [String] ?? [],
                             lastCalendar: p["lastCalendar"] as? String,
+                            tabs: p["tabs"] as? Bool ?? true,
                             advance: p["advance"] as? String ?? "older")
+            // Tabs turned on or off on the web: the inbox shows all again, or the tab.
+            if shared.tabs != tabsBefore, folder == .role("inbox") { await loadList() }
         }
         if let s = try? await api.scheduled() { scheduled = s.sorted { $0.sendAt < $1.sendAt } }
     }

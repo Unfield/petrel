@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Native app: the inbox's Primary, Newsletters and Updates tabs, as on the web; turning them off on the web turns them off here too.
 - Inbox categories, as Gmail's tabs: Primary, Newsletters and Notifications above the inbox, sorted by the messages' headers (List-Unsubscribe, Precedence, Auto-Submitted, no-reply senders) and filtered on the server, so each tab fills up. Search with category:newsletters (or promotions, updates, primary) anywhere; turn the tabs off in Settings.
 - Native app: the new message window looks like Mail now. Plain labelled lines for To, Cc, From and Subject with suggestions right under them, the text straight below, attachments as chips, and photo, file, template and signature/quote options in a bar over the keyboard.
 - Native app: Calendar in the sidebar. Your coming events day by day (keel's calendars too), with time, place, people and notes with live links; add an event with +, delete one by swiping, Show More for later weeks.

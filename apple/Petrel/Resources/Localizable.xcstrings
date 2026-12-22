@@ -1137,6 +1137,16 @@
         }
       }
     },
+    "Inbox Categories": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Posteingangs-Kategorien"
+          }
+        }
+      }
+    },
     "Insert Template": {
       "localizations": {
         "de": {
@@ -1557,6 +1567,16 @@
         }
       }
     },
+    "Newsletters": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Newsletter"
+          }
+        }
+      }
+    },
     "Next Week": {
       "localizations": {
         "de": {
@@ -1903,6 +1923,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Pink"
+          }
+        }
+      }
+    },
+    "Primary": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Allgemein"
           }
         }
       }
@@ -2863,6 +2893,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Bis"
+          }
+        }
+      }
+    },
+    "Updates": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Updates"
           }
         }
       }

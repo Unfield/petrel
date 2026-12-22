@@ -519,6 +519,22 @@ struct ScheduledView: View {
 
 struct MessageList: View {
     @Environment(MailModel.self) private var model
+
+    /// The inbox's tabs, as Gmail sorts it: a row above the messages.
+    @ViewBuilder private var tabPicker: some View {
+        if model.tabbed {
+            @Bindable var model = model
+            Picker("Inbox Categories", selection: $model.tab) {
+                ForEach(InboxTab.allCases) { t in
+                    Label(t.title, systemImage: t.icon).tag(t)
+                }
+            }
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .listRowSeparator(.hidden)
+            .selectionDisabled()
+        }
+    }
     /// A full swipe to the left archives instead of deleting.
     @AppStorage("swipeArchive") var swipeArchive = false
     @State private var confirmEmpty = false
@@ -531,12 +547,12 @@ struct MessageList: View {
         @Bindable var model = model
         Group {
             if selecting {
-                List(selection: $picked) { rows }
+                List(selection: $picked) { tabPicker; rows }
                     #if os(iOS)
                     .environment(\.editMode, .constant(.active))
                     #endif
             } else {
-                List(selection: changes(\.selection, in: model)) { rows }
+                List(selection: changes(\.selection, in: model)) { tabPicker; rows }
             }
         }
         .listStyle(.plain)
@@ -605,6 +621,10 @@ struct MessageList: View {
             Text("The messages will be deleted for good. This can’t be undone.")
         }
         .onChange(of: model.filter) { Task { await model.loadList() } }
+        .onChange(of: model.tab) {
+            model.messages = []
+            Task { await model.loadList() }
+        }
         .onChange(of: model.folder) { picked = []; selecting = false }
         // A pause in typing searches; clearing the field shows the folder again.
         .task(id: model.search) {

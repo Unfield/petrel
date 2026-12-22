@@ -169,6 +169,27 @@ struct ScheduledMail: Codable, Hashable, Identifiable, Sendable {
     var error: String? = nil
 }
 
+/// An inbox tab, as Gmail sorts the inbox and the web shows it.
+enum InboxTab: String, CaseIterable, Identifiable, Sendable {
+    case primary, newsletters, notifications
+    var id: Self { self }
+    var title: String {
+        switch self {
+        case .primary: String(localized: "Primary")
+        case .newsletters: String(localized: "Newsletters")
+        // Gmail's short name: the whole word doesn't fit a phone's tab.
+        case .notifications: String(localized: "Updates")
+        }
+    }
+    var icon: String {
+        switch self {
+        case .primary: "tray"
+        case .newsletters: "newspaper"
+        case .notifications: "bell"
+        }
+    }
+}
+
 /// An event in one of the user's calendars, as the web's calendar shows it.
 struct EventItem: Codable, Hashable, Identifiable, Sendable {
     let id: String
