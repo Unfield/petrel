@@ -451,6 +451,34 @@ struct PetrelAPI: Sendable {
         return url.absoluteURL
     }
 
+    /// An address for the browser to pick files in the file picker with,
+    /// and the token the app takes them with once they're picked.
+    func pickFromFiles() async throws -> (url: URL, token: String) {
+        struct Body: Encodable { let mode = "open" }
+        struct Answer: Decodable { let path: String; let token: String }
+        let data = try await request("api/native/handoff", method: "POST", body: Body())
+        let a = try Self.decoder.decode(Answer.self, from: data)
+        guard let url = URL(string: a.path, relativeTo: server.appending(path: "")) else { throw URLError(.badURL) }
+        return (url.absoluteURL, a.token)
+    }
+
+    struct PickedLink: Decodable, Hashable, Sendable {
+        let name: String
+        let url: String
+    }
+
+    /// What the browser picked: done once the picking has ended. The
+    /// files are uploads already, as the app's own attachments are.
+    struct Picked: Decodable, Sendable {
+        let done: Bool
+        let files: [Upload]
+        let links: [PickedLink]
+    }
+
+    func picked(_ token: String) async throws -> Picked {
+        try await get("api/native/picked", query: [.init(name: "t", value: token)])
+    }
+
     struct BlockedSender: Decodable, Hashable, Sendable, Identifiable {
         let accountId: Int
         let account: String

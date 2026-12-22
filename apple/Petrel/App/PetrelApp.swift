@@ -36,6 +36,8 @@ struct PetrelApp: App {
                 .onOpenURL { url in
                     // The Control Center button: petrel://compose.
                     if url.scheme == "petrel", url.host == "compose" { AppRoute.shared.perform(.compose); return }
+                    // Back from picking files in the browser: compose takes them.
+                    if url.scheme == "petrel", url.host == "picked" { NotificationCenter.default.post(name: .petrelPicked, object: nil); return }
                     guard url.scheme == "petrel", url.host == "open",
                           let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "id" })?.value else { return }
                     model.open(id)
@@ -125,4 +127,10 @@ struct RootView: View {
             MailView()
         }
     }
+}
+
+extension Notification.Name {
+    /// The browser has picked files in the file picker for the message
+    /// being written.
+    static let petrelPicked = Notification.Name("petrelPicked")
 }

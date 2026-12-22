@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- iOS/macOS app: attach files from keel Office while writing (the folder button). The picker opens in the browser, where you're signed in to keel Office; the picked files come back into the message, and shared links go into the text.
 - iOS app: a full swipe to the right can now pin a conversation to the top or snooze it (Settings › Full Swipe Right), as Outlook and Gmail offer.
 - Pin to top, as in Outlook: pinned conversations stay at the top of the inbox with a pin icon, in the web app and the iOS/macOS app (row menu and the reader's More menu). The pin is stored on the mail server, so every device sees it.
 - App: Settings › Filters lists a mailbox's filters: switch one off, run it on the inbox now, reorder or delete it (`/api/mail/rules` with `replace`).

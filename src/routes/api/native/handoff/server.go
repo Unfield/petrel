@@ -13,15 +13,19 @@ import (
 
 var Access = kit.SignedIn
 
+// In names an attachment to save or edit, or, for open, nothing: the
+// browser picks files for the app to attach.
 type In struct {
-	ID   string `json:"id" validate:"required"`
-	Part string `json:"part" validate:"required"`
-	Mode string `json:"mode" validate:"required,oneof=save|edit"`
+	ID   string `json:"id"`
+	Part string `json:"part"`
+	Mode string `json:"mode" validate:"required,oneof=save|edit|open"`
 }
 
 type Out struct {
 	// Path is the page to open, under Petrel's address.
 	Path string `json:"path"`
+	// Token is what the app asks for picked files with (open).
+	Token string `json:"token,omitempty"`
 }
 
 // Picker names the provider's file picker for the app's buttons; "" if
@@ -41,9 +45,17 @@ func POST(ctx *kit.Ctx, in In) (Out, error) {
 	if app.Current.Files == nil {
 		return Out{}, kit.Error(http.StatusNotFound, ctx.T("native.noFiles"))
 	}
-	token, err := app.Current.Mail.HandOffFile(ctx, app.UserID(ctx), in.ID, in.Part, in.Mode)
+	var token string
+	var err error
+	if in.Mode == "open" {
+		token, err = app.HandOffPick(app.UserID(ctx))
+	} else if in.ID == "" || in.Part == "" {
+		return Out{}, kit.Error(http.StatusBadRequest, ctx.T("native.fileGone"))
+	} else {
+		token, err = app.Current.Mail.HandOffFile(ctx, app.UserID(ctx), in.ID, in.Part, in.Mode)
+	}
 	if err != nil {
 		return Out{}, err
 	}
-	return Out{Path: "native/files?t=" + url.QueryEscape(token)}, nil
+	return Out{Path: "native/files?t=" + url.QueryEscape(token), Token: token}, nil
 }

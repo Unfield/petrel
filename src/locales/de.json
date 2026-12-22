@@ -1489,7 +1489,10 @@
 			"saved": "In {x} gespeichert.",
 			"edited": "Die Kopie ist in {x} geöffnet.",
 			"back": "Du kannst diesen Tab schließen und zur App zurückkehren.",
-			"blocked": "Der Browser hat das Fenster blockiert. Erlaube Pop-ups für diese Seite und versuch es noch einmal."
+			"blocked": "Der Browser hat das Fenster blockiert. Erlaube Pop-ups für diese Seite und versuch es noch einmal.",
+			"pick": "In {x} auswählen",
+			"pickTitle": "Dateien aus {x} anhängen",
+			"picked": "{n, plural, one {# Datei liegt} other {# Dateien liegen}} in der App bereit."
 		}
 	},
 	"card": {

@@ -240,4 +240,6 @@ With `PETREL_FILES`, Petrel opens the picker in a popup at `<url>?mode=open|save
 - `mode=edit` (an Office attachment's “Open a copy in …” button, in a tab): as `save`, with one file. The picker keeps a copy, answers `{type: "filepicker.saved", count, location, items: [{id, name, url}]}` and goes to the copy's editor itself. A picker that answers `filepicker.ready` with another mode doesn't know `edit`: Petrel then loads it again with `mode=save`.
 - `{type: "filepicker.cancel"}` closes it without a result.
 
+The native app can't host the popup: it opens `/native/files` in the browser, which runs the picker there and passes the picked files on to the app as uploads (`/api/native/picked`).
+
 So the popup keeps its opener, Petrel then sends `Cross-Origin-Opener-Policy: same-origin-allow-popups`, and the picker's page has to allow it, too.

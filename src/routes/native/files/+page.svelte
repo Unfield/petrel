@@ -11,10 +11,52 @@
 		filePicker.name = data.picker;
 		filePicker.url = data.url;
 	});
-	let phase = $state<'ready' | 'busy' | 'saved' | 'edited' | 'failed'>('ready');
+	let phase = $state<'ready' | 'busy' | 'saved' | 'edited' | 'failed' | 'picked'>('ready');
 	let where = $state('');
+	let count = $state(0);
+	let error = $state('');
+
+	/** Picking for the app: each file becomes the user's upload, then the
+	 * app takes them when it's back in front. */
+	async function pick() {
+		phase = 'busy';
+		error = '';
+		let r;
+		try {
+			r = await openPicker('open');
+		} catch {
+			phase = 'failed';
+			return;
+		}
+		const base = '/api/native/picked?t=' + encodeURIComponent(data.token);
+		try {
+			let links: { name: string; url: string }[] = [];
+			if (r?.type === 'filepicker.files') {
+				for (const f of r.files) {
+					const res = await fetch(base + '&name=' + encodeURIComponent(f.name), { method: 'POST', headers: { 'Content-Type': f.type || 'application/octet-stream' }, body: f.data });
+					if (!res.ok) throw new Error((await res.json().catch(() => null))?.message || res.statusText);
+				}
+				count = r.files.length;
+			} else if (r?.type === 'filepicker.links') {
+				links = r.links;
+				count = r.links.length;
+			} else {
+				phase = 'ready';
+				return;
+			}
+			const res = await fetch(base + '&done=1', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ links }) });
+			if (!res.ok) throw new Error(res.statusText);
+			phase = 'picked';
+			// Straight back to the app, which picks them up.
+			location.href = 'petrel://picked';
+		} catch (e) {
+			error = (e as Error).message;
+			phase = 'ready';
+		}
+	}
 
 	async function go() {
+		if (data.mode === 'open') return pick();
 		phase = 'busy';
 		const file = fetch('/api/native/file?t=' + encodeURIComponent(data.token)).then(async (res) => {
 			if (!res.ok) throw new Error(res.statusText);
@@ -32,11 +74,14 @@
 	}
 </script>
 
-<svelte:head><title>{data.name} · Petrel</title></svelte:head>
+<svelte:head><title>{data.mode === 'open' ? t('native.files.pick', { x: data.picker }) : data.name} · Petrel</title></svelte:head>
 
 <main class="center">
-	<p class="name">{data.name}</p>
-	{#if phase === 'saved'}
+	{#if data.mode === 'open'}<p class="name">{t('native.files.pickTitle', { x: data.picker })}</p>{:else}<p class="name">{data.name}</p>{/if}
+	{#if phase === 'picked'}
+		<p>{t('native.files.picked', { n: count })}</p>
+		<a href="petrel://picked">{t('native.open')}</a>
+	{:else if phase === 'saved'}
 		<p>{t('native.files.saved', { x: where })}</p>
 		<p class="hint">{t('native.files.back')}</p>
 	{:else if phase === 'edited'}
@@ -44,9 +89,10 @@
 		<p class="hint">{t('native.files.back')}</p>
 	{:else}
 		<Button onclick={go} disabled={phase === 'busy'} data-testid="files-go">
-			{data.mode === 'edit' ? t('native.files.edit', { x: data.picker }) : t('native.files.save', { x: data.picker })}
+			{data.mode === 'open' ? t('native.files.pick', { x: data.picker }) : data.mode === 'edit' ? t('native.files.edit', { x: data.picker }) : t('native.files.save', { x: data.picker })}
 		</Button>
 		{#if phase === 'failed'}<p class="hint">{t('native.files.blocked')}</p>{/if}
+		{#if error}<p class="hint" role="alert">{error}</p>{/if}
 	{/if}
 </main>
 

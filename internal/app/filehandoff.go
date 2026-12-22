@@ -21,9 +21,13 @@ type FileHandOff struct {
 	UserID  int64
 	Message string
 	Part    string
-	Mode    string // save or edit
+	Mode    string // save, edit, or open (picking files for the app)
 	Name    string
 	Type    string
+	// What the browser picked, for open.
+	Picked  []Upload
+	Links   []PickedLink
+	Done    bool
 	expires time.Time
 }
 
@@ -90,4 +94,64 @@ func (m *MailAccounts) HandedOffBody(ctx context.Context, h *FileHandOff) (mail.
 		return mail.Attachment{}, nil, MailError(ctx, err)
 	}
 	return p.Attachment(ctx, id, h.Part)
+}
+
+// PickedLink is a link to a file the picker shared instead of the file.
+type PickedLink struct {
+	Name string `json:"name"`
+	URL  string `json:"url"`
+}
+
+// HandOffPick gives the native app a token for the browser to pick files
+// in the provider's file picker with (mode "open").
+func HandOffPick(userID int64) (string, error) {
+	b := make([]byte, 24)
+	if _, err := rand.Read(b); err != nil {
+		return "", err
+	}
+	token := base64.RawURLEncoding.EncodeToString(b)
+	fileHandOffs.Lock()
+	defer fileHandOffs.Unlock()
+	fileHandOffs.m[token] = &FileHandOff{UserID: userID, Mode: "open", expires: time.Now().Add(fileHandOffTTL)}
+	return token, nil
+}
+
+// Picking is the pick a token stands for, while it is good.
+func Picking(token string) (*FileHandOff, bool) {
+	h, ok := HandedOff(token)
+	if !ok || h.Mode != "open" {
+		return nil, false
+	}
+	return h, true
+}
+
+// AddPicked keeps what the browser picked for the app: files it saved as
+// the user's uploads, or links. Done says the picking has ended.
+func AddPicked(token string, files []Upload, links []PickedLink, done bool) bool {
+	fileHandOffs.Lock()
+	defer fileHandOffs.Unlock()
+	h, ok := fileHandOffs.m[token]
+	if !ok || h.Mode != "open" || time.Now().After(h.expires) {
+		return false
+	}
+	h.Picked = append(h.Picked, files...)
+	h.Links = append(h.Links, links...)
+	h.Done = h.Done || done
+	return true
+}
+
+// TakePicked hands the app what was picked with its token, once: the
+// token ends when the picking has. Only the user who asked may.
+func TakePicked(token string, userID int64) (files []Upload, links []PickedLink, done, ok bool) {
+	fileHandOffs.Lock()
+	defer fileHandOffs.Unlock()
+	h, found := fileHandOffs.m[token]
+	if !found || h.Mode != "open" || h.UserID != userID || time.Now().After(h.expires) {
+		return nil, nil, false, false
+	}
+	if !h.Done {
+		return nil, nil, false, true
+	}
+	delete(fileHandOffs.m, token)
+	return h.Picked, h.Links, true, true
 }

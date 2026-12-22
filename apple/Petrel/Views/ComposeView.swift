@@ -41,6 +41,11 @@ struct ComposeView: View {
     @State private var files: [Pending] = []
     @State private var photos: [PhotosPickerItem] = []
     @State private var importing = false
+    /// Picking in the file picker (keel Office) in the browser: the token
+    /// the files come back with.
+    @State private var pickToken: String?
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.openURL) private var openPicker
     @State private var scanning = false
     @State private var sharingTimes = false
     @State private var helping = false
@@ -306,6 +311,9 @@ struct ComposeView: View {
             if focus == nil { focus = to.isEmpty ? .to : .body }
         }
         .task { templates = (try? await model.api?.templates()) ?? [] }
+        // Back from the browser, where the file picker was.
+        .onChange(of: scenePhase) { _, phase in if phase == .active { takePicked() } }
+        .onReceive(NotificationCenter.default.publisher(for: .petrelPicked)) { _ in takePicked() }
         .onChange(of: to) { if focus == .to { suggest(for: to) } }
         .onChange(of: cc) { if focus == .cc { suggest(for: cc) } }
         .onChange(of: bcc) { if focus == .bcc { suggest(for: bcc) } }
@@ -431,6 +439,9 @@ struct ComposeView: View {
             Label("Photo or Video", systemImage: "photo")
         }
         Button("File", systemImage: "paperclip") { importing = true }
+        if !model.picker.isEmpty {
+            Button(String(localized: "From \(model.picker)"), systemImage: "folder") { pickInFiles() }
+        }
         #if os(iOS)
         if DocumentScanner.available {
             Button("Scan Document", systemImage: "doc.viewfinder") { scanning = true }
@@ -562,6 +573,48 @@ struct ComposeView: View {
     static func scanName() -> String {
         let f = Date.now.formatted(date: .numeric, time: .shortened).replacingOccurrences(of: "/", with: "-").replacingOccurrences(of: ":", with: ".")
         return String(localized: "Scan") + " " + f + ".pdf"
+    }
+
+    /// Opens the file picker (keel Office) in the browser, where the user
+    /// is signed in there; what's picked comes back as uploads.
+    private func pickInFiles() {
+        guard let api = model.api else { return }
+        Task {
+            do {
+                let (url, token) = try await api.pickFromFiles()
+                pickToken = token
+                openPicker(url)
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
+    }
+
+    /// Takes what the browser picked, if it has: files attach, links go
+    /// into the text, as the web app puts them in.
+    private func takePicked() {
+        guard let token = pickToken, let api = model.api else { return }
+        Task {
+            // The browser may still be passing the last file on.
+            for _ in 0..<4 {
+                do {
+                    let p = try await api.picked(token)
+                    if p.done {
+                        pickToken = nil
+                        for f in p.files { files.append(Pending(name: f.name, size: f.size, upload: f)) }
+                        if !p.links.isEmpty {
+                            let lines = p.links.map { "\($0.name): \($0.url)" }.joined(separator: "\n")
+                            text += (text.isEmpty || text.hasSuffix("\n") ? "" : "\n") + lines + "\n"
+                        }
+                        return
+                    }
+                } catch {
+                    pickToken = nil // gone or expired
+                    return
+                }
+                try? await Task.sleep(for: .seconds(1))
+            }
+        }
     }
 
     /// Starts uploading a picked file; it shows in the list right away.
