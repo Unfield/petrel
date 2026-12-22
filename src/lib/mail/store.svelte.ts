@@ -113,6 +113,8 @@ export class MailStore {
 	/** A message the address asks to open once the list has loaded. */
 	#pendingOpen: string | null = null;
 	#toastTimer: ReturnType<typeof setTimeout> | undefined;
+	/** Pinned messages on top that the page itself didn't bring. */
+	#pinnedExtra = 0;
 
 	constructor(prefs: Prefs, accountsCount: number) {
 		this.prefs = { ...DEFAULT_PREFS, ...prefs };
@@ -122,18 +124,26 @@ export class MailStore {
 	// ─── Derived ───────────────────────────────────────────
 
 	items = $derived.by<Item[]>(() => {
-		if (!this.prefs.threads) return this.messages.map((m) => ({ id: m.id, msgs: [m], latest: m }));
+		if (!this.prefs.threads) return this.#pinnedFirst(this.messages.map((m) => ({ id: m.id, msgs: [m], latest: m })));
 		const byThread = new Map<string, Summary[]>();
 		for (const m of this.messages) {
 			const list = byThread.get(m.threadId);
 			if (list) list.push(m);
 			else byThread.set(m.threadId, [m]);
 		}
-		return [...byThread.entries()].map(([id, msgs]) => {
+		const list = [...byThread.entries()].map(([id, msgs]) => {
 			const sorted = [...msgs].sort((a, b) => +new Date(a.date) - +new Date(b.date));
 			return { id, msgs: sorted, latest: sorted[sorted.length - 1] };
 		});
+		return this.#pinnedFirst(list);
 	});
+
+	/** In the inbox, pinned conversations come first, as Outlook shows them. */
+	#pinnedFirst(list: Item[]): Item[] {
+		if (this.folder !== 'inbox' || this.search.trim()) return list;
+		const pinned = list.filter((it) => it.msgs.some((m) => m.pinned));
+		return pinned.length ? [...pinned, ...list.filter((it) => !pinned.includes(it))] : list;
+	}
 
 	/** The folder's mailboxes in each account the view covers. */
 	accountById = (id: number) => this.accounts.find((a) => a.id === id);
@@ -250,11 +260,17 @@ export class MailStore {
 		const token = ++this.#listToken;
 		if (!silent) this.loading = true;
 		try {
-			const res = await api<{ messages: Summary[]; total: number; errors: string[] }>(
-				'/api/mail/messages?' + this.query(more ? this.messages.length : 0)
+			const res = await api<{ messages: Summary[]; pinned?: Summary[]; total: number; errors: string[] }>(
+				'/api/mail/messages?' + this.query(more ? this.messages.length - this.#pinnedExtra : 0)
 			);
 			if (token !== this.#listToken) return;
-			this.messages = more ? [...this.messages, ...res.messages.filter((m) => !this.messages.some((x) => x.id === m.id))] : res.messages;
+			if (more) this.messages = [...this.messages, ...res.messages.filter((m) => !this.messages.some((x) => x.id === m.id))];
+			else {
+				// Pinned messages older than the first page come along on top.
+				const extra = (res.pinned ?? []).filter((p) => !res.messages.some((m) => m.id === p.id));
+				this.#pinnedExtra = extra.length;
+				this.messages = [...extra, ...res.messages];
+			}
 			this.total = res.total;
 			this.errors = res.errors;
 			if (!more && this.#pendingOpen) {
@@ -963,6 +979,19 @@ export class MailStore {
 		if (this.opened) this.opened = this.item(this.opened.id) ?? this.opened;
 		this.#act(ids, on ? 'label' : 'unlabel', undefined, { label: keyword }).catch((e) => this.#failed(e));
 		if (!on && this.folder === 'label:' + keyword) this.messages = this.messages.filter((m) => !ids.includes(m.id));
+	}
+
+	/** Pins conversations to the top of the inbox, or unpins them. */
+	pin(itemIds: string[], on: boolean) {
+		const ids = this.idsOf(itemIds).map((m) => m.id);
+		this.messages = this.messages.map((m) => (ids.includes(m.id) ? { ...m, pinned: on } : m));
+		if (this.opened) this.opened = this.item(this.opened.id) ?? this.opened;
+		this.#act(ids, on ? 'pin' : 'unpin').catch((e) => this.#failed(e));
+		this.notify(t(on ? 'm.t.pinned' : 'm.t.unpinned'));
+	}
+
+	isPinned(it: Item): boolean {
+		return it.msgs.some((m) => m.pinned);
 	}
 
 	snooze(itemIds: string[], until: Date) {

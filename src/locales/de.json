@@ -119,7 +119,10 @@
 			"mute": "Stummschalten",
 			"unmute": "Stummschaltung aufheben",
 			"expandAll": "Alle aufklappen",
-			"collapseAll": "Alle zuklappen"
+			"collapseAll": "Alle zuklappen",
+			"pin": "Oben anheften",
+			"unpin": "Lösen",
+			"pinnedHint": "Oben im Posteingang angeheftet"
 		},
 		"dnd": {
 			"starred": "{n, plural, one {Markiert} other {# markiert}}",
@@ -151,7 +154,9 @@
 			"sentArchived": "Gesendet und archiviert",
 			"sweptArchive": "{n, plural, one {1 E-Mail} other {# E-Mails}} von {email} archiviert",
 			"sweptTrash": "{n, plural, one {1 E-Mail} other {# E-Mails}} von {email} gelöscht",
-			"sweptNone": "Nichts von diesem Absender im Posteingang"
+			"sweptNone": "Nichts von diesem Absender im Posteingang",
+			"pinned": "Oben im Posteingang angeheftet",
+			"unpinned": "Gelöst"
 		},
 		"undo": "Rückgängig",
 		"empty": {

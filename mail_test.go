@@ -1165,3 +1165,60 @@ func TestTemplates(t *testing.T) {
 		t.Errorf("after delete: %+v", list)
 	}
 }
+
+// TestPin: a pinned message comes first page of the inbox in Pinned, as
+// Outlook's Pin; searches and later pages leave it out; unpinning ends it.
+func TestPin(t *testing.T) {
+	t.Setenv("PETREL_ALLOW_PRIVATE_HOSTS", "true")
+	ip, sp, u := mailServer(t)
+	c := newClient(t)
+	c.PostForm("/signup", url.Values{"name": {"Ada"}, "email": {"ada@petrel.test"}, "password": {"a long enough password"}})
+	c.PostForm("/settings/mailboxes?/connect", url.Values{
+		"email": {"ada@example.test"}, "name": {"Ada"}, "password": {"secret"}, "protocol": {"imap"},
+		"host": {"127.0.0.1"}, "port": {strconv.Itoa(ip)}, "security": {"plain"},
+		"smtpHost": {"127.0.0.1"}, "smtpPort": {strconv.Itoa(sp)}, "smtpSecurity": {"plain"},
+	})
+	for i, subject := range []string{"Old but important", "Newer", "Newest"} {
+		raw := "From: Bob <bob@other.test>\r\nTo: ada@example.test\r\nSubject: " + subject + "\r\nDate: " + time.Now().Add(time.Duration(i)*time.Minute).Format(time.RFC1123Z) + "\r\nMessage-ID: <p" + strconv.Itoa(i) + "@other.test>\r\n\r\nHi\r\n"
+		if _, err := u.Append("INBOX", lit{bytes.NewReader([]byte(raw)), int64(len(raw))}, &imap.AppendOptions{Time: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	type res struct {
+		Messages []struct{ ID, Subject string }
+		Pinned   []struct {
+			ID, Subject string
+			Pinned      bool
+		}
+	}
+	var in res
+	api(t, c, "GET", "/api/mail/messages?mailbox=inbox", nil, &in)
+	if len(in.Messages) != 3 || len(in.Pinned) != 0 {
+		t.Fatalf("inbox: %+v", in)
+	}
+	old := in.Messages[2]
+	if old.Subject != "Old but important" {
+		t.Fatalf("order: %+v", in.Messages)
+	}
+	if s := api(t, c, "POST", "/api/mail/actions", map[string]any{"ids": []string{old.ID}, "action": "pin"}, nil); s != 200 {
+		t.Fatalf("pin: %d", s)
+	}
+	in = res{}
+	api(t, c, "GET", "/api/mail/messages?mailbox=inbox", nil, &in)
+	if len(in.Pinned) != 1 || in.Pinned[0].ID != old.ID || !in.Pinned[0].Pinned {
+		t.Errorf("pinned: %+v", in.Pinned)
+	}
+	for _, q := range []string{"mailbox=inbox&offset=1", "mailbox=inbox&q=Old", "mailbox=archive", "mailbox=inbox&unread=true"} {
+		in = res{}
+		api(t, c, "GET", "/api/mail/messages?"+q, nil, &in)
+		if len(in.Pinned) != 0 {
+			t.Errorf("%s: pinned shown: %+v", q, in.Pinned)
+		}
+	}
+	api(t, c, "POST", "/api/mail/actions", map[string]any{"ids": []string{old.ID}, "action": "unpin"}, nil)
+	in = res{}
+	api(t, c, "GET", "/api/mail/messages?mailbox=inbox", nil, &in)
+	if len(in.Pinned) != 0 {
+		t.Errorf("still pinned: %+v", in.Pinned)
+	}
+}

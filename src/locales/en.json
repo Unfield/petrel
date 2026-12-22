@@ -119,7 +119,10 @@
 			"mute": "Mute",
 			"unmute": "Unmute",
 			"expandAll": "Expand all",
-			"collapseAll": "Collapse all"
+			"collapseAll": "Collapse all",
+			"pin": "Pin to top",
+			"unpin": "Unpin",
+			"pinnedHint": "Pinned to the top of the inbox"
 		},
 		"dnd": {
 			"starred": "{n, plural, one {Starred} other {# starred}}",
@@ -151,7 +154,9 @@
 			"sentArchived": "Sent and archived",
 			"sweptArchive": "{n, plural, one {1 message} other {# messages}} from {email} archived",
 			"sweptTrash": "{n, plural, one {1 message} other {# messages}} from {email} deleted",
-			"sweptNone": "Nothing from this sender in the inbox"
+			"sweptNone": "Nothing from this sender in the inbox",
+			"pinned": "Pinned to the top of the inbox",
+			"unpinned": "Unpinned"
 		},
 		"undo": "Undo",
 		"empty": {

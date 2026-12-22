@@ -134,6 +134,8 @@ type Summary struct {
 	// Keywords are the message's labels: IMAP keywords, JMAP keywords
 	// that aren't system ones ($seen, $flagged…).
 	Keywords []string `json:"keywords"`
+	// Pinned: the message stays at the top of the inbox (PinnedKeyword).
+	Pinned bool `json:"pinned,omitempty"`
 }
 
 // Attachment is a file in a message, or an inline image.
@@ -273,6 +275,10 @@ type File struct {
 	// to it as cid:CID, instead of an attachment.
 	CID string
 }
+
+// PinnedKeyword marks a message pinned to the top of the inbox, as
+// Outlook's Pin. A keyword, so the pin stays on the server for every client.
+const PinnedKeyword = "$pinned"
 
 // Provider reads and changes one mail account.
 type Provider interface {

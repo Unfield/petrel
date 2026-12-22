@@ -17,7 +17,7 @@ var Access = kit.SignedIn
 
 type In struct {
 	IDs    []string `json:"ids"`
-	Action string   `json:"action" validate:"required,oneof=read|unread|flag|unflag|archive|trash|junk|inbox|move|delete|label|unlabel|snooze"`
+	Action string   `json:"action" validate:"required,oneof=read|unread|flag|unflag|archive|trash|junk|inbox|move|delete|label|unlabel|snooze|pin|unpin"`
 	// Mailbox is the folder to move to, for "move".
 	Mailbox string `json:"mailbox"`
 	// Label is the keyword for "label" and "unlabel".
@@ -81,6 +81,10 @@ func POST(ctx *kit.Ctx, in In) (Out, error) {
 			err = p.SetFlags(ctx, ids, nil, &f)
 		case "delete":
 			err = p.Destroy(ctx, ids)
+		case "pin":
+			err = p.SetKeywords(ctx, ids, []string{mail.PinnedKeyword}, nil)
+		case "unpin":
+			err = p.SetKeywords(ctx, ids, nil, []string{mail.PinnedKeyword})
 		case "label", "unlabel":
 			k := labelKeyword(in.Label)
 			if k == "" {
@@ -121,7 +125,7 @@ func POST(ctx *kit.Ctx, in In) (Out, error) {
 		if err != nil {
 			return Out{}, app.MailError(ctx, err)
 		}
-		if in.Action != "snooze" && in.Action != "label" && in.Action != "unlabel" {
+		if in.Action != "snooze" && in.Action != "label" && in.Action != "unlabel" && in.Action != "pin" && in.Action != "unpin" {
 			app.Current.Mail.Unsnooze(ctx, user, account, ids) // moved by hand: no longer waits
 		}
 		note(account, moved)

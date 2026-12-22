@@ -409,7 +409,9 @@ func (e *jmapEmail) summary() Summary {
 	}
 	s.Keywords = []string{}
 	for k, on := range e.Keywords {
-		if on && !strings.HasPrefix(k, "$") {
+		if on && strings.EqualFold(k, PinnedKeyword) {
+			s.Pinned = true
+		} else if on && !strings.HasPrefix(k, "$") {
 			s.Keywords = append(s.Keywords, strings.ToLower(k))
 		}
 	}

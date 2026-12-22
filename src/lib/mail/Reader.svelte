@@ -334,6 +334,9 @@
 								<button role="menuitem" onclick={() => ((moreOpen = false), saveMessage(last))} data-testid="save-message"><Icon name="folder" size={16} />{t('m.r.saveMessage', { x: filePicker.name })}</button>
 							{/if}
 							<button role="menuitem" onclick={() => ((moreOpen = false), store.eventFrom(last))}><Icon name="calendar" size={16} />{t('m.r.createEvent')}</button>
+							{#if store.isPinned(it) || it.msgs.some((m) => m.mailboxRole === 'inbox')}
+								<button role="menuitem" onclick={() => ((moreOpen = false), store.pin(items, !store.isPinned(it)))} data-testid="pin"><Icon name="pushpin" size={16} />{store.isPinned(it) ? t('m.a.unpin') : t('m.a.pin')}</button>
+							{/if}
 							{#if store.isMuted(it)}
 								<button role="menuitem" onclick={() => ((moreOpen = false), store.unmute(items))}><Icon name="bell" size={16} />{t('m.a.unmute')}</button>
 							{:else}

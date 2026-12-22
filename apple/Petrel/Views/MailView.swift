@@ -756,6 +756,8 @@ struct MessageRow: View {
     var unread: Bool? = nil
     /// The conversation's attachments, newest first, as Gmail shows them.
     var files: [String] = []
+    /// Pinned to the top of the inbox.
+    var pinned = false
     /// Lines of preview text, as Apple Mail's List Preview: 0 shows none.
     @AppStorage("previewLines") private var previewLines = 2
     @AppStorage("showAvatars") private var showAvatars = true
@@ -786,6 +788,10 @@ struct MessageRow: View {
                             .accessibilityLabel(String(localized: "\(count) Messages"))
                     }
                     Spacer()
+                    if pinned {
+                        Image(systemName: "pin.fill").foregroundStyle(.tint).font(.caption)
+                            .accessibilityLabel("Pinned")
+                    }
                     if message.flagged {
                         Image(systemName: "star.fill").foregroundStyle(.yellow).font(.caption)
                     }
@@ -881,7 +887,7 @@ extension MessageList {
             let m = t.last!
             let ids = Set(t.map(\.id))
             let unread = t.contains { !$0.seen }
-            MessageRow(message: m, count: t.count, unread: unread, files: t.reversed().flatMap { $0.files ?? [] }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } })
+            MessageRow(message: m, count: t.count, unread: unread, files: t.reversed().flatMap { $0.files ?? [] }.reduce(into: [String]()) { if !$0.contains($1) { $0.append($1) } }, pinned: model.folder == .role("inbox") && model.isPinned(t))
                 .tag(m.id)
                 // Onto a folder or label in the sidebar: the picked
                 // messages if this one is among them, else its conversation.

@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Pin to top, as in Outlook: pinned conversations stay at the top of the inbox with a pin icon, in the web app and the iOS/macOS app (row menu and the reader's More menu). The pin is stored on the mail server, so every device sees it.
 - App: Settings › Filters lists a mailbox's filters: switch one off, run it on the inbox now, reorder or delete it (`/api/mail/rules` with `replace`).
 - Run filters on the inbox now: "Run now" beside each filter in a mailbox's settings (Outlook's Run rules now), and the app's Create Rule sorts the inbox with the same rule, also on servers without filters. Filters that test sender, recipients and subject can run; forwarding and copying are left out for old mail.
 - App: Create Rule from a sender's menu, as in Outlook: move, label, mark as read, star or trash their mail. It is saved as a filter on the mail server and can also sort what's in the inbox now (`/api/mail/rules`).

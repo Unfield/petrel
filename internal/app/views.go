@@ -250,8 +250,12 @@ type ListQuery struct {
 // ListResult is a page of the list.
 type ListResult struct {
 	Messages []SummaryView `json:"messages"`
-	Total    int           `json:"total"`
-	Errors   []string      `json:"errors"`
+	// Pinned are the inbox's pinned messages, shown above the rest as
+	// Outlook does: on the first page of the inbox, without a search. They
+	// can be in Messages too.
+	Pinned []SummaryView `json:"pinned,omitempty"`
+	Total  int           `json:"total"`
+	Errors []string      `json:"errors"`
 }
 
 // Query runs the list's query over one account or all of them, merging
@@ -368,6 +372,17 @@ func (m *MailAccounts) Query(ctx context.Context, userID int64, in ListQuery) (L
 					return // this account has no such folder
 				}
 				tq.MailboxID = id
+				if role == mail.RoleInbox && in.Offset == 0 && in.Search == "" && !in.Unread && !in.Flagged && !in.Attachments && in.Label == "" &&
+					(q.Category == "" || q.Category == mail.CategoryPrimary) {
+					pq := mail.Query{MailboxID: id, Keyword: mail.PinnedKeyword, Limit: 50}
+					if pinned, err := p.Query(ctx, pq); err == nil {
+						mu.Lock()
+						for _, s := range pinned.Messages {
+							res.Pinned = append(res.Pinned, View(acc.ID, s, boxes))
+						}
+						mu.Unlock()
+					}
+				}
 			}
 			page, err := p.Query(ctx, tq)
 			if err != nil {
@@ -390,6 +405,7 @@ func (m *MailAccounts) Query(ctx context.Context, userID int64, in ListQuery) (L
 	}
 	wg.Wait()
 	sort.SliceStable(res.Messages, func(i, j int) bool { return res.Messages[i].Date.After(res.Messages[j].Date) })
+	sort.SliceStable(res.Pinned, func(i, j int) bool { return res.Pinned[i].Date.After(res.Pinned[j].Date) })
 	if in.Offset < len(res.Messages) {
 		res.Messages = res.Messages[in.Offset:]
 	} else {

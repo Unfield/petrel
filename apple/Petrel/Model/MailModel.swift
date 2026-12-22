@@ -322,7 +322,12 @@ final class MailModel {
             let res = try await api.messages(in: folder, search: query, filter: shown, everywhere: !searchHere, category: category)
             // Another folder, search, filter or tab was picked meanwhile.
             guard folder == self.folder, query == search.trimmingCharacters(in: .whitespaces), shown == filter, category == (tabbed ? tab : nil) else { return }
-            messages = res.messages ?? []
+            // Pinned messages older than the first page come along on top.
+            let page = res.messages ?? []
+            let have = Set(page.map(\.id))
+            let extra = (res.pinned ?? []).filter { !have.contains($0.id) }
+            pinnedExtra = extra.count
+            messages = extra + page
             total = res.total
             offline = false
             if query.isEmpty, shown == .all { Spotlight.index(messages) }
@@ -354,7 +359,7 @@ final class MailModel {
         guard let api, let folder, messages.count < total, !loading else { return }
         loading = true
         defer { loading = false }
-        if let res = try? await api.messages(in: folder, offset: messages.count, search: search.trimmingCharacters(in: .whitespaces), filter: filter, everywhere: !searchHere, category: tabbed ? tab : nil), folder == self.folder {
+        if let res = try? await api.messages(in: folder, offset: messages.count - pinnedExtra, search: search.trimmingCharacters(in: .whitespaces), filter: filter, everywhere: !searchHere, category: tabbed ? tab : nil), folder == self.folder {
             let have = Set(messages.map(\.id))
             messages += (res.messages ?? []).filter { !have.contains($0.id) }
         }
@@ -788,9 +793,34 @@ final class MailModel {
 
     // MARK: Conversations
 
+    /// Pinned messages on top that the list's first page didn't bring.
+    private var pinnedExtra = 0
+
+    /// Pins conversations to the top of the inbox, or unpins them.
+    func pin(_ ids: Set<Summary.ID>, on: Bool) {
+        for i in messages.indices where ids.contains(messages[i].id) { messages[i].pinned = on }
+        undo = Undo(text: on ? String(localized: "Pinned to the top of the inbox") : String(localized: "Unpinned"))
+        Task {
+            do { _ = try await api?.act(Array(ids), on ? "pin" : "unpin") } catch {
+                self.error = error.localizedDescription
+                await loadList()
+            }
+        }
+    }
+
+    func isPinned(_ thread: [Summary]) -> Bool { thread.contains { $0.pinned == true } }
+
     /// The list as conversations, as Gmail groups them: the messages of a
-    /// thread together, oldest first, in the order the list has them.
+    /// thread together, oldest first, in the order the list has them. In
+    /// the inbox, pinned ones come first, as Outlook shows them.
     var threads: [[Summary]] {
+        let list = grouped
+        guard folder == .role("inbox"), search.trimmingCharacters(in: .whitespaces).isEmpty else { return list }
+        let pinned = list.filter(isPinned)
+        return pinned.isEmpty ? list : pinned + list.filter { !isPinned($0) }
+    }
+
+    private var grouped: [[Summary]] {
         if !shared.threads { return messages.map { [$0] } }
         var order: [String] = []
         var groups: [String: [Summary]] = [:]

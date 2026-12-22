@@ -80,6 +80,8 @@ struct Summary: Codable, Hashable, Identifiable, Sendable {
     var important: Bool? = nil
     /// Its labels' keywords, as the web app makes them.
     var keywords: [String]? = nil
+    /// Pinned to the top of the inbox, as Outlook's Pin.
+    var pinned: Bool? = nil
 
     var sender: String { from?.first?.display ?? "?" }
     var widgetItem: InboxSnapshot.Item { InboxSnapshot.Item(id: id, sender: sender, subject: subject, date: date) }
@@ -304,6 +306,8 @@ enum ListFilter: String, CaseIterable, Identifiable, Sendable {
 
 struct ListResult: Codable, Sendable {
     let messages: [Summary]?
+    /// The inbox's pinned messages, on its first page without a search.
+    var pinned: [Summary]? = nil
     let total: Int
     let errors: [String]?
 }

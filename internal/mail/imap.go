@@ -453,7 +453,9 @@ func (p *imapProvider) summary(box string, m *imapclient.FetchMessageBuffer, pr 
 		case imap.FlagAnswered:
 			s.Answered = true
 		default:
-			if k := string(f); !strings.HasPrefix(k, "\\") && !strings.HasPrefix(k, "$") {
+			if k := string(f); strings.EqualFold(k, PinnedKeyword) {
+				s.Pinned = true
+			} else if !strings.HasPrefix(k, "\\") && !strings.HasPrefix(k, "$") {
 				s.Keywords = append(s.Keywords, strings.ToLower(k))
 			}
 		}

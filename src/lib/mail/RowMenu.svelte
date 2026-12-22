@@ -16,6 +16,8 @@
 	const unread = $derived(items.some((i) => i.msgs.some((m) => !m.seen)));
 	const flagged = $derived(items.some((i) => i.msgs.some((m) => m.flagged)));
 	const muted = $derived(items.some((i) => store.isMuted(i)));
+	const pinned = $derived(items.some((i) => store.isPinned(i)));
+	const inInbox = $derived(items.some((i) => i.msgs.some((m) => m.mailboxRole === 'inbox')));
 	const draft = $derived(item.latest.mailboxRole === 'drafts');
 	let sub = $state<'' | 'label' | 'snooze'>('');
 	let el = $state<HTMLDivElement>();
@@ -81,6 +83,7 @@
 			{#if store.prefs.quickSteps?.length}<hr />{/if}
 			<button role="menuitem" onclick={() => open('label')} data-testid="rm-label"><Icon name="tag" size={16} />{t('m.a.label')}<span class="sub">›</span></button>
 			{#if !draft}<button role="menuitem" onclick={() => open('snooze')}><Icon name="clock" size={16} />{t('m.a.snooze')}<span class="sub">›</span></button>{/if}
+			{#if inInbox || pinned}<button role="menuitem" onclick={run(() => store.pin(ids, !pinned))} data-testid="rm-pin"><Icon name="pushpin" size={16} />{pinned ? t('m.a.unpin') : t('m.a.pin')}</button>{/if}
 			{#if !draft}<button role="menuitem" onclick={run(() => (muted ? store.unmute(ids) : store.mute(ids)))}><Icon name={muted ? 'bell' : 'bellOff'} size={16} />{muted ? t('m.a.unmute') : t('m.a.mute')}</button>{/if}
 			<button role="menuitem" onclick={run(() => store.junk(ids))}><Icon name="spam" size={16} />{store.folder === 'junk' ? t('m.a.notJunk') : t('m.a.junk')}</button>
 		</div>

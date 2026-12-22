@@ -62,6 +62,13 @@ struct MessageMenus: View {
                 }
             }
         }
+        let thread = model.thread(of: summary.id)
+        let ids = Set(thread.map(\.id)).union([summary.id])
+        if model.isPinned(thread) {
+            Button("Unpin", systemImage: "pin.slash") { model.pin(ids, on: false) }
+        } else if summary.mailboxRole == "inbox" {
+            Button("Pin to Top", systemImage: "pin") { model.pin(ids, on: true) }
+        }
         if model.isMuted(summary) {
             Button("Unmute", systemImage: "bell") { model.unmute(summary) }
         } else {

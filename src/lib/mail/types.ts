@@ -38,6 +38,8 @@ export type Summary = {
 	files?: string[]; // the attachments' names, for chips in the list
 	important?: boolean; // the sender marked it high importance
 	keywords: string[];
+	/** Pinned to the top of the inbox, as Outlook's Pin. */
+	pinned?: boolean;
 };
 
 export type Attachment = { id: string; name: string; type: string; size: number; cid?: string; inline: boolean; url: string };
