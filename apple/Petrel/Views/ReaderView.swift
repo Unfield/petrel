@@ -33,6 +33,7 @@ struct ReaderView: View {
     /// The message as an .eml file, being saved where the user picks.
     @State private var emlFile: URL?
     @State private var savingEml = false
+    @State private var showSource = false
     @State private var eventing = false
     /// The sender's card, to save or change them as a contact.
     @State private var contact: PetrelAPI.Contact?
@@ -174,6 +175,7 @@ struct ReaderView: View {
                     Button("Add to Tasks", systemImage: "checklist") { model.addTask(current) }
                     Button("Create Event…", systemImage: "calendar.badge.plus") { eventing = true }
                         .disabled(message == nil)
+                    Button("Show Original", systemImage: "chevron.left.forwardslash.chevron.right") { showSource = true }
                     Button("Save as File…", systemImage: "square.and.arrow.down") { saveEml() }
                     Button("Print…", systemImage: "printer") { if let message { PrintMessage.run(message, remote: remote) } }
                         .disabled(message == nil)
@@ -205,6 +207,9 @@ struct ReaderView: View {
             url.append(queryItems: [URLQueryItem(name: "open", value: message.id)])
             act.webpageURL = url
             act.isEligibleForHandoff = true
+        }
+        .sheet(isPresented: $showSource) {
+            SourceView(id: summary.id, subject: summary.subject)
         }
         .sheet(item: $contact) { c in
             ContactEditor(contact: c) {}

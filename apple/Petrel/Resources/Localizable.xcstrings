@@ -707,6 +707,16 @@
         }
       }
     },
+    "Copy to Clipboard": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "In die Zwischenablage kopieren"
+          }
+        }
+      }
+    },
     "Couldn’t Do That": {
       "localizations": {
         "de": {
@@ -723,6 +733,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Kontakte konnten nicht geladen werden"
+          }
+        }
+      }
+    },
+    "Couldn’t Load the Original": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original konnte nicht geladen werden"
           }
         }
       }
@@ -1637,6 +1657,16 @@
         }
       }
     },
+    "Message ID": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nachrichten-ID"
+          }
+        }
+      }
+    },
     "Message sent": {
       "localizations": {
         "de": {
@@ -2223,6 +2253,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Organisator: %@"
+          }
+        }
+      }
+    },
+    "Original": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original"
           }
         }
       }
@@ -2887,6 +2927,16 @@
         }
       }
     },
+    "Share": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Teilen"
+          }
+        }
+      }
+    },
     "Show": {
       "localizations": {
         "de": {
@@ -2923,6 +2973,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Ältere E-Mail zeigen"
+          }
+        }
+      }
+    },
+    "Show Original": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Original anzeigen"
           }
         }
       }
@@ -3023,6 +3083,16 @@
           "stringUnit": {
             "state": "translated",
             "value": "Zurückgestellt"
+          }
+        }
+      }
+    },
+    "Source": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Quelltext"
           }
         }
       }
