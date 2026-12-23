@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { brand } from '$lib/brand.svelte';
 	import { t } from '@ternkit/tern';
 	import { Button, Card } from '@ternkit/tern/ui';
 	import Logo from '$lib/Logo.svelte';
@@ -16,7 +17,7 @@
 </svelte:head>
 
 <header class="top">
-	<a class="brand" href="/"><Logo size={30} icon />Petrel</a>
+	<a class="brand" href="/"><Logo size={30} icon />{brand.name}</a>
 	<nav aria-label="Account">
 		<LanguageSwitch />
 		{#if data.user}

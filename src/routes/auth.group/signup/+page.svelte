@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { brand } from '$lib/brand.svelte';
 	import { t } from '@ternkit/tern';
 	import { Button, SignUp } from '@ternkit/tern/ui';
 	import type { PageProps } from './$types';
@@ -7,7 +8,7 @@
 	let { data, form }: PageProps = $props();
 </script>
 
-<svelte:head><title>{t('acc.signup.title')} · Petrel</title></svelte:head>
+<svelte:head><title>{t('acc.signup.title')} · {brand.name}</title></svelte:head>
 
 <SignUp rules={forms.default} {form} signInHref={data.next === '/mail' ? '/login' : `/login?next=${encodeURIComponent(data.next)}`}>
 	{#snippet footer()}

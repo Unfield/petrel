@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { brand } from '$lib/brand.svelte';
 	import { fromMailto } from './mailto';
 	import { goto, t } from '@ternkit/tern';
 	import { onMount } from 'svelte';
@@ -37,7 +38,7 @@
 		user: { name: string; email: string };
 		accounts: Omit<Account, 'mailboxes'>[];
 		prefs: Prefs;
-		apps?: { name: string; url: string }[];
+		apps?: { name: string; url: string; icon?: string; self?: boolean }[];
 		files?: { name: string; url: string; invoices?: boolean } | null;
 	} = $props();
 
@@ -418,7 +419,7 @@
 	}
 </script>
 
-<svelte:head><title>{title ? `${title} · Petrel` : 'Petrel'}</title></svelte:head>
+<svelte:head><title>{title ? `${title} · ${brand.name}` : brand.name}</title></svelte:head>
 
 <svelte:window onkeydown={keydown} onclick={clicked} bind:innerWidth={width} />
 
@@ -445,9 +446,12 @@
 				{#if appMenu}
 					<div class="pop" role="menu">
 						<div class="pop-title">{t('m.a.apps')}</div>
-						<a role="menuitem" href="/mail" aria-current="page"><Icon name="inbox" size={16} />{t('m.a.mailApp')}</a>
-						{#each apps as a (a.url)}
-							<a role="menuitem" href={a.url}><Icon name="external" size={16} />{a.name}</a>
+						{#each apps as a (a.self ? '' : a.url)}
+							{#if a.self}
+								<a role="menuitem" href="/mail" aria-current="page"><Icon name={a.icon || 'mail'} size={16} />{a.name || brand.name}</a>
+							{:else}
+								<a role="menuitem" href={a.url}><Icon name={a.icon || 'external'} size={16} />{a.name}</a>
+							{/if}
 						{/each}
 					</div>
 				{/if}
@@ -466,7 +470,7 @@
 					/></g
 				></svg
 			>
-			<span class="wordmark">Petrel</span>
+			<span class="wordmark">{brand.name}</span>
 		</a>
 		<!-- Clicks on the box, outside its buttons and panels, go to the field. -->
 		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->

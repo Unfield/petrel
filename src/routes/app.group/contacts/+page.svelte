@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { brand } from '$lib/brand.svelte';
 	import { enhance, goto, t } from '@ternkit/tern';
 	import { Alert, Avatar, Button, Card } from '@ternkit/tern/ui';
 	import type { PageProps } from './$types';
@@ -29,7 +30,7 @@
 	}
 </script>
 
-<svelte:head><title>{t('acc.c.title')} · Petrel</title></svelte:head>
+<svelte:head><title>{t('acc.c.title')} · {brand.name}</title></svelte:head>
 
 <div class="top">
 	<div>

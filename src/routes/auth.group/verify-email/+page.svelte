@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { brand } from '$lib/brand.svelte';
 	import { t } from '@ternkit/tern';
 	import { Alert, Button } from '@ternkit/tern/ui';
 	import type { PageProps } from './$types';
@@ -6,7 +7,7 @@
 	let { data }: PageProps = $props();
 </script>
 
-<svelte:head><title>{t('acc.verify.title')} · Petrel</title></svelte:head>
+<svelte:head><title>{t('acc.verify.title')} · {brand.name}</title></svelte:head>
 
 <section class="card" aria-labelledby="verify-title">
 	<h1 id="verify-title">{t('acc.verify.title')}</h1>

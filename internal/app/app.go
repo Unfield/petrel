@@ -40,9 +40,11 @@ type App struct {
 	// Teams shows teams: inviting people, roles, switching. Off unless
 	// PETREL_TEAMS=true; everyone still has a team of their own.
 	Teams bool
-	// Apps are the provider's other web apps for the switcher in the top
-	// bar (PETREL_APPS); none: no switcher.
+	// Apps are the switcher in the top bar: the provider's other web apps
+	// and Petrel's own place among them (PETREL_APPS); none: no switcher.
 	Apps []AppLink
+	// Name is the product's name in the top bar (PETREL_NAME).
+	Name string
 	// Files is the provider's file picker (PETREL_FILES); nil: none.
 	Files *AppLink
 	// Shared are theme and language cookies shared with other apps on a
@@ -98,7 +100,7 @@ func Open(logger *slog.Logger) (*App, error) {
 		return nil, err
 	}
 	pmail.AllowPorts(ports...)
-	a := &App{DB: db, Accounts: acc, Jobs: q, Mail: NewMailAccounts(db, logger, allowPrivate), oauth: mailProviders(), Teams: os.Getenv("PETREL_TEAMS") == "true", Apps: appsFromEnv(), Files: filesFromEnv(), Shared: sharedPrefsFromEnv()}
+	a := &App{DB: db, Accounts: acc, Jobs: q, Mail: NewMailAccounts(db, logger, allowPrivate), oauth: mailProviders(), Teams: os.Getenv("PETREL_TEAMS") == "true", Apps: appsFromEnv(), Name: nameFromEnv(), Files: filesFromEnv(), Shared: sharedPrefsFromEnv()}
 	a.Mail.oauth = a.oauth
 	a.Push = NewPush(db, a.Mail, logger)
 	a.Mail.OnFollowUpDue = a.Push.FollowUpDue

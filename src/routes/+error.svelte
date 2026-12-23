@@ -1,10 +1,11 @@
 <script lang="ts">
+	import { brand } from '$lib/brand.svelte';
 	import { page, t } from '@ternkit/tern';
 	import { Button } from '@ternkit/tern/ui';
 </script>
 
 <svelte:head>
-	<title>{page.status} · Petrel</title>
+	<title>{page.status} · {brand.name}</title>
 </svelte:head>
 
 <main class="error">

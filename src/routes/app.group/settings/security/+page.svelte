@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { brand } from '$lib/brand.svelte';
 	import { t } from '@ternkit/tern';
 	import { ActivityLog, Card, Devices, LinkedAccounts, Passkeys, TwoStep } from '@ternkit/tern/ui';
 	import type { PageProps } from './$types';
@@ -7,7 +8,7 @@
 	const recoveryCodes = $derived((form as { recoveryCodes?: string[] } | null)?.recoveryCodes);
 </script>
 
-<svelte:head><title>{t('acc.security.title')} · Petrel</title></svelte:head>
+<svelte:head><title>{t('acc.security.title')} · {brand.name}</title></svelte:head>
 
 <h1>{t('acc.security.title')}</h1>
 <p class="lead">{t('acc.security.lead')}</p>

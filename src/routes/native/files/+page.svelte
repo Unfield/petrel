@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { brand } from '$lib/brand.svelte';
 	// The native app's attachment, put into the provider's file picker
 	// (keel Office) from the browser, where the user is signed in there.
 	// The picker is a popup, which needs a click to open.
@@ -74,7 +75,7 @@
 	}
 </script>
 
-<svelte:head><title>{data.mode === 'open' ? t('native.files.pick', { x: data.picker }) : data.name} · Petrel</title></svelte:head>
+<svelte:head><title>{data.mode === 'open' ? t('native.files.pick', { x: data.picker }) : data.name} · {brand.name}</title></svelte:head>
 
 <main class="center">
 	{#if data.mode === 'open'}<p class="name">{t('native.files.pickTitle', { x: data.picker })}</p>{:else}<p class="name">{data.name}</p>{/if}

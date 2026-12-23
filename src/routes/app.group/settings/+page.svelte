@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { brand } from '$lib/brand.svelte';
 	import { t } from '@ternkit/tern';
 	import { Alert, AlertDialog, Badge, Button, Card, Field, Form, Input, PasswordInput } from '@ternkit/tern/ui';
 	import type { PageProps } from './$types';
@@ -15,7 +16,7 @@
 	let deleteForm = $state<HTMLFormElement>();
 </script>
 
-<svelte:head><title>{t('acc.settings.title')} · Petrel</title></svelte:head>
+<svelte:head><title>{t('acc.settings.title')} · {brand.name}</title></svelte:head>
 
 <h1>{t('acc.settings.title')}</h1>
 <p class="lead">{t('acc.settings.lead')}</p>

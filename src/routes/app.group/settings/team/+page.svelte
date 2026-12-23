@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { brand } from '$lib/brand.svelte';
 	import { t } from '@ternkit/tern';
 	import { ActivityLog, Alert, Card, TeamInvitations, TeamMembers, TeamSettings } from '@ternkit/tern/ui';
 	import type { PageProps } from './$types';
@@ -8,7 +9,7 @@
 	const manages = $derived(data.team.role === 'owner' || data.team.role === 'admin');
 </script>
 
-<svelte:head><title>{t('acc.team.title')} · Petrel</title></svelte:head>
+<svelte:head><title>{t('acc.team.title')} · {brand.name}</title></svelte:head>
 
 <h1>{data.team.team.name}</h1>
 <p class="lead">{t('acc.team.lead')}</p>

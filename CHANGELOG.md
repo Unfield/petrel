@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `PETREL_NAME` sets the product's name in the top bar, sign-in pages and window titles, such as “Mail”; the default stays “Petrel”.
+- Apps in `PETREL_APPS` can have a symbol (`Office|file=https://…`), and a pair without an address (`Mail=`) gives Petrel its own place in the switcher, so the order can match the provider's other apps.
 - Shared mailboxes and delegates, as in Outlook: in a mailbox's settings, Sharing gives other people on this Petrel access by address. It shows under their own mailboxes (“Shared by …”, in the web and the app); they read and sort its mail through your connection, also for keel mailboxes. Per person: read and sort only, also send as the mailbox, or also send on your behalf (From is the mailbox, Sender is them). Filters, the vacation reply and sharing stay with the owner; they can leave it again. A share made before they sign up shows once they do.
 - App: move an event by long-pressing it in Calendar's Day or Week view and dragging it to another time or day, in quarter hours, as in Apple Calendar and on the web. Your own single events only; Undo puts it back.
 - App: a Week view in Calendar, as Outlook and Apple Calendar have it: seven days side by side on iPad and Mac, three on iPhone, with all-day events above. Tap a free slot to add an event there, a day's name to open it alone, or swipe to the next days.

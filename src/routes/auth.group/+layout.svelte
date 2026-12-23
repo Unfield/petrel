@@ -1,11 +1,12 @@
 <script lang="ts">
+	import { brand } from '$lib/brand.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
 </script>
 
 <div class="auth">
-	<a class="brand" href="/">Petrel</a>
+	<a class="brand" href="/">{brand.name}</a>
 	<main>
 		{@render children()}
 	</main>

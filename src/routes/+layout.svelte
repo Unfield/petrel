@@ -3,11 +3,14 @@
 	import '$lib/petrel.css';
 	import { Toaster } from '@ternkit/tern/ui';
 	import Tips from '$lib/Tips.svelte';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
+	import { brand } from '$lib/brand.svelte';
 	import { shared, syncShared, type Theme } from '$lib/shared.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children, data }: LayoutProps = $props();
+	// The same on every request, so it's set once, on the server too.
+	untrack(() => (brand.name = data.name || 'Petrel'));
 	// The theme other apps share (PETREL_SHARED_THEME_COOKIE), from the
 	// first byte: the marker below sets it through petrel.css.
 	$effect.pre(() => {

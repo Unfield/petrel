@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { brand } from '$lib/brand.svelte';
 	import { enhance, t } from '@ternkit/tern';
 	import { Alert, Badge, Button, Card } from '@ternkit/tern/ui';
 	import type { PageProps } from './$types';
@@ -14,7 +15,7 @@
 	const free = $derived(data.addresses.filter((a) => !keyed.has(a.email)));
 </script>
 
-<svelte:head><title>{t('acc.pgp.title')} · Petrel</title></svelte:head>
+<svelte:head><title>{t('acc.pgp.title')} · {brand.name}</title></svelte:head>
 
 <h1>{t('acc.pgp.title')}</h1>
 <p class="lead">{t('acc.pgp.lead')}</p>

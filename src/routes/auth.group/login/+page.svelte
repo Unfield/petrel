@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { brand } from '$lib/brand.svelte';
 	import { enhance, t } from '@ternkit/tern';
 	import { Alert, Button, SignIn } from '@ternkit/tern/ui';
 	import type { PageProps } from './$types';
@@ -9,7 +10,7 @@
 	let busy = $state(false);
 </script>
 
-<svelte:head><title>{t('acc.login.title')} · Petrel</title></svelte:head>
+<svelte:head><title>{t('acc.login.title')} · {brand.name}</title></svelte:head>
 
 {#if data.keel}
 	<!-- keel is the only way in: one sign-in for all of the account's mailboxes. -->

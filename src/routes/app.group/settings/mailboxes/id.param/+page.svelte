@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { brand } from '$lib/brand.svelte';
 	import { enhance, page, t } from '@ternkit/tern';
 	import { Alert, Badge, Button, Card } from '@ternkit/tern/ui';
 	import SignatureEditor from '$lib/SignatureEditor.svelte';
@@ -23,7 +24,7 @@
 	const sendLabel = (s: string) => (s === 'as' ? t('acc.sh.as') : s === 'behalf' ? t('acc.sh.behalf') : t('acc.sh.none'));
 </script>
 
-<svelte:head><title>{data.account.email} · Petrel</title></svelte:head>
+<svelte:head><title>{data.account.email} · {brand.name}</title></svelte:head>
 
 <p class="back"><a href="/settings/mailboxes">← {t('acc.mb.title')}</a></p>
 <h1><span class="dot" style:background={data.account.color}></span>{data.account.displayName || data.account.email}</h1>

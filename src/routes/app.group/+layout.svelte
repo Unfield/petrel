@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { brand } from '$lib/brand.svelte';
 	import { signOutDevice } from '$lib/push';
 	import { t } from '@ternkit/tern';
 	import { Avatar, Button, Menu, Sidebar } from '@ternkit/tern/ui';
@@ -44,7 +45,7 @@
 			<div class="brand-row">
 				{#if data.apps?.length}
 					<Menu
-						items={[{ heading: t('m.a.apps') }, { label: t('m.a.mailApp'), href: '/mail' }, ...data.apps.map((a) => ({ label: a.name, href: a.url }))]}
+						items={[{ heading: t('m.a.apps') }, ...data.apps.map((a) => (a.self ? { label: a.name || brand.name, href: '/mail' } : { label: a.name, href: a.url }))]}
 						variant="ghost"
 					>
 						<span class="sr-only">{t('m.a.apps')}</span>
@@ -53,7 +54,7 @@
 						>
 					</Menu>
 				{/if}
-				<a class="brand" href="/mail"><Logo size={28} icon />Petrel</a>
+				<a class="brand" href="/mail"><Logo size={28} icon />{brand.name}</a>
 			</div>
 		</div>
 	{/snippet}
