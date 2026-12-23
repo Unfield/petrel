@@ -217,6 +217,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Section titles in the sidebar, settings and menus are no longer in capitals, as across keel’s apps.
 - Paging far down a big IMAP folder is as quick as the first page: Petrel fetched every message before the page asked for (page 31 of a 3000-message inbox took 1.2 s over a 30 ms link, now 0.15 s).
 - App: the Undo bar now shows above Calendar, Contacts, Tasks, Files, Settings and the other sheets too (after moving an event, adding a contact or running a filter); on iPhone it was hidden behind them, and the Filters page showed it twice.
 - App: when a message can't go (no key for a recipient, a wrong passphrase, a failed upload), the reason shows as an alert instead of a line at the end of the message, where the bar and the keyboard hid it.

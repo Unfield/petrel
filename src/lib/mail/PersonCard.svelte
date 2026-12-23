@@ -31,9 +31,9 @@
 			tabindex="0"
 			role="button"
 			aria-describedby={p['aria-describedby']}
-			onpointerenter={() => (load(), p.onpointerenter())}
+			onpointerenter={(e) => (load(), p.onpointerenter(e))}
 			onpointerleave={p.onpointerleave}
-			onfocus={() => (load(), p.onfocus())}
+			onfocus={(e) => (load(), p.onfocus(e))}
 			onblur={p.onblur}
 			onkeydown={p.onkeydown}>{@render children()}</span
 		>
