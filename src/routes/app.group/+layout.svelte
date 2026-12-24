@@ -41,7 +41,7 @@
 		{
 			items: [
 				{ label: t('nav.contacts'), href: '/contacts', icon: contactsIcon },
-				{ label: t('nav.mailboxes'), href: '/settings/mailboxes', icon: mailIcon },
+				{ label: t('nav.mailboxes'), href: '/settings/mailboxes', icon: mailboxesIcon },
 				{ label: t('nav.settings'), href: '/settings', icon: settingsIcon },
 				{ label: t('nav.security'), href: '/settings/security', icon: securityIcon },
 				{ label: t('nav.encryption'), href: '/settings/encryption', icon: keyIcon },
@@ -53,6 +53,9 @@
 
 {#snippet mailIcon()}
 	<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M3 13l2.5-8h13L21 13v6H3z" /><path d="M3 13h5l1.5 2.5h5L16 13h5" /></svg>
+{/snippet}
+{#snippet mailboxesIcon()}
+	<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></svg>
 {/snippet}
 {#snippet contactsIcon()}
 	<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2" /><circle cx="12" cy="10" r="3" /><path d="M7.5 17c1-2 2.6-3 4.5-3s3.5 1 4.5 3" /></svg>

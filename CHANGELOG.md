@@ -221,6 +221,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The Compose button and the round Compose button on phones have white text again in light mode.
+- On the account pages, Mailboxes has its own symbol instead of the one for Mail.
 - Opening the account menu no longer leaves the app switcher open, and Escape closes either.
 - Section titles in the sidebar, settings and menus are no longer in capitals, as across keel’s apps.
 - Paging far down a big IMAP folder is as quick as the first page: Petrel fetched every message before the page asked for (page 31 of a 3000-message inbox took 1.2 s over a 30 ms link, now 0.15 s).
