@@ -1,6 +1,8 @@
 package app
 
 import (
+	"encoding/json"
+	"net/url"
 	"os"
 
 	"github.com/Unfield/Tern/kit"
@@ -64,4 +66,29 @@ func (s *SharedPrefs) Hook(ctx *kit.Ctx) error {
 		ctx.SetLocale(l)
 	}
 	return nil
+}
+
+// ThemeMode is the user's light, dark or system choice for pages outside
+// the mail app: the theme shared with other apps, else the one in the
+// prefs cookie (the latest), else the saved one, else system.
+func ThemeMode(ctx *kit.Ctx, userID int64) string {
+	if v := Current.Shared.Theme(ctx); v != "" {
+		return v
+	}
+	var p struct {
+		Mode string `json:"mode"`
+	}
+	if c, ok := ctx.Cookie("petrel_prefs"); ok {
+		if raw, err := url.QueryUnescape(c); err == nil {
+			_ = json.Unmarshal([]byte(raw), &p)
+		}
+	}
+	if p.Mode == "" {
+		_ = json.Unmarshal([]byte(Current.Mail.Prefs(ctx, userID)), &p)
+	}
+	switch p.Mode {
+	case "light", "dark":
+		return p.Mode
+	}
+	return "system"
 }

@@ -7,7 +7,7 @@ tool github.com/Unfield/Tern/cmd/tern
 require (
 	github.com/ProtonMail/go-crypto v1.5.2
 	github.com/SherClockHolmes/webpush-go v1.4.0
-	github.com/Unfield/Tern v1.58.1
+	github.com/Unfield/Tern v1.59.0
 	github.com/emersion/go-ical v0.0.0-20261112170022-46c5b53a1723
 	github.com/emersion/go-imap/v2 v2.0.0-beta.9
 	github.com/emersion/go-message v0.18.2

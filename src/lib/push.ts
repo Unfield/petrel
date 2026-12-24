@@ -92,3 +92,15 @@ export async function signOutDevice(e: SubmitEvent) {
 	await Promise.race([disablePush().catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
 	form.submit();
 }
+
+/** Signs out from a menu item: this device stops getting pushes first (at
+ * most three seconds), then the session ends, as the sign-out form does. */
+export async function signOut() {
+	await Promise.race([disablePush().catch(() => {}), new Promise((r) => setTimeout(r, 3000))]);
+	const form = document.createElement('form');
+	form.method = 'POST';
+	form.action = '/logout';
+	form.hidden = true;
+	document.body.append(form);
+	form.submit();
+}

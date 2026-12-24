@@ -22,6 +22,8 @@ type Shell struct {
 	ShowTeams bool `json:"showTeams"`
 	// Apps: the provider's other apps for the switcher (PETREL_APPS).
 	Apps []app.AppLink `json:"apps"`
+	// Mode is light, dark or system, as the mail app has it.
+	Mode string `json:"mode"`
 }
 
 // LayoutLoad sends signed-out visitors to sign in, and back here after,
@@ -36,5 +38,5 @@ func LayoutLoad(ctx *kit.Ctx) (Shell, error) {
 	if err != nil {
 		return Shell{}, err
 	}
-	return Shell{User: *accounts.Current(ctx), Team: *m, Teams: teams, ShowTeams: app.Current.Teams, Apps: app.Current.Apps}, nil
+	return Shell{User: *accounts.Current(ctx), Team: *m, Teams: teams, ShowTeams: app.Current.Teams, Apps: app.Current.Apps, Mode: app.ThemeMode(ctx, app.UserID(ctx))}, nil
 }

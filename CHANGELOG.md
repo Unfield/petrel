@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- A new top bar, the same across keel’s apps (Tern’s AppBar): the app switcher with symbols, the name, search, mail settings behind a gear, and the account menu. The account menu holds account settings, mailboxes, keyboard shortcuts, light/dark/system and language, and sign-out; the account pages have the same bar.
+- Right-click on a folder opens its ⋯ menu. In the menus of folders and messages, Delete is red and last, after a line.
 - `PETREL_NAME` sets the product's name in the top bar, sign-in pages and window titles, such as “Mail”; the default stays “Petrel”.
 - Apps in `PETREL_APPS` can have a symbol (`Office|file=https://…`), and a pair without an address (`Mail=`) gives Petrel its own place in the switcher, so the order can match the provider's other apps.
 - Shared mailboxes and delegates, as in Outlook: in a mailbox's settings, Sharing gives other people on this Petrel access by address. It shows under their own mailboxes (“Shared by …”, in the web and the app); they read and sort its mail through your connection, also for keel mailboxes. Per person: read and sort only, also send as the mailbox, or also send on your behalf (From is the mailbox, Sender is them). Filters, the vacation reply and sharing stay with the owner; they can leave it again. A share made before they sign up shows once they do.
@@ -219,6 +221,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Opening the account menu no longer leaves the app switcher open, and Escape closes either.
 - Section titles in the sidebar, settings and menus are no longer in capitals, as across keel’s apps.
 - Paging far down a big IMAP folder is as quick as the first page: Petrel fetched every message before the page asked for (page 31 of a 3000-message inbox took 1.2 s over a 30 ms link, now 0.15 s).
 - App: the Undo bar now shows above Calendar, Contacts, Tasks, Files, Settings and the other sheets too (after moving an event, adding a contact or running a filter); on iPhone it was hidden behind them, and the Filters page showed it twice.

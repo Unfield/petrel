@@ -59,6 +59,15 @@
 	// ─── Favorites, the main mailbox, and each mailbox's folders ───
 
 	type MenuItem = { icon: string; label: string; run: () => void };
+	function folderMenu(e: MouseEvent) {
+		if (e.shiftKey) return;
+		const more = (e.target as Element).closest('.folder-row')?.querySelector<HTMLButtonElement>('.fmore');
+		if (!more) return;
+		e.preventDefault();
+		window.dispatchEvent(new CustomEvent('petrel:closemenus'));
+		more.click();
+		more.focus();
+	}
 	const favItem = (f: string, a: 'all' | number): MenuItem => ({ icon: 'pin', label: store.isFavorite(f, a) ? t('m.fav.remove') : t('m.fav.add'), run: () => store.toggleFavorite(f, a) });
 
 	/** A favorite as the sidebar shows it, or nothing once its folder,
@@ -113,7 +122,8 @@
 	];
 </script>
 
-<nav class="sidebar" aria-label={t('m.folders')}>
+<!-- Right-click on a folder opens its ⋯ menu, the same items. -->
+<nav class="sidebar" aria-label={t('m.folders')} oncontextmenu={folderMenu}>
 	<button class="compose-btn" onclick={() => store.compose()} title={t('m.compose')} disabled={!store.accounts.length}>
 		<Icon name="pencil" size={17} /><span>{t('m.compose')}</span>
 	</button>
@@ -236,8 +246,9 @@
 						{#if menu === b.id}
 							<div class="pop" role="menu">
 								<button role="menuitem" onclick={() => ((menu = ''), store.toggleFavorite(b.id, store.account))}><Icon name="pin" size={16} />{store.isFavorite(b.id, store.account) ? t('m.fav.remove') : t('m.fav.add')}</button>
-								<button role="menuitem" onclick={() => startNaming(b.id, b.name)}><Icon name="edit" size={16} />{t('m.fo.rename')}</button>
 								{#if b.unread}<button role="menuitem" onclick={() => ((menu = ''), store.folderOp('readAll', { folder: b.id }))}><Icon name="mailOpen" size={16} />{t('m.fo.readAll')}</button>{/if}
+								<button role="menuitem" onclick={() => startNaming(b.id, b.name)}><Icon name="edit" size={16} />{t('m.fo.rename')}</button>
+								<hr />
 								<button role="menuitem" class="danger" onclick={() => ((menu = ''), confirm(t('m.fo.deleteConfirm', { name: b.name, n: b.total })) && store.folderOp('delete', { folder: b.id }))}><Icon name="trash" size={16} />{t('m.fo.delete')}</button>
 							</div>
 						{/if}

@@ -1,9 +1,12 @@
 <script lang="ts">
-	import { brand } from '$lib/brand.svelte';
+	import { brand as brandName } from '$lib/brand.svelte';
 	import { fromMailto } from './mailto';
-	import { goto, t } from '@ternkit/tern';
+	import { goto, i18n, t } from '@ternkit/tern';
+	import { AppBar, type AppBarApp } from '@ternkit/tern/ui';
+	import type { MenuItem } from '@ternkit/tern/ui';
+	import { icon } from './iconSnippet';
 	import { onMount } from 'svelte';
-	import { pushState, signOutDevice } from '$lib/push';
+	import { pushState, signOut } from '$lib/push';
 	import CalendarView from './CalendarView.svelte';
 	import FilesView from './FilesView.svelte';
 	import Compose from './Compose.svelte';
@@ -25,7 +28,7 @@
 	import { locale } from './util';
 	import { accentFg, hue, initials, isMac } from './util';
 	import { filePicker } from './filepicker.svelte';
-	import { shared } from '$lib/shared.svelte';
+	import { chooseLocale, shared } from '$lib/shared.svelte';
 	import './mail.css';
 
 	let {
@@ -60,8 +63,14 @@
 	let resizing = $state<'' | 'cols' | 'rows'>('');
 	let main = $state<HTMLElement>();
 	let searchInput = $state<HTMLInputElement>();
-	let userMenu = $state(false);
-	let appMenu = $state(false);
+	const LANGS: Record<string, string> = { en: 'English', de: 'Deutsch' };
+	// The app switcher (PETREL_APPS), Petrel in its place.
+	const switcher = $derived<AppBarApp[]>(apps.map((a) => ({ id: a.self ? 'petrel' : a.url, label: a.name || brandName.name, href: a.self ? '/mail' : a.url, icon: icon(a.icon || (a.self ? 'mail' : 'external')) })));
+	const accountItems = $derived<MenuItem[]>([
+		{ label: t('m.a.account'), href: '/settings', icon: icon('user') },
+		{ label: t('m.a.mailboxes'), href: '/settings/mailboxes', icon: icon('inbox') },
+		{ label: t('m.a.help'), icon: icon('keyboard'), onselect: () => (store.ui.help = true) }
+	]);
 	// Narrow windows collapse the sidebar, and below 900px show one pane at a time.
 	const layout = $derived(mobile || width < 900 ? 'off' : store.prefs.layout);
 	const rail = $derived(store.prefs.rail || (!mobile && width < 1100));
@@ -303,8 +312,6 @@
 	function clicked(e: MouseEvent) {
 		if (!(e.target as HTMLElement).closest?.('.pop-wrap')) {
 			closeMenus();
-			userMenu = false;
-			appMenu = false;
 		}
 	}
 
@@ -325,13 +332,13 @@
 			return;
 		}
 		if (e.key === 'Escape') {
+			// Tern's menus (top bar, ⋯, right-click) close themselves.
+			if (document.querySelector('[popover]:popover-open')) return;
 			// An open menu closes first.
 			if (document.querySelector('.pop-wrap .pop')) return closeMenus();
 			if (store.ui.help) return void (store.ui.help = false);
 			if (store.ui.palette) return void (store.ui.palette = false);
 			if (store.ui.settings) return void (store.ui.settings = false);
-			if (userMenu) return void (userMenu = false);
-			if (appMenu) return void (appMenu = false);
 			if (store.ui.drawer) return void (store.ui.drawer = false);
 			const max = store.composes.find((c) => c.max);
 			if (max) return store.updateCompose(max.key, { max: false });
@@ -419,7 +426,7 @@
 	}
 </script>
 
-<svelte:head><title>{title ? `${title} · ${brand.name}` : brand.name}</title></svelte:head>
+<svelte:head><title>{title ? `${title} · ${brandName.name}` : brandName.name}</title></svelte:head>
 
 <svelte:window onkeydown={keydown} onclick={clicked} bind:innerWidth={width} />
 
@@ -438,84 +445,69 @@
 	style:--list-w="{store.prefs.listW}px"
 	style:--list-h="{store.prefs.listH}%"
 >
-	<header class="topbar">
-		<button class="icon-btn" onclick={() => (mobile ? (store.ui.drawer = !store.ui.drawer) : store.setPref('rail', !store.prefs.rail))} title={t('m.a.menu')} aria-label={t('m.a.menu')}><Icon name="menu" /></button>
-		{#if apps.length}
-			<div class="pop-wrap">
-				<button class="icon-btn" onclick={() => (appMenu = !appMenu)} title={t('m.a.apps')} aria-label={t('m.a.apps')} aria-expanded={appMenu}><Icon name="apps" /></button>
-				{#if appMenu}
-					<div class="pop" role="menu">
-						<div class="pop-title">{t('m.a.apps')}</div>
-						{#each apps as a (a.self ? '' : a.url)}
-							{#if a.self}
-								<a role="menuitem" href="/mail" aria-current="page"><Icon name={a.icon || 'mail'} size={16} />{a.name || brand.name}</a>
-							{:else}
-								<a role="menuitem" href={a.url}><Icon name={a.icon || 'external'} size={16} />{a.name}</a>
-							{/if}
-						{/each}
+	<AppBar
+		apps={switcher}
+		current="petrel"
+		home="/mail"
+		menu="always"
+		menuOpen={mobile ? store.ui.drawer : !store.prefs.rail}
+		onmenu={() => (mobile ? (store.ui.drawer = !store.ui.drawer) : store.setPref('rail', !store.prefs.rail))}
+		user={{ name: user.name, email: user.email }}
+		account={accountItems}
+		signOut={signOut}
+		theme={{ value: store.prefs.mode, onchange: (v) => store.setPref('mode', v) }}
+		locale={{ value: i18n.locale, options: i18n.locales.map((l) => ({ value: l, label: LANGS[l] ?? l })), onchange: chooseLocale }}
+	>
+		{#snippet brand()}
+			<span class="mbrand">
+				<svg class="logo" width="32" height="32" viewBox="0 0 64 64" aria-hidden="true"
+					><rect width="64" height="64" rx="17" fill="var(--accent)" /><g transform="translate(9 4.6) scale(.72)"
+						><path d="M6 31c8.5-7.5 17.5-7 26 3.5C40.5 24 49.5 23.5 58 31c-8.6-2.4-17 .8-26 10.8C23 31.8 14.6 28.6 6 31z" fill="var(--accent-fg)" /><path
+							d="M14 50c3-2.6 6-2.6 9 0s6 2.6 9 0 6-2.6 9 0 6 2.6 9 0"
+							fill="none"
+							stroke="var(--accent-fg)"
+							stroke-width="4"
+							stroke-linecap="round"
+							opacity=".6"
+						/></g
+					></svg
+				>
+				<span class="wordmark">{brandName.name}</span>
+			</span>
+		{/snippet}
+		{#snippet search()}
+			<!-- Clicks on the box, outside its buttons and panels, go to the field. -->
+			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+			<div class="msearch" onclick={(e) => (e.target === e.currentTarget || (e.target as Element).closest('svg:not(button svg)')) && searchInput?.focus()}>
+				<Icon name="search" />
+				<input bind:this={searchInput} type="search" aria-label={t('m.search')} bind:value={store.search} oninput={searched} onfocus={() => (searchFocus = true)} onblur={() => (searchFocus = false)} onkeydown={(e) => (e.key === 'Escape' ? ((store.search = ''), store.loadList(), searchInput?.blur()) : e.key === 'Enter' && store.rememberSearch())} placeholder={t('m.search')} autocomplete="off" spellcheck="false" disabled={!hasAccounts} />
+				{#if searchFocus && !store.search}
+					<!-- svelte-ignore a11y_no_static_element_interactions -->
+					<div class="pop search-pop" onmousedown={(e) => e.preventDefault()}>
+						{#if store.prefs.recentSearches?.length}
+							<div class="pop-title search-pop-head">{t('m.recent')}<button class="cc-toggle" onclick={() => store.setPref('recentSearches', [])}>{t('m.recentClear')}</button></div>
+							{#each store.prefs.recentSearches as q (q)}
+								<button role="menuitem" onclick={() => searchFor(q)}><Icon name="clock" size={16} /><span class="search-q">{q}</span></button>
+							{/each}
+						{/if}
+						<div class="pop-title">{t('m.searchHints')}</div>
+						<div class="search-hints">
+							{#each searchHints as h (h)}<button class="chip" onclick={() => searchFor(h === 'from:' ? h : h + ' ', h !== 'from:')}>{h}</button>{/each}
+						</div>
 					</div>
 				{/if}
+				{#if store.search}<button class="icon-btn sm" onclick={() => ((store.search = ''), store.loadList())} aria-label={t('m.a.clear')}><Icon name="x" /></button>{/if}
+				<kbd class="kbd">/</kbd>
+				{#if hasAccounts}<SearchOptions query={store.search} onsearch={(q) => (q ? searchFor(q) : ((store.search = ''), store.loadList()))} />{/if}
 			</div>
-		{/if}
-		<a class="brand" href="/mail" onclick={(e) => (e.preventDefault(), store.go('inbox', 'all'))}>
-			<svg class="logo" width="32" height="32" viewBox="0 0 64 64" aria-hidden="true"
-				><rect width="64" height="64" rx="17" fill="var(--accent)" /><g transform="translate(9 4.6) scale(.72)"
-					><path d="M6 31c8.5-7.5 17.5-7 26 3.5C40.5 24 49.5 23.5 58 31c-8.6-2.4-17 .8-26 10.8C23 31.8 14.6 28.6 6 31z" fill="var(--accent-fg)" /><path
-						d="M14 50c3-2.6 6-2.6 9 0s6 2.6 9 0 6-2.6 9 0 6 2.6 9 0"
-						fill="none"
-						stroke="var(--accent-fg)"
-						stroke-width="4"
-						stroke-linecap="round"
-						opacity=".6"
-					/></g
-				></svg
-			>
-			<span class="wordmark">{brand.name}</span>
-		</a>
-		<!-- Clicks on the box, outside its buttons and panels, go to the field. -->
-		<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-		<div class="search" onclick={(e) => (e.target === e.currentTarget || (e.target as Element).closest('svg:not(button svg)')) && searchInput?.focus()}>
-			<Icon name="search" />
-			<input bind:this={searchInput} type="search" aria-label={t('m.search')} bind:value={store.search} oninput={searched} onfocus={() => (searchFocus = true)} onblur={() => (searchFocus = false)} onkeydown={(e) => (e.key === 'Escape' ? ((store.search = ''), store.loadList(), searchInput?.blur()) : e.key === 'Enter' && store.rememberSearch())} placeholder={t('m.search')} autocomplete="off" spellcheck="false" disabled={!hasAccounts} />
-			{#if searchFocus && !store.search}
-				<!-- svelte-ignore a11y_no_static_element_interactions -->
-				<div class="pop search-pop" onmousedown={(e) => e.preventDefault()}>
-					{#if store.prefs.recentSearches?.length}
-						<div class="pop-title search-pop-head">{t('m.recent')}<button class="cc-toggle" onclick={() => store.setPref('recentSearches', [])}>{t('m.recentClear')}</button></div>
-						{#each store.prefs.recentSearches as q (q)}
-							<button role="menuitem" onclick={() => searchFor(q)}><Icon name="clock" size={16} /><span class="search-q">{q}</span></button>
-						{/each}
-					{/if}
-					<div class="pop-title">{t('m.searchHints')}</div>
-					<div class="search-hints">
-						{#each searchHints as h (h)}<button class="chip" onclick={() => searchFor(h === 'from:' ? h : h + ' ', h !== 'from:')}>{h}</button>{/each}
-					</div>
-				</div>
-			{/if}
-			{#if store.search}<button class="icon-btn sm" onclick={() => ((store.search = ''), store.loadList())} aria-label={t('m.a.clear')}><Icon name="x" /></button>{/if}
-			<kbd class="kbd">/</kbd>
-			{#if hasAccounts}<SearchOptions query={store.search} onsearch={(q) => (q ? searchFor(q) : ((store.search = ''), store.loadList()))} />{/if}
-		</div>
-		<div class="top-actions">
-			<button class="cmdk hide-m" onclick={() => (store.ui.palette = true)} title={t('m.a.palette')}><Icon name="command" /><span>{mod === '⌘' ? '⌘K' : 'Ctrl K'}</span></button>
-			<button class="icon-btn hide-m" onclick={() => (store.ui.help = true)} title={t('m.a.help')} aria-label={t('m.a.help')}><Icon name="keyboard" /></button>
-			<button class="icon-btn" onclick={() => store.setPref('mode', dark ? 'light' : 'dark')} title={t('m.a.theme')} aria-label={t('m.a.theme')}><Icon name={dark ? 'sun' : 'moon'} /></button>
-			<button class="icon-btn" onclick={() => (store.ui.settings = true)} title={t('m.a.settings')} aria-label={t('m.a.settings')}><Icon name="sliders" /></button>
-			<div class="pop-wrap">
-				<button class="me-btn" onclick={() => (userMenu = !userMenu)} title={user.name || user.email} aria-expanded={userMenu}>
-					<span class="av" style:--h={hue(user.email)} style:--avatar="34px">{initials(user.name || user.email)}</span>
-				</button>
-				{#if userMenu}
-					<div class="pop end" role="menu">
-						<div class="pop-title">{user.name || user.email}<span>{user.email}</span></div>
-						<a role="menuitem" href="/settings"><Icon name="user" size={16} />{t('m.a.account')}</a>
-						<a role="menuitem" href="/settings/mailboxes"><Icon name="inbox" size={16} />{t('m.a.mailboxes')}</a>
-						<form method="POST" action="/logout" onsubmit={signOutDevice}><button role="menuitem" type="submit"><Icon name="logout" size={16} />{t('m.a.signOut')}</button></form>
-					</div>
-				{/if}
+		{/snippet}
+		{#snippet actions()}
+			<div class="top-actions">
+				<button class="cmdk hide-m" onclick={() => (store.ui.palette = true)} title={t('m.a.palette')}><Icon name="command" /><span>{mod === '⌘' ? '⌘K' : 'Ctrl K'}</span></button>
+				<button class="icon-btn" onclick={() => (store.ui.settings = true)} title={t('m.a.settings')} aria-label={t('m.a.settings')}><Icon name="gear" /></button>
 			</div>
-		</div>
-	</header>
+		{/snippet}
+	</AppBar>
 
 	<div class="shell">
 		<Sidebar {store} />

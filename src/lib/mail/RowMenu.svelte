@@ -75,7 +75,6 @@
 			{/if}
 			{#if many}<button role="menuitem" onclick={run(() => store.forwardAsAttachment(items.map((i) => i.latest)))} data-testid="rm-fwd-att"><Icon name="clip" size={16} />{t('m.a.forwardAtt')}</button>{/if}
 			{#if !store.inTrash && store.folder !== 'archive'}<button role="menuitem" onclick={run(() => store.archive(ids))} data-testid="rm-archive"><Icon name="archive" size={16} />{t('m.a.archive')}</button>{/if}
-			<button role="menuitem" onclick={run(() => store.trash(ids))}><Icon name="trash" size={16} />{store.inTrash ? t('m.a.deleteForever') : t('m.a.delete')}</button>
 			<button role="menuitem" onclick={run(() => store.setSeen(msgIds(), unread))} data-testid="rm-read"><Icon name={unread ? 'mailOpen' : 'mail'} size={16} />{unread ? t('m.a.read') : t('m.a.unread')}</button>
 			<button role="menuitem" onclick={run(() => store.setFlag(msgIds(), !flagged))}><Icon name="star" size={16} />{flagged ? t('m.a.unstar') : t('m.a.star')}</button>
 			<hr />
@@ -88,6 +87,8 @@
 			{#if inInbox || pinned}<button role="menuitem" onclick={run(() => store.pin(ids, !pinned))} data-testid="rm-pin"><Icon name="pushpin" size={16} />{pinned ? t('m.a.unpin') : t('m.a.pin')}</button>{/if}
 			{#if !draft}<button role="menuitem" onclick={run(() => (muted ? store.unmute(ids) : store.mute(ids)))}><Icon name={muted ? 'bell' : 'bellOff'} size={16} />{muted ? t('m.a.unmute') : t('m.a.mute')}</button>{/if}
 			<button role="menuitem" onclick={run(() => store.junk(ids))}><Icon name="spam" size={16} />{store.folder === 'junk' ? t('m.a.notJunk') : t('m.a.junk')}</button>
+			<hr />
+			<button role="menuitem" class="danger" onclick={run(() => store.trash(ids))}><Icon name="trash" size={16} />{store.inTrash ? t('m.a.deleteForever') : t('m.a.delete')}</button>
 		</div>
 	{/if}
 </div>
@@ -97,4 +98,5 @@
 	.row-menu :global(.pop) { position: static; max-height: calc(100vh - 16px); }
 	hr { border: 0; border-top: 1px solid var(--border); margin: 5px 4px; }
 	.sub { margin-inline-start: auto; color: var(--text-3); }
+	.danger, .danger:hover { color: var(--danger); }
 </style>
