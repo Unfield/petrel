@@ -277,7 +277,7 @@
 		</div>
 	{:else}
 		<div class="reader-head">
-			{#if offList}<button class="tb" onclick={() => store.close()} title={t('m.a.back')}><Icon name="back" /></button><span class="tb-sep"></span>{/if}
+			{#if offList}<button class="tb" onclick={() => store.close()} title={t('m.a.back')}><Icon name="back" /></button><span class="tb-sep wide"></span>{/if}
 			{#if role === 'trash' || role === 'junk' || role === 'archive'}
 				<button class="tb" onclick={() => store.restore(items)} title={t('m.a.restore')}><Icon name="inbox" /></button>
 			{:else}
@@ -285,7 +285,7 @@
 			{/if}
 			<button class="tb" onclick={() => store.trash(items)} title="{store.inTrash ? t('m.a.deleteForever') : t('m.a.delete')} (#)"><Icon name="trash" /></button>
 			<button class="tb" onclick={() => (store.setSeen(it.msgs.map((m) => m.id), false), offList && store.close())} title={t('m.a.unread')}><Icon name="mail" /></button>
-			<button class="tb" onclick={() => store.junk(items)} title={role === 'junk' ? t('m.a.notJunk') : t('m.a.junk')}><Icon name="spam" /></button>
+			<button class="tb wide" onclick={() => store.junk(items)} title={role === 'junk' ? t('m.a.notJunk') : t('m.a.junk')}><Icon name="spam" /></button>
 			<div class="pop-wrap">
 				<button class="tb" onclick={() => ((moveOpen = !moveOpen), (labelOpen = snoozeOpen = moreOpen = false))} title={t('m.a.moveTo')} aria-expanded={moveOpen}><Icon name="folder" /></button>
 				{#if moveOpen}
@@ -325,9 +325,9 @@
 			{/if}
 			<span class="spacer"></span>
 			{#if idx >= 0}
-				<span class="pos">{idx + 1} / {store.items.length}</span>
-				<button class="tb" onclick={() => store.step(-1)} disabled={idx <= 0} title="{t('m.a.prev')} (K)"><Icon name="up" /></button>
-				<button class="tb" onclick={() => store.step(1)} disabled={idx >= store.items.length - 1} title="{t('m.a.next')} (J)"><Icon name="down" /></button>
+				<span class="pos wide">{idx + 1} / {store.items.length}</span>
+				<button class="tb wide" onclick={() => store.step(-1)} disabled={idx <= 0} title="{t('m.a.prev')} (K)"><Icon name="up" /></button>
+				<button class="tb wide" onclick={() => store.step(1)} disabled={idx >= store.items.length - 1} title="{t('m.a.next')} (J)"><Icon name="down" /></button>
 			{/if}
 			<button class="tb" class:on={flagged} onclick={() => store.toggleFlag(it.id)} title="{flagged ? t('m.a.unstar') : t('m.a.star')} (S)"><Icon name="star" filled={flagged} /></button>
 			{#if last}
@@ -335,6 +335,8 @@
 					<button class="tb" onclick={() => ((moreOpen = !moreOpen), (moveOpen = labelOpen = snoozeOpen = false))} title={t('m.a.more')} aria-expanded={moreOpen}><Icon name="more" /></button>
 					{#if moreOpen}
 						<div class="pop pop-end" role="menu">
+							<!-- On a phone the bar has no room for it. -->
+							<button role="menuitem" class="narrow" onclick={() => ((moreOpen = false), store.junk(items))} data-testid="more-junk"><Icon name="spam" size={16} />{role === 'junk' ? t('m.a.notJunk') : t('m.a.junk')}</button>
 							<button role="menuitem" onclick={() => ((moreOpen = false), store.addTask(answer ?? last))} data-testid="add-task"><Icon name="checkSquare" size={16} />{t('m.tk.add')}</button>
 							{#if it.msgs.length > 1}
 								<button role="menuitem" onclick={() => ((moreOpen = false), store.expandAll())} data-testid="expand-all"><Icon name="down" size={16} />{t('m.a.expandAll')}<span class="kbd" style="margin-inline-start:auto">;</span></button>

@@ -345,7 +345,7 @@
 /* ───────────── Compose ───────────── */
 .composes { position: fixed; inset-block-end: 0; inset-inline-end: 24px; display: flex; flex-direction: row-reverse; gap: 14px; align-items: flex-end; z-index: 40; pointer-events: none; }
 .compose {
-  pointer-events: auto; width: 540px; height: 580px; max-height: calc(100dvh - 80px); background: var(--surface);
+  position: relative; pointer-events: auto; width: 540px; height: 580px; max-height: calc(100dvh - 80px); background: var(--surface);
   border: 1px solid var(--border); border-bottom: 0; border-radius: 16px 16px 0 0; box-shadow: 0 16px 60px rgb(0 0 0/.24);
   display: flex; flex-direction: column; overflow: hidden; animation: rise .22s var(--ease);
 }
@@ -364,7 +364,7 @@
 .c-body { flex: 1; padding: 14px 16px; overflow: auto; outline: none; font-size: 15px; line-height: 1.6; }
 .c-body:empty::before { content: attr(data-placeholder); color: var(--text-3); pointer-events: none; }
 .c-body blockquote { margin: 12px 0 0; padding-inline-start: 12px; border-inline-start: 3px solid var(--border); color: var(--text-2); }
-.c-foot { display: flex; align-items: center; gap: 2px; padding: 10px 12px; border-top: 1px solid var(--border); }
+.c-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2px; padding: 10px 12px; border-top: 1px solid var(--border); }
 .c-foot .btn.primary { padding-inline: 20px; margin-inline-end: 8px; }
 .c-foot .send-split { display: flex; flex: none; margin-inline-end: 8px; }
 .c-foot .send-split .btn.primary { margin-inline-end: 0; }
@@ -520,6 +520,16 @@
   .composes { inset-inline: 0; }
   .tip { inset-inline: 12px; width: auto; inset-block-end: 90px; }
   .r-actions { display: none !important; }
+  /* Every button of a conversation's bar fits, from 320 px on: stepping is
+     the list's job here, junk sits in the last menu. Menus hang under the
+     bar, inside the screen. */
+  .reader-head { position: relative; gap: 0; }
+  .reader-head .wide { display: none; }
+  .reader-head .pop [role=menuitem].narrow { display: flex; }
+  .reader-head > .tb, .reader-head > .pop-wrap { flex: 0 1 40px; min-width: 32px; }
+  .reader-head > .pop-wrap { position: static; }
+  .reader-head > .pop-wrap > .tb { width: 100%; }
+  .reader-head > .pop-wrap > .pop { inset-inline: 8px; width: auto; max-width: none; }
   .help-grid { grid-template-columns: 1fr; }
 }
 @media (prefers-reduced-motion: reduce) { .pm *, .pm *::before, .pm *::after { animation: none !important; transition: none !important; } }
@@ -551,6 +561,7 @@
 .pop form { margin: 0; }
 .pop [role=menuitem] { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 36px; padding: 6px 10px; line-height: 1.3; border: 0; border-radius: 8px; background: none; color: var(--text-2); cursor: pointer; text-decoration: none; font-size: 13.5px; text-align: start; }
 .pop [role=menuitem]:hover { background: var(--surface-2); color: var(--text); }
+.pop [role=menuitem].narrow { display: none; }
 .pop hr { border: 0; border-top: 1px solid var(--border); margin: 5px 4px; }
 .pop [role=menuitem].danger, .pop [role=menuitem].danger:hover { color: var(--danger); }
 .msg.collapsed .msg-head { width: 100%; border: 0; background: none; text-align: start; color: inherit; font: inherit; cursor: pointer; }
@@ -585,7 +596,6 @@
 }
 
 /* ───────────── Compose: attachments and suggestions ───────────── */
-.compose { position: relative; }
 .ac { position: relative; flex: 1; min-width: 0; display: flex; }
 .ac input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font: inherit; font-size: 14.5px; color: var(--text); }
 .ac-list { position: absolute; top: calc(100% + 8px); inset-inline-start: -8px; z-index: 5; min-width: 280px; max-width: 420px; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow), 0 16px 40px rgb(0 0 0/.16); padding: 5px; display: grid; gap: 2px; }

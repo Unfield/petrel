@@ -221,6 +221,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- On phones, every button of an open conversation and of a new message is reachable again: the last menu, attaching files and discarding a draft had slid off the screen. A new message fills the phone, and on wide screens its buttons wrap instead of being cut off.
 - The Compose button and the round Compose button on phones have white text again in light mode.
 - On the account pages, Mailboxes has its own symbol instead of the one for Mail.
 - Opening the account menu no longer leaves the app switcher open, and Escape closes either.

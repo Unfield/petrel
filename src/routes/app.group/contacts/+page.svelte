@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { brand } from '$lib/brand.svelte';
 	import { enhance, goto, t } from '@ternkit/tern';
-	import { Alert, Avatar, Button, Card } from '@ternkit/tern/ui';
+	import { Alert, Avatar, Button, Card, Empty } from '@ternkit/tern/ui';
 	import type { PageProps } from './$types';
 
 	type Contact = { email: string; name: string; phone: string; company: string; notes: string; groups: string[]; saved: boolean; uses: number };
@@ -38,14 +38,14 @@
 		<p class="lead">{t('acc.c.lead')}</p>
 	</div>
 	<div class="tools">
-		<Button variant="secondary" size="sm" href="/api/contacts/export" download="contacts.vcf">{t('acc.c.export')}</Button>
+		<Button variant="secondary" href="/api/contacts/export" download="contacts.vcf">{t('acc.c.export')}</Button>
 		<form bind:this={importForm} method="POST" action="?/import" enctype="multipart/form-data" use:enhance>
 			<label class="file">
 				{t('acc.c.import')}
 				<input type="file" name="file" accept=".vcf,text/vcard,text/x-vcard" onchange={() => importForm?.requestSubmit()} />
 			</label>
 		</form>
-		<Button size="sm" onclick={() => (editing = blank())}>{t('acc.c.add')}</Button>
+		<Button onclick={() => (editing = blank())}>{t('acc.c.add')}</Button>
 	</div>
 </div>
 
@@ -126,7 +126,7 @@
 		{/each}
 	</ul>
 {:else if !data.directory?.length}
-	<p class="muted">{q ? t('acc.c.noMatch') : tab === 'saved' ? t('acc.c.none') : t('acc.c.noneLearned')}</p>
+	<div class="none"><Empty title={q ? t('acc.c.noMatch') : t('acc.c.noneTitle')} description={q ? '' : tab === 'saved' ? t('acc.c.none') : t('acc.c.noneLearned')} level={2} /></div>
 {/if}
 
 {#if data.directory?.length}
@@ -152,7 +152,7 @@
 	.dir { margin: 1.5rem 0 0.25rem; font-size: 0.8125rem; font-weight: 600; color: var(--tern-muted); text-transform: none; }
 	.top { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; flex-wrap: wrap; }
 	.tools { display: flex; gap: 0.5rem; align-items: center; flex-wrap: wrap; }
-	.file { position: relative; box-sizing: border-box; display: inline-flex; align-items: center; height: calc(var(--tern-control-height) - 0.5rem); padding-inline: 0.7rem; border-radius: var(--tern-radius-sm, 8px); border: 1px solid var(--tern-border-strong); background: var(--tern-surface); box-shadow: var(--tern-shadow); font-size: 0.8125rem; font-weight: 550; line-height: 1; cursor: pointer; }
+	.file { position: relative; box-sizing: border-box; display: inline-flex; align-items: center; height: var(--tern-control-height); padding-inline: 1rem; border-radius: var(--tern-radius-sm, 8px); border: 1px solid var(--tern-border-strong); background: var(--tern-surface); box-shadow: var(--tern-shadow); font-size: var(--tern-control-font, 0.875rem); font-weight: 550; line-height: 1; cursor: pointer; }
 	.file:hover { background: var(--tern-surface-2); }
 	.file:focus-within { outline: 2px solid var(--tern-ring); outline-offset: 2px; }
 	.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
@@ -176,7 +176,8 @@
 	.group button span { color: var(--tern-muted); }
 	.who .tags { display: flex; gap: 0.25rem; flex-wrap: wrap; white-space: normal; }
 	.tags i { font-style: normal; font-size: 0.75rem; padding: 0.05rem 0.45rem; border-radius: 999px; background: var(--tern-surface-2); color: var(--tern-muted); }
-	.muted, .hint { color: var(--tern-muted); }
+	.none { margin-top: 1rem; }
+	.hint { color: var(--tern-muted); }
 	.hint { font-size: 0.875rem; margin: 0 0 0.5rem; }
 	.grid { display: grid; gap: 0.875rem; max-width: 40rem; }
 	.two { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
