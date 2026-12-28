@@ -856,7 +856,18 @@
 			"showMail": "Show email",
 			"none": "No files found",
 			"more": "Load more",
-			"gone": "This file is no longer in its email."
+			"gone": "This file is no longer in its email.",
+			"sort": "Sort files",
+			"s_newest": "Newest first",
+			"s_oldest": "Oldest first",
+			"s_name": "Name",
+			"s_sender": "Sender",
+			"asList": "Show as a list",
+			"asCards": "Show as cards",
+			"send": "Send in a new email",
+			"looking": "Searching older mail…",
+			"back": "Searched back to {x}.",
+			"older": "Search older mail"
 		},
 		"vote": {
 			"ask": "The sender asks you to vote.",

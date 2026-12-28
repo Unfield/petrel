@@ -18,6 +18,9 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"image"
+	"image/color"
+	imgpng "image/png"
 	"io"
 	"log"
 	"net"
@@ -234,7 +237,7 @@ func seed() {
 		html: `<div style="max-width:600px;margin:auto;font-family:Georgia,serif;color:#222"><img src="https://cdn.example.com/weeklybyte/142.jpg" width="600" height="200" alt="The Weekly Byte"><h1>Tiny tools, big wins</h1><p>This week: why small CLI tools keep winning, a gentle intro to JMAP, and five keyboard-driven apps worth trying.</p><h3>1. The case for tiny tools</h3><p>Single-purpose utilities are easier to trust, easier to replace, and easier to compose…</p><h3>2. JMAP in 10 minutes</h3><p>The modern mail protocol replaces IMAP's stateful sessions with plain JSON over HTTP…</p><p><a href="https://example.com/issues/142">Read the full issue</a></p></div>`})
 	deliver(p, "INBOX", sample{from: mom, to: []string{p}, subject: "Photos from Sunday 📷", ago: 2 * day, flagged: true,
 		text:  "Hi sweetie,\n\nHere are the photos from Sunday's lunch. Grandpa loved the cake! Let me know if you want the originals, these are a bit smaller.\n\nLove,\nMom",
-		files: []file{{name: "IMG_2041.png", typ: "image/png", body: png}, {name: "IMG_2042.png", typ: "image/png", body: png}}})
+		files: []file{{name: "IMG_2041.png", typ: "image/png", body: picture(30, 140)}, {name: "IMG_2042.png", typ: "image/png", body: picture(200, 90)}}})
 	deliver(p, "INBOX", sample{from: omar, to: []string{p}, subject: "Book club: December pick", ago: 8 * day,
 		text: "Hi book people!\n\nVotes are in: December's pick is The Left Hand of Darkness. We'll meet on the 18th at my place. Bring snacks!\n\nOmar"})
 	deliver(p, "Drafts", sample{from: sam, to: []string{mom.email}, subject: "Holiday plans", ago: 10 * h, text: "Hi Mom, quick idea for the holidays: what if we all meet in…"})
@@ -346,3 +349,21 @@ func build(s sample) ([]byte, error) {
 }
 
 var _ = errors.New
+
+// picture is a landscape of two colours, to have something to look at.
+func picture(r, g uint8) []byte {
+	const w, h = 480, 320
+	img := image.NewRGBA(image.Rect(0, 0, w, h))
+	for y := range h {
+		for x := range w {
+			c := color.RGBA{r, g, uint8(120 + 100*x/w), 255}
+			if y > 200+(x*(w-x))/900-40 {
+				c = color.RGBA{r / 2, g, 60, 255}
+			}
+			img.Set(x, y, c)
+		}
+	}
+	var b bytes.Buffer
+	_ = imgpng.Encode(&b, img)
+	return b.Bytes()
+}

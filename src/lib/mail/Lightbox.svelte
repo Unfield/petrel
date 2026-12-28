@@ -25,15 +25,15 @@
 
 <div class="lb" role="dialog" aria-modal="true" aria-label={a?.name} tabindex="-1" bind:this={box} onclick={(e) => e.target === e.currentTarget && close()} onkeydown={() => {}} data-testid="lightbox">
 	<header>
-		<span class="lb-name">{a?.name}<small>{a ? fmtSize(a.size) : ''}{files.length > 1 ? ` · ${index + 1}/${files.length}` : ''}</small></span>
-		<a class="lb-btn" href={a?.url + '&download=1'} download={a?.name} title={t('m.a.download')} aria-label={t('m.a.download')}><Icon name="download" size={18} /></a>
+		<span class="lb-name">{a?.name}<small>{a?.size ? fmtSize(a.size) : ''}{files.length > 1 ? `${a?.size ? ' · ' : ''}${index + 1}/${files.length}` : ''}</small></span>
+		<a class="lb-btn" href={a?.url ? a.url + '&download=1' : undefined} download={a?.name} title={t('m.a.download')} aria-label={t('m.a.download')}><Icon name="download" size={18} /></a>
 		<button class="lb-btn" onclick={close} title={t('m.lb.close')} aria-label={t('m.lb.close')} data-testid="lightbox-close"><Icon name="x" size={18} /></button>
 	</header>
 	{#if files.length > 1}
 		<button class="lb-nav prev" onclick={() => go(-1)} aria-label={t('m.lb.prev')}><Icon name="left" size={22} /></button>
 		<button class="lb-nav next" onclick={() => go(1)} aria-label={t('m.lb.next')}><Icon name="right" size={22} /></button>
 	{/if}
-	{#if a}<img src={a.url} alt={a.name} />{/if}
+	{#if a?.url}<img src={a.url} alt={a.name} />{:else}<span class="spinner"></span>{/if}
 </div>
 
 <style>

@@ -856,7 +856,18 @@
 			"showMail": "E-Mail zeigen",
 			"none": "Keine Dateien gefunden",
 			"more": "Mehr laden",
-			"gone": "Diese Datei ist nicht mehr in ihrer E-Mail."
+			"gone": "Diese Datei ist nicht mehr in ihrer E-Mail.",
+			"sort": "Dateien sortieren",
+			"s_newest": "Neueste zuerst",
+			"s_oldest": "Älteste zuerst",
+			"s_name": "Name",
+			"s_sender": "Absender",
+			"asList": "Als Liste zeigen",
+			"asCards": "Als Kacheln zeigen",
+			"send": "In neuer E-Mail senden",
+			"looking": "Ältere E-Mails werden durchsucht …",
+			"back": "Durchsucht bis {x}.",
+			"older": "Weiter zurück suchen"
 		},
 		"vote": {
 			"ask": "Der Absender bittet dich um eine Abstimmung.",

@@ -9,13 +9,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - The settings are a window of their own, sorted into categories (Appearance, Reading, Writing, Notifications, Calendar, Labels & colors, Quick steps, Mailboxes), with a search that finds a setting by name or description. On a phone the categories open one by one. The command palette goes to each category, and every mailbox's signature, out-of-office reply and filters are one click away.
+- Files shows pictures as pictures, and opens them large, one after the other. Files are grouped by date, and can be sorted by date, name or sender and shown as a list, which this browser remembers. Each can be downloaded or sent on in a new email. / searches, and the arrow keys go through the files.
 
 ### Fixed
 
+- Searching the files, or choosing a kind, goes on through older mail and says how far back it looked. It only knew the files already loaded.
 - Reset in the settings no longer deletes your labels, highlights, quick steps, favorites and saved searches, and it can be undone.
 - Mail shortcuts such as # rest while the settings are open. They could delete a message behind them.
 - An attachment without a name is called after its kind ("attachment.jpg") everywhere, and opens from Files. It was listed as "image/jpeg" there and couldn't be found.
-
 - Events and invitations from Outlook, whose time zones go by names of their own ("W. Europe Standard Time"), are shown at their time. They were missing from the calendar, or stood in the year 1 in the invitation.
 - One event Petrel can't read no longer leaves the whole calendar empty.
 - A series with a date nobody can read is still shown, and so are dates added to a series.
