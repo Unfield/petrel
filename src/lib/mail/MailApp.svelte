@@ -82,8 +82,17 @@
 	$effect(() => {
 		store.inline = !mobile;
 	});
-	const layout = $derived(solo || mobile || width < 900 ? 'off' : store.prefs.layout);
-	const rail = $derived(store.prefs.rail || (!mobile && width < 1100));
+	// Tasks sit beside everything else where there's room, and over it else.
+	const TASKS = 350;
+	const docked = $derived(!solo && !mobile && width >= 1240);
+	const room = $derived(width - (store.ui.tasks && docked ? TASKS : 0));
+	const layout = $derived(solo || mobile || room < 860 ? 'off' : store.prefs.layout);
+	const rail = $derived(store.prefs.rail || (!mobile && room < (store.view === 'calendar' ? 1060 : 1100)));
+	// They stay open on this device, beside the rest.
+	let restored = $state(false);
+	$effect(() => {
+		if (docked && restored) localStorage.setItem('petrel-tasks-open', store.ui.tasks ? '1' : '');
+	});
 	const dark = $derived(store.prefs.mode === 'dark' || (store.prefs.mode === 'system' && systemDark));
 	$effect(() => {
 		store.dark = dark;
@@ -107,6 +116,8 @@
 		mq.addEventListener('change', onMq);
 		dq.addEventListener('change', onDq);
 
+		if (innerWidth >= 1240 && !solo && localStorage.getItem('petrel-tasks-open')) store.ui.tasks = true;
+		restored = true;
 		let events: EventSource | undefined;
 		store.loadPgp();
 		if (accounts.length) {
@@ -337,6 +348,9 @@
 			const max = store.composes.find((c) => c.max);
 			if (max) return store.updateCompose(max.key, { max: false });
 			if ((e.target as HTMLElement).closest?.('.compose')) return;
+			// A task that moved to another day took the focus with it.
+			if (store.taskOpen) return void (store.taskOpen = '');
+			if (store.ui.tasks && !docked) return void (store.ui.tasks = false);
 			if (store.view === 'calendar') return store.calKeys?.(e);
 			if (store.checked.size) return store.checked.clear();
 			if (store.openId && layout === 'off') return store.close();
@@ -404,6 +418,7 @@
 			'?': () => (store.ui.help = true),
 			I: () => on.length && store.setSeen(store.idsOf(on).map((m) => m.id), true),
 			U: () => on.length && store.setSeen(store.idsOf(on).map((m) => m.id), false),
+			T: () => on.length && store.addTasks(on),
 			';': () => store.expandAll(),
 			':': () => store.collapseAll()
 		};
@@ -412,6 +427,11 @@
 			const first = prefix;
 			prefix = '';
 			clearTimeout(prefixTimer);
+			if (first === 'g' && e.key === 'k') {
+				e.preventDefault();
+				store.ui.tasks = !store.ui.tasks;
+				return;
+			}
 			const go: Record<string, string> = { i: 'inbox', s: 'starred', t: 'sent', d: 'drafts', a: 'archive' };
 			const pick: Record<string, () => void> = {
 				a: () => store.items.forEach((i) => store.checked.add(i.id)),
@@ -444,7 +464,7 @@
 <svelte:window onkeydown={keydown} onclick={clicked} bind:innerWidth={width} />
 
 <div
-	class={['pm app', { solo, rail, 'drawer-open': store.ui.drawer, resizing: !!resizing, rows: resizing === 'rows' }]}
+	class={['pm app', { solo, rail, 'tasks-on': store.ui.tasks && docked, 'drawer-open': store.ui.drawer, resizing: !!resizing, rows: resizing === 'rows' }]}
 	data-mode={store.prefs.mode}
 	data-preset={store.prefs.preset}
 	data-density={store.prefs.density}
@@ -536,9 +556,10 @@
 				</main>
 			{/if}
 		{/if}
+		{#if store.ui.tasks && hasAccounts && !solo}<TaskList {store} {docked} />{/if}
 	</div>
 
-	{#if hasAccounts && !solo}
+	{#if hasAccounts && !solo && store.view !== 'calendar'}
 		<button class="fab" onclick={() => store.compose()}><Icon name="pencil" /><span>{t('m.compose')}</span></button>
 	{/if}
 
@@ -550,7 +571,6 @@
 	{#if store.ui.share}<ShareCalendar {store} />{/if}
 	{#if store.ui.scheduled}<ScheduledList {store} />{/if}
 	{#if store.ui.followUps}<FollowUpList {store} />{/if}
-	{#if store.ui.tasks}<TaskList {store} />{/if}
 	{#if store.ui.subscriptions}<SubscriptionList {store} />{/if}
 
 	<div class="composes">

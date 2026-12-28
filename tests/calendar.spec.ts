@@ -186,7 +186,7 @@ test('the month: dragging to another day, the small month, views that stay', asy
 });
 
 test('the bar above the calendar stays in one row', async () => {
-	for (const [width, rows] of [[1500, 1], [1280, 1], [1000, 1], [390, 2]]) {
+	for (const [width, rows] of [[1500, 1], [1280, 1], [1070, 1], [1000, 1], [760, 1], [390, 2]]) {
 		await page.setViewportSize({ width, height: 860 });
 		for (const v of ['d', 'w']) {
 			await press(v);

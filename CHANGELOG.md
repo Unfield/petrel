@@ -13,7 +13,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - New events are drawn over free time in the day and week views, and events, series too, are dragged to another day in the month.
 - A small month in the sidebar goes to any day, and there is a work week view. The view you choose is kept on each device.
 - Keyboard shortcuts in the calendar: T for today, J and K to go on and back, D, X, W, M and A for the views, C for a new event, / to search.
-- Undo after moving or deleting an event. People invited only hear that it's off once Undo is gone.
+- Undo after moving or deleting an event, and after ticking off or deleting a task. People invited only hear that it's off once Undo is gone.
+- Tasks sit in a bar beside your mail and calendar instead of a window over them, by when they're due: overdue, today, tomorrow, the next 7 days, later. The bar stays open until you close it.
+- A day typed with a task is when it's due: "Report by Friday", „Bericht bis Freitag“. Tasks have notes, and a click sets today, tomorrow or next week.
+- Emails become tasks by dragging them onto the bar, with Shift+T, or from the right-click menu, several at once too. G then K shows the tasks.
+- Tasks stand in the calendar on the day they're due, can be ticked off there and dragged to another day.
 - The address of a CalDAV calendar can be given when connecting a mailbox, when Petrel doesn't find it.
 
 ### Changed
@@ -24,6 +28,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Changing a later event of a series no longer cuts off the earlier ones.
 - A series keeps its time of day when the clocks change.
+- Tasks due today are told by your own day, not UTC's.
 - The line for the current time moves along while the calendar is open.
 
 ## [0.3.0] - 2026-12-28

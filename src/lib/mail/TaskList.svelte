@@ -1,200 +1,206 @@
 <script lang="ts">
-	// Tasks: to-dos in the user's calendars (VTODO), made from messages or
-	// typed in, open ones first. keel's calendar keeps them, so its apps
-	// and any CalDAV client show the same list.
+	// Tasks beside the mail or the calendar, as in Gmail and Outlook: to-dos
+	// in the user's calendars (VTODO), made from messages or typed in. keel's
+	// calendar keeps them, so its apps and any CalDAV client show the same
+	// list.
 	import { goto, t } from '@ternkit/tern';
+	import { DRAG_TYPE } from './drag';
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Task } from './types';
+	import { locale, ymd } from './util';
+	import { takeWhen } from './when';
 
-	let { store }: { store: MailStore } = $props();
+	let { store, docked }: { store: MailStore; docked: boolean } = $props();
 	let title = $state('');
-	const close = () => (store.ui.tasks = false);
+	/** The date typed with the title, unless it was taken off again. */
+	let plain = $state(false);
+	const found = $derived(plain ? null : takeWhen(title));
+	let over = $state(false);
+	let doneOpen = $state(false);
+	const close = () => ((store.ui.tasks = false), (store.taskOpen = ''));
 	$effect(() => {
 		void store.loadTasks();
 	});
-	const open = $derived(store.tasks.filter((x) => !x.done));
-	const done = $derived(store.tasks.filter((x) => x.done));
-	const today = () => new Date().toISOString().slice(0, 10);
-	const dueText = (d: string) => {
-		const day = d.slice(0, 10);
-		if (day === today()) return t('m.tk.today');
-		return new Intl.DateTimeFormat(undefined, { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(d));
+
+	const day = (n: number) => {
+		const d = new Date();
+		return ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));
 	};
-	const overdue = (x: Task) => !!x.due && !x.done && x.due.slice(0, 10) < today();
+	const list = $derived(store.tasks.filter((x) => !store.isRemoved(x)));
+	const done = $derived(list.filter((x) => x.done));
+	const groups = $derived.by(() => {
+		const today = day(0), tomorrow = day(1), week = day(7);
+		const of = (x: Task) => {
+			const d = x.due?.slice(0, 10);
+			if (!d) return 'none';
+			return d < today ? 'overdue' : d === today ? 'today' : d === tomorrow ? 'tomorrow' : d < week ? 'week' : 'later';
+		};
+		const open = list.filter((x) => !x.done);
+		return (['overdue', 'today', 'tomorrow', 'week', 'later', 'none'] as const).map((id) => ({ id, tasks: open.filter((x) => of(x) === id) })).filter((g) => g.tasks.length);
+	});
+	const LABELS = { overdue: 'm.tk.overdue', today: 'm.tk.today', tomorrow: 'm.tk.tomorrow', week: 'm.tk.week', later: 'm.tk.later', none: 'm.tk.noDate' } as const;
+	const dueText = (due: string) => {
+		const d = due.slice(0, 10);
+		if (d === day(0)) return t('m.tk.today');
+		if (d === day(1)) return t('m.tk.tomorrow');
+		const at = new Date(d + 'T00:00:00Z');
+		return new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC', ...(d.slice(0, 4) !== day(0).slice(0, 4) ? { year: 'numeric' } : {}) }).format(at);
+	};
+	const utc = (d: string) => (d ? d + 'T00:00:00Z' : undefined);
+	/** Monday of next week. */
+	const nextWeek = () => day(((8 - new Date().getDay()) % 7) || 7);
+
 	async function show(x: Task) {
 		if (!x.message) return;
-		close();
+		if (!docked) close();
 		await goto(`/mail?open=${encodeURIComponent(x.message)}`);
 		store.fromURL(new URL(location.href));
 	}
 	async function add(e: SubmitEvent) {
 		e.preventDefault();
-		const v = title;
+		const v = title.trim(), due = found ? utc(ymd(found.date)) : undefined, name = found?.rest ?? v;
+		if (!v) return;
 		title = '';
-		await store.newTask(v);
+		plain = false;
+		if (!(await store.newTask(name, due)) && !title) title = v;
+	}
+	/** Opens a task to its note and dates; what had the focus is saved. */
+	const toggle = (x: Task) => (store.taskOpen = store.taskOpen === x.id ? '' : x.id);
+	const grow = (el: HTMLTextAreaElement) => {
+		const fit = () => ((el.style.height = 'auto'), (el.style.height = el.scrollHeight + 'px'));
+		fit();
+		el.addEventListener('input', fit);
+		return () => el.removeEventListener('input', fit);
+	};
+	const reveal = (el: HTMLElement) => el.scrollIntoView({ block: 'nearest' });
+
+	// Conversations dropped here become tasks.
+	const ours = (e: DragEvent) => !!e.dataTransfer?.types.includes(DRAG_TYPE);
+	function drop(e: DragEvent) {
+		over = false;
+		if (!ours(e)) return;
+		e.preventDefault();
+		const ids = JSON.parse(e.dataTransfer!.getData(DRAG_TYPE) || '[]') as string[];
+		void store.addTasks(ids);
 	}
 </script>
 
 {#snippet row(x: Task)}
-	<li class={{ done: x.done }}>
-		<button class="tk-check" role="checkbox" aria-checked={x.done} aria-label={t('m.tk.done')} onclick={() => store.saveTask(x, { done: !x.done })}>
-			<Icon name={x.done ? 'checkSquare' : 'square'} size={20} />
+	{const active = $derived(store.taskOpen === x.id)}
+	<li class={{ done: x.done, active }} data-task={x.id}>
+		<button class="tk-check" role="checkbox" aria-checked={x.done} aria-label={t('m.tk.done')} onclick={() => store.checkTask(x)}>
+			<Icon name={x.done ? 'checkSquare' : 'square'} size={19} />
 		</button>
 		<div class="tk-main">
-			<input class="tk-title" value={x.title} aria-label={t('m.tk.title')} onchange={(e) => e.currentTarget.value.trim() && store.saveTask(x, { title: e.currentTarget.value.trim() })} />
-			<div class="tk-meta">
-				<label class={['tk-due', { late: overdue(x) }]}>
-					<Icon name="calendar" size={13} />
-					<span>{x.due ? (overdue(x) ? t('m.tk.overdue') + ' · ' : '') + dueText(x.due) : t('m.tk.due')}</span>
-					<input type="date" value={x.due?.slice(0, 10) ?? ''} onchange={(e) => store.saveTask(x, { due: e.currentTarget.value ? e.currentTarget.value + 'T00:00:00Z' : undefined })} aria-label={t('m.tk.due')} />
-				</label>
-				{#if x.message}<button class="tk-link" onclick={() => show(x)}><Icon name="mail" size={13} />{t('m.tk.open')}</button>{/if}
-			</div>
+			{#if active}
+				<input class="tk-title" value={x.title} aria-label={t('m.tk.title')} maxlength="500" onchange={(e) => e.currentTarget.value.trim() && store.saveTask(x, { title: e.currentTarget.value.trim() })} onkeydown={(e) => e.key === 'Enter' && (e.currentTarget.blur(), toggle(x))} {@attach reveal} />
+				<textarea class="tk-note" rows="1" maxlength="10000" placeholder={t('m.tk.note')} aria-label={t('m.tk.note')} value={x.note ?? ''} onchange={(e) => store.saveTask(x, { note: e.currentTarget.value.trim() })} {@attach grow}></textarea>
+				<div class="tk-days">
+					{#each [[day(0), 'm.tk.today'], [day(1), 'm.tk.tomorrow'], [nextWeek(), 'm.tk.nextWeek']] as const as [d, label] (label)}
+						<button class={['chip', { on: x.due?.slice(0, 10) === d }]} onclick={() => store.saveTask(x, { due: utc(d) })}>{t(label)}</button>
+					{/each}
+					<input type="date" value={x.due?.slice(0, 10) ?? ''} onchange={(e) => store.saveTask(x, { due: utc(e.currentTarget.value) })} aria-label={t('m.tk.due')} />
+				</div>
+				<div class="tk-foot">
+					{#if x.message}<button class="tk-link" onclick={() => show(x)}><Icon name="mail" size={14} />{t('m.tk.open')}</button>{/if}
+					<button class="tb" onclick={() => store.deleteTask(x)} title={t('m.tk.delete')} aria-label={t('m.tk.delete')}><Icon name="trash" size={16} /></button>
+				</div>
+			{:else}
+				<button class="tk-open" onclick={() => toggle(x)}>
+					<span class="tk-title">{x.title}</span>
+					{#if x.note}<span class="tk-sum">{x.note}</span>{/if}
+				</button>
+				{#if x.due || x.message}
+					<div class="tk-meta">
+						{#if x.due}<span class={['tk-due', { late: !x.done && x.due.slice(0, 10) < day(0) }]}><Icon name="calendar" size={13} />{dueText(x.due)}</span>{/if}
+						{#if x.message}<button class="tk-link" onclick={() => show(x)} title={t('m.tk.open')}><Icon name="mail" size={13} />{t('m.tk.mail')}</button>{/if}
+					</div>
+				{/if}
+			{/if}
 		</div>
-		<button class="icon-btn tk-del" onclick={() => store.deleteTask(x)} title={t('m.tk.delete')} aria-label={t('m.tk.delete')}><Icon name="trash" size={16} /></button>
 	</li>
 {/snippet}
 
-<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="modal-wrap" onclick={(e) => e.target === e.currentTarget && close()} onkeydown={(e) => e.key === 'Escape' && close()}>
-	<div class="help tasks" role="dialog" aria-modal="true" aria-label={t('m.tk.title')} data-testid="tasks">
-		<div class="help-head"><h2>{t('m.tk.title')}</h2><button class="icon-btn" onclick={close} aria-label={t('cal.share.close')}><Icon name="x" /></button></div>
-		<p class="tk-lead">{t('m.tk.lead')}</p>
-		<form class="tk-new" onsubmit={add}>
-			<Icon name="plus" size={18} />
-			<input bind:value={title} placeholder={t('m.tk.new')} aria-label={t('m.tk.new')} maxlength="500" />
-		</form>
-		<ul class="tk-list">
-			{#each open as x (x.id)}{@render row(x)}{/each}
-		</ul>
-		{#if done.length}
-			<h3 class="tk-sub">{t('m.tk.doneTitle')} · {done.length}</h3>
-			<ul class="tk-list">
-				{#each done as x (x.id)}{@render row(x)}{/each}
-			</ul>
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<aside
+	class={['tasks', { docked, over }]}
+	aria-label={t('m.tk.title')}
+	data-testid="tasks"
+	onkeydown={(e) => {
+		if (e.key !== 'Escape') return;
+		e.stopPropagation();
+		if (store.taskOpen) store.taskOpen = '';
+		else close();
+	}}
+	ondragover={(e) => ours(e) && (e.preventDefault(), (over = true))}
+	ondragleave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && (over = false)}
+	ondrop={drop}
+>
+	<div class="tk-head"><h2>{t('m.tk.title')}</h2><button class="icon-btn" onclick={close} aria-label={t('cal.share.close')}><Icon name="x" /></button></div>
+	<form class="tk-new" onsubmit={add}>
+		<Icon name="plus" size={18} />
+		<input bind:value={title} oninput={() => !title && (plain = false)} placeholder={t('m.tk.new')} aria-label={t('m.tk.new')} maxlength="500" enterkeyhint="done" />
+		{#if found}
+			<button type="button" class="tk-when" onclick={() => (plain = true)} title={t('m.tk.noDue')} aria-label={t('m.tk.noDue')}>{dueText(ymd(found.date))}<Icon name="x" size={12} /></button>
 		{/if}
-		{#if !store.tasks.length}<p class="tk-lead">{t('m.tk.none')}</p>{/if}
+	</form>
+	<div class="tk-scroll">
+		{#each groups as g (g.id)}
+			<h3 class={{ late: g.id === 'overdue' }}>{t(LABELS[g.id])}</h3>
+			<ul>{#each g.tasks as x (x.id)}{@render row(x)}{/each}</ul>
+		{/each}
+		{#if !groups.length}
+			<div class="tk-none"><Icon name="checkSquare" size={26} /><b>{done.length ? t('m.tk.allDone') : t('m.tk.none')}</b><span>{t('m.tk.hint')}</span></div>
+		{/if}
+		{#if done.length}
+			<button class="tk-more" aria-expanded={doneOpen} onclick={() => (doneOpen = !doneOpen)}>{doneOpen ? '▾' : '▸'} {t('m.tk.doneTitle')} · {done.length}</button>
+			{#if doneOpen}<ul>{#each done.slice(0, 100) as x (x.id)}{@render row(x)}{/each}</ul>{/if}
+		{/if}
+		<p class="tk-lead">{t('m.tk.lead')}</p>
 	</div>
-</div>
+</aside>
 
 <style>
-	.tasks {
-		width: min(560px, 100%);
-		max-height: min(86vh, 720px);
-		display: flex;
-		flex-direction: column;
+	.tasks { position: fixed; inset-block: 0; inset-inline-end: 0; z-index: 55; width: min(360px, 100vw); box-sizing: border-box; display: flex; flex-direction: column; min-height: 0; background: var(--surface); color: var(--text); border-inline-start: 1px solid var(--border); box-shadow: 0 0 50px rgb(0 0 0 / .18); padding-bottom: env(safe-area-inset-bottom); }
+	@media (max-width: 480px) {
+		.tasks { width: 100vw; }
 	}
-	.tk-lead {
-		margin: 0;
-		padding: 12px 22px 4px;
-		color: var(--text-3);
-		font-size: 13px;
-	}
-	.tk-new {
-		display: flex;
-		align-items: center;
-		gap: 8px;
-		margin: 10px 22px 4px;
-		padding: 8px 12px;
-		border: 1px solid var(--border);
-		border-radius: 10px;
-		color: var(--text-3);
-	}
-	.tk-new input {
-		flex: 1;
-		border: 0;
-		background: none;
-		outline: none;
-		font: inherit;
-		color: var(--text);
-	}
-	.tk-list {
-		list-style: none;
-		margin: 0;
-		padding: 4px 22px 8px;
-		overflow-y: auto;
-	}
-	.tk-list li {
-		display: flex;
-		align-items: flex-start;
-		gap: 10px;
-		padding: 10px 0;
-		border-top: 1px solid var(--border);
-	}
-	.tk-list li:first-child {
-		border-top: 0;
-	}
-	.tk-check {
-		border: 0;
-		background: none;
-		padding: 2px 0 0;
-		color: var(--accent);
-		cursor: pointer;
-	}
-	.tk-main {
-		flex: 1;
-		min-width: 0;
-		display: grid;
-		gap: 3px;
-	}
-	.tk-title {
-		border: 0;
-		background: none;
-		font: inherit;
-		font-weight: 600;
-		color: var(--text);
-		padding: 2px 0;
-		outline: none;
-		min-width: 0;
-	}
-	.done .tk-title {
-		text-decoration: line-through;
-		color: var(--text-3);
-		font-weight: 500;
-	}
-	.tk-meta {
-		display: flex;
-		flex-wrap: wrap;
-		gap: 12px;
-		font-size: 12.5px;
-		color: var(--text-3);
-	}
-	.tk-due {
-		position: relative;
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		cursor: pointer;
-	}
-	.tk-due input {
-		position: absolute;
-		inset: 0;
-		opacity: 0;
-		cursor: pointer;
-	}
-	.tk-due.late {
-		color: var(--danger);
-		font-weight: 600;
-	}
-	.tk-link {
-		display: inline-flex;
-		align-items: center;
-		gap: 4px;
-		border: 0;
-		background: none;
-		padding: 0;
-		font: inherit;
-		color: var(--accent);
-		cursor: pointer;
-	}
-	.tk-del {
-		opacity: 0.6;
-	}
-	.tk-sub {
-		margin: 6px 22px 0;
-		font-size: 12px;
-		font-weight: 600;
-		color: var(--text-3);
-	}
+	.tasks.docked { position: static; width: auto; margin: 0 10px 10px 0; border: 1px solid var(--border); border-radius: 16px; box-shadow: none; }
+	.tasks.over { outline: 2px dashed var(--accent); outline-offset: -4px; }
+	.tk-head { display: flex; align-items: center; padding: 8px 8px 4px 18px; }
+	.tk-head h2 { flex: 1; margin: 0; font-size: 17px; font-weight: 650; }
+	.tk-new { display: flex; align-items: center; gap: 8px; margin: 4px 14px 8px; padding: 0 8px 0 12px; min-height: 40px; border: 1px solid var(--border); border-radius: 11px; color: var(--text-3); }
+	.tk-new:focus-within { border-color: var(--accent); }
+	.tk-new input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font: inherit; color: var(--text); }
+	.tk-when { display: inline-flex; align-items: center; gap: 4px; flex: none; border: 0; border-radius: 999px; padding: 4px 9px; font: inherit; font-size: 12px; font-weight: 600; background: var(--accent-soft); color: var(--accent-ink); cursor: pointer; }
+	.tk-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 16px; }
+	h3 { margin: 12px 10px 2px; font-size: 12px; font-weight: 650; color: var(--text-3); }
+	h3.late { color: var(--danger); }
+	ul { list-style: none; margin: 0; padding: 0; }
+	li { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 11px; }
+	li:hover { background: var(--surface-2); }
+	li.active { background: var(--surface-2); }
+	.tk-check { border: 0; background: none; padding: 0; margin-top: 1px; color: var(--text-3); cursor: pointer; flex: none; display: grid; }
+	.tk-check:hover, .done .tk-check { color: var(--accent); }
+	.tk-main { flex: 1; min-width: 0; display: grid; gap: 4px; }
+	.tk-open { border: 0; background: none; padding: 0; font: inherit; color: var(--text); text-align: start; cursor: pointer; display: grid; gap: 1px; min-width: 0; }
+	.tk-title { font: inherit; font-size: 14px; font-weight: 550; line-height: 1.4; overflow-wrap: anywhere; }
+	input.tk-title { border: 0; background: none; outline: none; padding: 0; color: var(--text); min-width: 0; width: 100%; }
+	.done .tk-title { text-decoration: line-through; color: var(--text-3); font-weight: 450; }
+	.tk-sum { font-size: 12.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.tk-note { font: inherit; font-size: 13px; line-height: 1.45; color: var(--text-2); border: 0; background: none; outline: none; resize: none; padding: 0; width: 100%; max-height: 240px; }
+	.tk-days { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
+	.chip, .tk-days input { height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-2); font: inherit; font-size: 12.5px; cursor: pointer; box-sizing: border-box; }
+	.chip.on { background: var(--accent-soft); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
+	.tk-foot { display: flex; align-items: center; justify-content: flex-end; }
+	.tk-foot .tk-link { margin-inline-end: auto; font-size: 13px; }
+	.tk-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12.5px; color: var(--text-3); }
+	.tk-due, .tk-link { display: inline-flex; align-items: center; gap: 4px; }
+	.tk-due.late { color: var(--danger); font-weight: 600; }
+	.tk-link { border: 0; background: none; padding: 0; font: inherit; color: var(--accent-ink); cursor: pointer; }
+	.tk-more { border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--text-2); padding: 14px 10px 6px; cursor: pointer; }
+	.tk-none { display: grid; justify-items: center; gap: 4px; padding: 44px 24px 24px; text-align: center; color: var(--text-3); font-size: 13px; }
+	.tk-none b { color: var(--text); font-size: 14.5px; }
+	.tk-lead { margin: 16px 10px 0; color: var(--text-3); font-size: 12px; line-height: 1.45; }
 </style>

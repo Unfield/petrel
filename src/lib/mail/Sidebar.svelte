@@ -196,8 +196,8 @@
 		</button>
 	{/if}
 	{#if store.tasks.length || store.canTask}
-		{const open = $derived(store.tasks.filter((x) => !x.done).length)}
-		<button class="nav-item" title={t('m.tk.title')} onclick={() => ((store.ui.tasks = true), (store.ui.drawer = false))} data-testid="tasks-nav">
+		{const open = $derived(store.tasks.filter((x) => !x.done && !store.isRemoved(x)).length)}
+		<button class={['nav-item', { active: store.ui.tasks }]} aria-pressed={store.ui.tasks} title={t('m.tk.title')} onclick={() => ((store.ui.tasks = !store.ui.tasks), (store.ui.drawer = false))} data-testid="tasks-nav">
 			<Icon name="checkSquare" /><span class="label">{t('m.tk.title')}</span>{#if open}<span class="count">{open}</span>{/if}
 		</button>
 	{/if}
@@ -214,6 +214,11 @@
 		<Icon name="calendar" /><span class="label">{t('cal.title')}</span>
 	</button>
 	{#if store.view === 'calendar'}<MiniMonth {store} />{/if}
+	{#if store.view === 'calendar' && store.tasks.length}
+		<button class="nav-item cal-item" onclick={() => store.toggleCalendar('tasks')} role="switch" aria-checked={!store.hiddenCalendars.has('tasks')} data-testid="cal-tasks">
+			<span class={['cbox', { off: store.hiddenCalendars.has('tasks') }]} style:--c="var(--accent)"></span><span class="label">{t('m.tk.title')}</span>
+		</button>
+	{/if}
 	{#if store.view === 'calendar' && store.calendars.length}
 		{#each store.calendars as c (c.id)}
 			<div class="folder-row">

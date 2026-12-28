@@ -5,8 +5,8 @@
 	import EventPeople from './EventPeople.svelte';
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
-	import type { CalEvent, SeriesScope } from './types';
-	import { locale, weekStartsOn } from './util';
+	import type { CalEvent, SeriesScope, Task } from './types';
+	import { locale, weekStartsOn, ymd } from './util';
 
 	let { store }: { store: MailStore } = $props();
 
@@ -75,7 +75,6 @@
 		return addDays(x, -((x.getDay() - weekStart + 7) % 7));
 	}
 	const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-	const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 	const hm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
 	// The days the view shows.
@@ -105,6 +104,14 @@
 
 	const shown = $derived(events.filter((e) => !store.hiddenCalendars.has(e.calendar) && !store.isRemoved(e)));
 	const on = (d: Date) => shown.filter((e) => new Date(e.start) < addDays(d, 1) && new Date(e.end) > d && !(e.allDay && sameDay(new Date(e.end), d) && new Date(e.end).getHours() === 0 && !sameDay(new Date(e.start), d)));
+	// Tasks stand on the day they're due.
+	const tasks = $derived(store.hiddenCalendars.has('tasks') ? [] : store.tasks.filter((x) => x.due && !store.isRemoved(x)));
+	const tasksOn = (d: Date) => tasks.filter((x) => x.due!.slice(0, 10) === ymd(d));
+	function openTask(x: Task) {
+		if (moved) return;
+		store.taskOpen = x.id;
+		store.ui.tasks = true;
+	}
 	const timed = (d: Date) => on(d).filter((e) => !e.allDay && new Date(e.end).getTime() - new Date(e.start).getTime() < 24 * 3600e3);
 	const allDayOn = (d: Date) => on(d).filter((e) => e.allDay || new Date(e.end).getTime() - new Date(e.start).getTime() >= 24 * 3600e3);
 
@@ -446,15 +453,16 @@
 	}
 
 	// Dragging to another day of the month.
-	let carried = $state<{ e: CalEvent; from: number; over: number } | null>(null);
-	function carry(ev: PointerEvent, e: CalEvent, d: Date) {
-		if (ev.button !== 0 || ev.pointerType === 'touch' || !mayMove(e)) return;
+	let carried = $state<{ e: CalEvent | Task; from: number; over: number } | null>(null);
+	function carry(ev: PointerEvent, e: CalEvent | Task, d: Date) {
+		const task = !('start' in e);
+		if (ev.button !== 0 || ev.pointerType === 'touch' || (!task && !mayMove(e))) return;
 		const x0 = ev.clientX, y0 = ev.clientY;
 		moved = false;
 		const onmove = (m: PointerEvent) => {
 			if (!moved && Math.hypot(m.clientX - x0, m.clientY - y0) < 5) return;
 			moved = true;
-			const over = document.elementFromPoint(m.clientX, m.clientY)?.closest<HTMLElement>('.mday')?.dataset.day;
+			const over = document.elementFromPoint(m.clientX, m.clientY)?.closest<HTMLElement>('.mday, .allday')?.dataset.day;
 			carried = { e, from: +d, over: over ? Number(over) : (carried?.over ?? +d) };
 		};
 		const onup = (u: PointerEvent) => {
@@ -465,7 +473,9 @@
 			carried = null;
 			setTimeout(() => (moved = false));
 			const days = c ? Math.round((c.over - c.from) / 864e5) : 0;
-			if (days && u.type === 'pointerup') void move(e, addDays(new Date(e.start), days), addDays(new Date(e.end), days));
+			if (!days || u.type !== 'pointerup') return;
+			if (task) void store.saveTask(e, { due: ymd(addDays(d, days)) + 'T00:00:00Z' });
+			else void move(e, addDays(new Date(e.start), days), addDays(new Date(e.end), days));
 		};
 		addEventListener('pointermove', onmove);
 		addEventListener('pointerup', onup);
@@ -624,6 +634,13 @@
 	const hereName = $derived(new Intl.DateTimeFormat(i18n.locale, { timeZoneName: 'short' }).formatToParts(cursor).find((x) => x.type === 'timeZoneName')?.value ?? '');
 </script>
 
+{#snippet taskChip(x: Task, d: Date)}
+	<div class={['chip-task', { done: x.done, carried: carried?.e === x }]}>
+		<button role="checkbox" aria-checked={x.done} aria-label={t('m.tk.done')} onclick={() => store.checkTask(x)}><Icon name={x.done ? 'checkSquare' : 'square'} size={14} /></button>
+		<button class="tname" title={x.title} onpointerdown={(ev) => carry(ev, x, d)} onclick={() => openTask(x)}>{x.title}</button>
+	</div>
+{/snippet}
+
 <section class="pane cal" aria-label={t('cal.title')}>
 	<div class="cal-head">
 		<button class="btn sm" onclick={() => go(new Date())}>{t('cal.today')}</button>
@@ -677,15 +694,18 @@
 			{#each days.slice(0, 7) as d (+d)}<div class="dow">{fmt({ weekday: 'short' }, d)}</div>{/each}
 			{#each days as d (+d)}
 				{const list = $derived(on(d))}
+				{const todo = $derived(tasksOn(d))}
+				{const room = $derived(list.length + todo.length > 4 ? 3 : 4)}
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 				<div class={['mday', { other: d.getMonth() !== cursor.getMonth(), today: sameDay(d, today), over: carried?.over === +d }]} data-day={+d} ondblclick={(ev) => ev.target === ev.currentTarget && create(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9))}>
 					<button class="dnum" onclick={() => show('day', d)}>{d.getDate()}</button>
-					{#each list.slice(0, 3) as e (e.id + e.start)}
+					{#each list.slice(0, room) as e (e.id + e.start)}
 						<button class={['chip-ev', { solid: e.allDay, carried: carried?.e === e }]} style:--c={e.color} onpointerdown={(ev) => carry(ev, e, d)} onclick={(ev) => open(e, ev)} title={e.title}>
 							{#if !e.allDay}<i>{time(new Date(e.start))}</i>{/if}{e.title}
 						</button>
 					{/each}
-					{#if list.length > 3}<button class="more-ev" onclick={() => show('day', d)}>{t('cal.more', { n: list.length - 3 })}</button>{/if}
+					{#each todo.slice(0, Math.max(0, room - list.length)) as x (x.id)}{@render taskChip(x, d)}{/each}
+					{#if list.length + todo.length > room}<button class="more-ev" onclick={() => show('day', d)}>{t('cal.more', { n: list.length + todo.length - room })}</button>{/if}
 				</div>
 			{/each}
 		</div>
@@ -693,7 +713,8 @@
 		<div class="agenda">
 			{#each days as d (+d)}
 				{const list = $derived(on(d))}
-				{#if list.length}
+				{const todo = $derived(tasksOn(d))}
+				{#if list.length || todo.length}
 					<div class={['aday', { today: sameDay(d, today) }]}>
 						<div class="adate"><b>{d.getDate()}</b><span>{fmt({ weekday: 'short', month: 'short' }, d)}</span></div>
 						<div class="alist">
@@ -704,13 +725,14 @@
 									<b>{e.title}</b>{#if e.location}<span class="aloc">{e.location}</span>{/if}
 								</button>
 							{/each}
+							{#each todo as x (x.id)}{@render taskChip(x, d)}{/each}
 						</div>
 					</div>
 				{/if}
 			{:else}
 				<div></div>
 			{/each}
-			{#if !shown.length && !loading}<div class="cal-empty"><b>{t('cal.nothing')}</b></div>{/if}
+			{#if !shown.length && !days.some((d) => tasksOn(d).length) && !loading}<div class="cal-empty"><b>{t('cal.nothing')}</b></div>{/if}
 		</div>
 	{:else}
 		<div class={['tgrid-head', { zones: zone2 }]} style:--n={days.length}>
@@ -721,8 +743,9 @@
 			<div class="gutter allday-label">{t('cal.allDay')}</div>
 			{#each days as d (+d)}
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-				<div class="allday" onclick={(ev) => ev.target === ev.currentTarget && create(d, true)}>
-					{#each allDayOn(d) as e (e.id + e.start)}<button class="chip-ev solid" style:--c={e.color} onclick={(ev) => open(e, ev)} title={e.title}>{e.title}</button>{/each}
+				<div class={['allday', { over: carried?.over === +d }]} data-day={+d} onclick={(ev) => ev.target === ev.currentTarget && create(d, true)}>
+					{#each allDayOn(d) as e (e.id + e.start)}<button class={['chip-ev solid', { carried: carried?.e === e }]} style:--c={e.color} onpointerdown={(ev) => carry(ev, e, d)} onclick={(ev) => open(e, ev)} title={e.title}>{e.title}</button>{/each}
+					{#each tasksOn(d) as x (x.id)}{@render taskChip(x, d)}{/each}
 				</div>
 			{/each}
 		</div>
@@ -866,7 +889,14 @@
 	.ev-dialog.ask h3 { margin: 0 0 4px; font-size: 16px; font-weight: 650; }
 	.ev-dialog.ask > .btn { justify-content: flex-start; height: 40px; }
 	.drawn { position: absolute; inset-inline: 2px; z-index: 4; box-sizing: border-box; padding: 2px 6px; border-radius: 6px; background: var(--accent-soft); border: 1.5px solid var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 600; overflow: hidden; pointer-events: none; }
-	.mday.over { background: var(--accent-soft); }
+	.chip-task { display: flex; align-items: center; gap: 4px; min-width: 0; padding: 1px 5px; border-radius: 5px; font-size: 12px; }
+	.chip-task:hover { background: var(--surface-3); }
+	.chip-task button { border: 0; background: none; padding: 0; font: inherit; color: var(--accent-ink); cursor: pointer; display: grid; flex: none; }
+	.chip-task .tname { display: block; flex: 1; min-width: 0; color: var(--text); text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.chip-task.done .tname { text-decoration: line-through; color: var(--text-3); }
+	.chip-task.carried { opacity: .45; }
+	.alist .chip-task { font-size: 14px; padding: 5px 5px; gap: 8px; }
+	.allday.over, .mday.over { background: var(--accent-soft); }
 	.chip-ev.carried { opacity: .45; }
 	.tgrid-head, .tgrid { scrollbar-gutter: stable; }
 	.tgrid-head { overflow: hidden; }
@@ -877,6 +907,12 @@
 	@container cal (max-width: 1040px) {
 		.cal-head .views { display: none; }
 		.view-pick { display: block; }
+	}
+	@container cal (min-width: 641px) {
+		.cal .cal-head { flex-wrap: nowrap; }
+		.cal .cal-head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+		.cal-head .cal-search { flex: 0 1 auto; min-width: 110px; }
+		.cal-search input { min-width: 0; }
 	}
 	@container cal (max-width: 640px) {
 		.new-ev span, .cal-head .spacer { display: none; }

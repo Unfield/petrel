@@ -4,6 +4,9 @@ import type { Address } from './types';
 /** Monday first in most of the world, Sunday in the US. */
 export const weekStartsOn = (lang: string) => (lang === 'en' && !/GB|IE|AU|NZ/.test(typeof navigator === 'undefined' ? '' : navigator.language) ? 0 : 1);
 
+/** A local day as the calendar writes it: 2026-12-28. */
+export const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+
 export const locale = () => (i18n.locale === 'de' ? 'de-DE' : 'en-US');
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();

@@ -89,6 +89,7 @@
 			{#if !draft}<button role="menuitem" onclick={() => open('move')} data-testid="rm-move"><Icon name="folder" size={16} />{t('m.a.moveTo')}<span class="sub">›</span></button>{/if}
 			<button role="menuitem" onclick={() => open('label')} data-testid="rm-label"><Icon name="tag" size={16} />{t('m.a.label')}<span class="sub">›</span></button>
 			{#if !draft}<button role="menuitem" onclick={() => open('snooze')}><Icon name="clock" size={16} />{t('m.a.snooze')}<span class="sub">›</span></button>{/if}
+			{#if !draft && store.canTask}<button role="menuitem" onclick={run(() => store.addTasks(ids))} data-testid="rm-task"><Icon name="checkSquare" size={16} />{t('m.tk.add')}</button>{/if}
 			{#if inInbox || pinned}<button role="menuitem" onclick={run(() => store.pin(ids, !pinned))} data-testid="rm-pin"><Icon name="pushpin" size={16} />{pinned ? t('m.a.unpin') : t('m.a.pin')}</button>{/if}
 			{#if !draft}<button role="menuitem" onclick={run(() => (muted ? store.unmute(ids) : store.mute(ids)))}><Icon name={muted ? 'bell' : 'bellOff'} size={16} />{muted ? t('m.a.unmute') : t('m.a.mute')}</button>{/if}
 			<button role="menuitem" onclick={run(() => store.junk(ids))}><Icon name="spam" size={16} />{store.folder === 'junk' ? t('m.a.notJunk') : t('m.a.junk')}</button>

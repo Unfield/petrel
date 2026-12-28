@@ -1,0 +1,133 @@
+import { expect, test, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+
+// Needs `go run ./cmd/devmail`: PETREL_DEVMAIL=1 npm run test:e2e
+test.skip(!process.env.PETREL_DEVMAIL, 'needs cmd/devmail');
+test.describe.configure({ mode: 'default' });
+let page: Page;
+const tag = randomUUID().slice(0, 4);
+
+test.beforeAll(async ({ browser }) => {
+	test.setTimeout(30_000);
+	page = await (await browser.newContext({ locale: 'en-US', viewport: { width: 1440, height: 860 } })).newPage();
+	page.setDefaultTimeout(6000);
+	await page.goto('/signup');
+	await page.locator('input[type=email]').fill(`${randomUUID()}@petrel.test`);
+	const name = page.locator('form input:visible').first();
+	if ((await name.getAttribute('type')) !== 'email') await name.fill('Sam Taylor');
+	for (const x of await page.locator('input[type=password]').all()) await x.fill(randomUUID());
+	await page.locator('form button[type=submit]').first().click();
+	await page.waitForURL('**/mail');
+	await page.goto('/settings/mailboxes');
+	await page.getByRole('button', { name: 'Use the dev mail server' }).click();
+	for (const f of await page.locator('input:visible').all()) if ((await f.inputValue()) === 'sam@petrel.test') await f.fill('sam.taylor@northwind.test');
+	await page.locator('input[type=password]').last().fill('petrel');
+	await page.getByRole('button', { name: 'Connect', exact: true }).click();
+	await expect(page.getByRole('button', { name: /disconnect|remove/i }).first()).toBeVisible();
+	await page.goto('/mail');
+	await expect(rows().first()).toBeVisible();
+});
+
+const shot = async (n: string) => process.env.SHOTS && (await page.waitForTimeout(300), page.screenshot({ path: `${process.env.SHOTS}/tasks-${n}.png` }));
+const rows = () => page.locator('.list .row:not(.skeleton)');
+const panel = () => page.getByTestId('tasks');
+const task = (title: string) => panel().locator('li', { hasText: title });
+const group = (name: string) => panel().locator(`h3:text-is("${name}") + ul`);
+
+test('a day typed with a task is when it is due', async () => {
+	await page.getByTestId('tasks-nav').click();
+	const field = panel().getByRole('textbox', { name: /^New task/ });
+	await field.fill(`Send report ${tag} by tomorrow`);
+	await expect(panel().getByRole('button', { name: 'No date' })).toContainText('Tomorrow');
+	await field.press('Enter');
+	await expect(group('Tomorrow').locator('li', { hasText: `Send report ${tag}` })).toBeVisible();
+	await expect(task('by tomorrow')).toHaveCount(0);
+	// Taken off again, the words stay in the title.
+	await field.fill(`Plan tomorrow ${tag}`);
+	await panel().getByRole('button', { name: 'No date' }).click();
+	await field.press('Enter');
+	await expect(group('No date').locator('li', { hasText: `Plan tomorrow ${tag}` })).toBeVisible();
+});
+
+test('a task opens to its note and dates', async () => {
+	const t = `Send report ${tag}`;
+	await task(t).getByRole('button', { name: t }).click();
+	const li = panel().locator('li.active');
+	await li.getByRole('textbox', { name: 'Note' }).fill('With the numbers of Q4');
+	await li.getByRole('button', { name: 'Today' }).click();
+	await expect(group('Today').locator('li.active')).toBeVisible();
+	await shot('open');
+	await page.keyboard.press('Escape');
+	await expect(task(t)).toContainText('With the numbers of Q4');
+	await page.reload();
+	await expect(group('Today').locator('li', { hasText: t })).toContainText('With the numbers of Q4');
+});
+
+test('messages become tasks by dragging and with Shift+T', async () => {
+	await rows().nth(1).dragTo(panel());
+	await expect(panel().getByRole('button', { name: 'Email' })).toHaveCount(1);
+	await rows().nth(2).click();
+	await expect(page.locator('.reader-head')).toBeVisible();
+	await page.keyboard.press('Shift+T');
+	await expect(panel().getByRole('button', { name: 'Email' })).toHaveCount(2);
+	await shot('mail');
+	// Reading goes on beside the list of tasks.
+	await panel().getByRole('button', { name: 'Email' }).last().click();
+	await expect(page.locator('.subject-line h1')).toBeVisible();
+	await expect(panel()).toBeVisible();
+});
+
+test('ticking off and deleting can be undone', async () => {
+	const t = `Plan tomorrow ${tag}`;
+	await task(t).getByRole('checkbox').click();
+	await expect(task(t)).toHaveCount(0);
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(task(t)).toBeVisible();
+	await task(t).getByRole('button', { name: t }).click();
+	await panel().getByRole('button', { name: 'Delete task' }).click();
+	await expect(task(t)).toHaveCount(0);
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(task(t)).toBeVisible();
+});
+
+test('tasks stand in the calendar, and move there', async () => {
+	const t = `Send report ${tag}`;
+	await page.goto('/mail?view=calendar');
+	await page.locator('.cal-head .spinner').waitFor({ state: 'hidden' });
+	await page.keyboard.press('m');
+	const chip = page.locator('.chip-task', { hasText: t });
+	await expect(page.locator('.mday.today', { has: chip })).toBeVisible();
+	const cells = page.locator('.mday');
+	const i = await cells.evaluateAll((l) => l.findIndex((x) => x.classList.contains('today')));
+	const to = cells.nth(i > 34 ? i - 7 : i + 7);
+	await chip.locator('.tname').hover();
+	await page.mouse.down();
+	const b = (await to.boundingBox())!;
+	await page.mouse.move(b.x + 40, b.y + 40, { steps: 6 });
+	await page.mouse.up();
+	await expect(to.locator('.chip-task', { hasText: t })).toBeVisible();
+	await shot('month');
+	await chip.getByRole('checkbox').click();
+	await expect(page.locator('.chip-task.done', { hasText: t })).toBeVisible();
+	await page.getByTestId('cal-tasks').click();
+	await expect(chip).toHaveCount(0);
+	await page.getByTestId('cal-tasks').click();
+	await chip.locator('.tname').click();
+	await expect(panel()).toBeVisible();
+	await page.keyboard.press('w');
+	await shot('week');
+});
+
+test('the list keeps its place at every width', async () => {
+	for (const width of [1280, 1000, 390]) {
+		await page.setViewportSize({ width, height: 800 });
+		await page.goto('/mail');
+		await expect(rows().first()).toBeVisible();
+		if (!(await panel().isVisible())) await page.keyboard.press('g').then(() => page.keyboard.press('k'));
+		await expect(panel()).toBeVisible();
+		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+		await shot(String(width));
+		await panel().getByRole('button', { name: 'Close' }).click();
+		await expect(panel()).toBeHidden();
+	}
+});

@@ -471,7 +471,9 @@
 			"calViews": "Day, week, month, list",
 			"calWork": "Work week",
 			"calNew": "New event",
-			"calSearch": "Search events"
+			"calSearch": "Search events",
+			"goTasks": "Show tasks",
+			"task": "Add to tasks"
 		},
 		"snoozed": "Snoozed",
 		"labels": "Labels",
@@ -651,8 +653,8 @@
 			"title": "Tasks",
 			"add": "Add to Tasks",
 			"added": "Added to Tasks",
-			"lead": "Kept in your calendar, so keel and other calendar apps show them too.",
-			"new": "New task",
+			"lead": "Tasks are kept in your calendar, so keel and other calendar apps show them too.",
+			"new": "New task, such as “Report by Friday”",
 			"due": "Due",
 			"today": "Today",
 			"overdue": "Overdue",
@@ -662,7 +664,19 @@
 			"none": "No tasks.",
 			"doneTitle": "Completed",
 			"dueOne": "Due today: {x}",
-			"dueMany": "{n} tasks due today"
+			"dueMany": "{n} tasks due today",
+			"tomorrow": "Tomorrow",
+			"week": "Next 7 days",
+			"later": "Later",
+			"noDate": "No date",
+			"nextWeek": "Next week",
+			"note": "Note",
+			"mail": "Email",
+			"noDue": "No date",
+			"allDone": "All done",
+			"hint": "Drag an email here to make a task of it.",
+			"checked": "Task done",
+			"deleted": "Task deleted"
 		},
 		"cat": {
 			"label": "Inbox categories",

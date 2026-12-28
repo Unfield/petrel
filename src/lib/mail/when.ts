@@ -41,7 +41,7 @@ function time(rest: string): [number, number] | null {
 }
 
 /** The first date (with its time, when one follows) in text, or null. */
-export function findWhen(text: string, now = new Date()): { start: Date; timed: boolean } | null {
+export function findWhen(text: string, now = new Date()): { start: Date; timed: boolean; from: number; to: number } | null {
 	const t = text.replace(/\s+/g, ' ');
 	const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 	const found: { at: number; d: Date; end: number }[] = [];
@@ -90,5 +90,16 @@ export function findWhen(text: string, now = new Date()): { start: Date; timed: 
 	const hm = time(t.slice(pick.end));
 	const start = new Date(pick.d);
 	if (hm) start.setHours(hm[0], hm[1], 0, 0);
-	return { start, timed: !!hm };
+	return { start, timed: !!hm, from: first.at, to: pick.end };
+}
+
+/** Takes the day out of a task's title as typed: "Bericht bis Freitag" is
+ * "Bericht", on Friday. Null without a day, or with nothing else. */
+export function takeWhen(title: string, now = new Date()): { date: Date; rest: string } | null {
+	const s = title.replace(/\s+/g, ' ').trim();
+	const w = findWhen(s, now);
+	if (!w) return null;
+	const before = s.slice(0, w.from).replace(/(?:^|\s)(?:bis(?: zum)?|fällig(?: am)?|am|zum|nächsten|due(?: on| by)?|on|by|until|till|next)\s*$/i, '');
+	const rest = (before.trimEnd() + ' ' + s.slice(w.to).trimStart()).trim().replace(/^[,;:–-]\s*|\s*[,;:–-]$/g, '');
+	return rest ? { date: w.start, rest } : null;
 }

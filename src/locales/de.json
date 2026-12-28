@@ -471,7 +471,9 @@
 			"calViews": "Tag, Woche, Monat, Liste",
 			"calWork": "Arbeitswoche",
 			"calNew": "Neuer Termin",
-			"calSearch": "Termine suchen"
+			"calSearch": "Termine suchen",
+			"goTasks": "Aufgaben zeigen",
+			"task": "Zu Aufgaben hinzufügen"
 		},
 		"snoozed": "Zurückgestellt",
 		"labels": "Labels",
@@ -651,8 +653,8 @@
 			"title": "Aufgaben",
 			"add": "Zu Aufgaben hinzufügen",
 			"added": "Zu Aufgaben hinzugefügt",
-			"lead": "Sie liegen in deinem Kalender, so zeigen keel und andere Kalender-Apps sie auch.",
-			"new": "Neue Aufgabe",
+			"lead": "Aufgaben liegen in deinem Kalender, so zeigen keel und andere Kalender-Apps sie auch.",
+			"new": "Neue Aufgabe, z. B. „Bericht bis Freitag“",
 			"due": "Fällig",
 			"today": "Heute",
 			"overdue": "Überfällig",
@@ -662,7 +664,19 @@
 			"none": "Keine Aufgaben.",
 			"doneTitle": "Erledigt",
 			"dueOne": "Heute fällig: {x}",
-			"dueMany": "{n} Aufgaben heute fällig"
+			"dueMany": "{n} Aufgaben heute fällig",
+			"tomorrow": "Morgen",
+			"week": "Nächste 7 Tage",
+			"later": "Später",
+			"noDate": "Ohne Datum",
+			"nextWeek": "Nächste Woche",
+			"note": "Notiz",
+			"mail": "E-Mail",
+			"noDue": "Kein Datum",
+			"allDone": "Alles erledigt",
+			"hint": "Zieh eine E-Mail hierher, um eine Aufgabe daraus zu machen.",
+			"checked": "Aufgabe erledigt",
+			"deleted": "Aufgabe gelöscht"
 		},
 		"cat": {
 			"label": "Posteingangs-Kategorien",

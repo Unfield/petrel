@@ -108,6 +108,9 @@ mark.hit { background: color-mix(in oklab, #f5b400 32%, transparent); color: inh
 .app.solo .pane { border: 0; border-radius: 0; }
 .shell { display: grid; grid-template-columns: var(--sidebar-w) minmax(0, 1fr); min-height: 0; transition: grid-template-columns .2s var(--ease); }
 
+.app.tasks-on .shell { grid-template-columns: var(--sidebar-w) minmax(0, 1fr) 350px; }
+.app.tasks-on .composes { inset-inline-end: 374px; }
+
 /* ───────────── Sidebar ───────────── */
 .sidebar { display: flex; flex-direction: column; gap: 2px; padding: 2px 10px 12px; overflow-y: auto; overflow-x: hidden; min-height: 0; }
 .compose-btn {

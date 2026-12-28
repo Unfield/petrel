@@ -892,7 +892,7 @@ export class MailStore {
 
 	/** Deletes an event, or some of a series, once Undo has had its time:
 	 * invitations are only called off then. */
-	removeEvent(e: CalEvent, scope: SeriesScope = '') {
+	removeEvent(e: { id: string; occurrence?: string }, scope: SeriesScope = '', said = t('cal.deleted')) {
 		const r = { id: e.id, occurrence: e.occurrence, scope };
 		this.removing.push(r);
 		const same = (x: { id: string; occurrence?: string; scope: string }) => x.id === r.id && x.occurrence === r.occurrence && x.scope === r.scope;
@@ -914,7 +914,7 @@ export class MailStore {
 		};
 		const timer = setTimeout(run, 6500);
 		addEventListener('pagehide', run);
-		this.notify(t('cal.deleted'), () => {
+		this.notify(said, () => {
 			if (settled) return;
 			settled = true;
 			clearTimeout(timer);
@@ -924,7 +924,7 @@ export class MailStore {
 	}
 
 	/** Whether an event is one of those being deleted. */
-	isRemoved(e: CalEvent) {
+	isRemoved(e: { id: string; occurrence?: string }) {
 		return this.removing.some((r) => r.id === e.id && (!r.scope || !e.occurrence || !r.occurrence || +new Date(e.occurrence) === +new Date(r.occurrence) || (r.scope === 'following' && +new Date(e.occurrence) > +new Date(r.occurrence))));
 	}
 
@@ -2036,48 +2036,79 @@ export class MailStore {
 		}
 	}
 
+	/** The task that is open in the list, to its note and dates. */
+	taskOpen = $state('');
+
 	/** Makes a task of a message: its subject, linking back to it. */
 	async addTask(m: Summary) {
+		await this.#addTasks([m]);
+	}
+
+	/** Makes tasks of conversations, one each. */
+	async addTasks(ids: string[]) {
+		await this.#addTasks(ids.map((id) => this.item(id)?.latest).filter((m) => !!m));
+	}
+
+	async #addTasks(list: Summary[]) {
+		if (!list.length) return;
 		try {
-			await post('/api/cal/tasks', { account: m.accountId, title: m.subject || t('m.noSubject'), message: m.id, note: '' });
-			await this.loadTasks();
+			for (const m of list) {
+				const title = m.subject.replace(/^((re|fwd?|aw|wg)\s*:\s*)+/i, '').trim() || t('m.noSubject');
+				await post('/api/cal/tasks', { account: m.accountId, title, message: m.id, note: '' });
+			}
 			this.notify(t('m.tk.added'));
 		} catch (e) {
 			this.#failed(e);
 		}
+		await this.loadTasks();
 	}
 
-	async newTask(title: string) {
-		const account = this.account !== 'all' ? this.account : this.accounts[0]?.id;
-		if (!title.trim() || !account) return;
+	/** Adds a task typed in, due on a day or not. */
+	async newTask(title: string, due?: string): Promise<boolean> {
+		if (!title.trim()) return false;
 		try {
-			await post('/api/cal/tasks', { account, title });
+			// Where the mailbox last used has a calendar, else the first that does.
+			if (!this.calendars.length) await this.loadCalendars();
+			const own = this.calendars.filter((c) => !c.shared);
+			const at = own.find((c) => c.account === this.defaultAccount()) ?? own[0];
+			await post('/api/cal/tasks', { account: at?.account ?? this.defaultAccount(), title, due: due ?? null });
 			await this.loadTasks();
+			return true;
 		} catch (e) {
 			this.#failed(e);
+			return false;
 		}
 	}
+
+	/** Ticks a task off, or on again. */
+	async checkTask(task: Task) {
+		const done = !task.done;
+		if (done && this.taskOpen === task.id) this.taskOpen = '';
+		await this.saveTask(task, { done });
+		if (done) this.notify(t('m.tk.checked'), () => void this.saveTask(this.tasks.find((x) => x.id === task.id) ?? task, { done: false }));
+	}
+
+	/** Saves wait for each other: a note and then a date, in that order. */
+	#taskSaves: Promise<unknown> = Promise.resolve();
 
 	async saveTask(task: Task, patch: Partial<Pick<Task, 'title' | 'done' | 'due' | 'note'>>) {
 		const next = { ...task, ...patch };
 		this.tasks = this.tasks.map((x) => (x.id === task.id ? next : x));
 		try {
-			await post('/api/cal/tasks', { id: task.id, title: next.title, note: next.note ?? '', due: next.due || null, done: next.done });
+			const save = this.#taskSaves.then(() => post('/api/cal/tasks', { id: task.id, title: next.title, note: next.note ?? '', due: next.due || null, done: next.done }));
+			this.#taskSaves = save.catch(() => {});
+			await save;
 		} catch (e) {
 			this.#failed(e);
 			await this.loadTasks();
 		}
 	}
 
-	async deleteTask(task: Task) {
-		this.tasks = this.tasks.filter((x) => x.id !== task.id);
-		try {
-			await post('/api/cal/delete', { id: task.id });
-		} catch (e) {
-			this.#failed(e);
-			await this.loadTasks();
-		}
+	deleteTask(task: Task) {
+		this.taskOpen = '';
+		this.removeEvent(task, '', t('m.tk.deleted'));
 	}
+
 
 	/** Sent messages waiting for a reply; recheck looks again for replies to due ones. */
 	async loadFollowUps(recheck = false) {
