@@ -381,3 +381,63 @@ test('Tab moves a line of a list in and out', async () => {
 	await expect(body().locator('ul ul')).toHaveCount(0);
 	await expect(body()).toBeFocused();
 });
+
+/** Pastes as another program would hand it over. */
+const pasteHTML = (html: string, text: string, picture = false) =>
+	body().evaluate((el, [h, t, p]) => {
+		const d = new DataTransfer();
+		d.setData('text/html', h as string);
+		d.setData('text/plain', t as string);
+		if (p) d.items.add(new File([new Uint8Array([137, 80, 78, 71])], 'image.png', { type: 'image/png' }));
+		el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true }));
+	}, [html, text, picture] as const);
+
+test('pasted text takes the look of the message', async () => {
+	await compose();
+	await body().click();
+	await pasteHTML(
+		'<html><head><style>p{color:red}</style></head><body><!--StartFragment--><b style="font-weight:normal" id="docs-internal-guid-1"><p style="background:#000"><span style="font-family:Comic Sans MS;font-size:30pt;color:#fff;font-weight:700">Loud</span><span style="font-weight:400"> and </span><a href="https://petrel.test/x" style="color:pink">a link</a> <a href="javascript:alert(1)">no</a></p></b><blockquote>Said</blockquote><img src="file:///C:/x.png"><!--EndFragment--></body></html>',
+		'Loud and a link no'
+	);
+	await expect(body()).toContainText('Loud and a link no');
+	await expect(body().locator('b')).toHaveText('Loud');
+	await expect(body().locator('a')).toHaveCount(1);
+	await expect(body().locator('blockquote, img, style')).toHaveCount(0);
+	expect(await body().innerHTML()).not.toMatch(/Comic|30pt|pink|javascript|background/i);
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(body()).not.toContainText('Loud');
+});
+
+test('cells from Excel are a table, and a list from Word is a list', async () => {
+	await compose();
+	await body().click();
+	await pasteHTML('<table width=128><colgroup><col></colgroup><tr height=20><td style="font-family:Calibri;color:black">Month</td><td align=right>Sold</td></tr><tr><td>May</td><td align=right>12</td></tr></table>', 'Month\tSold\nMay\t12', true);
+	await expect(body().locator('td')).toHaveText(['Month', 'Sold', 'May', '12']);
+	await expect(body().locator('img')).toHaveCount(0);
+	await expect(body().locator('td').first()).toHaveCSS('border-top-style', 'solid');
+	await expect(body().locator('td').last()).toHaveCSS('text-align', 'right');
+	await compose();
+	await body().click();
+	const li = (l: number, sign: string, text: string) => `<p class=MsoListParagraph style='mso-list:l0 level${l} lfo1'><span style='mso-list:Ignore'>${sign}<span>&nbsp;&nbsp;</span></span>${text}<o:p></o:p></p>`;
+	await pasteHTML(`<p class=MsoNormal>Before<o:p></o:p></p>${li(1, '1.', 'One')}${li(2, '·', 'Under')}${li(1, '2.', 'Two')}<p class=MsoNormal>After</p>`, 'Before One Under Two After');
+	await expect(body().locator('ol > li')).toHaveCount(2);
+	await expect(body().locator('ol > li > ul > li')).toHaveText('Under');
+	await shot('pasted');
+});
+
+test('what was copied from the message keeps its colour', async () => {
+	await compose();
+	await body().click();
+	await page.keyboard.type('Red');
+	await page.keyboard.press('ControlOrMeta+a');
+	await page.evaluate(() => document.execCommand('foreColor', false, '#cc0000'));
+	await page.evaluate(() => document.execCommand('copy'));
+	const paste = (x: string) => pasteHTML(`<span style="color:#cc0000">${x}</span>`, x);
+	await paste('Red');
+	await expect(body().locator('[style*="204"], [style*="cc0000"], font')).not.toHaveCount(0);
+	await page.keyboard.press('ControlOrMeta+a');
+	await page.keyboard.press('Delete');
+	await paste('Blue');
+	await expect(body()).toContainText('Blue');
+	expect(await body().innerHTML()).not.toMatch(/span style="color/);
+});

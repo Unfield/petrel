@@ -10,6 +10,7 @@
 	import { emailsOn, formatAddress, isEmail, parseAddress, splitAddresses } from './addresses';
 	import Icon from './Icon.svelte';
 	import LinkEditor from './LinkEditor.svelte';
+	import { cleanPaste, hasText } from './paste';
 	import PictureMenu from './PictureMenu.svelte';
 	import { cellAt, putCursor, step, tableHTML } from './table';
 	import TableMenu from './TableMenu.svelte';
@@ -775,9 +776,14 @@
 		changed();
 	}
 
+	// Text copied while writing keeps its look when pasted here again.
+	let copied = '';
+	const squeeze = (s: string) => s.replace(/\s+/g, '');
 	function paste(e: ClipboardEvent) {
 		const files = [...(e.clipboardData?.files ?? [])];
-		if (files.length) {
+		const rich = e.clipboardData?.getData('text/html') ?? '';
+		// Excel and Word add a picture of the text they copy: the text it is.
+		if (files.length && !hasText(rich)) {
 			e.preventDefault();
 			// Pictures go in the text, as in Gmail and Outlook; other files attach.
 			void insertPictures(files.filter(isPicture));
@@ -787,7 +793,14 @@
 		// An address pasted over words links them; on its own it becomes a link.
 		const url = e.clipboardData?.getData('text/plain').trim() ?? '';
 		const sel = getSelection();
-		if (!/^https?:\/\/\S+$/i.test(url) || !sel?.rangeCount || (sel.anchorNode instanceof Element ? sel.anchorNode : sel.anchorNode?.parentElement)?.closest('a')) return;
+		if (!/^https?:\/\/\S+$/i.test(url)) {
+			const clean = rich && squeeze(url) !== copied ? cleanPaste(rich) : '';
+			if (!clean) return;
+			e.preventDefault();
+			document.execCommand('insertHTML', false, clean);
+			return changed();
+		}
+		if (!sel?.rangeCount || (sel.anchorNode instanceof Element ? sel.anchorNode : sel.anchorNode?.parentElement)?.closest('a')) return;
 		e.preventDefault();
 		if (sel.isCollapsed) document.execCommand('insertHTML', false, `<a href="${escapeHTML(url)}">${escapeHTML(url)}</a>`);
 		else {
@@ -1053,7 +1066,7 @@
 			onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), body?.focus())}
 		/>
 	</div>{/if}
-	<div class={['c-body', { folded }]} style={writeStyle(store.prefs)} contenteditable="true" bind:this={body} data-placeholder={t('m.c.body')} oninput={() => (changed(), mentionCheck())} onkeydown={bodyKeys} onkeyup={unfoldAt} onclick={bodyClick} onblur={() => setTimeout(() => ((mention = null), (mOptions = [])), 150)} onpaste={paste} role="textbox" aria-multiline="true" tabindex="0"></div>
+	<div class={['c-body', { folded }]} style={writeStyle(store.prefs)} contenteditable="true" bind:this={body} data-placeholder={t('m.c.body')} oninput={() => (changed(), mentionCheck())} onkeydown={bodyKeys} onkeyup={unfoldAt} onclick={bodyClick} onblur={() => setTimeout(() => ((mention = null), (mOptions = [])), 150)} onpaste={paste} oncopy={() => (copied = squeeze(getSelection()?.toString() ?? ''))} oncut={() => (copied = squeeze(getSelection()?.toString() ?? ''))} role="textbox" aria-multiline="true" tabindex="0"></div>
 	{#if folded}
 		<button class="c-unfold" onclick={() => ((folded = false), body?.focus())} title={t('m.c.showQuoted')} aria-label={t('m.c.showQuoted')} data-testid="unfold"><Icon name="more" size={16} /></button>
 	{/if}

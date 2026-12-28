@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Text pasted into a message from Word, Google Docs or a web page looks like the rest of it: bold, links, lists, headings, tables and pictures stay, foreign fonts, sizes, colours and backgrounds don't. Lists from Word become real lists, and what you copied from the message itself keeps its look.
+- A message found by words only in its quoted part opens that part.
+
+### Fixed
+
+- Cells copied from Excel, or text from Word, were pasted as a picture.
+
 ## [0.9.0] - 2026-12-28
 
 ### Added

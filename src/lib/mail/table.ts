@@ -1,7 +1,7 @@
 // Tables in a message being written, as in Outlook. Their look is inline:
 // it's what every mail program keeps.
 
-const CELL = 'border:1px solid #b8bec8;padding:6px 10px;min-width:48px;vertical-align:top;text-align:start';
+export const CELL = 'border:1px solid #b8bec8;padding:6px 10px;min-width:48px;vertical-align:top;text-align:start';
 
 export function tableHTML(rows: number, cols: number): string {
 	const row = `<tr>${`<td style="${CELL}"><br></td>`.repeat(cols)}</tr>`;

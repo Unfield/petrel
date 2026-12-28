@@ -86,7 +86,9 @@
 		for (let n = last.nextSibling; n; n = n.nextSibling) after += n.textContent ?? '';
 		return after.trim() ? null : last;
 	}
+	let folded: { parts: Element[]; open: () => void } | null = null;
 	function foldQuote(d: Document) {
+		folded = null;
 		const start = quoteStart(d);
 		if (!start || !start.parentElement) return;
 		// What comes before must be a message of its own, not only the quote.
@@ -124,6 +126,7 @@
 			measure();
 		};
 		btn.addEventListener('click', () => set(btn.getAttribute('aria-expanded') === 'true'));
+		folded = { parts: hidden, open: () => set(false) };
 		start.parentElement.insertBefore(btn, wrap?.parentElement === start.parentElement ? wrap : start);
 		set(true);
 	}
@@ -172,6 +175,8 @@
 		const w = frame?.contentWindow as (Window & typeof globalThis) | null | undefined;
 		if (!ready || !w?.CSS?.highlights) return;
 		const found = foundIn(w.document, words);
+		// Found only in what was quoted: that opens, or nothing would show why.
+		if (found.length && folded && found.every((r) => folded!.parts.some((p) => p.contains(r.startContainer)))) folded.open();
 		if (found.length) w.CSS.highlights.set('petrel-found', new w.Highlight(...found));
 		else w.CSS.highlights.delete('petrel-found');
 	});

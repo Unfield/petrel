@@ -216,3 +216,19 @@ test('ticked in search results, a conversation is archived whole too', async () 
 	await page.goto('/mail');
 	await expect(row().locator('.r-count')).toHaveText(count!);
 });
+
+test('words found only in the quoted part open it', async () => {
+	const mail = (n: number, text: string) => deliver({ From: 'Mira Vogel <mira@office.test>', To: 'sam@petrel.test', Subject: `Quoted ${n} ${tag}`, 'Message-ID': `<q-${tag}-${n}@office.test>`, Date: new Date().toUTCString(), 'MIME-Version': '1.0', 'Content-Type': 'text/html; charset=utf-8' }, text);
+	await mail(1, `<p>Agreed.</p><div id="divRplyFwdMsg"><hr><b>From:</b> Tom</div><div>The heron${tag} is nesting.</div>`);
+	await mail(2, `<p>So the otter${tag} it is.</p><div id="divRplyFwdMsg"><hr><b>From:</b> Tom</div><div>An otter${tag}?</div>`);
+	const dots = page.frameLocator('iframe.mbody').locator('.petrel-dots');
+	for (const [word, open] of [['heron', 'true'], ['otter', 'false']]) {
+		await expect.poll(async () => {
+			await page.goto('/mail?q=' + word + tag);
+			await page.waitForTimeout(400);
+			return rows().count();
+		}).toBe(1);
+		await rows().first().click();
+		await expect(dots).toHaveAttribute('aria-expanded', open);
+	}
+});
