@@ -143,3 +143,26 @@ test('also while replying: what is written stays in place', async () => {
 	await expect(page.getByTestId('inline-reply').locator('.c-body')).toBeInViewport();
 	await shot('replying');
 });
+
+test('what a search found is open and marked, in its whole conversation', async () => {
+	await page.goto('/mail?q=' + encodeURIComponent(`"on 3 March" ${tag}`));
+	await expect(rows()).toHaveCount(1);
+	// It doesn't know the answers that didn't match, so it asks for none.
+	await expect(page.getByTestId('row-nudge')).toHaveCount(0);
+	await rows().first().click();
+	const found = page.locator('.msg:not(.collapsed)', { hasText: 'Aylin' });
+	await expect(found.first()).toBeInViewport();
+	// The rest of the conversation is there too, folded.
+	await expect(page.locator('.msg.collapsed').first()).toBeVisible();
+	await expect(page.locator('.reader-inner h1 mark.hit')).toHaveText(tag);
+	const marks = () => page.locator('iframe.mbody').evaluateAll((all) =>
+		(all as HTMLIFrameElement[]).flatMap((f) => [...((f.contentWindow as unknown as { CSS: { highlights: Map<string, Iterable<Range>> } }).CSS.highlights.get('petrel-found') ?? [])].map(String))
+	);
+	await expect.poll(marks).toContain('on 3 March');
+	await shot('found');
+	// Leaving the search takes the marks away.
+	await page.goto('/mail');
+	await row().click();
+	await expect(page.locator('.reader-inner h1 mark.hit')).toHaveCount(0);
+	expect(await marks()).toEqual([]);
+});

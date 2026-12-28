@@ -507,6 +507,11 @@ mark.hit { background: color-mix(in oklab, #f5b400 32%, transparent); color: inh
   transition: transform .25s var(--ease), opacity .2s; max-width: calc(100vw - 32px);
 }
 .toast.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
+/* In the corner, as in Gmail: in the middle it lay on the Send button. */
+@media (min-width: 900px) {
+  .toast { left: auto; inset-inline-start: 24px; transform: translateY(30px); }
+  .toast.show { transform: none; }
+}
 .toast button { border: 0; background: none; color: color-mix(in oklab, var(--accent) 50%, var(--surface)); font-weight: 700; height: 36px; padding-inline: 12px; border-radius: 9px; cursor: pointer; }
 .toast button:hover { background: color-mix(in oklab, var(--surface) 15%, transparent); }
 .toast button.x { color: var(--surface); opacity: .7; padding-inline: 8px; display: grid; place-items: center; }

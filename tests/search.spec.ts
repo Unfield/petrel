@@ -134,6 +134,40 @@ test('a search is kept in the sidebar', async () => {
 	await expect(saved).toHaveText('Bills');
 });
 
+test('a search that finds nothing offers where else to look', async () => {
+	await inbox();
+	await box().fill('zebrafinch');
+	await page.keyboard.press('Enter');
+	const ways = page.getByTestId('search-ways');
+	await expect(ways.getByRole('button')).toHaveText(['Search Trash', 'Search Spam']);
+	await page.locator('.chips .chip', { hasText: 'Unread' }).click();
+	await expect(ways.getByRole('button')).toHaveText(['Clear filters', 'Search Trash', 'Search Spam']);
+	await shot('nothing');
+	await ways.getByRole('button', { name: 'Clear filters' }).click();
+	await expect(ways.getByRole('button')).toHaveCount(2);
+	await page.locator('.chips .chip', { hasText: 'Only in' }).click();
+	await ways.getByRole('button', { name: 'Search all folders' }).click();
+	await expect(ways.getByRole('button')).toHaveCount(2);
+	await ways.getByRole('button', { name: 'Search Spam' }).click();
+	await expect(box()).toHaveValue('in:spam zebrafinch');
+	await expect(ways.getByRole('button')).toHaveCount(0);
+});
+
+test('a note leaves the Send button free', async () => {
+	await inbox();
+	await rows().first().click();
+	await page.locator('.reply-bar button').first().click();
+	const send = page.getByTestId('inline-reply').getByRole('button', { name: 'Send', exact: true });
+	await expect(send).toBeVisible();
+	await page.locator('.list-head').getByTitle('Refresh').click();
+	const toast = page.locator('.toast.show');
+	await expect(toast).toBeVisible();
+	await page.waitForTimeout(300);
+	const a = (await toast.boundingBox())!, b = (await send.boundingBox())!;
+	expect(a.x + a.width <= b.x || a.y + a.height <= b.y || a.y >= b.y + b.height).toBe(true);
+	await shot('toast');
+});
+
 test('searching on a phone', async () => {
 	await inbox();
 	await page.setViewportSize({ width: 390, height: 844 });

@@ -677,13 +677,14 @@ export class MailStore {
 	#threads = new SvelteMap<string, Summary[]>();
 
 	/** A conversation to read: with its messages from other folders, above
-	 * all my answers in Sent. What acts on it (archive, delete) goes by
+	 * all my answers in Sent, and those the list doesn't have: a search
+	 * lists only what it found, a long folder only its newest. What acts on it (archive, delete) goes by
 	 * item(), the messages of the folder shown. */
 	conversation(id: string | null = this.openId): Item | null {
 		const it = this.item(id);
 		if (!it || !this.prefs.threads) return it;
 		const have = new Set(it.msgs.map((m) => m.id));
-		const more = (this.#threads.get(it.id) ?? []).filter((m) => !have.has(m.id) && m.mailboxId !== it.latest.mailboxId);
+		const more = (this.#threads.get(it.id) ?? []).filter((m) => !have.has(m.id));
 		if (!more.length) return it;
 		const msgs = [...it.msgs, ...more].sort((a, b) => +new Date(a.date) - +new Date(b.date));
 		return { id: it.id, msgs, latest: it.latest };
@@ -760,6 +761,8 @@ export class MailStore {
 		const unseen = it.msgs.filter((m) => !m.seen);
 		// What was unread stays open while it's read.
 		if (it.msgs.length > 1) for (const m of unseen) this.expanded.add(m.id);
+		// What a search found opens, wherever in its conversation it is.
+		if (this.shown) for (const m of it.msgs.slice(-10)) this.expanded.add(m.id);
 		// The newest message, and unread ones, open expanded: load them.
 		for (const m of it.msgs) if (m === it.latest || !m.seen || this.expanded.has(m.id)) this.load(m.id);
 		// The rest of the conversation comes once the message itself is here.

@@ -86,22 +86,41 @@ export function lastToken(q: string): { key: string; value: string } {
 /** q with the word being typed replaced. */
 export const replaceLast = (q: string, by: string) => q.replace(LAST, '') + by;
 
-/** The words of a search to mark in the results: plain ones, from: and subject:. */
-export function markedWords(q: string): string[] {
+/** The words of a search to mark in the results: plain ones, from: and
+ * subject:. In a message's text the sender's name isn't what was looked for. */
+export function markedWords(q: string, text = false): string[] {
 	const out: string[] = [];
 	for (const tok of tokens(q)) {
 		if (tok.startsWith('-')) continue;
 		const m = /^(from|von|subject|betreff):(.+)$/i.exec(tok);
 		if (!m && /^(to|an|has|hat|is|ist|in|label|l|category|kategorie|before|vor|after|since|nach|seit|newer_than|newer|older_than|older|larger|size|größer|groesser|smaller|kleiner):./i.test(tok)) continue;
+		if (text && m) continue;
 		const w = (m ? m[2] : tok).replace(/"/g, '').trim();
 		if (w.length > 1) out.push(w);
 	}
 	return out;
 }
 
+const pattern = (words: string[]) => new RegExp('(' + words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi');
+
+/** Where the words are in a document's text, to mark them without changing it. */
+export function foundIn(d: Document, words: string[]): Range[] {
+	const out: Range[] = [];
+	if (!words.length || !d.body) return out;
+	const re = pattern(words);
+	const walk = d.createTreeWalker(d.body, NodeFilter.SHOW_TEXT);
+	for (let n = walk.nextNode(); n && out.length < 1000; n = walk.nextNode())
+		for (const m of (n.textContent ?? '').matchAll(re)) {
+			const r = d.createRange();
+			r.setStart(n, m.index);
+			r.setEnd(n, m.index + m[0].length);
+			out.push(r);
+		}
+	return out;
+}
+
 /** Text in parts, to mark the words found. */
 export function marked(text: string, words: string[]): { text: string; hit: boolean }[] {
 	if (!words.length || !text) return [{ text, hit: false }];
-	const re = new RegExp('(' + words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi');
-	return text.split(re).map((p, i) => ({ text: p, hit: i % 2 === 1 })).filter((p) => p.text);
+	return text.split(pattern(words)).map((p, i) => ({ text: p, hit: i % 2 === 1 })).filter((p) => p.text);
 }

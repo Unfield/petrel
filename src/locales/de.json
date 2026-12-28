@@ -212,7 +212,11 @@
 			"noAccounts": "Hier wohnt dein Posteingang",
 			"noAccountsSub": "Verbinde ein Postfach, um loszulegen. Petrel funktioniert mit jedem Anbieter, der JMAP, IMAP oder POP3 anbietet.",
 			"connect": "Postfach verbinden",
-			"error": "Deine E-Mails konnten nicht geladen werden"
+			"error": "Deine E-Mails konnten nicht geladen werden",
+			"unfilter": "Filter aufheben",
+			"everywhere": "In allen Ordnern suchen",
+			"trash": "Im Papierkorb suchen",
+			"spam": "Im Spam suchen"
 		},
 		"reader": {
 			"empty": "Wähle eine Konversation zum Lesen",

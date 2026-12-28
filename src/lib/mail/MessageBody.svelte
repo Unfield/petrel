@@ -4,9 +4,10 @@
 	// allows images. Links open in a new tab, outside the sandbox.
 	import { t } from '@ternkit/tern';
 	import Icon from './Icon.svelte';
+	import { foundIn } from './searchQuery';
 	import { deceptiveLink, escapeHTML } from './util';
 
-	let { html, plain, images, messageId, dark = false, onquote }: { html: string; plain: boolean; images: boolean; messageId: string; dark?: boolean; onquote?: (html: string) => void } = $props();
+	let { html, plain, images, messageId, dark = false, words = [], onquote }: { html: string; plain: boolean; images: boolean; messageId: string; dark?: boolean; words?: string[]; onquote?: (html: string) => void } = $props();
 
 	let frame = $state<HTMLIFrameElement>();
 	let height = $state(60);
@@ -38,7 +39,7 @@
 		const quote = `.petrel-quote-hidden{display:none!important}
 			   .petrel-dots{display:flex;width:fit-content;align-items:center;justify-content:center;margin:8px 0;padding:0 8px;height:16px;border:0;border-radius:8px;background:var(--line,#e6e8eb);color:var(--muted,#57606a);font:700 13px/1 system-ui,sans-serif;letter-spacing:1px;cursor:pointer}
 			   .petrel-dots:hover{filter:brightness(.93)}`;
-		return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>${base}${quote}</style></head><body>${body}</body></html>`;
+		return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>${base}${quote}::highlight(petrel-found){background:#ffd666;color:#1f2328}</style></head><body>${body}</body></html>`;
 	});
 
 	// Mail laid out for a wider page is made smaller until it fits, as Outlook
@@ -165,6 +166,16 @@
 		if (html) onquote?.(html);
 	}
 
+	// The words searched for, marked by the browser over the text as it is.
+	let ready = $state(0);
+	$effect(() => {
+		const w = frame?.contentWindow as (Window & typeof globalThis) | null | undefined;
+		if (!ready || !w?.CSS?.highlights) return;
+		const found = foundIn(w.document, words);
+		if (found.length) w.CSS.highlights.set('petrel-found', new w.Highlight(...found));
+		else w.CSS.highlights.delete('petrel-found');
+	});
+
 	function setup() {
 		const d = frame?.contentDocument;
 		if (!d) return;
@@ -191,6 +202,7 @@
 		d.addEventListener('pointercancel', () => ((pressed = false), marked()));
 		d.defaultView?.addEventListener('blur', () => ((pressed = false), (mark = null)));
 		foldQuote(d);
+		ready++;
 		measure();
 		new ResizeObserver(measure).observe(d.documentElement);
 		for (const img of d.images) {

@@ -212,7 +212,11 @@
 			"noAccounts": "Your inbox lives here",
 			"noAccountsSub": "Connect a mailbox to get started. Petrel works with any provider that offers JMAP, IMAP or POP3.",
 			"connect": "Connect a mailbox",
-			"error": "Couldn’t load your mail"
+			"error": "Couldn’t load your mail",
+			"unfilter": "Clear filters",
+			"everywhere": "Search all folders",
+			"trash": "Search Trash",
+			"spam": "Search Spam"
 		},
 		"reader": {
 			"empty": "Select a conversation to read it",

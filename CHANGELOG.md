@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- A conversation opened from a search shows all its messages, with the ones found open and the words you searched for marked.
+- A search that finds nothing offers to clear the filters, look in all folders, or look in Trash or Spam.
+
+### Changed
+
+- Short notes such as "Archived" show in the lower corner on larger screens. In the middle they could cover the Send button.
+
+### Fixed
+
+- A conversation with older messages the list hadn't loaded yet left them out.
+- Search results no longer ask for a reply to conversations you've already answered.
+
 ## [0.7.0] - 2026-12-28
 
 ### Added

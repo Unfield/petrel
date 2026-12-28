@@ -261,7 +261,17 @@
 			<div class="empty">
 				<div class="big"><Icon name={filtered ? 'search' : 'check'} size={30} /></div>
 				<b>{filtered ? t('m.empty.search') : t('m.empty.title')}</b>
-				{#if !filtered}<span>{t('m.empty.sub')}</span>{/if}
+				{#if !filtered}<span>{t('m.empty.sub')}</span>{:else}
+					<div class="ways" data-testid="search-ways">
+						{#if store.filters.size}<button class="btn" onclick={() => (store.filters.clear(), store.loadList())}>{t('m.empty.unfilter')}</button>{/if}
+						{#if store.shown && !/(^|\s)in:/i.test(store.shown)}
+							{#if store.searchHere}<button class="btn" onclick={() => ((store.searchHere = false), store.loadList())}>{t('m.empty.everywhere')}</button>
+							{:else if store.searchEverywhere}
+								{#each ['trash', 'spam'] as const as f (f)}<button class="btn" onclick={() => ((store.search = `in:${f} ${store.shown}`), store.loadList())}>{t(`m.empty.${f}`)}</button>{/each}
+							{/if}
+						{/if}
+					</div>
+				{/if}
 			</div>
 		{:else}
 			{#each store.items as it, i (it.id)}
@@ -316,7 +326,7 @@
 						<div class="r-text">
 							<span class="r-subj">{@render found(it.latest.subject || t('m.noSubject'))}</span><span class="r-sep"> — </span><span class="r-snip">{@render found(it.latest.preview)}</span>
 						</div>
-						{#if store.nudge(it)}<div class="r-nudge" data-testid="row-nudge"><Icon name="reply" size={13} />{t('m.nudge', { n: store.nudge(it) })}</div>{/if}
+						{#if !store.shown && store.nudge(it)}<div class="r-nudge" data-testid="row-nudge"><Icon name="reply" size={13} />{t('m.nudge', { n: store.nudge(it) })}</div>{/if}
 						{#if store.prefs.density !== 'compact' && filesOf(it).length}
 							<div class="r-files" data-testid="row-files">
 								{#each filesOf(it).slice(0, 2) as f, i (i)}<button class="fchip" title={f} onclick={(e) => (e.stopPropagation(), (store.wantFile = f), store.open(it.id))} data-testid="file-chip"><Icon name={fileIcon(f)} size={13} /><span>{f}</span></button>{/each}
@@ -369,6 +379,13 @@
 	}
 	.all-bar .link:hover {
 		text-decoration: underline;
+	}
+	.ways {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 8px;
+		margin-top: 10px;
 	}
 	.tick {
 		width: 16px;

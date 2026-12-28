@@ -13,6 +13,7 @@
 	import LabelMenu from './LabelMenu.svelte';
 	import MoveMenu from './MoveMenu.svelte';
 	import MessageBody from './MessageBody.svelte';
+	import { marked, markedWords } from './searchQuery';
 	import PersonCard from './PersonCard.svelte';
 	import SnoozeMenu from './SnoozeMenu.svelte';
 	import type { MailStore } from './store.svelte';
@@ -317,7 +318,8 @@
 			const came = msgs.filter((m) => !known.has(m.id));
 			for (const m of came) known.add(m.id);
 			// Not the older ones from other folders, nor what one sent.
-			const news = came.filter((m) => !m.seen && m.mailboxId === it.latest.mailboxId && !isMe(m.from[0]?.email));
+			const newest = Math.max(0, ...msgs.filter((m) => !came.includes(m)).map((m) => +new Date(m.date)));
+			const news = came.filter((m) => !m.seen && +new Date(m.date) >= newest && m.mailboxId === it.latest.mailboxId && !isMe(m.from[0]?.email));
 			if (!news.length) return;
 			// What was the newest stays open: it may be the one being read.
 			const before = msgs.filter((m) => !news.includes(m)).at(-1);
@@ -415,6 +417,10 @@
 		const s = (it && (answer ?? it.latest).subject) || '';
 		return (it && it.msgs.length > 1 && s.replace(/^((re|fwd?|aw|wg)\s*:\s*)+/i, '')) || s;
 	});
+
+	/** What was searched for, marked in what it found. */
+	const words = $derived(markedWords(store.shown, true));
+	const titleWords = $derived(markedWords(store.shown));
 
 	function expand(m: Summary) {
 		store.expanded.add(m.id);
@@ -554,7 +560,7 @@
 			<div class="reader-inner">
 				<div class="subject-line">
 					<div style="flex:1;min-width:0">
-						<h1>{title || t('m.noSubject')}</h1>
+						<h1>{#each marked(title || t('m.noSubject'), titleWords) as p, i (i)}{#if p.hit}<mark class="hit">{p.text}</mark>{:else}{p.text}{/if}{/each}</h1>
 						{#if (account && store.accounts.length > 1) || keywords.length || store.isMuted(it)}
 							<div class="lchips">
 								{#if account && store.accounts.length > 1}<span class="lchip" style:--c={account.color}>{account.displayName || account.email}</span>{/if}
@@ -768,7 +774,7 @@
 								{#if tr}
 									<div class="msg-body tr-text">{tr.text}</div>
 								{:else}
-									<div class="msg-body"><MessageBody html={full.body.html} plain={full.body.plain} images={imagesOn(m)} messageId={m.id} dark={store.dark && !original.has(m.id)} onquote={(html) => store.quote(m, html)} /></div>
+									<div class="msg-body"><MessageBody html={full.body.html} plain={full.body.plain} images={imagesOn(m)} messageId={m.id} dark={store.dark && !original.has(m.id)} {words} onquote={(html) => store.quote(m, html)} /></div>
 								{/if}
 								{#if files.length}
 									{const zip = $derived(files.length > 1 && !full.pgp?.encrypted)}
