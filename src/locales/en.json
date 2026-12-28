@@ -1251,7 +1251,8 @@
 			"back": "Back",
 			"mail": "Email address",
 			"call": "Call",
-			"name": "Name"
+			"name": "Name",
+			"editTitle": "Edit contact"
 		},
 		"pgp": {
 			"title": "Encryption",

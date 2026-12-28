@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-28
+
 ### Added
 
 - One event of a series can be changed or deleted on its own: Petrel asks whether you mean only this one or all of them, and when deleting also this and the following ones.
@@ -34,6 +36,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Importing contacts keeps the notes, groups and other details of people you already have, where the file says nothing about them.
 - Keyboard shortcuts for mail no longer reach a message out of sight while the files or the calendar are open.
 - Tasks due today are told by your own day, not UTC's.
+- iPhones no longer zoom in on the search fields of the calendar and the files, nor on a task's.
 - The line for the current time moves along while the calendar is open.
 
 ## [0.3.0] - 2026-12-28
@@ -408,7 +411,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/Unfield/petrel/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Unfield/petrel/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Unfield/petrel/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Unfield/petrel/releases/tag/v0.1.0

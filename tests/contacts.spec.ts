@@ -173,6 +173,10 @@ test('on a phone, one at a time', async () => {
 	await expect(card().locator('.mails li').first()).toBeVisible();
 	await shot('390-person');
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+	await card().getByRole('button', { name: 'Edit' }).click();
+	expect(await card().locator('form').evaluate((f) => f.scrollWidth - f.clientWidth)).toBeLessThanOrEqual(0);
+	await shot('390-form');
+	await page.keyboard.press('Escape');
 	await card().getByRole('button', { name: 'Back' }).click();
 	await expect(who('Mia Chen')).toBeVisible();
 	await page.setViewportSize({ width: 1440, height: 860 });
@@ -180,4 +184,19 @@ test('on a phone, one at a time', async () => {
 	await open('Mia Chen');
 	await expect(card().locator('.mails li').first()).toBeVisible();
 	await shot('dark');
+});
+
+test('fields on a phone are large enough that it does not zoom in', async () => {
+	const phone = await (await page.context().browser()!.newContext({ locale: 'en-US', viewport: { width: 390, height: 800 }, hasTouch: true, isMobile: true, storageState: await page.context().storageState() })).newPage();
+	const small = () => phone.evaluate(() => [...document.querySelectorAll<HTMLElement>('input:not([type=checkbox], [type=file], [type=color], [type=range]), textarea, select')].filter((x) => x.offsetParent && parseFloat(getComputedStyle(x).fontSize) < 16).map((x) => x.outerHTML.slice(0, 120)));
+	await phone.goto('/mail?view=contacts');
+	await phone.getByTestId('contact-add').click();
+	await expect(phone.getByRole('textbox', { name: 'Name', exact: true })).toBeVisible();
+	expect(await small()).toEqual([]);
+	for (const view of ['contacts', 'files', 'calendar']) {
+		await phone.goto('/mail?view=' + view);
+		await expect(phone.locator('input[type=search]:visible').first()).toBeVisible();
+		expect(await small()).toEqual([]);
+	}
+	await phone.context().close();
 });

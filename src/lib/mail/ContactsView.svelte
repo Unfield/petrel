@@ -393,10 +393,10 @@
 	{/if}
 
 	{#if wide || detail}
-	<section class="pane person" aria-label={editing ? t('acc.c.edit') : person ? nameOf(person) : t('acc.c.title')} data-testid="contact">
+	<section class="pane person" aria-label={editing ? t('acc.c.editTitle') : person ? nameOf(person) : t('acc.c.title')} data-testid="contact">
 		{#if editing}
 			<form class="form" onsubmit={save}>
-				<h2>{was ? t('acc.c.edit') : t('acc.c.add')}</h2>
+				<h2>{was ? t('acc.c.editTitle') : t('acc.c.add')}</h2>
 				<label>{t('acc.c.name')}<input {@attach focus} bind:value={editing.name} autocomplete="off" maxlength="200" /></label>
 				<label>{t('acc.c.mail')}<input type="email" bind:value={editing.email} required spellcheck="false" autocomplete="off" aria-invalid={!!wrong} /></label>
 				{#if wrong}<p class="wrong" role="alert">{wrong}</p>{/if}
@@ -528,7 +528,7 @@
 	.m-text small, .mails time { font-size: 12.5px; }
 	.mails time { white-space: nowrap; }
 
-	.form { display: grid; gap: 16px; align-content: start; }
+	.form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; align-content: start; }
 	.form label, .form legend { display: grid; gap: 6px; font-size: 13px; font-weight: 550; color: var(--text-2); }
 	.form legend { padding: 0; margin-bottom: 8px; }
 	.form fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
@@ -537,7 +537,7 @@
 	.form textarea { padding-block: 10px; resize: vertical; }
 	.form .new-group, .group-bar input { min-height: 30px; font-size: 12.5px; }
 	.form .new-group { width: 130px; border-radius: 999px; }
-	.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+	.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 16px; }
 	.wrong { margin: -8px 0 0; color: var(--danger); font-size: 13px; }
 	.form .acts { margin-top: 4px; }
 	@media (max-width: 720px) {
