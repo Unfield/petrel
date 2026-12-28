@@ -8,11 +8,11 @@ import (
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
-	"fmt"
 	"net/http"
 	"net/url"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -501,16 +501,17 @@ func (c *Client) Save(ctx context.Context, in Input) (string, error) {
 	return href, nil
 }
 
-// bump counts a change, so invitees' calendars take the newest.
+// bump counts a change, so invitees' calendars take the newest. An event
+// without a count is at 0, and one a server stored with another value type
+// (SEQUENCE;VALUE=TEXT:3) still counts: starting over would make the change
+// look older than what the invitees have.
 func bump(comp *ical.Component) {
 	seq := 0
 	if p := comp.Props.Get(ical.PropSequence); p != nil {
-		if n, err := p.Int(); err == nil {
-			seq = n + 1
-		}
+		seq, _ = strconv.Atoi(strings.TrimSpace(p.Value))
 	}
 	sp := ical.NewProp(ical.PropSequence)
-	sp.Value = fmt.Sprint(seq)
+	sp.Value = strconv.Itoa(max(seq, 0) + 1)
 	comp.Props.Set(sp)
 }
 

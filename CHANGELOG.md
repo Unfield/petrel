@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Changes to an event always count as newer for its guests. For events some servers or apps had stored, the count started over, and the guests' calendars could ignore the change.
+
 ## [0.11.0] - 2026-12-28
 
 ### Added
