@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Keyboard shortcuts go on working after you click into the text of a message, and an open menu closes when you click there. Before, both stopped at the edge of the text. Scrolling, marking and copying in it work as they did.
+- A plain text message that is open when the screen turns dark, for example in the evening, stays readable. Its text kept the old color and vanished.
 - Saving a contact could fail while Petrel was saving something else in the same moment, and an import then left people out without a word. Changes made at the same time now wait for each other, and an import that can't be finished says so.
 - Tasks made in the same second could swap places each time the list was refreshed, which took the cursor out of the field you were typing in.
 

@@ -362,6 +362,13 @@ test('a message that came back says why, and goes out again to those it missed',
 	await expect(card().locator('code')).toContainText('550 5.1.1 <mia.chne@northwind.test>: Recipient address rejected: User unknown');
 	await expect(page.getByTestId('first-contact')).toHaveCount(0);
 	await shot('bounce-failed');
+	await page.emulateMedia({ colorScheme: 'dark' });
+	// The text turns with the rest, also when the message is open already.
+	const ink = () => page.frameLocator('iframe.mbody').last().locator('body').evaluate((b) => Math.min(...getComputedStyle(b).color.match(/\d+/g)!.slice(0, 3).map(Number)));
+	await expect.poll(ink).toBeGreaterThan(150);
+	await shot('bounce-dark');
+	await page.emulateMedia({ colorScheme: 'light' });
+	await expect.poll(ink).toBeLessThan(100);
 
 	await card().getByRole('button', { name: 'Check address and send again' }).click();
 	const compose = page.locator('.compose');

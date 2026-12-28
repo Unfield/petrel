@@ -142,3 +142,50 @@ test('on a phone an answer fills the screen', async () => {
 	await expect(page.locator('.compose:not(.min)')).toBeVisible();
 	await shot('phone-reply');
 });
+
+test('keys and menus go on working after a click into the text of a message', async () => {
+	await page.setViewportSize({ width: 1440, height: 860 });
+	await roadmap();
+	const text = page.locator('.msg:not(.collapsed)').last().frameLocator('iframe.mbody').locator('body');
+	const inText = () => text.click({ position: { x: 40, y: 8 } });
+	const title = page.locator('.reader-inner h1');
+	const first = await title.textContent();
+	await inText();
+	await page.keyboard.press('j');
+	await expect(title).not.toHaveText(first!);
+	await page.keyboard.press('k');
+	await expect(title).toHaveText(first!);
+	// A menu closes when you click beside it, also there.
+	await page.getByTestId('message-menu').last().click();
+	await expect(page.getByTestId('message-menu').last()).toHaveAttribute('aria-expanded', 'true');
+	await inText();
+	await expect(page.getByTestId('message-menu').last()).toHaveAttribute('aria-expanded', 'false');
+	// So does the reader's, and the one of the account in the top bar.
+	const more = page.locator('.reader-head button[title="More"]');
+	await more.click();
+	await expect(more).toHaveAttribute('aria-expanded', 'true');
+	await inText();
+	await expect(more).toHaveAttribute('aria-expanded', 'false');
+	const account = page.getByRole('banner').getByRole('button').last();
+	await account.click();
+	await expect(page.locator('[popover]:popover-open')).toHaveCount(1);
+	await inText();
+	await expect(page.locator('[popover]:popover-open')).toHaveCount(0);
+	await account.click();
+	await expect(page.locator('[popover]:popover-open')).toHaveCount(1);
+	await inText();
+	// Marking and copying the text stays the browser's.
+	await inText();
+	await page.keyboard.press('ControlOrMeta+a');
+	expect(await text.evaluate((b) => b.ownerDocument.getSelection()!.toString().trim().length / (b as HTMLElement).innerText.trim().length)).toBeGreaterThan(0.5);
+	await expect(page.locator('.row.checked, .row [aria-checked=true]')).toHaveCount(0);
+	await inText();
+	await page.keyboard.press('ControlOrMeta+k');
+	await expect(page.getByRole('dialog').first()).toBeVisible();
+	await page.keyboard.press('Escape');
+	await inText();
+	await page.keyboard.press('r');
+	await expect(inline().locator('.c-body')).toBeFocused();
+	await expect(inline().locator('.c-body')).not.toContainText(/^r/);
+	await inline().getByRole('button', { name: /discard|delete/i }).first().click();
+});

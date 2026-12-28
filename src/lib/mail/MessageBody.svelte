@@ -183,18 +183,49 @@
 		else w.CSS.highlights.delete('petrel-found');
 	});
 
+	// The frame is a page of its own: what happens in it never reaches
+	// Petrel. After a click into the text its shortcuts go on working, only
+	// what moves through the text, marks or copies it stays the browser's.
+	const OWN = /^(Arrow|Page|Home$|End$|Enter$|Tab$| $|Shift$|Control$|Alt$|Meta$)/;
+	function passKey(e: KeyboardEvent) {
+		if (e.isComposing || OWN.test(e.key)) return;
+		const mod = e.metaKey || e.ctrlKey;
+		if (mod && e.key.toLowerCase() !== 'k' && !(e.ctrlKey && e.shiftKey && e.code.startsWith('Digit'))) return;
+		const { key, code, shiftKey, altKey, ctrlKey, metaKey, repeat } = e;
+		if (!frame?.dispatchEvent(new KeyboardEvent('keydown', { key, code, shiftKey, altKey, ctrlKey, metaKey, repeat, bubbles: true, cancelable: true }))) e.preventDefault();
+	}
+	/** A click into the text is one beside any open menu: it closes. */
+	function passClick() {
+		// What the menus here and Tern's listen for.
+		frame?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+		frame?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+		window.dispatchEvent(new CustomEvent('petrel:closemenus'));
+	}
+
+	/** Hands plain text the theme's colors, which the frame can't see. */
+	function paint() {
+		const root = frame?.contentDocument?.documentElement;
+		if (!plain || !root) return;
+		const cs = getComputedStyle(frame!);
+		for (const [to, from] of [['--fg', '--text'], ['--muted', '--text-2'], ['--line', '--border'], ['--link', '--accent-ink']]) root.style.setProperty(to, cs.getPropertyValue(from));
+		root.style.colorScheme = cs.colorScheme;
+	}
+	// They change with the message open: at dusk, or in the settings.
+	$effect(() => {
+		const app = frame?.closest('.pm');
+		if (!plain || !app) return;
+		const seen = new MutationObserver(paint);
+		seen.observe(app, { attributes: true, attributeFilter: ['data-mode', 'data-preset', 'style'] });
+		const dusk = matchMedia('(prefers-color-scheme: dark)');
+		dusk.addEventListener('change', paint);
+		return () => (seen.disconnect(), dusk.removeEventListener('change', paint));
+	});
+
 	function setup() {
 		const d = frame?.contentDocument;
 		if (!d) return;
-		if (plain) {
-			// Hand the theme's colors to the frame.
-			const cs = getComputedStyle(frame!);
-			d.documentElement.style.setProperty('--fg', cs.getPropertyValue('--text'));
-			d.documentElement.style.setProperty('--muted', cs.getPropertyValue('--text-2'));
-			d.documentElement.style.setProperty('--line', cs.getPropertyValue('--border'));
-			d.documentElement.style.setProperty('--link', cs.getPropertyValue('--accent-ink'));
-			d.documentElement.style.colorScheme = getComputedStyle(frame!).colorScheme;
-		}
+		paint();
+
 		for (const a of d.querySelectorAll('a[href]')) a.setAttribute('rel', 'noopener noreferrer');
 		// A link whose text names another site than it opens asks first, and
 		// so does every one in spam.
@@ -207,6 +238,10 @@
 			const yes = await ask(shown ? t('m.r.linkTitle') : t('m.r.linkJunk'), { note: shown ? t('m.r.linkNote', { shown }) : t('m.r.linkJunkNote'), link: a.href, yes: t('m.r.linkOpen'), danger: true, careful: true });
 			if (yes) window.open(a.href, '_blank', 'noopener,noreferrer');
 		};
+		d.addEventListener('keydown', passKey);
+		d.addEventListener('pointerdown', passClick);
+		// Scrolling by hand over the text ends the scrolling Petrel does.
+		for (const w of ['wheel', 'touchmove']) d.addEventListener(w, () => frame?.dispatchEvent(new WheelEvent('wheel', { bubbles: true })), { passive: true });
 		d.addEventListener('click', follow);
 		d.addEventListener('auxclick', follow);
 		d.addEventListener('selectionchange', marked);
