@@ -155,18 +155,13 @@ func (c *Client) Calendars(ctx context.Context) ([]Calendar, error) {
 // Events lists the events in a calendar between from and to, repeating
 // events as their occurrences.
 func (c *Client) Events(ctx context.Context, calendar string, from, to time.Time) ([]Event, error) {
-	objs, err := c.c.QueryCalendar(ctx, calendar, &caldav.CalendarQuery{
-		CompRequest: caldav.CalendarCompRequest{Name: ical.CompCalendar, AllProps: true, AllComps: true},
-		CompFilter: caldav.CompFilter{Name: ical.CompCalendar, Comps: []caldav.CompFilter{
-			{Name: ical.CompEvent, Start: from, End: to},
-		}},
-	})
+	objs, err := c.query(ctx, calendar, ical.CompEvent, from, to)
 	if err != nil {
 		return nil, err
 	}
 	out := []Event{}
 	for _, o := range objs {
-		out = append(out, expand(o.Data, o.Path, calendar, from, to)...)
+		out = append(out, expand(o.data, o.path, calendar, from, to)...)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Start.Before(out[j].Start) })
 	return out, nil
@@ -271,10 +266,14 @@ func expand(data *ical.Calendar, href, calendar string, from, to time.Time) []Ev
 		}
 		return out
 	}
-	splitExdates(master)
+	readableDates(master)
 	set, err := master.RecurrenceSet(time.Local)
 	if err != nil || set == nil {
-		return append(out, e)
+		// A rule Petrel can't read: the first one is still shown, on its day.
+		if e.End.After(from) && e.Start.Before(to) {
+			out = append(out, e)
+		}
+		return out
 	}
 	length := e.End.Sub(e.Start)
 	for i, start := range set.Between(from.Add(-length), to, true) {
@@ -360,11 +359,10 @@ func (c *Client) Save(ctx context.Context, in Input) (string, error) {
 	var exceptions []*ical.Component
 	href := in.Href
 	if href != "" {
-		obj, err := c.c.GetCalendarObject(ctx, href)
-		if err != nil {
+		var err error
+		if calData, err = c.get(ctx, href); err != nil {
 			return "", err
 		}
-		calData = obj.Data
 		comp, exceptions = split(calData)
 		if comp == nil && len(exceptions) > 0 && in.Scope == ScopeThis {
 			comp = exceptions[0] // invited to single dates of a series
@@ -396,7 +394,7 @@ func (c *Client) Save(ctx context.Context, in Input) (string, error) {
 	series := in.Href != "" && comp.Props.Get(ical.PropRecurrenceRule) != nil
 	one := false
 	if series {
-		splitExdates(comp)
+		splitDates(comp)
 		first := comp.Props.Get(ical.PropDateTimeStart)
 		start, _ := instant(first)
 		at := in.Occurrence
@@ -535,11 +533,6 @@ func (c *Client) PutRaw(ctx context.Context, calendar string, data *ical.Calenda
 	href := strings.TrimSuffix(calendar, "/") + "/" + url.PathEscape(strings.ReplaceAll(uid, "/", "_")) + ".ics"
 	_, err := c.c.PutCalendarObject(ctx, href, data)
 	return href, err
-}
-
-// Decode reads iCalendar data.
-func Decode(data []byte) (*ical.Calendar, error) {
-	return ical.NewDecoder(bytes.NewReader(data)).Decode()
 }
 
 // Encode writes iCalendar data.

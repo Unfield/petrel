@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/emersion/go-ical"
-	"github.com/emersion/go-webdav/caldav"
 )
 
 // Task is a to-do (VTODO) in a calendar, as Gmail's and Outlook's tasks
@@ -28,18 +27,15 @@ type Task struct {
 
 // Tasks lists a calendar's to-dos.
 func (c *Client) Tasks(ctx context.Context, calendar string) ([]Task, error) {
-	objs, err := c.c.QueryCalendar(ctx, calendar, &caldav.CalendarQuery{
-		CompRequest: caldav.CalendarCompRequest{Name: ical.CompCalendar, AllProps: true, AllComps: true},
-		CompFilter:  caldav.CompFilter{Name: ical.CompCalendar, Comps: []caldav.CompFilter{{Name: ical.CompToDo}}},
-	})
+	objs, err := c.query(ctx, calendar, ical.CompToDo, time.Time{}, time.Time{})
 	if err != nil {
 		return nil, err
 	}
 	out := []Task{}
 	for _, o := range objs {
-		for _, ch := range o.Data.Children {
+		for _, ch := range o.data.Children {
 			if ch.Name == ical.CompToDo {
-				out = append(out, readTask(ch, o.Path, calendar))
+				out = append(out, readTask(ch, o.path, calendar))
 			}
 		}
 	}
@@ -88,11 +84,10 @@ func (c *Client) SaveTask(ctx context.Context, in TaskInput) (string, error) {
 	var comp *ical.Component
 	href := in.Href
 	if href != "" {
-		obj, err := c.c.GetCalendarObject(ctx, href)
-		if err != nil {
+		var err error
+		if data, err = c.get(ctx, href); err != nil {
 			return "", err
 		}
-		data = obj.Data
 		for _, ch := range data.Children {
 			if ch.Name == ical.CompToDo {
 				comp = ch

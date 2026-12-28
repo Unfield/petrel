@@ -90,22 +90,49 @@ func split(data *ical.Calendar) (master *ical.Component, exceptions []*ical.Comp
 	return master, exceptions
 }
 
-// splitExdates gives each left-out date a property of its own: some
-// calendars write several into one, which the iCalendar reader refuses.
-func splitExdates(comp *ical.Component) {
-	old := comp.Props[ical.PropExceptionDates]
-	if !slices.ContainsFunc(old, func(p ical.Prop) bool { return strings.Contains(p.Value, ",") }) {
-		return
-	}
-	var out []ical.Prop
-	for _, p := range old {
-		for _, v := range strings.Split(p.Value, ",") {
-			one := p
-			one.Value = strings.TrimSpace(v)
-			out = append(out, one)
+// splitDates gives each date left out of a series, or added to it, a
+// property of its own: some calendars write several into one, which the
+// iCalendar reader refuses.
+func splitDates(comp *ical.Component) {
+	for _, name := range []string{ical.PropExceptionDates, ical.PropRecurrenceDates} {
+		old := comp.Props[name]
+		if !slices.ContainsFunc(old, func(p ical.Prop) bool { return strings.Contains(p.Value, ",") }) {
+			continue
 		}
+		var out []ical.Prop
+		for _, p := range old {
+			for _, v := range strings.Split(p.Value, ",") {
+				if v = strings.TrimSpace(v); v == "" {
+					continue
+				}
+				one := p
+				one.Params = cloneParams(p.Params)
+				one.Value = v
+				out = append(out, one)
+			}
+		}
+		comp.Props[name] = out
 	}
-	comp.Props[ical.PropExceptionDates] = out
+}
+
+// readableDates is splitDates for showing a series: a date nobody can read
+// is dropped, not the series, and of an added period its start counts.
+func readableDates(comp *ical.Component) {
+	splitDates(comp)
+	for _, name := range []string{ical.PropExceptionDates, ical.PropRecurrenceDates} {
+		var out []ical.Prop
+		for _, p := range comp.Props[name] {
+			if start, _, period := strings.Cut(p.Value, "/"); period {
+				p.Value = start
+				p.Params = cloneParams(p.Params)
+				p.Params.Del(ical.ParamValue)
+			}
+			if _, err := p.DateTime(time.Local); err == nil {
+				out = append(out, p)
+			}
+		}
+		comp.Props[name] = out
+	}
 }
 
 // nearest is the series' occurrence closest to t.
@@ -242,16 +269,15 @@ func (c *Client) DeleteOccurrence(ctx context.Context, href string, at time.Time
 	if scope == ScopeAll || at.IsZero() {
 		return c.Delete(ctx, href)
 	}
-	obj, err := c.c.GetCalendarObject(ctx, href)
+	data, err := c.get(ctx, href)
 	if err != nil {
 		return err
 	}
-	data := obj.Data
 	master, _ := split(data)
 	if master == nil || master.Props.Get(ical.PropRecurrenceRule) == nil {
 		return c.Delete(ctx, href)
 	}
-	splitExdates(master)
+	splitDates(master)
 	first := master.Props.Get(ical.PropDateTimeStart)
 	date := isDate(first)
 	start, _ := instant(first)

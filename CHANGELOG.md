@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Events and invitations from Outlook, whose time zones go by names of their own ("W. Europe Standard Time"), are shown at their time. They were missing from the calendar, or stood in the year 1 in the invitation.
+- One event Petrel can't read no longer leaves the whole calendar empty.
+- A series with a date nobody can read is still shown, and so are dates added to a series.
+
 ## [0.4.0] - 2026-12-28
 
 ### Added
