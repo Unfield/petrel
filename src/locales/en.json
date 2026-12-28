@@ -405,7 +405,14 @@
 				"steps": "Quick steps",
 				"boxes": "Mailboxes"
 			},
-			"close": "Close settings"
+			"close": "Close settings",
+			"box": {
+				"signature": "Signature",
+				"vacation": "Vacation reply",
+				"filters": "Filters",
+				"sharing": "Sharing",
+				"shared": "Settings"
+			}
 		},
 		"p": {
 			"placeholder": "Type a command…",
@@ -900,7 +907,13 @@
 			"toMe": "To me",
 			"add": "Add rule"
 		},
-		"sharedFrom": "Shared by {owner}"
+		"sharedFrom": "Shared by {owner}",
+		"away": {
+			"until": "Your vacation reply is on until {x}.",
+			"on": "Your vacation reply is on.",
+			"edit": "Change",
+			"off": "Turn off"
+		}
 	},
 	"e": {
 		"auth": "The mail server refused the username or password. Check them in Settings → Mailboxes.",
@@ -1151,7 +1164,11 @@
 			"cancel": "Cancel",
 			"format": "Formatting",
 			"plain": "Remove formatting",
-			"settings": "Settings"
+			"settings": "Settings",
+			"picture": "Insert a logo or picture",
+			"linkTo": "Web or email address",
+			"linkSet": "Set link",
+			"parts": "On this page"
 		},
 		"v": {
 			"title": "Vacation reply",
@@ -1229,7 +1246,8 @@
 			"running": "Running …",
 			"runHint": "Run this filter on the messages in the inbox now",
 			"ran": "“{name}”: {n, plural, one {# message sorted} other {# messages sorted}}.",
-			"ranNone": "“{name}”: no messages in the inbox matched."
+			"ranNone": "“{name}”: no messages in the inbox matched.",
+			"removed": "“{name}” removed."
 		},
 		"c": {
 			"title": "Contacts",

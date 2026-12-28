@@ -41,7 +41,7 @@
 					</li>
 				{/each}
 			</ul>
-			<div class="row">
+			<div class="fields">
 				{#if data.unlocked}
 					<Badge tone="success">{t('acc.pgp.unlocked')}</Badge>
 					<form method="POST" action="?/lock" {@attach enhance}><Button type="submit" size="sm" variant="secondary">{t('acc.pgp.lock')}</Button></form>
@@ -68,7 +68,7 @@
 				</div>
 				{#if which === 'generate' && (f?.errors?.passphrase || f?.errors?.again || f?.errors?.email)}<span class="err">{f?.errors?.passphrase || f?.errors?.again || f?.errors?.email}</span>{/if}
 				<p class="hint">{t('acc.pgp.passphraseHint')}</p>
-				<div class="row">
+				<div class="fields">
 						<Button type="submit" size="sm">{t('acc.pgp.generateButton')}</Button>
 						{#if !showImport}<Button type="button" size="sm" variant="ghost" onclick={() => (showImport = true)}>{t('acc.pgp.importOwn')}</Button>{/if}
 					</div>
@@ -85,10 +85,10 @@
 					<label>{t('acc.pgp.newPassphrase')} <input name="new" type="password" autocomplete="new-password" /></label>
 				</div>
 				{#if which === 'import' && f?.errors?.passphrase}<span class="err">{f.errors.passphrase}</span>{/if}
-				<div class="row"><Button type="submit" size="sm">{t('acc.pgp.importButton')}</Button><Button size="sm" variant="ghost" onclick={() => (showImport = false)}>{t('acc.box.cancel')}</Button></div>
+				<div class="fields"><Button type="submit" size="sm">{t('acc.pgp.importButton')}</Button><Button size="sm" variant="ghost" onclick={() => (showImport = false)}>{t('acc.box.cancel')}</Button></div>
 			</form>
 		{:else if !free.length}
-			<div class="row gap"><Button size="sm" variant="secondary" onclick={() => (showImport = true)}>{t('acc.pgp.importOwn')}</Button></div>
+			<div class="fields gap"><Button size="sm" variant="secondary" onclick={() => (showImport = true)}>{t('acc.pgp.importOwn')}</Button></div>
 		{/if}
 	</Card>
 
@@ -116,12 +116,12 @@
 			<form class="grid" method="POST" action="?/lookup" {@attach enhance}>
 				<label>{t('acc.pgp.lookup')}<input name="email" type="email" placeholder="name@example.com" required spellcheck="false" /></label>
 				{#if which === 'lookup' && f?.errors?.email}<span class="err">{f.errors.email}</span>{/if}
-				<div class="row"><Button type="submit" size="sm" variant="secondary">{t('acc.pgp.lookupButton')}</Button></div>
+				<div class="fields"><Button type="submit" size="sm" variant="secondary">{t('acc.pgp.lookupButton')}</Button></div>
 			</form>
 			<form class="grid" method="POST" action="?/public" {@attach enhance}>
 				<label>{t('acc.pgp.paste')}<textarea name="key" rows="3" spellcheck="false" placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----" required></textarea></label>
 				{#if which === 'public' && f?.errors?.key}<span class="err">{f.errors.key}</span>{/if}
-				<div class="row"><Button type="submit" size="sm" variant="secondary">{t('acc.pgp.addButton')}</Button></div>
+				<div class="fields"><Button type="submit" size="sm" variant="secondary">{t('acc.pgp.addButton')}</Button></div>
 			</form>
 		</div>
 	</Card>
@@ -141,8 +141,8 @@
 	.two { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
 	.two.top { align-items: start; margin-top: 0.5rem; }
 	label { display: grid; gap: 0.375rem; font-weight: 550; font-size: 0.9rem; }
-	.row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-	.row.gap { margin-top: 1rem; }
+	.fields { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+	.fields.gap { margin-top: 1rem; }
 	.err { color: var(--tern-danger); font-size: 0.85rem; }
 	input, select, textarea {
 		font: inherit; font-weight: 400; height: 2.5rem; padding-inline: 0.75rem; border-radius: var(--tern-radius-sm, 8px);

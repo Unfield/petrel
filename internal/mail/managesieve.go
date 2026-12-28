@@ -73,9 +73,15 @@ func (p *imapProvider) sieve(ctx context.Context) (*sieveConn, error) {
 		return nil, err
 	}
 	if s.Security == StartTLS {
-		if _, ok := sc.caps["STARTTLS"]; !ok {
+		_, offered := sc.caps["STARTTLS"]
+		if !offered && p.s.Incoming.Security != Plain {
 			conn.Close()
 			return nil, fmt.Errorf("%w: the Sieve server doesn't offer STARTTLS", ErrUnsupported)
+		}
+		if !offered {
+			// The mailbox itself is set to go unencrypted: a server on this
+			// machine or network.
+			return p.sieveAuth(ctx, sc)
 		}
 		if err := sc.cmd("STARTTLS"); err != nil {
 			conn.Close()
@@ -93,6 +99,11 @@ func (p *imapProvider) sieve(ctx context.Context) (*sieveConn, error) {
 			return nil, err
 		}
 	}
+	return p.sieveAuth(ctx, sc)
+}
+
+// sieveAuth signs in on an open connection.
+func (p *imapProvider) sieveAuth(ctx context.Context, sc *sieveConn) (*sieveConn, error) {
 	var mech, initial string
 	if p.c.OAuth != nil {
 		tok, err := token(ctx, &p.c, p.o)
@@ -153,8 +164,11 @@ func (sc *sieveConn) str(s string) (string, string, error) {
 		return "", "", errors.New("managesieve: unterminated string")
 	case strings.HasPrefix(s, "{"):
 		end := strings.IndexByte(s, '}')
+		if end < 0 {
+			return "", "", errors.New("managesieve: bad literal")
+		}
 		n, err := strconv.Atoi(strings.TrimSuffix(s[1:end], "+"))
-		if end < 0 || err != nil || n < 0 || n > 1<<20 {
+		if err != nil || n < 0 || n > 1<<20 {
 			return "", "", errors.New("managesieve: bad literal")
 		}
 		buf := make([]byte, n)

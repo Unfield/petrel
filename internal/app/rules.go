@@ -68,6 +68,37 @@ func (m *MailAccounts) Filters(ctx context.Context, userID, accountID int64) (*F
 	return f, nil
 }
 
+// Away is a mailbox that answers by itself.
+type Away struct {
+	Account int64  `json:"account"`
+	From    string `json:"from"` // a date, or ""
+	Until   string `json:"until"`
+}
+
+// Away lists the user's mailboxes with their vacation reply on, from what
+// Petrel saved, without asking the servers. Whether today is one of its
+// days depends on where the reader is, so that's theirs to tell.
+func (m *MailAccounts) Away(ctx context.Context, userID int64) ([]Away, error) {
+	rows, err := m.db.QueryContext(ctx, `SELECT account_id, vacation FROM mail_rules WHERE user_id = ? ORDER BY account_id`, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []Away{}
+	for rows.Next() {
+		var id int64
+		var raw string
+		if err := rows.Scan(&id, &raw); err != nil {
+			return nil, err
+		}
+		var v mail.Vacation
+		if json.Unmarshal([]byte(raw), &v) == nil && v.Enabled {
+			out = append(out, Away{Account: id, From: v.From, Until: v.Until})
+		}
+	}
+	return out, rows.Err()
+}
+
 // jmapHas reports whether a JMAP provider's server has a capability.
 func jmapHas(ctx context.Context, p mail.Provider, capability string) bool {
 	c, ok := p.(interface {

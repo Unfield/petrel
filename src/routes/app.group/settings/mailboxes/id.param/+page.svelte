@@ -65,12 +65,21 @@
 		{#if editing === i.id && f?.errors?.signature}<span class="err">{f.errors.signature}</span>{/if}
 		{#if editing === i.id && f?.message && !f.done}<Alert tone="danger" live>{f.message}</Alert>{/if}
 		{#if editing === i.id && f?.done === 'saved'}<Alert tone="success" live>{t('acc.settings.saved')}</Alert>{/if}
-		<div class="row">
+		<div class="fields">
 			<Button type="submit" size="sm">{t('acc.settings.save')}</Button>
 			{#if i.id === 0}<Button type="button" size="sm" variant="ghost" onclick={() => (adding = false)}>{t('acc.box.cancel')}</Button>{/if}
 		</div>
 	</form>
 {/snippet}
+
+{#if !shared}
+	<nav class="places" aria-label={t('acc.box.parts')}>
+		<a href="#signature">{t('acc.box.signature')}</a>
+		<a href="#sharing">{t('acc.sh.title')}</a>
+		<a href="#vacation">{t('acc.v.title')}</a>
+		<a href="#filters">{t('acc.f.title')}</a>
+	</nav>
+{/if}
 
 <div class="sections">
 	{#if shared}
@@ -82,7 +91,8 @@
 			</form>
 		</Card>
 	{/if}
-	{#each data.identities as i (i.id)}
+	{#each data.identities as i, n (i.id)}
+		<div class="place" id={n ? undefined : 'signature'}>
 		<Card level={2}>
 			<div class="head">
 				<h2>{i.name || i.email}</h2>
@@ -95,9 +105,11 @@
 			</div>
 			{@render identityForm(i)}
 		</Card>
+		</div>
 	{/each}
 
 	{#if !shared}
+	<div id="sharing" class="place">
 	<Card title={t('acc.sh.title')} level={2}>
 		<p class="muted intro">{t('acc.sh.lead')}</p>
 		{#if data.shares?.length}
@@ -139,7 +151,9 @@
 		{#if f?.done === 'unshared'}<Alert tone="success" live>{t('acc.sh.unshared')}</Alert>{/if}
 		<p class="hint note">{t('acc.sh.behalfNote')}</p>
 	</Card>
+	</div>
 
+	<div id="vacation" class="place">
 	<Card title={t('acc.v.title')} level={2}>
 		{#if !data.filters.vacationSupported}
 			<p class="muted">{t('acc.v.unsupported')}</p>
@@ -165,11 +179,13 @@
 				<p class="hint">{t('acc.v.hint')}</p>
 				{#if editing === -2 && f?.message && !f.done}<Alert tone="danger" live>{f.message}</Alert>{/if}
 				{#if f?.done === 'vacation'}<Alert tone="success" live>{vacationOn ? t('acc.v.savedOn') : t('acc.v.savedOff')}</Alert>{/if}
-				<div class="row"><Button type="submit" size="sm">{t('acc.settings.save')}</Button></div>
+				<div class="fields"><Button type="submit" size="sm">{t('acc.settings.save')}</Button></div>
 			</form>
 		{/if}
 	</Card>
+	</div>
 
+	<div id="filters" class="place">
 	<Card title={t('acc.f.title')} level={2}>
 		{#if !data.filters.supported}
 			<p class="muted">{t('acc.f.unsupported')}</p>
@@ -186,6 +202,7 @@
 			/>
 		{/if}
 	</Card>
+	</div>
 	{/if}
 
 	{#if shared}{:else if adding}
@@ -203,10 +220,16 @@
 	h1 { display: flex; align-items: center; gap: 0.6rem; }
 	.dot { width: 12px; height: 12px; border-radius: 50%; flex: none; }
 	.sections { display: grid; gap: 1rem; }
+	.places { display: flex; flex-wrap: wrap; gap: 0.5rem; margin: 0 0 1.25rem; }
+	.places a { padding: 0.4rem 0.9rem; border: 1px solid var(--tern-border); border-radius: 999px; background: var(--tern-surface); color: var(--tern-fg); font-size: 0.9rem; font-weight: 550; text-decoration: none; }
+	.places a:hover { border-color: var(--tern-accent); }
+	.place { scroll-margin-top: 5rem; }
+	input, select, textarea { box-sizing: border-box; min-height: 2.5rem; }
+	.check input { min-height: 0; }
 	.head { display: flex; align-items: center; justify-content: space-between; gap: 1rem; margin-bottom: 0.75rem; }
 	.head h2 { margin: 0; font-size: 1.05rem; }
-	.grid { display: grid; gap: 0.875rem; max-width: 36rem; }
-	label, .field { display: grid; gap: 0.375rem; font-weight: 550; font-size: 0.9rem; }
+	.grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.875rem; max-width: 36rem; }
+	label, .field { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0.375rem; font-weight: 550; font-size: 0.9rem; }
 	.flabel { font-weight: 550; }
 	.opt, .hint { font-weight: 400; color: var(--tern-muted); font-size: 0.85rem; }
 	.err { color: var(--tern-danger); font-size: 0.85rem; margin-top: -0.5rem; }
@@ -216,12 +239,12 @@
 	}
 	input[readonly] { color: var(--tern-muted); }
 	input:focus { outline: 2px solid var(--tern-ring); outline-offset: 1px; }
-	.row { display: flex; gap: 0.5rem; }
+	.fields { display: flex; gap: 0.5rem; }
 	.muted { color: var(--tern-muted); margin: 0; }
 	.intro { margin-bottom: 0.75rem; }
 	.check { display: flex; align-items: center; gap: 0.5rem; font-weight: 600; }
 	.check input { height: auto; width: 1.05rem; height: 1.05rem; }
-	.dates { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+	.dates { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 0.75rem; }
 	textarea {
 		font: inherit; font-weight: 400; padding: 0.6rem 0.75rem; border-radius: var(--tern-radius-sm, 8px); resize: vertical;
 		border: 1px solid var(--tern-border-strong); background: var(--tern-surface); color: var(--tern-fg);

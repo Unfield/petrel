@@ -113,7 +113,7 @@
 	{:else}
 	<Card title={t('acc.mb.connectTitle')} level={2}>
 		{#if data.oauth.length}
-			<div class="row oauth">
+			<div class="fields oauth">
 				{#each data.oauth as p (p.name)}<Button href="/api/mail/oauth/start?provider={p.name}" variant="secondary">{t('acc.mb.connectWith', { provider: p.label })}</Button>{/each}
 			</div>
 			<p class="hint">{t('acc.mb.orAny')}</p>
@@ -121,7 +121,7 @@
 		{#if step === 'email'}
 			<form class="grid" onsubmit={find}>
 				<label>{t('acc.mb.email')}<input type="email" bind:value={email} required autocomplete="email" spellcheck="false" placeholder="you@example.com" /></label>
-				<div class="row">
+				<div class="fields">
 					<Button type="submit" disabled={finding}>{finding ? t('acc.mb.finding') : t('acc.mb.continue')}</Button>
 					{#if data.allowPrivate}<Button type="button" variant="ghost" onclick={useDevServer}>{t('acc.mb.useDev')}</Button>{/if}
 				</div>
@@ -192,7 +192,7 @@
 				{#if s.protocol === 'jmap'}
 					<input type="hidden" name="security" value="tls" /><input type="hidden" name="smtpSecurity" value="tls" />
 				{/if}
-				<div class="row">
+				<div class="fields">
 					<Button type="submit" disabled={submitting}>{submitting ? t('acc.mb.connecting') : t('acc.mb.connect')}</Button>
 					<Button type="button" variant="ghost" onclick={() => (step = 'email')}>{t('acc.mb.back')}</Button>
 				</div>
@@ -221,7 +221,7 @@
 	}
 	input:focus, select:focus { outline: 2px solid var(--tern-ring); outline-offset: 1px; }
 	.hint { margin: -0.25rem 0 0; color: var(--tern-muted); font-size: 0.85rem; }
-	.row { display: flex; gap: 0.5rem; flex-wrap: wrap; }
+	.fields { display: flex; gap: 0.5rem; flex-wrap: wrap; }
 	.oauth { margin-bottom: 0.75rem; }
 	.toggle { justify-self: start; border: 0; background: none; color: var(--tern-accent); font: inherit; font-weight: 600; cursor: pointer; padding: 0; }
 	.advanced { display: grid; gap: 0.875rem; }

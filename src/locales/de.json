@@ -405,7 +405,14 @@
 				"steps": "Schnellschritte",
 				"boxes": "Postfächer"
 			},
-			"close": "Einstellungen schließen"
+			"close": "Einstellungen schließen",
+			"box": {
+				"signature": "Signatur",
+				"vacation": "Abwesenheitsnotiz",
+				"filters": "Filter",
+				"sharing": "Freigabe",
+				"shared": "Einstellungen"
+			}
 		},
 		"p": {
 			"placeholder": "Befehl eingeben…",
@@ -900,7 +907,13 @@
 			"toMe": "An mich",
 			"add": "Regel hinzufügen"
 		},
-		"sharedFrom": "Geteilt von {owner}"
+		"sharedFrom": "Geteilt von {owner}",
+		"away": {
+			"until": "Deine Abwesenheitsnotiz ist an bis {x}.",
+			"on": "Deine Abwesenheitsnotiz ist an.",
+			"edit": "Ändern",
+			"off": "Ausschalten"
+		}
 	},
 	"e": {
 		"auth": "Der Mailserver hat Benutzername oder Passwort abgelehnt. Prüfe sie unter Einstellungen → Postfächer.",
@@ -1151,7 +1164,11 @@
 			"cancel": "Abbrechen",
 			"format": "Formatierung",
 			"plain": "Formatierung entfernen",
-			"settings": "Einstellungen"
+			"settings": "Einstellungen",
+			"picture": "Logo oder Bild einfügen",
+			"linkTo": "Web- oder E-Mail-Adresse",
+			"linkSet": "Link setzen",
+			"parts": "Auf dieser Seite"
 		},
 		"v": {
 			"title": "Abwesenheitsnotiz",
@@ -1229,7 +1246,8 @@
 			"running": "Läuft …",
 			"runHint": "Diesen Filter jetzt auf die Nachrichten im Posteingang anwenden",
 			"ran": "„{name}“: {n, plural, one {# Nachricht sortiert} other {# Nachrichten sortiert}}.",
-			"ranNone": "„{name}“: keine passenden Nachrichten im Posteingang."
+			"ranNone": "„{name}“: keine passenden Nachrichten im Posteingang.",
+			"removed": "„{name}“ entfernt."
 		},
 		"c": {
 			"title": "Kontakte",

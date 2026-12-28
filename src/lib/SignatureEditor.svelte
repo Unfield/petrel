@@ -1,9 +1,11 @@
 <script lang="ts">
 	import { t } from '@ternkit/tern';
 	import { onMount } from 'svelte';
+	import Icon from './mail/Icon.svelte';
+	import { isPicture, pictureURL } from './mail/util';
 
-	// A small rich-text field for signatures and vacation replies: bold,
-	// italic, links. It posts its HTML as a hidden input; the server
+	// A small rich-text field for signatures: bold, italic, underline,
+	// colour, lists, links and a logo. It posts its HTML as a hidden input; the server
 	// sanitizes it.
 	let { name, value = '', label }: { name: string; value?: string; label: string } = $props();
 
@@ -56,23 +58,83 @@
 		html = box.innerHTML;
 	}
 
-	function fmt(cmd: string) {
+	// Where the text was marked, while the address or the colour is chosen.
+	let range: Range | null = null;
+	function keep() {
+		const sel = getSelection();
+		if (sel?.rangeCount && box?.contains(sel.anchorNode)) range = sel.getRangeAt(0).cloneRange();
+	}
+	function back() {
 		box?.focus();
-		if (cmd === 'createLink') {
-			const url = prompt('URL', 'https://');
-			if (url && /^(https?:|mailto:)/i.test(url)) document.execCommand('createLink', false, url);
-		} else document.execCommand(cmd);
-		html = box?.innerHTML ?? '';
+		const sel = getSelection();
+		if (!range || !sel) return;
+		sel.removeAllRanges();
+		sel.addRange(range);
+	}
+	const taken = () => (html = box?.innerHTML ?? '');
+
+	function fmt(cmd: string, value?: string) {
+		box?.focus();
+		document.execCommand('styleWithCSS', false, 'true');
+		document.execCommand(cmd, false, value);
+		taken();
+	}
+
+	let linking = $state(false);
+	let url = $state('');
+	function askLink() {
+		keep();
+		const at = range?.startContainer.parentElement?.closest('a');
+		url = at && box?.contains(at) ? (at.getAttribute('href') ?? '') : '';
+		linking = !linking;
+	}
+	function link() {
+		linking = false;
+		back();
+		let to = url.trim();
+		if (!to) return fmt('unlink');
+		if (/^[^\s@/:]+@[^\s@]+\.[^\s@]+$/.test(to)) to = 'mailto:' + to;
+		else if (!/^(https?:|mailto:|tel:)/i.test(to)) to = 'https://' + to;
+		if (range?.collapsed) {
+			const a = Object.assign(document.createElement('a'), { href: to, textContent: url.trim() });
+			fmt('insertHTML', a.outerHTML);
+		} else fmt('createLink', to);
+	}
+
+	let file = $state<HTMLInputElement>();
+	async function picture(f: File | undefined) {
+		if (file) file.value = '';
+		if (!f || !isPicture(f)) return;
+		// A logo, not a poster: twice as sharp as it's shown.
+		const src = await pictureURL(f, 480);
+		const img = new Image();
+		img.src = src;
+		await img.decode().catch(() => {});
+		img.width = Math.min(240, img.naturalWidth || 240);
+		img.alt = f.name.replace(/\.[^.]+$/, '');
+		back();
+		fmt('insertHTML', img.outerHTML);
 	}
 </script>
 
 <div class="sig">
 	<div class="bar" role="toolbar" aria-label={t('acc.box.format')}>
-		<button type="button" onclick={() => fmt('bold')} aria-label={t('m.c.bold')}><b>B</b></button>
-		<button type="button" onclick={() => fmt('italic')} aria-label={t('m.c.italic')}><i>I</i></button>
-		<button type="button" onclick={() => fmt('createLink')} aria-label={t('m.c.link')}>🔗</button>
-		<button type="button" onclick={() => fmt('removeFormat')} aria-label={t('acc.box.plain')}>T̸</button>
+		<button type="button" onclick={() => fmt('bold')} title={t('m.c.bold')} aria-label={t('m.c.bold')}><Icon name="bold" size={16} /></button>
+		<button type="button" onclick={() => fmt('italic')} title={t('m.c.italic')} aria-label={t('m.c.italic')}><Icon name="italic" size={16} /></button>
+		<button type="button" onclick={() => fmt('underline')} title={t('m.c.underline')} aria-label={t('m.c.underline')}><u>U</u></button>
+		<label class="color" title={t('m.c.color')}><b>A</b><input type="color" aria-label={t('m.c.color')} onpointerdown={keep} onchange={(e) => (back(), fmt('foreColor', e.currentTarget.value))} /></label>
+		<button type="button" onclick={() => fmt('insertUnorderedList')} title={t('m.c.list')} aria-label={t('m.c.list')}><Icon name="list" size={16} /></button>
+		<button type="button" class={{ on: linking }} onpointerdown={(e) => e.preventDefault()} onclick={askLink} title={t('m.c.link')} aria-label={t('m.c.link')} aria-expanded={linking}><Icon name="link" size={16} /></button>
+		<button type="button" onpointerdown={(e) => e.preventDefault()} onclick={() => (keep(), file?.click())} title={t('acc.box.picture')} aria-label={t('acc.box.picture')}><Icon name="image" size={16} /></button>
+		<button type="button" onclick={() => fmt('removeFormat')} title={t('acc.box.plain')} aria-label={t('acc.box.plain')}><Icon name="textFormat" size={16} /></button>
+		<input bind:this={file} type="file" accept="image/png,image/jpeg,image/gif,image/webp" hidden onchange={(e) => picture(e.currentTarget.files?.[0])} data-testid="sig-picture" />
 	</div>
+	{#if linking}
+		<div class="link">
+			<input type="text" bind:value={url} placeholder="example.com" aria-label={t('acc.box.linkTo')} {@attach (el) => el.focus()} onkeydown={(e) => (e.key === 'Enter' ? (e.preventDefault(), link()) : e.key === 'Escape' && ((linking = false), back()))} />
+			<button type="button" onclick={link}>{t('acc.box.linkSet')}</button>
+		</div>
+	{/if}
 	<div
 		bind:this={box}
 		class="edit"
@@ -93,7 +155,16 @@
 		border-radius: var(--tern-radius, 8px);
 		overflow: hidden;
 		background: var(--tern-surface);
+		color: var(--tern-fg);
 	}
+	.bar .on { background: var(--tern-muted-bg, rgb(128 128 128 / 0.15)); }
+	.bar button, .color { display: inline-grid; place-items: center; font-size: 0.95rem; }
+	.color { position: relative; min-width: 28px; height: 28px; border-radius: 6px; border-bottom: 3px solid var(--tern-accent); }
+	.color input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+	.link { display: flex; gap: 6px; padding: 6px; border-bottom: 1px solid var(--tern-border); }
+	.link input { flex: 1; min-width: 0; height: 32px; padding: 0 10px; font: inherit; font-weight: 400; border: 1px solid var(--tern-border-strong); border-radius: 6px; background: var(--tern-surface); color: inherit; }
+	.link button { border: 0; background: none; font: inherit; font-weight: 600; color: var(--tern-accent); cursor: pointer; }
+	.edit :global(img) { max-width: 100%; height: auto; }
 	.bar {
 		display: flex;
 		gap: 2px;

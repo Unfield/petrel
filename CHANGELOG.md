@@ -6,10 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-28
+
 ### Added
 
 - The settings are a window of their own, sorted into categories (Appearance, Reading, Writing, Notifications, Calendar, Labels & colors, Quick steps, Mailboxes), with a search that finds a setting by name or description. On a phone the categories open one by one. The command palette goes to each category, and every mailbox's signature, out-of-office reply and filters are one click away.
 - Files shows pictures as pictures, and opens them large, one after the other. Files are grouped by date, and can be sorted by date, name or sender and shown as a list, which this browser remembers. Each can be downloaded or sent on in a new email. / searches, and the arrow keys go through the files.
+- While a vacation reply is on, a line above the list says so and until when, as in Gmail and Outlook. It turns the reply off, with Undo, or goes to its text.
+- Signatures can be underlined, coloured and have lists and a logo, and links have a field of their own.
+- A mailbox's settings start with links to signature, sharing, vacation reply and filters, and Settings › Mailboxes goes straight to each.
+- Removing a filter can be undone.
 
 ### Fixed
 
@@ -20,6 +26,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Events and invitations from Outlook, whose time zones go by names of their own ("W. Europe Standard Time"), are shown at their time. They were missing from the calendar, or stood in the year 1 in the invitation.
 - One event Petrel can't read no longer leaves the whole calendar empty.
 - A series with a date nobody can read is still shown, and so are dates added to a series.
+- The settings pages keep their layout when opened from the mail. Some buttons stretched across the page.
+- The vacation reply's fields stay inside their box on a phone, and what a filter does is no longer cut off.
+- Filters and vacation replies work with a mail server that is set to connect unencrypted and offers its Sieve the same way.
 
 ## [0.4.0] - 2026-12-28
 
@@ -426,7 +435,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/Unfield/petrel/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Unfield/petrel/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Unfield/petrel/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Unfield/petrel/compare/v0.1.0...v0.2.0

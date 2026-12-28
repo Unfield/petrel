@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { startDrag } from './drag';
 	import { t, type MessageKey } from '@ternkit/tern';
+	import AwayBanner from './AwayBanner.svelte';
 	import Icon from './Icon.svelte';
 	import SaveSearch from './SaveSearch.svelte';
 	import { marked, markedWords } from './searchQuery';
@@ -136,6 +137,7 @@
 {#snippet found(text: string)}{#if words.length}{#each marked(text, words) as p, i (i)}{#if p.hit}<mark class="hit">{p.text}</mark>{:else}{p.text}{/if}{/each}{:else}{text}{/if}{/snippet}
 
 <section class="pane list-pane" aria-label={store.folderName()}>
+	<AwayBanner {store} />
 	{#if n}
 		<div class="list-head bulk">
 			<button class="icon-btn sm" onclick={toggleAll} title={t('m.a.selectAll')}><Icon name={allChecked ? 'checkSquare' : 'square'} size={20} /></button>

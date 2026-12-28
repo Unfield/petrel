@@ -29,6 +29,7 @@
 	const blank = (): Rule => ({ id: '', name: '', enabled: true, any: false, if: [{ field: 'from', op: 'contains', value: '' }], then: [{ type: 'move', value: folders.find((f) => !f.role)?.path ?? folders[0]?.path ?? '' }] });
 
 	function save(next: Rule[]) {
+		busy = true;
 		json = JSON.stringify(next);
 		requestAnimationFrame(() => form?.requestSubmit());
 	}
@@ -106,6 +107,18 @@
 		}
 	}
 
+	// The last one removed, to put it back where it was.
+	let removed = $state<{ rule: Rule; index: number } | null>(null);
+	function remove(i: number) {
+		removed = { rule: $state.snapshot(list[i]) as Rule, index: i };
+		save(list.filter((_, j) => j !== i));
+	}
+	function restore() {
+		if (!removed) return;
+		save(list.toSpliced(removed.index, 0, removed.rule));
+		removed = null;
+	}
+
 	function move(i: number, d: number) {
 		const next = [...list];
 		[next[i], next[i + d]] = [next[i + d], next[i]];
@@ -129,7 +142,9 @@
 </form>
 
 {#if message}<Alert tone="danger" live>{message}</Alert>{/if}
-{#if saved}<Alert tone="success" live>{t('acc.f.saved')}</Alert>{/if}
+{#if removed && !busy && !message}
+	<p class="gone" role="status">{t('acc.f.removed', { name: removed.rule.name })} <button type="button" class="add" onclick={restore}>{t('m.undo')}</button></p>
+{:else if saved}<Alert tone="success" live>{t('acc.f.saved')}</Alert>{/if}
 {#if ran}<Alert tone={ran.ok ? 'success' : 'danger'} live>{ran.text}</Alert>{/if}
 
 {#if list.length}
@@ -156,7 +171,7 @@
 						<Button size="sm" variant="ghost" disabled={busy || running >= 0} onclick={() => runNow(i)} title={t('acc.f.runHint')} data-testid="run-rule">{running === i ? t('acc.f.running') : t('acc.f.run')}</Button>
 					{/if}
 					<Button size="sm" variant="ghost" onclick={() => edit(i)}>{t('acc.f.edit')}</Button>
-					<Button size="sm" variant="ghost" disabled={busy} onclick={() => save(list.filter((_, j) => j !== i))}>{t('acc.box.remove')}</Button>
+					<Button size="sm" variant="ghost" disabled={busy} onclick={() => remove(i)}>{t('acc.box.remove')}</Button>
 				</div>
 			</li>
 		{/each}
@@ -214,7 +229,7 @@
 		{/each}
 		<button type="button" class="add" onclick={() => editing?.then.push({ type: 'label', value: '' })}>+ {t('acc.f.addAction')}</button>
 
-		<div class="row">
+		<div class="fields">
 			<Button size="sm" disabled={busy} onclick={done}>{t('acc.settings.save')}</Button>
 			<Button size="sm" variant="ghost" onclick={() => (editing = null)}>{t('acc.box.cancel')}</Button>
 		</div>
@@ -236,21 +251,20 @@
 		gap: 0.75rem;
 		padding: 0.6rem 0;
 		border-bottom: 1px solid var(--tern-border);
+		flex-wrap: wrap;
 	}
 	.rules li.off .what {
 		opacity: 0.55;
 	}
 	.what {
-		flex: 1;
+		flex: 1 1 14rem;
 		min-width: 0;
 		display: grid;
 	}
 	.what span {
 		color: var(--tern-muted);
 		font-size: 0.85rem;
-		overflow: hidden;
-		text-overflow: ellipsis;
-		white-space: nowrap;
+		overflow-wrap: anywhere;
 	}
 	.tools {
 		display: flex;
@@ -361,10 +375,19 @@
 		cursor: pointer;
 		padding: 0;
 	}
-	.row {
+	.fields {
 		display: flex;
 		gap: 0.5rem;
 		margin-top: 0.4rem;
+	}
+	.gone {
+		display: flex;
+		gap: 0.75rem;
+		margin: 0 0 0.75rem;
+		padding: 0.6rem 0.9rem;
+		border-radius: var(--tern-radius-sm, 8px);
+		background: var(--tern-muted-bg, rgb(128 128 128 / 0.12));
+		font-size: 0.9rem;
 	}
 	.muted {
 		color: var(--tern-muted);

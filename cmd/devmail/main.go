@@ -46,6 +46,7 @@ func main() {
 	smtpAddr := flag.String("smtp", "127.0.0.1:1587", "SMTP address")
 	pop3Addr := flag.String("pop3", "127.0.0.1:1110", "POP3 address (serves the IMAP inboxes)")
 	davAddr := flag.String("dav", "127.0.0.1:1180", "CalDAV address")
+	sieveAddr := flag.String("sieve", "127.0.0.1:4190", "ManageSieve address (keeps filters, runs none)")
 	drip := flag.Duration("drip", time.Minute, "deliver a new sample message after this long (0 to turn off)")
 	many := flag.Int("many", 0, "put this many more messages in each Archive, to try a long folder")
 	flag.Parse()
@@ -87,6 +88,12 @@ func main() {
 		log.Fatal(err)
 	}
 	go func() { log.Fatal(devpop3.Serve(pop3Ln, *imapAddr)) }()
+
+	sieveLn, err := net.Listen("tcp", *sieveAddr)
+	if err != nil {
+		log.Fatal(err)
+	}
+	go func() { log.Fatal(serveSieve(sieveLn)) }()
 
 	davLn, err := net.Listen("tcp", *davAddr)
 	if err != nil {

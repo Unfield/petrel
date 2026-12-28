@@ -393,6 +393,10 @@ func TestIdentities(t *testing.T) {
 		"host": {"127.0.0.1"}, "port": {strconv.Itoa(ip)}, "security": {"plain"},
 		"smtpHost": {"127.0.0.1"}, "smtpPort": {strconv.Itoa(sp)}, "smtpSecurity": {"plain"},
 	})
+	// No Sieve here, even while devmail, which has it, runs on this machine.
+	if _, err := app.Current.DB.Exec(`UPDATE mail_accounts SET settings = json_set(settings, '$.sieve', json('{"host":"127.0.0.1","port":1,"security":"plain"}'))`); err != nil {
+		t.Fatal(err)
+	}
 	var accounts []app.AccountView
 	api(t, c, "GET", "/api/mail/accounts", nil, &accounts)
 	if len(accounts) != 1 || len(accounts[0].Identities) != 1 || !accounts[0].Identities[0].Default || accounts[0].Identities[0].Name != "Ada Lovelace" {
@@ -452,6 +456,27 @@ func TestIdentities(t *testing.T) {
 	}
 	if p := c.PostForm(page+"?/filters", url.Values{"rules": {`[{"name":"Bad","enabled":true,"if":[],"then":[]}]`}}); p.Status != 400 || !strings.Contains(p.Body, "Bad") {
 		t.Errorf("an empty rule: %d", p.Status)
+	}
+	// The reminder above the list knows who's away without the server.
+	away := func() (out []app.Away) {
+		if s := api(t, c, "GET", "/api/mail/away", nil, &out); s != 200 {
+			t.Errorf("away: %d", s)
+		}
+		return
+	}
+	if a := away(); len(a) != 0 {
+		t.Errorf("away before a reply is on: %+v", a)
+	}
+	for user, want := range map[int]int{1: 1, 999: 0} {
+		if _, err := app.Current.DB.Exec(`INSERT OR REPLACE INTO mail_rules (account_id, user_id, vacation, updated_at) VALUES (?, ?, '{"enabled":true,"until":"2027-01-08","text":"Away"}', 0)`, acc, user); err != nil {
+			t.Fatal(err)
+		}
+		if a := away(); len(a) != want || want == 1 && a[0].Until != "2027-01-08" {
+			t.Errorf("away with user %d's reply on: %+v", user, a)
+		}
+	}
+	if _, err := app.Current.DB.Exec(`DELETE FROM mail_rules`); err != nil {
+		t.Fatal(err)
 	}
 	// The apps' Create Rule: the same answer from the API.
 	var rs struct {

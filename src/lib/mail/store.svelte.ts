@@ -272,7 +272,25 @@ export class MailStore {
 
 	// ─── Loading ───────────────────────────────────────────
 
+	/** Mailboxes whose vacation reply is on. */
+	away = $state<{ account: number; from: string; until: string }[]>([]);
+	async loadAway() {
+		this.away = await api<typeof this.away>('/api/mail/away').catch(() => this.away);
+	}
+	/** Turns a mailbox's vacation reply off or on; its text stays. */
+	async setAway(account: number, enabled: boolean) {
+		try {
+			const { vacation: v } = await api<{ vacation: { from: string; until: string; subject: string; text: string } }>('/api/mail/vacation?account=' + account);
+			await post('/api/mail/vacation', { account, enabled, from: v.from, until: v.until, subject: v.subject, text: v.text });
+			await this.loadAway();
+			this.notify(enabled ? t('acc.v.savedOn') : t('acc.v.savedOff'), enabled ? undefined : () => void this.setAway(account, true));
+		} catch (e) {
+			this.notify(t('m.t.error', { x: (e as Error).message }), undefined, true);
+		}
+	}
+
 	async loadAccounts() {
+		void this.loadAway();
 		void this.loadScheduled();
 		void this.loadMuted();
 		void this.loadFollowUps();

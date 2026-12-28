@@ -495,7 +495,12 @@
 						{#if rows.has('boxes')}
 							<div class="s-row" data-testid="set-boxes">
 								{#each store.accounts as a (a.id)}
-									<a class="st-box" href="/settings/mailboxes/{a.id}"><Icon name="inbox" size={18} /><span><b>{a.email}</b><small>{t('m.s.boxesSub')}</small></span><Icon name="right" size={16} /></a>
+									<div class="st-box">
+										<Icon name="inbox" size={18} />
+										<span><b>{a.email}</b>
+											<small>{#if a.shared}<a href="/settings/mailboxes/{a.id}">{t('m.s.box.shared')}</a>{:else}{#each ['signature', 'vacation', 'filters', 'sharing'] as const as x (x)}<a href="/settings/mailboxes/{a.id}#{x}">{t(`m.s.box.${x}`)}</a>{/each}{/if}</small>
+										</span>
+									</div>
 								{/each}
 								<div class="s-links">
 									<a class="btn" href="/settings/mailboxes"><Icon name="plus" size={16} />{t('m.a.mailboxes')}</a>
@@ -572,11 +577,12 @@
 	.settings .btn { font-weight: 500; }
 	.seg + .s-hint, .work-hours + .s-hint, .zone2 + .s-hint { margin-top: 7px; }
 	.st-none { padding: 40px 0; text-align: center; color: var(--text-3); }
-	.st-box { display: flex; align-items: center; gap: 12px; padding: 11px 14px; margin-bottom: 8px; border: 1px solid var(--border); border-radius: 12px; color: var(--text-2); text-decoration: none; }
-	.st-box:hover { background: var(--surface-2); }
+	.st-box { display: flex; align-items: center; gap: 12px; padding: 11px 14px; margin-bottom: 8px; border: 1px solid var(--border); border-radius: 12px; color: var(--text-2); }
 	.st-box span { flex: 1; min-width: 0; display: grid; gap: 2px; }
 	.st-box b { font-weight: 600; font-size: 14px; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
-	.st-box small { font-size: 12.5px; color: var(--text-3); }
+	.st-box small { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
+	.st-box a { color: var(--accent); font-weight: 550; text-decoration: none; padding-block: 3px; }
+	.st-box a:hover { text-decoration: underline; }
 	.st-phone { display: none; }
 	@media (max-width: 720px) {
 		.st-wrap { padding: 0; }
