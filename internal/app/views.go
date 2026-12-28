@@ -287,7 +287,7 @@ type ListResult struct {
 // their newest messages. Mailbox is a folder's global ID, or a role
 // ("inbox", "sent", …) or "starred" to span accounts.
 func (m *MailAccounts) Query(ctx context.Context, userID int64, in ListQuery) (ListResult, error) {
-	if in.Limit <= 0 || in.Limit > 100 {
+	if in.Limit <= 0 || in.Limit > 250 {
 		in.Limit = 50
 	}
 	q := mail.Query{Unread: in.Unread, Flagged: in.Flagged, HasAttachment: in.Attachments, Keyword: in.Label, Limit: in.Offset + in.Limit}

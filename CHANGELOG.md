@@ -8,6 +8,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Select a range in the message list, as in Gmail and Outlook: Shift-click, Shift with the arrow keys, or Ctrl/⌘-click to add single conversations. With all of them selected, one click selects the whole folder or search (up to 2,000 messages), and archiving, deleting or moving them can be undone.
+- The message list loads more as you scroll, without a click, and stays quick when it is long.
+- Dates head the message list, as in Outlook: Today, Yesterday, This week, Last week, then the month; pinned conversations have their own heading.
+- “Move to…” for selected conversations and in the right-click menu, with a field to find the folder. V opens it, L the labels and B the snooze times, as in Gmail.
 - A new top bar, the same across keel’s apps (Tern’s AppBar): the app switcher with symbols, the name, search, mail settings behind a gear, and the account menu. The account menu holds account settings, mailboxes, keyboard shortcuts, light/dark/system and language, and sign-out; the account pages have the same bar.
 - Right-click on a folder opens its ⋯ menu. In the menus of folders and messages, Delete is red and last, after a line.
 - `PETREL_NAME` sets the product's name in the top bar, sign-in pages and window titles, such as “Mail”; the default stays “Petrel”.
@@ -221,6 +225,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Keyboard shortcuts such as E, #, S or Shift+I act on all selected conversations. They only took the open one.
+- A refresh in the background no longer cuts a list you scrolled down back to its first 50 messages.
 - On phones, every button of an open conversation and of a new message is reachable again: the last menu, attaching files and discarding a draft had slid off the screen. A new message fills the phone, and on wide screens its buttons wrap instead of being cut off.
 - The Compose button and the round Compose button on phones have white text again in light mode.
 - On the account pages, Mailboxes has its own symbol instead of the one for Mail.

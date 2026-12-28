@@ -82,6 +82,10 @@ export class MailStore {
 	messages = $state<Summary[]>([]);
 	total = $state(0);
 	loading = $state(false);
+	/** More of the list is on its way, at its end. */
+	loadingMore = $state(false);
+	/** All of a long folder is being loaded to select it. */
+	selectingAll = $state(false);
 	errors = $state<string[]>([]);
 	search = $state('');
 	/** Keeps a search to the folder shown, instead of all of them. */
@@ -230,7 +234,7 @@ export class MailStore {
 		return this.prefs.labels.find((l) => keywordOf(l.name) === keyword)?.color ?? '#7d8798';
 	}
 
-	query(offset = 0): string {
+	query(offset = 0, limit = 50): string {
 		const p = new URLSearchParams();
 		const role = ROLE_FOLDERS.some((f) => f.id === this.folder) || this.folder.startsWith('label:');
 		p.set('account', String(this.account));
@@ -252,28 +256,45 @@ export class MailStore {
 		if (this.filters.has('tome')) p.set('tome', 'true');
 		if (this.tabbed) p.set('category', this.tab);
 		p.set('offset', String(offset));
-		p.set('limit', '50');
+		p.set('limit', String(limit));
 		return p.toString();
 	}
 
-	async loadList({ silent = false, more = false } = {}) {
+	#listQuery = '';
+	async loadList({ silent = false, more = false, limit = 50 } = {}) {
 		if (!this.accounts.length && this.accountsLoaded) {
 			this.messages = [];
 			return;
 		}
-		const token = ++this.#listToken;
+		if (more && this.loadingMore) return;
+		// More of the same list doesn't cancel a refresh on its way.
+		const token = more ? this.#listToken : ++this.#listToken;
+		const query = this.query();
+		const same = query === this.#listQuery;
+		if (more && !same) return;
+		if (more) this.loadingMore = true;
 		if (!silent) this.loading = true;
 		try {
 			const res = await api<{ messages: Summary[]; pinned?: Summary[]; total: number; errors: string[] }>(
-				'/api/mail/messages?' + this.query(more ? this.messages.length - this.#pinnedExtra : 0)
+				'/api/mail/messages?' + this.query(more ? this.messages.length - this.#pinnedExtra : 0, limit)
 			);
 			if (token !== this.#listToken) return;
-			if (more) this.messages = [...this.messages, ...res.messages.filter((m) => !this.messages.some((x) => x.id === m.id))];
-			else {
+			if (more) {
+				const have = new Set(this.messages.map((m) => m.id));
+				const fresh = res.messages.filter((m) => !have.has(m.id));
+				// Nothing new: the list stays as it is, so its end doesn't ask again.
+				if (fresh.length) this.messages = [...this.messages, ...fresh];
+			} else {
 				// Pinned messages older than the first page come along on top.
 				const extra = (res.pinned ?? []).filter((p) => !res.messages.some((m) => m.id === p.id));
 				this.#pinnedExtra = extra.length;
-				this.messages = [...extra, ...res.messages];
+				// A refresh in the background keeps the older messages already
+				// scrolled to, instead of cutting the list back to one page.
+				const end = res.messages.at(-1);
+				const first = new Set([...extra, ...res.messages].map((m) => m.id));
+				const older = silent && same && end && res.total > res.messages.length ? this.messages.filter((m) => !first.has(m.id) && +new Date(m.date) < +new Date(end.date)) : [];
+				this.messages = [...extra, ...res.messages, ...older];
+				this.#listQuery = query;
 			}
 			this.total = res.total;
 			this.errors = res.errors;
@@ -290,7 +311,68 @@ export class MailStore {
 				this.#pendingOpen = null;
 			}
 		} finally {
-			if (token === this.#listToken) this.loading = false;
+			if (more) this.loadingMore = false;
+			if (token === this.#listToken && !more) this.loading = false;
+		}
+	}
+
+	// ─── Selecting ─────────────────────────────────────────
+
+	/** Where a range starts and ends: Shift selects from one to the other. */
+	#anchor: string | null = null;
+	#head: string | null = null;
+
+	/** The most messages selected at once. */
+	static readonly SELECT_MAX = 2000;
+
+	/** Selects a conversation or takes it out; the next range starts here. */
+	toggleChecked(id: string) {
+		if (this.checked.has(id)) this.checked.delete(id);
+		else this.checked.add(id);
+		this.#anchor = this.#head = id;
+	}
+
+	/** Selects from the last one picked (else the open one) to this one. */
+	checkTo(id: string) {
+		const items = this.items;
+		const at = (x: string | null) => items.findIndex((i) => i.id === x);
+		if (!this.checked.size || at(this.#anchor) < 0) this.#anchor = this.#head = this.openId ?? this.cursorId;
+		const to = at(id);
+		if (to < 0) return;
+		const from = at(this.#anchor) < 0 ? to : at(this.#anchor);
+		const old = at(this.#head) < 0 ? from : at(this.#head);
+		for (let i = Math.min(from, old); i <= Math.max(from, old); i++) this.checked.delete(items[i].id);
+		for (let i = Math.min(from, to); i <= Math.max(from, to); i++) this.checked.add(items[i].id);
+		this.#anchor = items[from].id;
+		this.#head = id;
+	}
+
+	/** Makes the selection one longer or shorter: Shift with an arrow key. */
+	extend(dir: number): string | undefined {
+		const items = this.items;
+		const cur = this.checked.size && this.#head ? this.#head : (this.openId ?? this.cursorId);
+		const at = items.findIndex((i) => i.id === cur);
+		const next = items[at < 0 ? 0 : Math.max(0, Math.min(items.length - 1, at + dir))];
+		if (!next) return;
+		this.checkTo(next.id);
+		return next.id;
+	}
+
+	/** Selects the whole folder or search, not only what's loaded. */
+	async checkEverything() {
+		if (this.selectingAll) return;
+		this.selectingAll = true;
+		const query = this.query();
+		try {
+			while (this.messages.length < Math.min(this.total, MailStore.SELECT_MAX)) {
+				const n = this.messages.length;
+				await this.loadList({ more: true, silent: true, limit: 250 });
+				if (query !== this.query()) return; // went somewhere else
+				if (this.messages.length <= n) break;
+			}
+			for (const i of this.items) this.checked.add(i.id);
+		} finally {
+			this.selectingAll = false;
 		}
 	}
 
@@ -742,8 +824,9 @@ export class MailStore {
 
 	idsOf(itemIds: string[]): Summary[] {
 		const out: Summary[] = [];
+		const byId = new Map(itemIds.length > 1 ? this.items.map((i) => [i.id, i]) : []);
 		for (const id of itemIds) {
-			const it = this.item(id);
+			const it = byId.get(id) ?? this.item(id);
 			if (it) out.push(...it.msgs);
 		}
 		return out;
@@ -761,18 +844,24 @@ export class MailStore {
 	}
 
 	async #act(ids: string[], action: string, mailbox?: string, extra: Record<string, unknown> = {}): Promise<Record<string, string>> {
-		const res = await post<{ moved?: Record<string, string> }>('/api/mail/actions', { ids, action, mailbox, ...extra });
-		return res?.moved ?? {};
+		// Mail servers take a few hundred messages at a time.
+		const moved: Record<string, string> = {};
+		for (let i = 0; i < ids.length; i += 250) {
+			const res = await post<{ moved?: Record<string, string> }>('/api/mail/actions', { ids: ids.slice(i, i + 250), action, mailbox, ...extra });
+			Object.assign(moved, res?.moved);
+		}
+		return moved;
 	}
 
 	setSeen(ids: string[], seen: boolean, refresh = true) {
-		const changed = this.messages.filter((m) => ids.includes(m.id) && m.seen !== seen).map((m) => m.id);
+		const which = new Set(ids);
+		const changed = this.messages.filter((m) => which.has(m.id) && m.seen !== seen);
 		this.#patch(ids, { seen });
 		// Keep the sidebar's counts right until the server's arrive.
 		this.accounts = this.accounts.map((a) => ({
 			...a,
 			mailboxes: a.mailboxes.map((b) => {
-				const n = this.messages.filter((m) => changed.includes(m.id) && m.mailboxId === b.id).length;
+				const n = changed.filter((m) => m.mailboxId === b.id).length;
 				return n ? { ...b, unread: Math.max(0, b.unread + (seen ? -n : n)) } : b;
 			})
 		}));
@@ -784,6 +873,15 @@ export class MailStore {
 	setFlag(ids: string[], flagged: boolean) {
 		this.#patch(ids, { flagged });
 		this.#act(ids, flagged ? 'flag' : 'unflag').catch((e) => this.#failed(e));
+	}
+
+	/** Stars every conversation, or takes the stars off when all have one. */
+	toggleFlags(itemIds: string[]) {
+		if (itemIds.length === 1) return this.toggleFlag(itemIds[0]);
+		const its = itemIds.map((id) => this.item(id)).filter((i): i is Item => !!i);
+		const plain = its.filter((i) => !i.msgs.some((m) => m.flagged));
+		if (plain.length) this.setFlag(plain.map((i) => i.latest.id), true);
+		else this.setFlag(its.flatMap((i) => i.msgs.filter((m) => m.flagged).map((m) => m.id)), false);
 	}
 
 	toggleFlag(itemId: string) {
@@ -936,7 +1034,8 @@ export class MailStore {
 		}
 		const next = this.#neighbour(itemIds);
 		const before = this.messages;
-		this.messages = this.messages.filter((m) => !ids.includes(m.id));
+		const gone = new Set(ids);
+		this.messages = this.messages.filter((m) => !gone.has(m.id));
 		this.checked.clear();
 		if (this.openId && itemIds.includes(this.openId)) {
 			if (next && this.prefs.layout !== 'off') this.open(next, false);

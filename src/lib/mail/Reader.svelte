@@ -8,6 +8,7 @@
 	import AttachedMessage from './AttachedMessage.svelte';
 	import { canSpeak, pauseSpeaking, readableText, speak, speech, stopSpeaking } from './speak.svelte';
 	import LabelMenu from './LabelMenu.svelte';
+	import MoveMenu from './MoveMenu.svelte';
 	import MessageBody from './MessageBody.svelte';
 	import PersonCard from './PersonCard.svelte';
 	import SnoozeMenu from './SnoozeMenu.svelte';
@@ -222,8 +223,18 @@
 	}
 	$effect(() => {
 		const close = () => ((moveOpen = labelOpen = snoozeOpen = moreOpen = false), (reactFor = ''));
+		// V, L and B open these menus, when nothing is selected in the list.
+		const show = (e: Event) => {
+			if (store.checked.size || !store.openId) return;
+			const which = (e as CustomEvent<string>).detail;
+			close();
+			moveOpen = which === 'move';
+			labelOpen = which === 'label';
+			snoozeOpen = which === 'snooze';
+		};
+		window.addEventListener('petrel:menu', show);
 		window.addEventListener('petrel:closemenus', close);
-		return () => window.removeEventListener('petrel:closemenus', close);
+		return () => (window.removeEventListener('petrel:closemenus', close), window.removeEventListener('petrel:menu', show));
 	});
 	const keywords = $derived([...new Set(it?.msgs.flatMap((m) => m.keywords) ?? [])]);
 	let scroller = $state<HTMLElement>();
@@ -252,7 +263,6 @@
 	const reply = (m: Summary, mode: 'reply' | 'replyAll' | 'forward') => store.reply(m, mode);
 
 	const items = $derived(it ? [it.id] : []);
-	const folders = $derived(account?.mailboxes.filter((b) => b.id !== it?.latest.mailboxId) ?? []);
 	const last = $derived(it?.msgs[it.msgs.length - 1]);
 	// Replies answer the newest message that isn't an emoji reaction or read receipt.
 	const answer = $derived(it ? store.replyTarget(it) : undefined);
@@ -287,20 +297,11 @@
 			<button class="tb" onclick={() => (store.setSeen(it.msgs.map((m) => m.id), false), offList && store.close())} title={t('m.a.unread')}><Icon name="mail" /></button>
 			<button class="tb wide" onclick={() => store.junk(items)} title={role === 'junk' ? t('m.a.notJunk') : t('m.a.junk')}><Icon name="spam" /></button>
 			<div class="pop-wrap">
-				<button class="tb" onclick={() => ((moveOpen = !moveOpen), (labelOpen = snoozeOpen = moreOpen = false))} title={t('m.a.moveTo')} aria-expanded={moveOpen}><Icon name="folder" /></button>
-				{#if moveOpen}
-					<div class="pop" role="menu">
-						<div class="pop-title">{t('m.a.moveTo')}</div>
-						{#each folders as b (b.id)}
-							<button role="menuitem" onclick={() => ((moveOpen = false), store.move(items, 'move', 'm.t.moved', b.id))}
-								><Icon name={b.role === 'inbox' ? 'inbox' : b.role === 'trash' ? 'trash' : b.role === 'archive' ? 'archive' : b.role === 'junk' ? 'spam' : b.role === 'sent' ? 'send' : b.role === 'drafts' ? 'file' : 'folder'} size={16} />{b.role ? t(`m.${b.role}` as MessageKey) : b.name}</button
-							>
-						{/each}
-					</div>
-				{/if}
+				<button class="tb" onclick={() => ((moveOpen = !moveOpen), (labelOpen = snoozeOpen = moreOpen = false))} title="{t('m.a.moveTo')} (V)" aria-expanded={moveOpen}><Icon name="folder" /></button>
+				{#if moveOpen}<MoveMenu {store} {items} onclose={() => (moveOpen = false)} />{/if}
 			</div>
 			<div class="pop-wrap">
-				<button class="tb" onclick={() => ((labelOpen = !labelOpen), (moveOpen = snoozeOpen = moreOpen = false))} title={t('m.a.label')} aria-expanded={labelOpen}><Icon name="tag" /></button>
+				<button class="tb" onclick={() => ((labelOpen = !labelOpen), (moveOpen = snoozeOpen = moreOpen = false))} title="{t('m.a.label')} (L)" aria-expanded={labelOpen}><Icon name="tag" /></button>
 				{#if labelOpen}<LabelMenu {store} {items} onclose={() => (labelOpen = false)} />{/if}
 			</div>
 			{#if store.prefs.quickSteps?.length}
@@ -319,7 +320,7 @@
 			{/if}
 			{#if role !== 'snoozed'}
 				<div class="pop-wrap">
-					<button class="tb" onclick={() => ((snoozeOpen = !snoozeOpen), (moveOpen = labelOpen = moreOpen = false))} title={t('m.a.snooze')} aria-expanded={snoozeOpen}><Icon name="clock" /></button>
+					<button class="tb" onclick={() => ((snoozeOpen = !snoozeOpen), (moveOpen = labelOpen = moreOpen = false))} title="{t('m.a.snooze')} (B)" aria-expanded={snoozeOpen}><Icon name="clock" /></button>
 					{#if snoozeOpen}<SnoozeMenu {store} {items} onclose={() => (snoozeOpen = false)} />{/if}
 				</div>
 			{/if}

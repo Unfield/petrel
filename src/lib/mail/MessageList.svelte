@@ -3,26 +3,30 @@
 	import { t, type MessageKey } from '@ternkit/tern';
 	import Icon from './Icon.svelte';
 	import LabelMenu from './LabelMenu.svelte';
+	import MoveMenu from './MoveMenu.svelte';
 	import RowMenu from './RowMenu.svelte';
 	import SnoozeMenu from './SnoozeMenu.svelte';
-	import type { MailStore } from './store.svelte';
+	import { MailStore } from './store.svelte';
 	import type { Item } from './types';
-	import { display, first, fmtShort, hue, initials } from './util';
+	import { dateGroup, display, first, fmtShort, hue, initials, locale } from './util';
 
 	let { store }: { store: MailStore } = $props();
 
 	const n = $derived(store.checked.size);
 	const allChecked = $derived(n > 0 && store.items.every((i) => store.checked.has(i.id)));
 	const unreadItems = $derived(store.items.filter((i) => i.msgs.some((m) => !m.seen)).length);
+	const pickedUnread = $derived(store.items.some((i) => store.checked.has(i.id) && i.msgs.some((m) => !m.seen)));
 	const filtered = $derived(!!store.search.trim() || store.filters.size > 0);
 	const outgoing = $derived(store.folder === 'sent' || store.folder === 'drafts');
 	let spinning = $state(false);
-	let bulkMenu = $state<'' | 'label' | 'snooze'>('');
+	let bulkMenu = $state<'' | 'move' | 'label' | 'snooze'>('');
 	let rowMenu = $state<{ item: Item; x: number; y: number } | null>(null);
 	$effect(() => {
 		const close = () => (bulkMenu = '');
+		const show = (e: Event) => store.checked.size && (bulkMenu = (e as CustomEvent<'move' | 'label' | 'snooze'>).detail);
 		window.addEventListener('petrel:closemenus', close);
-		return () => window.removeEventListener('petrel:closemenus', close);
+		window.addEventListener('petrel:menu', show);
+		return () => (window.removeEventListener('petrel:closemenus', close), window.removeEventListener('petrel:menu', show));
 	});
 
 	function toggleAll() {
@@ -32,8 +36,29 @@
 
 	function toggle(e: Event, id: string) {
 		e.stopPropagation();
-		if (store.checked.has(id)) store.checked.delete(id);
-		else store.checked.add(id);
+		if ((e as MouseEvent).shiftKey) store.checkTo(id);
+		else store.toggleChecked(id);
+	}
+
+	/** A click opens; with Shift it selects up to here, with Ctrl or ⌘ this one too. */
+	function clicked(e: MouseEvent, id: string) {
+		if (e.shiftKey) store.checkTo(id);
+		else if (e.metaKey || e.ctrlKey) store.toggleChecked(id);
+		else store.open(id);
+	}
+
+	/** The heading above a conversation: Pinned, Today, Yesterday … */
+	const groupOf = (it: Item) => (store.folder === 'inbox' && !store.search.trim() && store.isPinned(it) ? t('m.g.pinned') : dateGroup(it.latest.date));
+	const groups = $derived(store.items.map(groupOf));
+
+	/** Loads more as the list's end comes near. */
+	function atEnd(el: HTMLElement) {
+		$effect(() => {
+			void store.messages; // ask again while the end is still in view
+			const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && store.loadList({ more: true, silent: true }), { root: el.closest('.list'), rootMargin: '600px' });
+			io.observe(el);
+			return () => io.disconnect();
+		});
 	}
 
 	function refresh() {
@@ -83,9 +108,12 @@
 			<span class="bulk-count">{t('m.selected', { n })}</span><span class="spacer"></span>
 			{#if !store.inTrash}<button class="tb" onclick={bulk((x) => store.archive(x))} title={t('m.a.archive')}><Icon name="archive" /></button>{/if}
 			<button class="tb" onclick={bulk((x) => store.trash(x))} title={store.inTrash ? t('m.a.deleteForever') : t('m.a.delete')}><Icon name="trash" /></button>
-			<button class="tb" onclick={bulk((x) => store.setSeen(store.idsOf(x).map((m) => m.id), true))} title={t('m.a.read')}><Icon name="mailOpen" /></button>
-			<button class="tb" onclick={bulk((x) => store.setSeen(store.idsOf(x).map((m) => m.id), false))} title={t('m.a.unread')}><Icon name="mail" /></button>
+			<button class="tb" onclick={bulk((x) => store.setSeen(store.idsOf(x).map((m) => m.id), pickedUnread))} title={pickedUnread ? t('m.a.read') : t('m.a.unread')}><Icon name={pickedUnread ? 'mailOpen' : 'mail'} /></button>
 			<button class="tb" onclick={bulk((x) => store.junk(x))} title={store.folder === 'junk' ? t('m.a.notJunk') : t('m.a.junk')}><Icon name="spam" /></button>
+			<div class="pop-wrap">
+				<button class="tb" onclick={() => (bulkMenu = bulkMenu === 'move' ? '' : 'move')} title="{t('m.a.moveTo')} (V)" data-testid="bulk-move"><Icon name="folder" /></button>
+				{#if bulkMenu === 'move'}<MoveMenu {store} items={[...store.checked]} onclose={() => (bulkMenu = '')} />{/if}
+			</div>
 			<div class="pop-wrap">
 				<button class="tb" onclick={() => (bulkMenu = bulkMenu === 'label' ? '' : 'label')} title={t('m.a.label')}><Icon name="tag" /></button>
 				{#if bulkMenu === 'label'}<LabelMenu {store} items={[...store.checked]} onclose={() => (bulkMenu = '')} />{/if}
@@ -113,6 +141,14 @@
 				<button class="btn sm empty-btn" onclick={() => confirm(t('m.fo.emptyConfirm')) && store.folderHere('empty')}>{store.folder === 'junk' ? t('m.fo.emptyJunk') : t('m.fo.emptyTrash')}</button>
 			{/if}
 			<button class="tb" class:spin={spinning || store.loading} onclick={refresh} title={t('m.a.refresh')}><Icon name="refresh" /></button>
+		</div>
+	{/if}
+	{#if allChecked && store.messages.length < store.total && store.messages.length < MailStore.SELECT_MAX}
+		<div class="all-bar" role="status">
+			<span>{t('m.all.here', { n: store.items.length })}</span>
+			<button class="link" onclick={() => store.checkEverything()} disabled={store.selectingAll} data-testid="select-everything"
+				>{store.selectingAll ? t('m.all.loading') : store.total > MailStore.SELECT_MAX ? t('m.all.newest', { n: MailStore.SELECT_MAX.toLocaleString(locale()) }) : t('m.all.every', { n: store.total.toLocaleString(locale()) })}</button
+			>
 		</div>
 	{/if}
 	{#if store.tabbed}
@@ -169,7 +205,8 @@
 				{#if !filtered}<span>{t('m.empty.sub')}</span>{/if}
 			</div>
 		{:else}
-			{#each store.items as it (it.id)}
+			{#each store.items as it, i (it.id)}
+				{#if groups[i] !== groups[i - 1]}<div class="l-group" role="presentation">{groups[i]}</div>{/if}
 				{@const unread = it.msgs.some((m) => !m.seen)}
 				{@const flagged = it.msgs.some((m) => m.flagged)}
 				{@const p = who(it)}
@@ -190,7 +227,8 @@
 					tabindex="-1"
 					draggable="true"
 					ondragstart={(e) => startDrag(e, store, it.id)}
-					onclick={() => store.open(it.id)}
+					onmousedown={(e) => e.shiftKey && e.preventDefault()}
+					onclick={(e) => clicked(e, it.id)}
 					oncontextmenu={(e) => {
 						if (e.shiftKey) return; // the browser's own menu
 						e.preventDefault();
@@ -244,7 +282,7 @@
 				</div>
 			{/each}
 			{#if store.messages.length < store.total}
-				<div class="more"><button class="btn" onclick={() => store.loadList({ more: true, silent: true })}>{t('m.a.loadMore')}</button></div>
+				<div class="more" {@attach atEnd}><button class="btn" onclick={() => store.loadList({ more: true, silent: true })} disabled={store.loadingMore}>{store.loadingMore ? t('m.a.loadingMore') : t('m.a.loadMore')}</button></div>
 			{/if}
 		{/if}
 	</div>
@@ -254,6 +292,35 @@
 {#each rowMenu ? [rowMenu] : [] as m (m)}<RowMenu {store} item={m.item} x={m.x} y={m.y} close={() => (rowMenu = null)} />{/each}
 
 <style>
+	.all-bar {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 2px 8px;
+		padding: 8px 12px;
+		font-size: 12.5px;
+		color: var(--text-2);
+		background: var(--accent-softer);
+		border-bottom: 1px solid var(--border);
+	}
+	.all-bar .link {
+		border: 0;
+		padding: 0;
+		background: none;
+		color: var(--accent-ink);
+		font-weight: 650;
+		cursor: pointer;
+	}
+	.all-bar .link:hover {
+		text-decoration: underline;
+	}
+	.l-group {
+		padding: 14px 14px 6px;
+		font-size: 12px;
+		font-weight: 650;
+		color: var(--text-3);
+		border-bottom: 1px solid color-mix(in oklab, var(--border) 55%, transparent);
+	}
 	.empty-btn {
 		height: 30px;
 		padding-inline: 10px;

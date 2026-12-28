@@ -40,6 +40,7 @@ func main() {
 	smtpAddr := flag.String("smtp", "127.0.0.1:1587", "SMTP address")
 	pop3Addr := flag.String("pop3", "127.0.0.1:1110", "POP3 address (serves the IMAP inboxes)")
 	drip := flag.Duration("drip", time.Minute, "deliver a new sample message after this long (0 to turn off)")
+	many := flag.Int("many", 0, "put this many more messages in each Archive, to try a long folder")
 	flag.Parse()
 
 	mem := imapmemserver.New()
@@ -54,6 +55,13 @@ func main() {
 		users[addr] = u
 	}
 	seed()
+	for i := *many - 1; i >= 0; i-- { // the oldest arrives first
+		for user, u := range map[string]person{"sam@petrel.test": sam, "sam.taylor@northwind.test": samW} {
+			from := []person{anna, jonas, mia, david, priya, lena, omar}[i%7]
+			deliver(user, "Archive", sample{from: from, to: []string{u.email}, subject: fmt.Sprintf("Status report %04d", i+1),
+				text: "Nothing out of the ordinary this time.", ago: time.Duration(i+1) * 5 * time.Hour})
+		}
+	}
 
 	srv := imapserver.New(&imapserver.Options{
 		NewSession: func(*imapserver.Conn) (imapserver.Session, *imapserver.GreetingData, error) {

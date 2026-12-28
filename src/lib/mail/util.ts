@@ -22,6 +22,20 @@ export function fmtShort(iso: string): string {
 	return d.toLocaleDateString(L, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
+/** The heading a date falls under in the list, as in Outlook: today,
+ * yesterday, this week, last week, then its month. */
+export function dateGroup(iso: string, now = new Date()): string {
+	const d = new Date(iso);
+	const day = (back: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - back);
+	if (d >= day(0)) return t('m.g.today');
+	if (d >= day(1)) return t('m.g.yesterday');
+	const monday = (now.getDay() + 6) % 7;
+	if (d >= day(monday)) return t('m.g.week');
+	if (d >= day(monday + 7)) return t('m.g.lastWeek');
+	const s = d.toLocaleDateString(locale(), d.getFullYear() === now.getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' });
+	return s.charAt(0).toUpperCase() + s.slice(1);
+}
+
 /** A date for the reading pane, with how long ago when it's recent. */
 export function fmtLong(iso: string): string {
 	const d = new Date(iso);

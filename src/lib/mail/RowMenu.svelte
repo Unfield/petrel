@@ -4,6 +4,7 @@
 	import { t } from '@ternkit/tern';
 	import Icon from './Icon.svelte';
 	import LabelMenu from './LabelMenu.svelte';
+	import MoveMenu from './MoveMenu.svelte';
 	import SnoozeMenu from './SnoozeMenu.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Item } from './types';
@@ -19,7 +20,7 @@
 	const pinned = $derived(items.some((i) => store.isPinned(i)));
 	const inInbox = $derived(items.some((i) => i.msgs.some((m) => m.mailboxRole === 'inbox')));
 	const draft = $derived(item.latest.mailboxRole === 'drafts');
-	let sub = $state<'' | 'label' | 'snooze'>('');
+	let sub = $state<'' | 'move' | 'label' | 'snooze'>('');
 	let el = $state<HTMLDivElement>();
 	let pos = $state({ left: 0, top: 0 });
 
@@ -54,13 +55,15 @@
 	};
 	// After this click is done: swapped out now, the button would be gone
 	// when the click reaches the window, which takes that for outside.
-	const open = (which: 'label' | 'snooze') => setTimeout(() => (sub = which));
+	const open = (which: 'move' | 'label' | 'snooze') => setTimeout(() => (sub = which));
 	const msgIds = () => store.idsOf(ids).map((m) => m.id);
 </script>
 
 <div class="pop-wrap row-menu" bind:this={el} style:left="{pos.left}px" style:top="{pos.top}px" data-testid="row-menu">
 	{#if sub === 'label'}
 		<LabelMenu {store} items={ids} onclose={close} />
+	{:else if sub === 'move'}
+		<MoveMenu {store} items={ids} onclose={close} />
 	{:else if sub === 'snooze'}
 		<SnoozeMenu {store} items={ids} onclose={close} />
 	{:else}
@@ -82,6 +85,7 @@
 				<button role="menuitem" onclick={run(() => store.quickStep(ids, s))}><Icon name="bolt" size={16} />{s.name}</button>
 			{/each}
 			{#if store.prefs.quickSteps?.length}<hr />{/if}
+			{#if !draft}<button role="menuitem" onclick={() => open('move')} data-testid="rm-move"><Icon name="folder" size={16} />{t('m.a.moveTo')}<span class="sub">›</span></button>{/if}
 			<button role="menuitem" onclick={() => open('label')} data-testid="rm-label"><Icon name="tag" size={16} />{t('m.a.label')}<span class="sub">›</span></button>
 			{#if !draft}<button role="menuitem" onclick={() => open('snooze')}><Icon name="clock" size={16} />{t('m.a.snooze')}<span class="sub">›</span></button>{/if}
 			{#if inInbox || pinned}<button role="menuitem" onclick={run(() => store.pin(ids, !pinned))} data-testid="rm-pin"><Icon name="pushpin" size={16} />{pinned ? t('m.a.unpin') : t('m.a.pin')}</button>{/if}

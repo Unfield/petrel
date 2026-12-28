@@ -362,6 +362,19 @@
 		if (el.closest?.('input, textarea, select, [contenteditable="true"]') || mod || e.altKey) return;
 		const cur = store.openId ?? store.cursorId;
 		const target = store.replyTarget();
+		// With conversations selected, a shortcut is for all of them.
+		const on = store.checked.size ? [...store.checked] : cur ? [cur] : [];
+		if (e.shiftKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {
+			e.preventDefault();
+			scrollToCursor(store.extend(e.key === 'ArrowDown' ? 1 : -1));
+			return;
+		}
+		const menu = (which: 'move' | 'label' | 'snooze') => {
+			if (!on.length) return;
+			// With the list alone on screen, the row the cursor is on.
+			if (!store.checked.size && !store.openId) store.toggleChecked(on[0]);
+			setTimeout(() => window.dispatchEvent(new CustomEvent('petrel:menu', { detail: which })));
+		};
 		const keys: Record<string, () => unknown> = {
 			j: () => scrollToCursor(store.step(1)),
 			k: () => scrollToCursor(store.step(-1)),
@@ -370,27 +383,30 @@
 			Enter: () => store.cursorId && !store.openId && store.open(store.cursorId),
 			o: () => store.cursorId && store.open(store.cursorId),
 			u: () => layout === 'off' && store.close(),
-			e: () => cur && !store.inTrash && store.archive([cur]),
-			'#': () => cur && store.trash([cur]),
-			'!': () => cur && store.folder !== 'junk' && store.junk([cur]),
+			e: () => on.length && !store.inTrash && store.archive(on),
+			'#': () => on.length && store.trash(on),
+			'!': () => on.length && store.folder !== 'junk' && store.junk(on),
 			z: () => {
 				const u = store.toast?.undo;
 				if (!u) return;
 				store.toast = null;
 				u();
 			},
-			Delete: () => cur && store.trash([cur]),
-			s: () => cur && store.toggleFlag(cur),
-			m: () => cur && (store.item(cur) && store.isMuted(store.item(cur)!) ? store.unmute([cur]) : store.mute([cur])),
-			x: () => cur && (store.checked.has(cur) ? store.checked.delete(cur) : store.checked.add(cur)),
+			Delete: () => on.length && store.trash(on),
+			s: () => on.length && store.toggleFlags(on),
+			m: () => on.length && (on.every((id) => store.item(id) && store.isMuted(store.item(id)!)) ? store.unmute(on) : store.mute(on)),
+			x: () => cur && store.toggleChecked(cur),
+			v: () => menu('move'),
+			l: () => menu('label'),
+			b: () => menu('snooze'),
 			r: () => target && store.reply(target, 'reply'),
 			a: () => target && store.reply(target, 'replyAll'),
 			f: () => target && store.reply(target, 'forward'),
 			c: () => hasAccounts && store.compose(),
 			'/': () => searchInput?.focus(),
 			'?': () => (store.ui.help = true),
-			I: () => cur && store.setSeen(store.idsOf([cur]).map((m) => m.id), true),
-			U: () => cur && store.setSeen(store.idsOf([cur]).map((m) => m.id), false),
+			I: () => on.length && store.setSeen(store.idsOf(on).map((m) => m.id), true),
+			U: () => on.length && store.setSeen(store.idsOf(on).map((m) => m.id), false),
 			';': () => store.expandAll(),
 			':': () => store.collapseAll()
 		};

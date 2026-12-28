@@ -190,13 +190,17 @@
   position: relative; display: grid; grid-template-columns: var(--avatar) minmax(0, 1fr); column-gap: 12px; align-items: center;
   padding: var(--row-py) 14px; padding-inline-start: 12px; cursor: pointer; font-size: var(--fs-list);
   border-bottom: 1px solid color-mix(in oklab, var(--border) 55%, transparent); transition: background .1s;
+  /* Rows out of view cost nothing, so a long list stays quick. */
+  content-visibility: auto; contain-intrinsic-size: auto 66px;
 }
 .row:not(.tern-appbar .row):hover { background: var(--surface-2); }
 /* Conditional formatting: the sender in the rule's colour on a faint wash of it. */
 .row.tinted { background: color-mix(in oklab, var(--tint) 9%, transparent); }
 .row.tinted:hover { background: color-mix(in oklab, var(--tint) 15%, transparent); }
 .row.tinted .r-from .name { color: color-mix(in oklab, var(--tint) 80%, var(--text)); }
-.row.checked { background: var(--accent-softer); }
+.row:focus-visible { outline-offset: -2px; }
+.r-sep { margin-inline: 4px; }
+.row.checked { background: var(--accent-soft); }
 .row.open { background: var(--accent-soft); }
 .row.open::before, .row.cursor::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: 3px; background: var(--accent); }
 .row.cursor:not(.open)::before { background: var(--text-3); }

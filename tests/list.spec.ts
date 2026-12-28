@@ -1,0 +1,126 @@
+import { expect, test, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+
+// Needs `go run ./cmd/devmail -many 700`: PETREL_DEVMAIL=1 npm run test:e2e
+test.skip(!process.env.PETREL_DEVMAIL, 'needs cmd/devmail');
+test.describe.configure({ mode: 'serial' });
+let page: Page;
+
+test.beforeAll(async ({ browser }) => {
+	page = await (await browser.newContext({ locale: 'en-US' })).newPage();
+	await page.goto('/signup');
+	await page.locator('input[type=email]').fill(`${randomUUID()}@petrel.test`);
+	const name = page.locator('form input:visible').first();
+	if ((await name.getAttribute('type')) !== 'email') await name.fill('Sam Taylor');
+	for (const x of await page.locator('input[type=password]').all()) await x.fill(randomUUID());
+	await page.locator('form button[type=submit]').first().click();
+	await page.waitForURL('**/mail');
+	await page.goto('/settings/mailboxes');
+	await page.getByRole('button', { name: 'Use the dev mail server' }).click();
+	await page.locator('input[type=password]').last().fill('petrel');
+	await page.getByRole('button', { name: 'Connect', exact: true }).click();
+	await expect(page.getByRole('button', { name: /disconnect|remove/i }).first()).toBeVisible();
+});
+
+const rows = () => page.locator('.list .row[data-id]');
+const checked = () => page.locator('.list .row.checked');
+const shot = async (name: string) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
+const archive = async () => {
+	await page.goto('/mail?folder=archive');
+	await expect(rows().nth(49)).toBeAttached();
+};
+
+test('dates head the list', async () => {
+	await page.goto('/mail');
+	await expect(page.locator('.l-group').first()).toHaveText('Today');
+	await shot('list-inbox');
+	await archive();
+	const heads = await page.locator('.l-group').allTextContents();
+	expect(new Set(heads).size).toBe(heads.length);
+	await shot('list-archive');
+});
+
+test('Shift and Ctrl select, shortcuts act on the selection', async () => {
+	await archive();
+	await rows().nth(1).locator('.av-btn').click();
+	await rows().nth(5).click({ modifiers: ['Shift'] });
+	await expect(checked()).toHaveCount(5);
+	await rows().nth(3).click({ modifiers: ['Shift'] }); // shorter again
+	await expect(checked()).toHaveCount(3);
+	await rows().nth(8).click({ modifiers: ['ControlOrMeta'] });
+	await expect(checked()).toHaveCount(4);
+	await expect(page.locator('.row.open')).toHaveCount(0);
+	await page.keyboard.press('Shift+ArrowDown');
+	await page.keyboard.press('Shift+ArrowDown');
+	await expect(checked()).toHaveCount(6);
+	await page.keyboard.press('Shift+ArrowUp');
+	await expect(checked()).toHaveCount(5);
+	await shot('list-range');
+	await page.keyboard.press('s');
+	await expect(page.locator('.row.checked .r-star.on')).toHaveCount(5);
+	await page.keyboard.press('s');
+	await expect(page.locator('.row.checked .r-star.on')).toHaveCount(0);
+	const first = await checked().first().getAttribute('data-id');
+	await page.keyboard.press('#');
+	await expect(page.locator(`.row[data-id="${first}"]`)).toHaveCount(0);
+	await page.locator('.toast button').first().click(); // Undo
+	await expect(page.getByText('Status report 0002', { exact: true })).toBeAttached();
+});
+
+test('scrolling loads more, and a refresh keeps it', async () => {
+	await archive();
+	for (const n of [100, 150, 200]) {
+		await rows().last().scrollIntoViewIfNeeded();
+		await expect.poll(() => rows().count()).toBeGreaterThanOrEqual(n);
+	}
+	const before = await rows().count();
+	const refreshed = page.waitForResponse((r) => r.url().includes('/api/mail/messages?') && r.url().includes('offset=0'));
+	await page.locator('.list-head .tb').last().click();
+	await refreshed;
+	await page.waitForTimeout(300);
+	expect(await rows().count()).toBeGreaterThanOrEqual(before);
+	const ids = await rows().evaluateAll((l) => l.map((x) => (x as HTMLElement).dataset.id));
+	expect(new Set(ids).size).toBe(ids.length);
+});
+
+test('a whole folder is selected and moved, and back', async () => {
+	await archive();
+	await page.locator('.list-head > .icon-btn').click();
+	await shot('list-all');
+	await page.getByTestId('select-everything').click();
+	await expect.poll(() => checked().count(), { timeout: 20_000 }).toBeGreaterThanOrEqual(700);
+	const n = await checked().count();
+	await shot('list-everything');
+	await page.keyboard.press('#');
+	await expect(rows()).toHaveCount(0);
+	await page.locator('.toast button').first().click();
+	await expect.poll(() => rows().count()).toBeGreaterThanOrEqual(50);
+	await page.waitForTimeout(3000);
+	await archive();
+	await page.locator('.list-head > .icon-btn').click();
+	await page.getByTestId('select-everything').click();
+	await expect.poll(() => checked().count(), { timeout: 20_000 }).toBe(n);
+});
+
+test('V finds a folder and moves the selection there', async () => {
+	await archive();
+	await rows().nth(0).locator('.av-btn').click();
+	await rows().nth(2).click({ modifiers: ['Shift'] });
+	await page.keyboard.press('v');
+	await expect(page.getByTestId('move-menu')).toBeVisible();
+	await shot('list-move');
+	await page.keyboard.type('tra');
+	await page.keyboard.press('Enter');
+	await expect(page.locator('.toast.show')).toContainText('3');
+	await expect(page.getByTestId('move-menu')).toHaveCount(0);
+	await page.keyboard.press('z');
+	await expect(rows().nth(2)).toBeVisible();
+	// Reading one, the same key opens the reader's menu; Escape closes it.
+	await rows().nth(0).click();
+	await expect(page.locator('.reader-head')).toBeVisible();
+	await page.keyboard.press('v');
+	await expect(page.locator('.reader-head').getByTestId('move-menu')).toBeVisible();
+	await shot('reader-move');
+	await page.keyboard.press('Escape');
+	await expect(page.getByTestId('move-menu')).toHaveCount(0);
+});
