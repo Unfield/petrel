@@ -245,6 +245,38 @@ func TestMailEndToEnd(t *testing.T) {
 		t.Errorf("label: %+v", labelled)
 	}
 
+	// Back in the inbox a message is no longer marked as fraud.
+	var userID, accountID int64
+	if err := app.Current.DB.QueryRow(`SELECT user_id, id FROM mail_accounts LIMIT 1`).Scan(&userID, &accountID); err != nil {
+		t.Fatal(err)
+	}
+	p, _, err := app.Current.Mail.Provider(t.Context(), userID, accountID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, pid, _ := app.SplitID(id)
+	if err := p.SetKeywords(t.Context(), []string{pid}, []string{mail.PhishingKeyword}, nil); err != nil {
+		t.Fatal(err)
+	}
+	inbox, err := app.Current.Mail.RoleBox(t.Context(), userID, accountID, mail.RoleInbox)
+	if err != nil {
+		t.Fatal(err)
+	}
+	marked := func() int {
+		page, err := p.Query(t.Context(), mail.Query{MailboxID: inbox, Keyword: mail.PhishingKeyword, Limit: 10})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(page.Messages)
+	}
+	if n := marked(); n != 1 {
+		t.Fatalf("marked: %d", n)
+	}
+	api(t, c, "POST", "/api/mail/actions", map[string]any{"ids": []string{id}, "action": "inbox"}, nil)
+	if n := marked(); n != 0 {
+		t.Errorf("still marked as fraud in the inbox: %d", n)
+	}
+
 	// Snooze, then wake it as the scheduler would.
 	var snoozed struct{ Moved map[string]string }
 	api(t, c, "POST", "/api/mail/actions", map[string]any{"ids": []string{id}, "action": "snooze", "until": time.Now().Add(time.Hour).UnixMilli()}, &snoozed)

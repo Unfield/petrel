@@ -126,6 +126,10 @@ func POST(ctx *kit.Ctx, in In) (Out, error) {
 			role := map[string]string{"archive": mail.RoleArchive, "trash": mail.RoleTrash, "junk": mail.RoleJunk, "inbox": mail.RoleInbox}[in.Action]
 			var box string
 			box, err = app.Current.Mail.RoleBox(ctx, user, account, role)
+			if err == nil && in.Action == "inbox" {
+				// Not spam after all, so not fraud either.
+				_ = p.SetKeywords(ctx, ids, nil, []string{mail.PhishingKeyword})
+			}
 			if err == nil {
 				moved, err = p.Move(ctx, ids, box)
 			}

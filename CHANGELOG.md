@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- “Not spam” also takes the mark as fraud off a message reported as suspicious, so it can be reported again.
+
 ## [0.17.0] - 2026-12-29
 
 ### Added
