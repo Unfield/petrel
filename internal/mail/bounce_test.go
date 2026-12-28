@@ -33,6 +33,11 @@ func TestBounce(t *testing.T) {
 	if len(p.attachments) != 1 || p.attachments[0].Type != "message/rfc822" {
 		t.Errorf("the returned message stays to open: %+v", p.attachments)
 	}
+	// Its headers alone, as many servers send them, are no file to open.
+	p, _ = parse(strings.NewReader(strings.Replace(bounced, "message/rfc822", "text/rfc822-headers", 1)), false)
+	if p.bounce == nil || p.bounce.Original != "orig-1@petrel.test" || len(p.attachments) != 0 {
+		t.Errorf("headers only: %+v %+v", p.bounce, p.attachments)
+	}
 	// Forwarding a message as an attachment is no bounce.
 	p, _ = parse(strings.NewReader(strings.Replace(bounced, "message/delivery-status", "text/x-notes", 1)), false)
 	if p.bounce != nil {

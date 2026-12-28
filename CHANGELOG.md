@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- A report that a message wasn't delivered no longer shows the technical headers it returns as a file named “attachment”.
+
 ## [0.16.0] - 2026-12-28
 
 ### Added

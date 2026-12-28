@@ -89,6 +89,9 @@ func parse(r io.Reader, keepBodies bool) (*parsed, error) {
 		if p.bounce != nil && isReturned(ct) && p.bounce.Original == "" {
 			p.bounce.Original = returnedID(body)
 		}
+		if p.bounce != nil && onlyHeaders(ct) {
+			return nil
+		}
 		if ct == "application/pgp-signature" && name == "" {
 			return nil
 		}

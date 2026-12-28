@@ -53,6 +53,12 @@ func isReturned(ct string) bool {
 	return ct == "message/rfc822" || ct == "message/global" || ct == "text/rfc822-headers" || ct == "message/global-headers"
 }
 
+// onlyHeaders says whether a part is a returned message's headers alone:
+// nothing to open, unlike the message itself.
+func onlyHeaders(ct string) bool {
+	return ct == "text/rfc822-headers" || ct == "message/global-headers"
+}
+
 // bounceOf reads a delivery report; nil when it tells of no trouble.
 func bounceOf(body []byte) *Bounce {
 	if len(body) > maxReport {

@@ -385,7 +385,7 @@ func (e *jmapEmail) summary() Summary {
 	none := unnamed{}
 	for _, a := range e.Attachments {
 		inline := a.Disposition == "inline" || (a.CID != "" && a.Disposition != "attachment")
-		if inline || isDeliveryStatus(a.Type) || strings.HasPrefix(a.Type, "message/disposition-notification") || strings.HasPrefix(a.Type, "message/global-disposition-notification") || strings.HasPrefix(a.Type, ReactionType) {
+		if inline || isDeliveryStatus(a.Type) || onlyHeaders(a.Type) || strings.HasPrefix(a.Type, "message/disposition-notification") || strings.HasPrefix(a.Type, "message/global-disposition-notification") || strings.HasPrefix(a.Type, ReactionType) {
 			continue
 		}
 		name := strings.TrimSpace(a.Name)
@@ -665,6 +665,9 @@ func (p *jmapProvider) Get(ctx context.Context, id string) (*Message, error) {
 		}
 		if m.Bounce != nil && isReturned(a.Type) && m.Bounce.Original == "" {
 			m.Bounce.Original = returnedID(p.head(ctx, a.BlobID, a.Type, maxOriginal))
+		}
+		if m.Bounce != nil && onlyHeaders(a.Type) {
+			continue
 		}
 		if strings.HasPrefix(a.Type, ReactionType) && a.Size < 4096 {
 			if rc, err := p.download(ctx, a.BlobID, a.Type, "reaction.json"); err == nil {
