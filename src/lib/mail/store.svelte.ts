@@ -2,7 +2,7 @@ import { formatAddresses } from './addresses';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
 import { word } from './searchQuery';
-import type { Contact, Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule, Proposal } from './types';
+import type { Contact, Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule, Proposal, Feed } from './types';
 import { dataURL, display, escapeHTML, quoteHeader, signatureBlock, signatureOf, dressed, locale, writeStyle, ymd } from './util';
 import { findWhen } from './when';
 import { holdTab, keep, takeOver, unkeep, TAB, type Kept } from './kept';
@@ -1167,7 +1167,7 @@ export class MailStore {
 		try {
 			// Colours not chosen go by the order of the calendars: the others
 			// keep theirs, and the new one gets one that's free.
-			const used = this.calendars.map((c) => c.color.toLowerCase());
+			const used = [...this.calendars, ...this.feeds].map((c) => c.color.toLowerCase());
 			const color = CAL_COLORS.find((c) => !used.includes(c)) ?? CAL_COLORS[0];
 			const { id, kept } = await post<{ id: string; kept: boolean }>('/api/cal/calendars', { account, name, color });
 			await this.#keepColors(kept ? {} : { [id]: color });
@@ -1218,12 +1218,53 @@ export class MailStore {
 
 	/** Shows one calendar and hides the others, or shows them all again. */
 	onlyCalendar(id: string) {
-		const all = [...this.calendars.map((c) => c.id), 'birthdays', 'tasks'];
+		const all = [...this.calendars.map((c) => c.id), ...this.feeds.map((f) => f.id), 'birthdays', 'tasks'];
 		const alone = all.every((x) => this.hiddenCalendars.has(x) === (x !== id));
 		for (const x of all) if (this.hiddenCalendars.has(x) !== (!alone && x !== id)) this.toggleCalendar(x);
 	}
 
+	/** Calendars subscribed to by address, and those out of reach now. */
+	feeds = $state<Feed[]>([]);
+	feedsFailed = new SvelteSet<string>();
+
+	/** Subscribes to a calendar, changes how it looks, or leaves it. */
+	async saveFeed(f: { id?: string; url?: string; name?: string; color?: string; remove?: boolean }): Promise<boolean> {
+		if (!f.id) {
+			const used = [...this.calendars, ...this.feeds].map((c) => c.color.toLowerCase());
+			f = { ...f, color: CAL_COLORS.find((c) => !used.includes(c)) ?? CAL_COLORS[0] };
+		}
+		try {
+			const before = this.feeds;
+			this.feeds = await post<Feed[]>('/api/cal/feeds', f);
+			if (f.remove && this.hiddenCalendars.has(f.id!)) this.toggleCalendar(f.id!);
+			this.calendarTurn++;
+			const now = f.id ? undefined : this.feeds.find((x) => !before.some((y) => y.id === x.id));
+			if (now) this.notify(t('cal.feed.added', { x: now.name }));
+			if (f.remove) this.notify(t('cal.feed.removed', { x: before.find((x) => x.id === f.id)?.name ?? '' }));
+			return true;
+		} catch (e) {
+			this.#failed(e);
+			return false;
+		}
+	}
+
+	async loadFeedEvents(from: Date, to: Date): Promise<CalEvent[]> {
+		if (!this.feeds.length) return [];
+		const res = await api<{ events: CalEvent[]; failed: string[] }>(`/api/cal/feeds/events?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`);
+		this.feedsFailed.clear();
+		for (const id of res.failed) this.feedsFailed.add(id);
+		return this.#localDays(res.events);
+	}
+
 	async loadCalendars() {
+		void api<Feed[]>('/api/cal/feeds').then(
+			(f) => {
+				const first = !this.feeds.length && f.length;
+				this.feeds = f;
+				if (first) this.calendarTurn++; // their events, too
+			},
+			() => {}
+		);
 		this.calendars = await api<CalendarInfo[]>('/api/cal/calendars');
 	}
 
@@ -1292,6 +1333,10 @@ export class MailStore {
 
 	async loadEvents(from: Date, to: Date) {
 		const list = await api<CalEvent[]>(`/api/cal/events?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`);
+		return this.#localDays(list);
+	}
+
+	#localDays(list: CalEvent[]): CalEvent[] {
 		// All-day events come as midnight UTC of their dates: here they are
 		// those dates' local midnights.
 		const local = (s: string) => {

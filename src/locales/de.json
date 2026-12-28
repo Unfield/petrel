@@ -611,7 +611,10 @@
 			"arrived": "{name} hat gerade geschrieben",
 			"arrivedMany": "{n} neue Nachrichten",
 			"quote": "Zitieren",
-			"quoteHint": "Den markierten Text in der Antwort zitieren"
+			"quoteHint": "Den markierten Text in der Antwort zitieren",
+			"code": "Dein Code",
+			"codeCopy": "Kopieren",
+			"codeCopied": "Code kopiert."
 		},
 		"fo": {
 			"new": "Neuer Ordner",
@@ -1096,7 +1099,13 @@
 		"calName": "Gib dem Kalender einen Namen.",
 		"calNoNew": "Auf diesem Kalenderserver lassen sich von hier keine Kalender anlegen.",
 		"calNoDelete": "Dieser Kalender lässt sich von hier nicht löschen.",
-		"calLast": "Der letzte Kalender eines Postfachs lässt sich nicht löschen."
+		"calLast": "Der letzte Kalender eines Postfachs lässt sich nicht löschen.",
+		"feedURL": "Gib die Adresse eines Kalenders ein, zum Beispiel https://…/kalender.ics.",
+		"feedKnown": "Diesen Kalender hast du schon abonniert: {x}.",
+		"feedMany": "Mehr als {n} Kalender lassen sich nicht abonnieren.",
+		"feedBig": "Dieser Kalender ist zu groß.",
+		"feedNone": "An dieser Adresse ist kein Kalender. Die Adresse endet meist auf .ics.",
+		"feedUnreachable": "Der Server dieses Kalenders ist nicht erreichbar."
 	},
 	"acc": {
 		"settings": {
@@ -1985,6 +1994,19 @@
 			"removeSure": "Den Kalender „{x}“ mit allen Terminen und Aufgaben darin löschen? Das lässt sich nicht rückgängig machen. Auch alle, mit denen du ihn teilst, verlieren ihn.",
 			"removed": "Kalender „{x}“ gelöscht.",
 			"into": "Postfach"
+		},
+		"feed": {
+			"add": "Kalender hinzufügen",
+			"subscribe": "Per Adresse abonnieren",
+			"url": "Adresse des Kalenders",
+			"go": "Abonnieren",
+			"adding": "Wird geladen …",
+			"added": "„{x}“ abonniert.",
+			"removed": "„{x}“ nicht mehr abonniert.",
+			"leave": "Nicht mehr abonnieren",
+			"sub": "Abonniert",
+			"failed": "Gerade nicht erreichbar",
+			"copy": "In meinen Kalender kopieren"
 		}
 	},
 	"native": {

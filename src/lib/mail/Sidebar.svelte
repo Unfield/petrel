@@ -60,7 +60,7 @@
 	}
 	const focus = (el: HTMLInputElement) => el.focus();
 	/** The sidebar scrolls and would cut its menus off, so they float. */
-	const beside = (el: HTMLElement) => anchored(() => el.parentElement?.querySelector<HTMLElement>('.fmore') ?? undefined, () => (menu = ''))(el);
+	const beside = (el: HTMLElement) => anchored(() => el.parentElement?.querySelector<HTMLElement>('button') ?? undefined, () => (menu = ''))(el);
 
 	// Calendars: a new one goes to a mailbox that has some of its own.
 	const calAccounts = $derived(store.accounts.filter((a) => store.calendars.some((c) => c.account === a.id && !c.shared)));
@@ -81,6 +81,19 @@
 		if (id === 'cal:') return store.addCalendar(calInto, n);
 		const c = store.calendars.find((x) => 'cal:' + x.id === id);
 		if (c && c.name !== n) await store.renameCalendar(c, n);
+	}
+	let subscribing = $state(false);
+	/** What was typed stays when it isn't a calendar, to be put right. */
+	async function addFeed() {
+		if (subscribing || !name.trim()) return;
+		subscribing = true;
+		if (await store.saveFeed({ url: name.trim() })) naming = null;
+		subscribing = false;
+	}
+	function nameFeed() {
+		const id = naming, n = name.trim();
+		naming = null;
+		if (n && id?.startsWith('feed:') && store.feeds.find((f) => f.id === id)?.name !== n) void store.saveFeed({ id, name: n });
 	}
 	const lastOwn = (c: CalendarInfo) => store.calendars.filter((x) => x.account === c.account && !x.shared).length < 2;
 	const count = (role: string, account: 'all' | number = store.account) => (role === 'inbox' || role === 'junk' ? store.unread(role, account) : role === 'drafts' ? draftCount(account) : 0);
@@ -250,10 +263,18 @@
 		<Icon name="calendar" /><span class="label">{t('cal.title')}</span>
 	</button>
 	{#if store.view === 'calendar'}<MiniMonth {store} />{/if}
-	{#if store.view === 'calendar' && store.calendars.length}
+	{#if store.view === 'calendar'}
 		<div class="nav-section sec-row">
 			<span>{t('cal.manage.section')}</span>
-			{#if calAccounts.length}<button class="sec-add" onclick={newCalendar} title={t('cal.manage.add')} aria-label={t('cal.manage.add')}><Icon name="plus" size={14} /></button>{/if}
+			<div class="pop-wrap">
+				<button class="sec-add" onclick={(e) => (e.stopPropagation(), (menu = menu === 'cal+' ? '' : 'cal+'))} title={t('cal.feed.add')} aria-label={t('cal.feed.add')} aria-expanded={menu === 'cal+'}><Icon name="plus" size={14} /></button>
+				{#if menu === 'cal+'}
+					<div class="pop side-pop" popover="manual" role="menu" tabindex="-1" {@attach beside}>
+						{#if calAccounts.length}<button role="menuitem" onclick={newCalendar}><Icon name="calendar" size={16} />{t('cal.manage.add')}</button>{/if}
+						<button role="menuitem" onclick={() => startNaming('feed+')}><Icon name="link" size={16} />{t('cal.feed.subscribe')}</button>
+					</div>
+				{/if}
+			</div>
 		</div>
 	{/if}
 	{#if store.view === 'calendar' && store.tasks.length}
@@ -304,6 +325,40 @@
 			<form class="naming new-cal" onsubmit={(e) => (e.preventDefault(), nameCalendar())} onfocusout={leaveCalendar}>
 				<Icon name="calendar" /><input {@attach focus} bind:value={name} maxlength="100" placeholder={t('cal.manage.name')} onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), (naming = null))} aria-label={t('cal.manage.name')} />
 				{#if calAccounts.length > 1}<select bind:value={calInto} aria-label={t('cal.manage.into')}>{#each calAccounts as a (a.id)}<option value={a.id}>{a.email}</option>{/each}</select>{/if}
+			</form>
+		{/if}
+	{/if}
+	{#if store.view === 'calendar'}
+		{#each store.feeds as f (f.id)}
+			{#if naming === f.id}
+				<form class="naming" onsubmit={(e) => (e.preventDefault(), nameFeed())}>
+					<span class="cbox" style:--c={f.color}></span><input {@attach focus} bind:value={name} maxlength="100" onblur={nameFeed} onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), (naming = null))} aria-label={t('cal.manage.name')} />
+				</form>
+			{:else}
+				<div class="folder-row">
+					<button class="nav-item cal-item" title="{f.name} · {f.url}" onclick={() => store.toggleCalendar(f.id)} role="switch" aria-checked={!store.hiddenCalendars.has(f.id)}>
+						<span class={['cbox', { off: store.hiddenCalendars.has(f.id) }]} style:--c={f.color}></span><span class="label">{f.name}<span class="sub">{store.feedsFailed.has(f.id) ? t('cal.feed.failed') : t('cal.feed.sub')}</span></span>
+					</button>
+					<div class="pop-wrap fmenu">
+						<button class={['fmore', { open: menu === f.id }]} onclick={(e) => (e.stopPropagation(), (menu = menu === f.id ? '' : f.id))} aria-label={t('m.a.more')} aria-expanded={menu === f.id}><Icon name="more" size={16} /></button>
+						{#if menu === f.id}
+							<div class="pop side-pop" popover="manual" role="menu" tabindex="-1" {@attach beside}>
+								<div class="cal-colors" role="group" aria-label={t('cal.manage.color')}>
+									{#each CAL_COLORS as color (color)}<button class={{ on: f.color.toLowerCase() === color }} style:--c={color} onclick={() => ((menu = ''), store.saveFeed({ id: f.id, color }))} aria-label="{t('cal.manage.color')} {color}" aria-pressed={f.color.toLowerCase() === color}></button>{/each}
+								</div>
+								<button role="menuitem" onclick={() => startNaming(f.id, f.name)}><Icon name="edit" size={16} />{t('cal.manage.rename')}</button>
+								<hr />
+								<button role="menuitem" class="danger" onclick={() => ((menu = ''), store.saveFeed({ id: f.id, remove: true }))}><Icon name="trash" size={16} />{t('cal.feed.leave')}</button>
+							</div>
+						{/if}
+					</div>
+				</div>
+			{/if}
+		{/each}
+		{#if naming === 'feed+'}
+			<form class="naming new-feed" onsubmit={(e) => (e.preventDefault(), addFeed())}>
+				<Icon name="link" /><input {@attach focus} bind:value={name} type="text" inputmode="url" autocomplete="off" spellcheck="false" maxlength="2000" placeholder="https://…/calendar.ics" disabled={subscribing} onblur={() => !name.trim() && (naming = null)} onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), (naming = null))} aria-label={t('cal.feed.url')} />
+				<button class="btn primary sm" disabled={subscribing || !name.trim()}>{subscribing ? t('cal.feed.adding') : t('cal.feed.go')}</button>
 			</form>
 		{/if}
 	{/if}
@@ -454,7 +509,8 @@
 	.pop .cal-colors button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; justify-self: center; }
 	.cal-colors button::before { content: ''; width: 18px; height: 18px; border-radius: 50%; background: var(--c); }
 	.cal-colors button.on { box-shadow: inset 0 0 0 2px var(--c); }
-	.new-cal { flex-wrap: wrap; }
+	.new-cal, .new-feed { flex-wrap: wrap; }
+	.new-feed .btn { margin-inline-start: auto; }
 	.new-cal select { flex-basis: 100%; min-width: 0; height: 32px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
 	.foot {
 		margin-top: auto;

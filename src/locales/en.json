@@ -611,7 +611,10 @@
 			"arrived": "{name} just wrote",
 			"arrivedMany": "{n} new messages",
 			"quote": "Quote",
-			"quoteHint": "Quote the marked text in your reply"
+			"quoteHint": "Quote the marked text in your reply",
+			"code": "Your code",
+			"codeCopy": "Copy",
+			"codeCopied": "Code copied."
 		},
 		"fo": {
 			"new": "New folder",
@@ -1096,7 +1099,13 @@
 		"calName": "Give the calendar a name.",
 		"calNoNew": "This calendar server doesn’t let calendars be added from here.",
 		"calNoDelete": "This calendar can’t be deleted from here.",
-		"calLast": "A mailbox’s last calendar can’t be deleted."
+		"calLast": "A mailbox’s last calendar can’t be deleted.",
+		"feedURL": "Enter the address of a calendar, such as https://…/calendar.ics.",
+		"feedKnown": "You already subscribed to this calendar: {x}.",
+		"feedMany": "You can’t subscribe to more than {n} calendars.",
+		"feedBig": "This calendar is too large.",
+		"feedNone": "There is no calendar at this address. It usually ends in .ics.",
+		"feedUnreachable": "This calendar’s server can’t be reached."
 	},
 	"acc": {
 		"settings": {
@@ -1666,6 +1675,19 @@
 			"removeSure": "Delete the calendar “{x}” with all its events and tasks? This can’t be undone. Anyone you share it with loses it too.",
 			"removed": "Calendar “{x}” deleted.",
 			"into": "Mailbox"
+		},
+		"feed": {
+			"add": "Add calendar",
+			"subscribe": "Subscribe by address",
+			"url": "Calendar address",
+			"go": "Subscribe",
+			"adding": "Loading …",
+			"added": "Subscribed to “{x}”.",
+			"removed": "No longer subscribed to “{x}”.",
+			"leave": "Unsubscribe",
+			"sub": "Subscribed",
+			"failed": "Can’t be reached right now",
+			"copy": "Copy to my calendar"
 		}
 	},
 	"native": {

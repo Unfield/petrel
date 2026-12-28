@@ -6,14 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-28
+
 ### Added
 
+- Subscribe to calendars by their address, as in Gmail and Outlook: holidays, a club's matches or a rota, from the plus next to Calendars. They update by themselves, can only be read, and an event in one can be copied to your own calendar.
+- Sign-in and verification codes stand above the message, with a button to copy them.
 - The inbox's tabs show how many unread messages each has, so new mail in Newsletters or Notifications is found at once.
 - Drag the corners of a picture in a message you're writing to resize it, as in Gmail and Outlook.
 
 ### Changed
 
 - The colors of your own calendars are kept on the calendar server where it can, as keel's will: Apple Calendar and other apps show the same ones, and Petrel shows colors chosen there.
+- Pictures hidden for your privacy no longer look broken: their description stands in their place, or the space stays empty.
 
 ## [0.12.0] - 2026-12-28
 
@@ -583,7 +588,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/Unfield/petrel/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/Unfield/petrel/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/Unfield/petrel/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/Unfield/petrel/compare/v0.9.0...v0.10.0

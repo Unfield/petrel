@@ -5,6 +5,7 @@
 	import { canSuggest, canSummarize, canTranslate, plainText, suggestReplies, summarizeHtml, translateHtml } from './translate';
 	import { filePicker, openPicker } from './filepicker.svelte';
 	import { anchored } from './anchored';
+	import { codeIn, linesOf } from './code';
 	import Compose from './Compose.svelte';
 	import Icon from './Icon.svelte';
 	import InviteCard from './InviteCard.svelte';
@@ -742,6 +743,13 @@
 										<Icon name="shield" size={16} /><span style="flex:1;min-width:180px">{t('m.imgBlocked')}</span>
 										<button class="btn" onclick={() => store.shownImages.add(m.id)}>{t('m.showImages')}</button>
 										<button class="btn" onclick={() => store.setPref('images', [...store.prefs.images, s.email])}>{t('m.alwaysShow')}</button>
+									</div>
+								{/if}
+								{const code = $derived(isMe(s.email) || Date.now() - +new Date(m.date) > 864e5 ? '' : codeIn(m.subject, linesOf(full.body.html)))}
+								{#if code}
+									<div class="img-banner code-line" data-testid="code">
+										<Icon name="shield" size={16} /><span>{t('m.r.code')}</span><b>{code}</b>
+										<button class="btn" onclick={() => void navigator.clipboard?.writeText(code).then(() => store.notify(t('m.r.codeCopied')))}><Icon name="copy" size={14} />{t('m.r.codeCopy')}</button>
 									</div>
 								{/if}
 								{#if full.receipt}

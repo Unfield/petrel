@@ -36,7 +36,8 @@
 			   img,picture,video,svg,[style*="background-image"],[background]{filter:invert(1) hue-rotate(180deg)}
 			   img.petrel-blank{filter:none}`
 					: '');
-		const quote = `.petrel-quote-hidden{display:none!important}
+		const quote = `.petrel-alt{display:inline-block;max-width:100%;color:#57606a;font:13px/1.4 system-ui,sans-serif}
+			   .petrel-quote-hidden{display:none!important}
 			   .petrel-dots{display:flex;width:fit-content;align-items:center;justify-content:center;margin:8px 0;padding:0 8px;height:16px;border:0;border-radius:8px;background:var(--line,#e6e8eb);color:var(--muted,#57606a);font:700 13px/1 system-ui,sans-serif;letter-spacing:1px;cursor:pointer}
 			   .petrel-dots:hover{filter:brightness(.93)}`;
 		return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>${base}${quote}::highlight(petrel-found){background:#ffd666;color:#1f2328}</style></head><body>${body}</body></html>`;
@@ -210,6 +211,22 @@
 		ready++;
 		measure();
 		new ResizeObserver(measure).observe(d.documentElement);
+		// Pictures not loaded for privacy aren't broken ones: their description
+		// stands there, or their room stays empty.
+		if (!images)
+			for (const img of [...d.images]) {
+				if (!/^(https?:)?\/\//i.test(img.getAttribute('src') ?? '')) continue;
+				if (img.src.startsWith(location.origin + '/')) continue;
+				const alt = img.alt.trim();
+				if (!alt) {
+					img.src = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+					continue;
+				}
+				const text = d.createElement('span');
+				text.className = 'petrel-alt';
+				text.textContent = alt;
+				img.replaceWith(text);
+			}
 		for (const img of d.images) {
 			// Without its picture only the description shows: that's text, and
 			// turns light in dark mode like the rest.

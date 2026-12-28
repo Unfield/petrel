@@ -242,6 +242,9 @@ export type Invite = { method: string; part: string; status?: string; event: Cal
 
 export type CalendarInfo = { id: string; account: number; email: string; name: string; color: string; shared?: boolean; meetings?: boolean; kept?: boolean };
 
+/** A calendar subscribed to by its address, read-only. */
+export type Feed = { id: string; name: string; color: string; url: string };
+
 export type CalendarShare = { email: string; name?: string; write: boolean };
 
 export type Toast = { id: number; msg: string; undo?: () => void; error?: boolean };

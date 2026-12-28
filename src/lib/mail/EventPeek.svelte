@@ -5,7 +5,7 @@
 	import Icon from './Icon.svelte';
 	import ProposeForm from './ProposeForm.svelte';
 	import type { MailStore } from './store.svelte';
-	import type { CalEvent, CalendarInfo, Proposal } from './types';
+	import type { CalEvent, Proposal } from './types';
 	import { ruleText } from './repeat';
 	import { locale } from './util';
 
@@ -15,6 +15,7 @@
 		event: e,
 		at,
 		calendar,
+		readonly = false,
 		mine,
 		me,
 		answering = false,
@@ -27,7 +28,9 @@
 		store: MailStore;
 		event: CalEvent;
 		at: DOMRect;
-		calendar?: CalendarInfo;
+		calendar?: { name: string; email?: string };
+		/** From a calendar subscribed to: it can only be copied. */
+		readonly?: boolean;
 		/** My own event, not an invitation. */
 		mine: boolean;
 		me?: { status?: string };
@@ -77,9 +80,9 @@
 {#key e.id + e.start}
 	<div class="peek" role="dialog" tabindex="-1" aria-label={e.title || t('cal.untitled')} {@attach place} style:--c={e.color} data-testid="event-peek">
 		<div class="bar">
-			<button class="tb" onclick={onedit} title={t('cal.edit')} aria-label={t('cal.edit')} data-testid="peek-edit"><Icon name="edit" /></button>
-			<button class="tb" onclick={onduplicate} title={t('cal.duplicate')} aria-label={t('cal.duplicate')}><Icon name="copy" /></button>
-			<button class="tb" onclick={ondelete} title={t('cal.delete')} aria-label={t('cal.delete')} data-testid="peek-delete"><Icon name="trash" /></button>
+			{#if !readonly}<button class="tb" onclick={onedit} title={t('cal.edit')} aria-label={t('cal.edit')} data-testid="peek-edit"><Icon name="edit" /></button>{/if}
+			<button class="tb" onclick={onduplicate} title={readonly ? t('cal.feed.copy') : t('cal.duplicate')} aria-label={readonly ? t('cal.feed.copy') : t('cal.duplicate')}><Icon name="copy" /></button>
+			{#if !readonly}<button class="tb" onclick={ondelete} title={t('cal.delete')} aria-label={t('cal.delete')} data-testid="peek-delete"><Icon name="trash" /></button>{/if}
 			<button class="tb" onclick={onclose} title={t('cal.close')} aria-label={t('cal.close')}><Icon name="x" /></button>
 		</div>
 		<div class="line head"><span class="sq"></span><div><h3>{e.title || t('cal.untitled')}</h3><p>{when}</p>{#if e.occurrence}<p class="dim">{e.exception ? t('cal.exception') : e.rule ? ruleText(e.rule, new Date(e.start)) : t(`cal.r.${e.repeat === 'custom' ? 'series' : e.repeat}` as MessageKey)}</p>{/if}</div></div>
@@ -95,7 +98,7 @@
 			</div>
 		{/if}
 		{#if e.description}<div class="line"><Icon name="list" size={17} /><p class="desc">{#each parts(e.description) as p, i (i)}{#if p.link}<a href={p.x} target="_blank" rel="noopener noreferrer">{p.x}</a>{:else}{p.x}{/if}{/each}</p></div>{/if}
-		{#if calendar}<div class="line dim"><Icon name="calendar" size={17} /><p>{calendar.name} · {calendar.email}</p></div>{/if}
+		{#if calendar}<div class="line dim"><Icon name="calendar" size={17} /><p>{calendar.name}{#if calendar.email} · {calendar.email}{/if}</p></div>{/if}
 		{#if !mine && me}
 			<div class="answer" data-testid="ev-answer">
 				<span>{t('cal.going')}</span>

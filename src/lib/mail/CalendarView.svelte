@@ -28,6 +28,10 @@
 	const cursor = $derived(store.calDate);
 	const go = (d: Date) => (store.calDate = startOfDay(d));
 	let events = $state<CalEvent[]>([]);
+	/** Of the calendars subscribed to: only read, and fetched on their own,
+	 * so a slow one doesn't hold up mine. */
+	let feedEvents = $state.raw<CalEvent[]>([]);
+	const readonly = (e: CalEvent) => e.calendar.startsWith('feed:');
 	let loading = $state(false);
 	let failed = $state('');
 	let editing = $state<Edit | null>(null);
@@ -107,7 +111,7 @@
 		return `${fmt({ day: 'numeric', month: 'short' }, range.from)} – ${fmt({ day: 'numeric', month: 'short', year: 'numeric' }, last)}`;
 	});
 
-	const shown = $derived(events.filter((e) => !store.hiddenCalendars.has(e.calendar) && !store.isRemoved(e)));
+	const shown = $derived([...events, ...feedEvents].sort((a, b) => +new Date(a.start) - +new Date(b.start)).filter((e) => !store.hiddenCalendars.has(e.calendar) && !store.isRemoved(e)));
 	const on = (d: Date) => shown.filter((e) => new Date(e.start) < addDays(d, 1) && new Date(e.end) > d && !(e.allDay && sameDay(new Date(e.end), d) && new Date(e.end).getHours() === 0 && !sameDay(new Date(e.start), d)));
 	// Tasks stand on the day they're due.
 	const tasks = $derived(store.hiddenCalendars.has('tasks') ? [] : store.tasks.filter((x) => x.due && !store.isRemoved(x)));
@@ -168,6 +172,7 @@
 		failed = '';
 		try {
 			if (!store.calendars.length) await store.loadCalendars();
+			void store.loadFeedEvents(range.from, range.to).then((l) => n === seq && (feedEvents = l), () => {});
 			const gone = store.removing.filter((r) => r.done);
 			const list = await store.loadEvents(range.from, range.to);
 			if (n !== seq) return;
@@ -379,7 +384,8 @@
 		searching = true;
 		try {
 			const now = startOfDay(new Date());
-			pool = await store.loadEvents(addDays(now, -180), addDays(now, 210));
+			const [from, to] = [addDays(now, -180), addDays(now, 210)];
+			pool = (await Promise.all([store.loadEvents(from, to), store.loadFeedEvents(from, to).catch(() => [])])).flat();
 		} catch (e) {
 			failed = (e as Error).message;
 		} finally {
@@ -413,6 +419,12 @@
 	/** A copy of the open event, as a new one: same time, people and
 	 * details, its own video call later. */
 	function duplicate(ed: Edit) {
+		// From a calendar subscribed to, into one of mine.
+		if (!calOf(ed.calendar)) {
+			const mine = store.defaultCalendar();
+			if (!mine) return store.notify(t('cal.noCalendars'), undefined, true);
+			ed = { ...ed, calendar: mine.id };
+		}
 		peek = null;
 		edit({ ...ed, id: '', occurrence: undefined, exception: undefined, uid: crypto.randomUUID(), title: t('cal.copyOf', { x: ed.title }), url: '', organizer: undefined, attendees: mayInvite(ed) ? ed.attendees.map((a) => ({ ...a, status: 'NEEDS-ACTION' })) : [] });
 	}
@@ -547,6 +559,7 @@
 	}
 
 	async function remove(e: CalEvent) {
+		if (readonly(e)) return;
 		const scope = e.occurrence ? await ask('delete') : '';
 		if (scope === null) return;
 		editing = peek = null;
@@ -555,7 +568,7 @@
 	/** The event the editor is open for. */
 	let edited: CalEvent | null = null;
 	function editPeeked() {
-		if (!peek) return;
+		if (!peek || readonly(peek.e)) return;
 		edited = peek.e;
 		edit(toEdit(peek.e));
 		peek = null;
@@ -954,7 +967,8 @@
 		{store}
 		event={e}
 		at={peek.at}
-		calendar={calOf(e.calendar)}
+		calendar={calOf(e.calendar) ?? store.feeds.find((f) => f.id === e.calendar)}
+		readonly={readonly(e)}
 		mine={mayInvite(toEdit(e))}
 		me={myAttendee(toEdit(e))}
 		{answering}

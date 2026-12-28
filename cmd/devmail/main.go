@@ -101,7 +101,14 @@ func main() {
 		log.Fatal(err)
 	}
 	go func() {
-		log.Fatal(http.Serve(davLn, &caltest.Server{Password: "petrel", Calendars: []string{"Personal", "Team"}, Colors: true}))
+		mux := http.NewServeMux()
+		mux.Handle("/", &caltest.Server{Password: "petrel", Calendars: []string{"Personal", "Team"}, Colors: true})
+		// A calendar to subscribe to: a match every day at six.
+		mux.HandleFunc("/matches.ics", func(w http.ResponseWriter, _ *http.Request) {
+			w.Header().Set("Content-Type", "text/calendar; charset=utf-8")
+			fmt.Fprintf(w, "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//devmail//EN\r\nX-WR-CALNAME:Matches\r\nBEGIN:VEVENT\r\nUID:match\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:20260101T170000Z\r\nDTEND:20260101T183000Z\r\nRRULE:FREQ=DAILY\r\nSUMMARY:Home match\r\nLOCATION:Stadium\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n")
+		})
+		log.Fatal(http.Serve(davLn, mux))
 	}()
 
 	s := smtp.NewServer(backend{})

@@ -255,3 +255,39 @@ test('the tabs show where unread mail is', async () => {
 	await page.locator('.list .row', { hasText: subject }).click();
 	await expect.poll(count, { timeout: 8000 }).toBeLessThan(unread);
 });
+
+test('a code is copied with a click, and hidden pictures look tidy', async () => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	const send = (subject: string, html: string) =>
+		deliver({ From: 'Google <noreply@google.test>', To: 'sam@petrel.test', Subject: subject, 'Message-ID': `<${Math.random()}@google.test>`, Date: new Date().toUTCString(), 'MIME-Version': '1.0', 'Content-Type': 'text/html; charset=utf-8' }, html);
+	const pics = '<img src="https://img.example/logo.png" alt="Google" width="90" height="30"><img src="https://img.example/x.png" width="40" height="40">';
+	const cases: [string, string, string][] = [
+		[`Verify your email address ${tag}`, `<table><tr><td>${pics}</td></tr><tr><td><h1>Verify this email is yours</h1><p>You can use this code to verify that this email belongs to you.</p><p><b>400738</b></p><p>© 2026 Google Inc., Mountain View, CA 94043, USA</p></td></tr></table>`, '400738'],
+		[`Dein Anmeldecode ${tag}`, '<p>Hallo Sam,</p><p>dein Bestätigungscode lautet: 482 913</p><p>Er gilt 10 Minuten.</p>', '482913'],
+		[`Your invoice ${tag}`, '<p>Invoice 20481234 of 2026 is attached.</p><p>Total</p><p>1249</p>', '']
+	];
+	for (const [s, h] of cases) await send(s, h);
+	await page.goto('/mail');
+	await page.getByTestId('tab-notifications').click();
+	await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
+	for (const [subject, , code] of cases) {
+		await page.locator('.list .row', { hasText: subject }).click();
+		await expect(page.locator('.subject-line h1')).toHaveText(subject);
+		const line = page.getByTestId('code');
+		await expect(page.locator('iframe.mbody')).toBeVisible();
+		if (!code) {
+			await expect(line).toHaveCount(0);
+			continue;
+		}
+		await expect(line.locator('b')).toHaveText(code);
+		await line.getByRole('button', { name: 'Copy' }).click();
+		expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(code);
+		if (code === '400738') {
+			const body = page.frameLocator('iframe.mbody');
+			await expect(body.locator('.petrel-alt')).toHaveText('Google');
+			await expect(body.locator('img')).toHaveCount(1);
+			expect((await body.locator('img').boundingBox())!.width).toBeCloseTo(40, 0);
+			await shot('code');
+		}
+	}
+});
