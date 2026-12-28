@@ -48,6 +48,8 @@ type Prefs struct {
 	UndoSend       *int     `json:"undoSend,omitempty"`
 	Advance        string   `json:"advance,omitempty"`
 	RecentSearches []string `json:"recentSearches,omitempty"`
+	// Searches kept in the sidebar.
+	Searches []SavedSearch `json:"searches,omitempty"`
 	// The inbox in tabs (on unless turned off), and the newsletters left
 	// from Manage subscriptions.
 	Tabs         *bool    `json:"tabs,omitempty"`
@@ -93,6 +95,13 @@ type QuickStep struct {
 type Favorite struct {
 	F string          `json:"f"`
 	A json.RawMessage `json:"a"`
+}
+
+// SavedSearch is a search kept in the sidebar: Q in A, a mailbox's ID or "all".
+type SavedSearch struct {
+	Name string          `json:"name"`
+	Q    string          `json:"q"`
+	A    json.RawMessage `json:"a"`
 }
 
 type Label struct {

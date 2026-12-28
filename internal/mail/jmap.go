@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 // jmapProvider speaks JMAP (RFC 8620, 8621): JSON over HTTPS, many method
@@ -423,6 +424,14 @@ func (e *jmapEmail) summary() Summary {
 	return s
 }
 
+// jmapPhrase keeps words together: a quoted phrase matches as one (RFC 8621, 4.4.1).
+func jmapPhrase(s string) string {
+	if strings.ContainsFunc(s, unicode.IsSpace) {
+		return `"` + s + `"`
+	}
+	return s
+}
+
 func (p *jmapProvider) Query(ctx context.Context, q Query) (Page, error) {
 	acc, err := p.accountID(ctx)
 	if err != nil {
@@ -449,8 +458,24 @@ func (p *jmapProvider) Query(ctx context.Context, q Query) (Page, error) {
 			conds = append(conds, map[string]any{"inMailboxOtherThan": skip})
 		}
 	}
-	if s := strings.TrimSpace(q.Search); s != "" {
+	if q.Phrases != nil {
+		for _, w := range q.Phrases {
+			conds = append(conds, map[string]any{"text": jmapPhrase(w)})
+		}
+	} else if s := strings.TrimSpace(q.Search); s != "" {
 		conds = append(conds, map[string]any{"text": s})
+	}
+	var not []any // none of these
+	for key, values := range map[string][]string{"text": q.Not.Text, "from": q.Not.From, "to": q.Not.To, "cc": q.Not.To, "subject": q.Not.Subject} {
+		for _, v := range values {
+			not = append(not, map[string]any{key: jmapPhrase(v)})
+		}
+	}
+	if len(not) > 0 {
+		conds = append(conds, map[string]any{"operator": "NOT", "conditions": not})
+	}
+	if q.Read {
+		conds = append(conds, map[string]any{"hasKeyword": "$seen"})
 	}
 	for _, f := range q.From {
 		conds = append(conds, map[string]any{"from": f})

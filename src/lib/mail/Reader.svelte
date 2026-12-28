@@ -888,7 +888,7 @@
 		inset-inline-start: auto;
 		inset-inline-end: 0;
 	}
-	.pop a[role='menuitem'] {
+	.pop-end a[role='menuitem'] {
 		color: inherit;
 		text-decoration: none;
 	}

@@ -73,3 +73,18 @@ func TestSearchSize(t *testing.T) {
 		t.Errorf("apply: %d", q.Larger)
 	}
 }
+
+func TestSearchWithout(t *testing.T) {
+	s := ParseSearch(`plan -draft -from:ada -betreff:"old news" -is:unread in:Gesendet - --x`, time.Now())
+	if !slices.Equal(s.Not.Text, []string{"draft"}) || !slices.Equal(s.Not.From, []string{"ada"}) || !slices.Equal(s.Not.Subject, []string{"old news"}) {
+		t.Errorf("without: %+v", s.Not)
+	}
+	if !s.Read || s.In != RoleSent || !slices.Equal(s.Text, []string{"plan", "-", "--x"}) {
+		t.Errorf("rest: %+v", s)
+	}
+	var q Query
+	ParseSearch("-from:ada -draft", time.Now()).Apply(&q)
+	if q.Matches(Summary{From: []Address{{Email: "ada@x.test"}}}) || q.Matches(Summary{Subject: "A Draft"}) || !q.Matches(Summary{Subject: "Plan"}) {
+		t.Error("Matches ignores what to leave out")
+	}
+}

@@ -5,10 +5,12 @@
 	import { dropTarget } from './drag';
 	import { fmtSize } from './util';
 	import { keywordOf, ROLE_FOLDERS, type MailStore } from './store.svelte';
-	import type { Account, Favorite } from './types';
+	import type { Account, Favorite, SavedSearch } from './types';
 
 	let { store }: { store: MailStore } = $props();
 
+	// Where the list is: no folder while it shows a search of them all.
+	const here = $derived(store.searching ? '' : store.folder);
 	const acc = $derived(store.account === 'all' ? undefined : store.accountById(store.account));
 	// With one account chosen, only the roles it has, and its own folders too.
 	const roles = $derived(
@@ -47,6 +49,11 @@
 			const made = await store.folderOp('create', { account: acc.id, name: n });
 			if (made) store.go(made);
 		} else store.folderOp('rename', { folder: id, name: n });
+	}
+	function renameSearch(v: SavedSearch) {
+		if (naming === null) return;
+		naming = null;
+		store.saveSearch(name, v);
 	}
 	const focus = (el: HTMLInputElement) => el.focus();
 	const count = (role: string, account: 'all' | number = store.account) => (role === 'inbox' || role === 'junk' ? store.unread(role, account) : role === 'drafts' ? draftCount(account) : 0);
@@ -156,7 +163,7 @@
 					ondrop={(e) => drop(e, at)}
 					ondragend={() => ((dragging = null), (dropAt = -1))}
 				>
-					<button {@attach dropTarget({ store, target: v.f })} class={['nav-item', { active: store.view === 'mail' && store.folder === v.f && store.account === v.a, 'has-unread': v.n > 0 }]} title={v.sub ? `${v.name} · ${v.sub}` : v.name} onclick={() => store.go(v.f, v.a)}>
+					<button {@attach dropTarget({ store, target: v.f })} class={['nav-item', { active: store.view === 'mail' && here === v.f && store.account === v.a, 'has-unread': v.n > 0 }]} title={v.sub ? `${v.name} · ${v.sub}` : v.name} onclick={() => store.go(v.f, v.a)}>
 						{#if v.color}<span class="ldot" style:background={v.color} style:margin-inline="4px"></span>{:else}<Icon name={v.icon} />{/if}
 						<span class="label">{v.name}{#if v.sub}<span class="sub">{v.sub}</span>{/if}</span>{#if v.n}<span class="count">{v.n}</span>{/if}
 					</button>
@@ -174,7 +181,7 @@
 	{#each roles as f (f.id)}
 		{const n = $derived(count(f.id))}
 		<div class="folder-row">
-			<button {@attach dropTarget({ store, target: f.id })} class={['nav-item', { active: store.view === 'mail' && store.folder === f.id, 'has-unread': n > 0 }]} title={t(`m.${f.id}`)} onclick={() => store.go(f.id)}>
+			<button {@attach dropTarget({ store, target: f.id })} class={['nav-item', { active: store.view === 'mail' && here === f.id, 'has-unread': n > 0 }]} title={t(`m.${f.id}`)} onclick={() => store.go(f.id)}>
 				<Icon name={f.icon} /><span class="label">{t(`m.${f.id}`)}</span>{#if n}<span class="count">{n}</span>{/if}
 			</button>
 			{@render more('role:' + f.id, [favItem(f.id, store.account)])}
@@ -237,7 +244,7 @@
 				</form>
 			{:else}
 				<div class="folder-row">
-					<button {@attach dropTarget({ store, target: b.id })} class={['nav-item', { active: store.folder === b.id, 'has-unread': b.unread > 0 }]} title={b.name} onclick={() => store.go(b.id)}>
+					<button {@attach dropTarget({ store, target: b.id })} class={['nav-item', { active: here === b.id, 'has-unread': b.unread > 0 }]} title={b.name} onclick={() => store.go(b.id)}>
 						<Icon name="folder" /><span class="label">{b.name}</span>{#if b.unread}<span class="count">{b.unread}</span>{/if}
 					</button>
 					<div class="pop-wrap fmenu">
@@ -262,13 +269,39 @@
 		{/if}
 	{/if}
 
+	{#if store.prefs.searches?.length}
+		<div class="nav-sep"></div>
+		<div class="nav-section">{t('m.sv.section')}</div>
+		{#each store.prefs.searches as v, i (v.a + '|' + v.q)}
+			{const key = $derived('search:' + v.a + '|' + v.q)}
+			{const mail = $derived(v.a === 'all' ? '' : (store.accountById(v.a)?.email ?? ''))}
+			{#if naming === key}
+				<form class="naming" onsubmit={(e) => (e.preventDefault(), renameSearch(v))}>
+					<Icon name="bookmark" /><input {@attach focus} bind:value={name} onblur={() => renameSearch(v)} onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), (naming = null))} aria-label={t('m.sv.name')} />
+				</form>
+			{:else}
+				<div class="folder-row">
+					<button class={['nav-item', { active: store.view === 'mail' && store.savedSearch === v }]} title={[v.name, v.q, mail].filter(Boolean).join(' · ')} onclick={() => store.go('inbox', v.a, v.q)} data-testid="saved-search">
+						<Icon name="bookmark" /><span class="label">{v.name}{#if mail && store.accounts.length > 1}<span class="sub">{mail}</span>{/if}</span>
+					</button>
+					{@render more(key, [
+						{ icon: 'edit', label: t('m.sv.rename'), run: () => startNaming(key, v.name) },
+						...(i > 0 ? [{ icon: 'up', label: t('m.fav.up'), run: () => store.moveSearch(v, -1) }] : []),
+						...(i < store.prefs.searches!.length - 1 ? [{ icon: 'down', label: t('m.fav.down'), run: () => store.moveSearch(v, 1) }] : []),
+						{ icon: 'trash', label: t('m.sv.remove'), run: () => store.removeSearch(v) }
+					])}
+				</div>
+			{/if}
+		{/each}
+	{/if}
+
 	{#if store.prefs.labels.length}
 		<div class="nav-sep"></div>
 		<div class="nav-section">{t('m.labels')}</div>
 		{#each store.prefs.labels as l (l.name)}
 			{const id = $derived('label:' + keywordOf(l.name))}
 			<div class="folder-row">
-				<button {@attach dropTarget({ store, target: id })} class={['nav-item', { active: store.folder === id }]} title={l.name} onclick={() => store.go(id)}>
+				<button {@attach dropTarget({ store, target: id })} class={['nav-item', { active: here === id }]} title={l.name} onclick={() => store.go(id)}>
 					<span class="ldot" style:background={l.color} style:margin-inline="4px"></span><span class="label">{l.name}</span>
 				</button>
 				{@render more('label:' + id, [favItem(id, store.account)])}
@@ -282,7 +315,7 @@
 		{#if store.accounts.length > 1}
 			{const n = $derived(store.unread('inbox', 'all'))}
 			<div class="folder-row">
-				<button class={['nav-item', { active: store.account === 'all', 'has-unread': n > 0 }]} title={t('m.allInboxes')} onclick={() => store.go('inbox', 'all')}>
+				<button class={['nav-item', { active: store.account === 'all' && !store.searching, 'has-unread': n > 0 }]} title={t('m.allInboxes')} onclick={() => store.go('inbox', 'all')}>
 					<Icon name="layers" /><span class="label">{t('m.allInboxes')}</span>{#if n}<span class="count">{n}</span>{/if}
 				</button>
 				{@render more('acc:all', [favItem('inbox', 'all')])}
@@ -297,7 +330,7 @@
 					<button class={['twisty', { open }]} onclick={() => toggleOpen(a.id)} title={open ? t('m.hideFolders') : t('m.showFolders')} aria-label={open ? t('m.hideFolders') : t('m.showFolders')} aria-expanded={open}><Icon name="down" size={14} /></button>
 				{/if}
 				<button
-					class={['nav-item acct', { active: store.account === a.id && !open, 'has-unread': n > 0 }]}
+					class={['nav-item acct', { active: store.account === a.id && !open && !store.searching, 'has-unread': n > 0 }]}
 					title={a.error ?? a.email}
 					onclick={() => store.go('inbox', a.id)}
 				>
@@ -314,7 +347,7 @@
 				<div class="kids">
 					{#each foldersOf(a) as k (k.id)}
 						<div class="folder-row">
-							<button {@attach dropTarget({ store, target: k.id })} class={['nav-item kid', { active: store.view === 'mail' && store.folder === k.id && store.account === a.id, 'has-unread': k.n > 0 }]} title="{k.name} · {a.email}" onclick={() => store.go(k.id, a.id)}>
+							<button {@attach dropTarget({ store, target: k.id })} class={['nav-item kid', { active: store.view === 'mail' && here === k.id && store.account === a.id, 'has-unread': k.n > 0 }]} title="{k.name} · {a.email}" onclick={() => store.go(k.id, a.id)}>
 								<Icon name={k.icon} size={16} /><span class="label">{k.name}</span>{#if k.n}<span class="count">{k.n}</span>{/if}
 							</button>
 							{@render more(`kid:${a.id}:${k.id}`, [favItem(k.id, a.id)])}
@@ -332,7 +365,7 @@
 				{#if q.limit}<div class="meter" role="meter" aria-valuenow={pct(q)} aria-valuemin={0} aria-valuemax={100} aria-label={t('m.storageOf', { email: a.email })}><i class={{ full: pct(q) >= 90 }} style:width="{pct(q)}%"></i></div>{/if}
 				{q.limit ? t('m.storage', { used: fmtSize(q.used), total: fmtSize(q.limit) }) : t('m.storageUsed', { used: fmtSize(q.used) })}{#if !acc && store.accounts.length > 1}<span class="sub">{a.email}</span>{/if}
 				<!-- As Gmail's Manage storage: the biggest messages, in all folders. -->
-				<button class="free" onclick={() => ((store.search = 'larger:5M'), store.go('all', a.id))} data-testid="large-mail">{t('m.largeMail')}</button>
+				<button class="free" onclick={() => store.go('inbox', a.id, 'larger:5M')} data-testid="large-mail">{t('m.largeMail')}</button>
 			</div>
 		{/each}
 		<a class="nav-item manage" href="/settings/mailboxes" title={t('m.a.mailboxes')}><Icon name="plus" /><span class="label">{t('m.a.mailboxes')}</span></a>

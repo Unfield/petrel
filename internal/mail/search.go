@@ -12,7 +12,8 @@ import (
 // anywhere, and operators such as from:ada, to:bob, subject:"Q3 plan",
 // has:attachment, is:unread, is:starred, before:2026-12-01, after:…,
 // newer_than:7d, older_than:1m, larger:10M and smaller:500K. German names work too (von:, an:,
-// betreff:, is:ungelesen, has:anhang, größer: …). Quotes keep a phrase together.
+// betreff:, is:ungelesen, has:anhang, größer: …). Quotes keep a phrase together,
+// a minus leaves out (-word, -from:ada), in:sent looks in one folder.
 type Search struct {
 	Text     []string // words and phrases to find anywhere
 	From     []string
@@ -27,6 +28,9 @@ type Search struct {
 	Category string    // category:newsletters and the like
 	Larger   int64     // bytes the message is bigger than, larger:10M
 	Smaller  int64     // bytes it is smaller than
+	Read     bool
+	Not      Without // -word, -from:ada
+	In       string  // a folder's role, in:sent
 }
 
 // searchSize reads 10M, 500K, 2MB, 1G or plain bytes, as Gmail's larger:.
@@ -110,6 +114,10 @@ func searchAge(s string, now time.Time) (time.Time, bool) {
 func ParseSearch(s string, now time.Time) Search {
 	var out Search
 	for _, tok := range tokens(s) {
+		if rest, minus := strings.CutPrefix(tok, "-"); minus && rest != "" && !strings.HasPrefix(rest, "-") {
+			out.leaveOut(rest)
+			continue
+		}
 		key, val, ok := strings.Cut(tok, ":")
 		if !ok || val == "" {
 			out.Text = append(out.Text, tok)
@@ -130,6 +138,12 @@ func ParseSearch(s string, now time.Time) Search {
 			default:
 				known = false
 			}
+		case "in":
+			if r := searchFolder(val); r != "" {
+				out.In = r
+			} else {
+				known = false
+			}
 		case "category", "kategorie":
 			if c := CategoryName(val); c != "" {
 				out.Category = c
@@ -146,6 +160,8 @@ func ParseSearch(s string, now time.Time) Search {
 			switch strings.ToLower(val) {
 			case "unread", "ungelesen":
 				out.Unread = true
+			case "read", "gelesen":
+				out.Read = true
 			case "starred", "flagged", "markiert":
 				out.Flagged = true
 			default:
@@ -191,12 +207,61 @@ func ParseSearch(s string, now time.Time) Search {
 	return out
 }
 
+// leaveOut reads what follows a minus.
+func (s *Search) leaveOut(tok string) {
+	key, val, ok := strings.Cut(tok, ":")
+	if ok && val != "" {
+		switch strings.ToLower(key) {
+		case "from", "von":
+			s.Not.From = append(s.Not.From, val)
+			return
+		case "to", "an":
+			s.Not.To = append(s.Not.To, val)
+			return
+		case "subject", "betreff":
+			s.Not.Subject = append(s.Not.Subject, val)
+			return
+		case "is", "ist":
+			switch strings.ToLower(val) {
+			case "unread", "ungelesen":
+				s.Read = true
+				return
+			case "read", "gelesen":
+				s.Unread = true
+				return
+			}
+		}
+	}
+	s.Not.Text = append(s.Not.Text, tok)
+}
+
+// searchFolder is the role of the folder in: names, in English or German.
+func searchFolder(s string) string {
+	switch strings.ToLower(s) {
+	case "inbox", "posteingang":
+		return RoleInbox
+	case "sent", "gesendet":
+		return RoleSent
+	case "drafts", "draft", "entwürfe", "entwurf":
+		return RoleDrafts
+	case "archive", "archiv":
+		return RoleArchive
+	case "trash", "papierkorb":
+		return RoleTrash
+	case "spam", "junk":
+		return RoleJunk
+	}
+	return ""
+}
+
 // Apply puts what was searched for into q.
 func (s Search) Apply(q *Query) {
 	q.Search = strings.Join(s.Text, " ")
 	q.Phrases = s.Text
 	q.From, q.To, q.Subject = s.From, s.To, s.Subject
+	q.Not = s.Not
 	q.Unread = q.Unread || s.Unread
+	q.Read = q.Read || s.Read
 	q.Flagged = q.Flagged || s.Flagged
 	q.HasAttachment = q.HasAttachment || s.Attached
 	if !s.Since.IsZero() && s.Since.After(q.Since) {
@@ -266,6 +331,26 @@ func (q Query) Matches(s Summary) bool {
 	}
 	if !q.Before.IsZero() && !s.Date.Before(q.Before) {
 		return false
+	}
+	for _, w := range q.Not.Text {
+		if matchText(s, w) {
+			return false
+		}
+	}
+	for _, f := range q.Not.From {
+		if addressesMatch(s.From, f) {
+			return false
+		}
+	}
+	for _, t := range q.Not.To {
+		if addressesMatch(s.To, t) || addressesMatch(s.Cc, t) {
+			return false
+		}
+	}
+	for _, w := range q.Not.Subject {
+		if containsFold(s.Subject, w) {
+			return false
+		}
 	}
 	return true
 }

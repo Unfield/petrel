@@ -194,6 +194,13 @@ type Unsubscribe struct {
 	OneClick bool   `json:"oneClick,omitempty"`
 }
 
+// Without is what a search leaves out: messages with any of these.
+type Without struct {
+	Text, From, To, Subject []string
+}
+
+func (w Without) empty() bool { return len(w.Text)+len(w.From)+len(w.To)+len(w.Subject) == 0 }
+
 // Query selects messages. MailboxID "" with Flagged set means flagged
 // messages in every mailbox but trash and junk ("Starred").
 type Query struct {
@@ -211,7 +218,11 @@ type Query struct {
 	// Search's words and quoted phrases, each to find (see ParseSearch).
 	From, To, Subject []string
 	Phrases           []string
-	Before            time.Time
+	// Not leaves out what has any of these (-word, -from:ada).
+	Not Without
+	// Read is mail already read (is:read).
+	Read   bool
+	Before time.Time
 	// Larger and Smaller are sizes in bytes the message is above or
 	// below, 0 for any (larger:10M).
 	Larger, Smaller int64

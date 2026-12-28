@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Searches can be kept in the sidebar under a name of your own, as Outlook's search folders: the bookmark above the results saves one. Rename, move or remove them in their menu.
+- The search box suggests while you type: people (`from:`), your past and saved searches, and search words. Arrow keys and Enter choose one.
+- What a search found is marked in the list, and the list says it shows search results.
+- A minus leaves mail out (`-newsletter`, `-from:ada`), `in:sent` looks in one folder (also inbox, drafts, archive, trash and spam), and `is:read` finds what's been read.
+- A search has an address of its own: reload, back and forward keep it, and it can be bookmarked.
 - Answers are written right under the conversation, as in Gmail and Outlook, with the quoted text folded away. Leave the conversation and the answer waits at the bottom of the window; come back and it's in its place. A button moves it to a window of its own.
 - A conversation shows its messages from every folder, so what you answered is there too, not only in Sent.
 - Conversations open at the first unread message, or the newest. What was unread stays open while you read.
@@ -21,10 +26,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - The compose window's bar fits in one row: importance, read receipts, separate sending and polls moved to a menu that names them, and "Draft saved" to the title.
+- Opening a folder leaves the search. Before, the search went on and the folder seemed to show the wrong mail.
+- Moving mail says which folder it went to.
 - Replies keep the names of the people they go to, not only their addresses.
 
 ### Fixed
 
+- Show large messages looks in the mailbox it belongs to, not in all of them.
+- Quoted phrases are searched as one phrase in JMAP mailboxes too.
 - Drafts to someone with a comma or bracket in their name ("Fischer, Lena") could not be saved or sent again once reopened.
 - Reply all no longer lists someone twice.
 - Text can be dragged within a message again.

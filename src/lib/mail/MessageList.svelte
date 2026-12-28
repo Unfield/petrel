@@ -2,6 +2,8 @@
 	import { startDrag } from './drag';
 	import { t, type MessageKey } from '@ternkit/tern';
 	import Icon from './Icon.svelte';
+	import SaveSearch from './SaveSearch.svelte';
+	import { marked, markedWords } from './searchQuery';
 	import LabelMenu from './LabelMenu.svelte';
 	import MoveMenu from './MoveMenu.svelte';
 	import RowMenu from './RowMenu.svelte';
@@ -18,10 +20,11 @@
 	const allChecked = $derived(n > 0 && store.items.every((i) => store.checked.has(i.id)));
 	const unreadItems = $derived(store.items.filter((i) => i.msgs.some((m) => !m.seen)).length);
 	const pickedUnread = $derived(store.items.some((i) => store.checked.has(i.id) && i.msgs.some((m) => !m.seen)));
+	const words = $derived(markedWords(store.shown));
 	const filtered = $derived(!!store.search.trim() || store.filters.size > 0);
 	const outgoing = $derived(store.folder === 'sent' || store.folder === 'drafts');
 	let spinning = $state(false);
-	let bulkMenu = $state<'' | 'move' | 'label' | 'snooze' | 'sort'>('');
+	let bulkMenu = $state<'' | 'move' | 'label' | 'snooze' | 'sort' | 'save'>('');
 	let rowMenu = $state<{ item: Item; x: number; y: number } | null>(null);
 	$effect(() => {
 		const close = () => (bulkMenu = '');
@@ -130,6 +133,8 @@
 	}
 </script>
 
+{#snippet found(text: string)}{#if words.length}{#each marked(text, words) as p, i (i)}{#if p.hit}<mark class="hit">{p.text}</mark>{:else}{p.text}{/if}{/each}{:else}{text}{/if}{/snippet}
+
 <section class="pane list-pane" aria-label={store.folderName()}>
 	{#if n}
 		<div class="list-head bulk">
@@ -157,7 +162,7 @@
 		<div class="list-head">
 			<button class="icon-btn sm" onclick={toggleAll} title={t('m.a.selectAll')} disabled={!store.items.length}><Icon name="square" size={20} /></button>
 			<div class="lh-title">
-				<div class="list-title">{store.folderName()}</div>
+				<div class="list-title">{store.title}</div>
 				<div class="list-sub">
 					{t(store.prefs.threads ? 'm.convCount' : 'm.msgCount', { n: store.items.length })}{#if unreadItems}&nbsp;· {t('m.unreadCount', { n: unreadItems })}{/if}
 				</div>
@@ -168,6 +173,12 @@
 			{/if}
 			{#if (store.folder === 'trash' || store.folder === 'junk' || store.boxRole(store.folder) === 'trash') && store.items.length}
 				<button class="btn sm empty-btn" onclick={() => confirm(t('m.fo.emptyConfirm')) && store.folderHere('empty')}>{store.folder === 'junk' ? t('m.fo.emptyJunk') : t('m.fo.emptyTrash')}</button>
+			{/if}
+			{#if store.shown}
+				<div class="pop-wrap">
+					<button class={['tb', { on: !!store.savedSearch }]} onclick={() => (bulkMenu = bulkMenu === 'save' ? '' : 'save')} title={store.savedSearch ? t('m.sv.edit') : t('m.sv.title')} aria-label={store.savedSearch ? t('m.sv.edit') : t('m.sv.title')} aria-expanded={bulkMenu === 'save'} data-testid="save-search"><Icon name="bookmark" filled={!!store.savedSearch} /></button>
+					{#if bulkMenu === 'save'}<SaveSearch {store} onclose={() => (bulkMenu = '')} />{/if}
+				</div>
 			{/if}
 			<div class="pop-wrap">
 				<button class={['tb', { on: store.sort !== 'newest' }]} onclick={() => (bulkMenu = bulkMenu === 'sort' ? '' : 'sort')} title={t('m.order.title')} aria-expanded={bulkMenu === 'sort'} data-testid="sort"><Icon name="sort" /></button>
@@ -278,7 +289,7 @@
 						<div class="r-from">
 							{#if unread}<span class="udot"></span>{/if}
 							{#if it.latest.mailboxRole === 'drafts'}<span class="draft-tag">{t('m.draftTag')}</span>{/if}
-							<span class="name">{names(it)}</span>
+							<span class="name">{@render found(names(it))}</span>
 							{#if it.msgs.length > 1}<span class="r-count">{it.msgs.length}</span>{/if}
 						</div>
 						<div class="r-meta">
@@ -292,7 +303,7 @@
 							</button>
 						</div>
 						<div class="r-text">
-							<span class="r-subj">{it.latest.subject || t('m.noSubject')}</span><span class="r-sep"> — </span><span class="r-snip">{it.latest.preview}</span>
+							<span class="r-subj">{@render found(it.latest.subject || t('m.noSubject'))}</span><span class="r-sep"> — </span><span class="r-snip">{@render found(it.latest.preview)}</span>
 						</div>
 						{#if store.nudge(it)}<div class="r-nudge" data-testid="row-nudge"><Icon name="reply" size={13} />{t('m.nudge', { n: store.nudge(it) })}</div>{/if}
 						{#if store.prefs.density !== 'compact' && filesOf(it).length}

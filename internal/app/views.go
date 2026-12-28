@@ -298,7 +298,11 @@ func (m *MailAccounts) Query(ctx context.Context, userID int64, in ListQuery) (L
 	if in.Week {
 		q.Since = time.Now().AddDate(0, 0, -7)
 	}
-	mail.ParseSearch(in.Search, time.Now()).Apply(&q)
+	search := mail.ParseSearch(in.Search, time.Now())
+	search.Apply(&q)
+	if search.In != "" { // in:sent
+		in.Mailbox = search.In
+	}
 	if c := mail.CategoryName(in.Category); c != "" {
 		q.Category = c
 	}

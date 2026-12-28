@@ -370,6 +370,21 @@ func (p *imapProvider) queryBox(cl *imapclient.Client, name string, q Query, ski
 		crit.Before = q.Before
 	}
 	crit.Larger, crit.Smaller = q.Larger, q.Smaller
+	if q.Read {
+		crit.Flag = append(crit.Flag, imap.FlagSeen)
+	}
+	without := func(key string, values []string) {
+		for _, v := range values {
+			crit.Not = append(crit.Not, imap.SearchCriteria{Header: []imap.SearchCriteriaHeaderField{{Key: key, Value: v}}})
+		}
+	}
+	without("From", q.Not.From)
+	without("To", q.Not.To)
+	without("Cc", q.Not.To)
+	without("Subject", q.Not.Subject)
+	for _, w := range q.Not.Text {
+		crit.Not = append(crit.Not, imap.SearchCriteria{Text: []string{w}})
+	}
 	if c := imapCategory(q.Category); c != nil {
 		crit.And(c)
 	}

@@ -17,7 +17,7 @@ export type SearchFields = {
 export const blankFields = (): SearchFields => ({ from: '', to: '', subject: '', words: '', within: '', size: '', mb: '', attachment: false, unread: false, starred: false });
 
 /** A value as one search word: quoted when it has a space. */
-function word(v: string): string {
+export function word(v: string): string {
 	const s = v.trim().replace(/"/g, '');
 	return /\s/.test(s) ? `"${s}"` : s;
 }
@@ -68,4 +68,40 @@ export function fromQuery(q: string): SearchFields {
 	}
 	f.words = rest.join(' ');
 	return f;
+}
+
+/** Search words offered while typing. */
+export const operators = ['from:', 'to:', 'subject:', 'label:', 'has:attachment', 'is:unread', 'is:read', 'is:starred', 'in:inbox', 'in:sent', 'in:archive', 'in:trash', 'in:spam', 'newer_than:7d', 'older_than:1y', 'before:', 'after:', 'larger:5M', 'smaller:100K'];
+
+const LAST = /(?:[^\s"]+|"[^"]*"?)+$/;
+
+/** The word being typed at the end: its operator, if it has one, and its value. */
+export function lastToken(q: string): { key: string; value: string } {
+	const tok = q.match(LAST)?.[0] ?? '';
+	const i = tok.indexOf(':');
+	const key = i > 0 ? tok.slice(0, i).toLowerCase() : '';
+	return { key: ({ von: 'from', an: 'to' } as Record<string, string>)[key] ?? key, value: tok.slice(i > 0 ? i + 1 : 0).replace(/"/g, '') };
+}
+
+/** q with the word being typed replaced. */
+export const replaceLast = (q: string, by: string) => q.replace(LAST, '') + by;
+
+/** The words of a search to mark in the results: plain ones, from: and subject:. */
+export function markedWords(q: string): string[] {
+	const out: string[] = [];
+	for (const tok of tokens(q)) {
+		if (tok.startsWith('-')) continue;
+		const m = /^(from|von|subject|betreff):(.+)$/i.exec(tok);
+		if (!m && /^(to|an|has|hat|is|ist|in|label|l|category|kategorie|before|vor|after|since|nach|seit|newer_than|newer|older_than|older|larger|size|größer|groesser|smaller|kleiner):./i.test(tok)) continue;
+		const w = (m ? m[2] : tok).replace(/"/g, '').trim();
+		if (w.length > 1) out.push(w);
+	}
+	return out;
+}
+
+/** Text in parts, to mark the words found. */
+export function marked(text: string, words: string[]): { text: string; hit: boolean }[] {
+	if (!words.length || !text) return [{ text, hit: false }];
+	const re = new RegExp('(' + words.map((w) => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')', 'gi');
+	return text.split(re).map((p, i) => ({ text: p, hit: i % 2 === 1 })).filter((p) => p.text);
 }

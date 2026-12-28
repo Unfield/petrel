@@ -1,7 +1,7 @@
 import { formatAddresses } from './addresses';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
-import type { Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, Scheduled, Summary, Task, Template, Toast, Category, Subscription, QuickStep } from './types';
+import type { Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, Summary, Task, Template, Toast, Category, Subscription, QuickStep } from './types';
 import { dataURL, display, escapeHTML, quoteHeader, signatureBlock } from './util';
 import { findWhen } from './when';
 import type { PushState } from '$lib/push';
@@ -93,6 +93,8 @@ export class MailStore {
 	selectingAll = $state(false);
 	errors = $state<string[]>([]);
 	search = $state('');
+	/** The search the list shows: what's typed, once it was looked up. */
+	shown = $state('');
 	/** Keeps a search to the folder shown, instead of all of them. */
 	searchHere = $state(false);
 	filters = new SvelteSet<string>();
@@ -210,6 +212,47 @@ export class MailStore {
 		return !this.searchHere && !['trash', 'junk', 'drafts', 'scheduled'].includes(this.folder) && !['trash', 'junk'].includes(this.boxRole(this.folder));
 	}
 
+	/** Whether the list shows results from all folders, not one folder. */
+	get searching(): boolean {
+		return !!this.shown && this.searchEverywhere;
+	}
+
+	/** The list's title: the folder, or the search when it goes beyond it. */
+	get title(): string {
+		return this.searching ? (this.savedSearch?.name ?? t('m.results')) : this.folderName();
+	}
+
+	/** The search shown, if it's one kept in the sidebar. */
+	get savedSearch(): SavedSearch | undefined {
+		return this.prefs.searches?.find((s) => s.q === this.shown && s.a === this.account);
+	}
+
+	/** Keeps the search shown in the sidebar, or gives it another name. */
+	saveSearch(name: string, s: SavedSearch | undefined = this.savedSearch) {
+		name = name.trim();
+		const list = this.prefs.searches ?? [];
+		if (!name) return;
+		if (s) return this.setPref('searches', list.map((x) => (x.q === s.q && x.a === s.a ? { ...x, name } : x)));
+		if (!this.shown) return;
+		this.setPref('searches', [...list, { name, q: this.shown, a: this.account }]);
+		this.notify(t('m.sv.saved', { x: name }));
+	}
+
+	removeSearch(s: SavedSearch) {
+		const before = this.prefs.searches ?? [];
+		this.setPref('searches', before.filter((x) => !(x.q === s.q && x.a === s.a)));
+		this.notify(t('m.sv.removed', { x: s.name }), () => this.setPref('searches', before));
+	}
+
+	/** Moves a saved search up or down. */
+	moveSearch(s: SavedSearch, by: number) {
+		const list = [...(this.prefs.searches ?? [])];
+		const i = list.findIndex((x) => x.q === s.q && x.a === s.a);
+		if (i < 0) return;
+		list.splice(Math.max(0, i + by), 0, ...list.splice(i, 1));
+		this.setPref('searches', list);
+	}
+
 	/** The name of the folder a message is in, for search results. */
 	boxName(id: string): string {
 		for (const a of this.accounts)
@@ -296,6 +339,12 @@ export class MailStore {
 	#listQuery = '';
 	async loadList({ silent = false, more = false, limit = 50 } = {}) {
 		if (this.solo) return;
+		if (!more) {
+			const q = this.search.trim();
+			// A search begun is a step of its own, so Back leaves it.
+			if (q && !this.shown && !silent) this.#push = true;
+			this.shown = q;
+		}
 		if (!this.accounts.length && this.accountsLoaded) {
 			this.messages = [];
 			return;
@@ -418,7 +467,10 @@ export class MailStore {
 		}
 	}
 
-	go(folder: string, account: 'all' | number = this.account) {
+	go(folder: string, account: 'all' | number = this.account, search = '', here = false) {
+		// Going to a folder leaves the search, as everywhere else.
+		this.search = search;
+		this.searchHere = here;
 		this.#push = true;
 		this.view = 'mail';
 		this.folder = folder;
@@ -447,6 +499,8 @@ export class MailStore {
 			// With a main mailbox, a bare /mail opens that one, so All inboxes
 			// says so.
 			if (this.account !== 'all' || this.home() !== 'all') p.set('account', String(this.account));
+			if (this.shown) p.set('q', this.shown);
+			if (this.shown && this.searchHere) p.set('here', '1');
 			// Its newest message, which can be found again without the list.
 			if (this.openId) p.set('open', this.opened?.latest.id ?? this.openId);
 		}
@@ -493,11 +547,13 @@ export class MailStore {
 			const folder = q.get('folder') || 'inbox';
 			const a = q.get('account');
 			const open = q.get('open');
+			const search = (q.get('q') ?? '').trim();
+			const here = !!search && q.get('here') === '1';
 			// No mailbox named: the main one, unless a message is to open,
 			// such as a notification's, which may be in any mailbox.
 			const account = a && /^\d+$/.test(a) ? Number(a) : a === 'all' || open ? 'all' : this.home();
-			if (this.view !== 'mail' || folder !== this.folder || account !== this.account) {
-				this.go(folder, account);
+			if (this.view !== 'mail' || folder !== this.folder || account !== this.account || search !== this.shown || (!!search && here !== this.searchHere)) {
+				this.go(folder, account, search, here);
 				this.#pendingOpen = open;
 			} else if (open !== this.openId && (!open || !this.openId || this.itemFor(open)?.id !== this.openId)) {
 				if (!open) this.close();
@@ -1172,7 +1228,7 @@ export class MailStore {
 						}
 						this.refreshSoon(400);
 					};
-		this.notify(t(toast, { n: itemIds.length, when: String(extra.when ?? '') }), undo);
+		this.notify(t(toast, { x: mailbox ? this.boxName(mailbox) : '', n: itemIds.length, when: String(extra.when ?? '') }), undo);
 	}
 
 	/** Messages dropped on a sidebar item: a folder, Starred or a label. */
@@ -1198,7 +1254,7 @@ export class MailStore {
 		if (!owner) return;
 		const fits = itemIds.filter((id) => this.idsOf([id]).every((m) => m.accountId === owner.id));
 		if (fits.length < itemIds.length) this.notify(t('m.dnd.otherMailbox'), undefined, true);
-		if (fits.length) this.move(fits, 'move', 'm.t.moved', target);
+		if (fits.length) this.move(fits, 'move', 'm.t.movedTo', target);
 	}
 
 	/** Runs a Quick Step on conversations: what it marks first, then where it moves them. */
@@ -2036,7 +2092,7 @@ export class MailStore {
 	/** Keeps preferences in a cookie (for the first paint) and on the server
 	 * (to follow the user to other browsers). */
 	savePrefs() {
-		const { images: _images, labels: _labels, lastAccount: _account, lastCalendar: _calendar, primary: _primary, favorites: _favorites, recentSearches: _searches, unsubscribed: _left, highlights: _highlights, ...look } = this.prefs;
+		const { images: _images, labels: _labels, lastAccount: _account, lastCalendar: _calendar, primary: _primary, favorites: _favorites, recentSearches: _searches, searches: _saved, unsubscribed: _left, highlights: _highlights, ...look } = this.prefs;
 		document.cookie = `petrel_prefs=${encodeURIComponent(JSON.stringify(look))}; path=/; max-age=31536000; samesite=lax`;
 		clearTimeout(this.#prefsTimer);
 		this.#prefsTimer = setTimeout(() => post('/api/mail/prefs', this.prefs).catch(() => {}), 800);

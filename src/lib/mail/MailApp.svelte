@@ -16,7 +16,7 @@
 	import FollowUpList from './FollowUpList.svelte';
 	import TaskList from './TaskList.svelte';
 	import SubscriptionList from './SubscriptionList.svelte';
-	import SearchOptions from './SearchOptions.svelte';
+	import SearchBox from './SearchBox.svelte';
 	import Icon from './Icon.svelte';
 	import MessageList from './MessageList.svelte';
 	import Palette from './Palette.svelte';
@@ -179,7 +179,7 @@
 	// As Gmail: the inbox's unread count in the tab, and on the icon of
 	// the installed app.
 	const inboxUnread = $derived(hasAccounts ? store.unread('inbox', 'all') : 0);
-	const title = $derived(solo ? store.opened?.latest.subject || t('m.noSubject') : (inboxUnread ? `(${inboxUnread}) ` : '') + (store.view === 'calendar' ? t('cal.title') : store.view === 'files' ? t('m.files.title') : store.folderName()));
+	const title = $derived(solo ? store.opened?.latest.subject || t('m.noSubject') : (inboxUnread ? `(${inboxUnread}) ` : '') + (store.view === 'calendar' ? t('cal.title') : store.view === 'files' ? t('m.files.title') : store.title));
 	$effect(() => {
 		const n = navigator as Navigator & { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
 		if (inboxUnread) n.setAppBadge?.(inboxUnread).catch(() => {});
@@ -274,27 +274,6 @@
 			clearInterval(every);
 		};
 	});
-
-	// Search as you type, a moment after the last key.
-	let searchTimer: ReturnType<typeof setTimeout>;
-	// Under an empty, focused search box: recent searches and search words.
-	let searchFocus = $state(false);
-	const searchHints = ['is:unread', 'has:attachment', 'is:starred', 'from:'];
-	function searchFor(q: string, run = true) {
-		store.search = q;
-		searchInput?.focus();
-		if (!run) return;
-		store.checked.clear();
-		store.loadList();
-		store.rememberSearch();
-	}
-	function searched() {
-		clearTimeout(searchTimer);
-		searchTimer = setTimeout(() => {
-			store.checked.clear();
-			store.loadList();
-		}, 300);
-	}
 
 	function startResize(e: PointerEvent) {
 		if (layout === 'off' || !main) return;
@@ -504,30 +483,7 @@
 			</span>
 		{/snippet}
 		{#snippet search()}
-			<!-- Clicks on the box, outside its buttons and panels, go to the field. -->
-			<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-			<div class="msearch" onclick={(e) => (e.target === e.currentTarget || (e.target as Element).closest('svg:not(button svg)')) && searchInput?.focus()}>
-				<Icon name="search" />
-				<input bind:this={searchInput} type="search" aria-label={t('m.search')} bind:value={store.search} oninput={searched} onfocus={() => (searchFocus = true)} onblur={() => (searchFocus = false)} onkeydown={(e) => (e.key === 'Escape' ? ((store.search = ''), store.loadList(), searchInput?.blur()) : e.key === 'Enter' && store.rememberSearch())} placeholder={t('m.search')} autocomplete="off" spellcheck="false" disabled={!hasAccounts} />
-				{#if searchFocus && !store.search}
-					<!-- svelte-ignore a11y_no_static_element_interactions -->
-					<div class="pop search-pop" onmousedown={(e) => e.preventDefault()}>
-						{#if store.prefs.recentSearches?.length}
-							<div class="pop-title search-pop-head">{t('m.recent')}<button class="cc-toggle" onclick={() => store.setPref('recentSearches', [])}>{t('m.recentClear')}</button></div>
-							{#each store.prefs.recentSearches as q (q)}
-								<button role="menuitem" onclick={() => searchFor(q)}><Icon name="clock" size={16} /><span class="search-q">{q}</span></button>
-							{/each}
-						{/if}
-						<div class="pop-title">{t('m.searchHints')}</div>
-						<div class="search-hints">
-							{#each searchHints as h (h)}<button class="chip" onclick={() => searchFor(h === 'from:' ? h : h + ' ', h !== 'from:')}>{h}</button>{/each}
-						</div>
-					</div>
-				{/if}
-				{#if store.search}<button class="icon-btn sm" onclick={() => ((store.search = ''), store.loadList())} aria-label={t('m.a.clear')}><Icon name="x" /></button>{/if}
-				<kbd class="kbd">/</kbd>
-				{#if hasAccounts}<SearchOptions query={store.search} onsearch={(q) => (q ? searchFor(q) : ((store.search = ''), store.loadList()))} />{/if}
-			</div>
+			<SearchBox {store} disabled={!hasAccounts} bind:input={searchInput} />
 		{/snippet}
 		{#snippet actions()}
 			<div class="top-actions">

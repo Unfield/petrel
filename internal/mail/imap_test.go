@@ -145,6 +145,20 @@ func TestIMAP(t *testing.T) {
 		t.Errorf("attachment: %q", b)
 	}
 
+	// What a minus leaves out, and is:read.
+	for search, want := range map[string]string{"hello -again": "Hello", "-from:bob": "", "-subject:re": "Hello", "is:read": "Re: Hello", "-from:nobody -is:read": "Hello"} {
+		q := Query{MailboxID: roles[RoleInbox]}
+		ParseSearch(search, time.Now()).Apply(&q)
+		found, err := p.Query(ctx, q)
+		got := []string{}
+		for _, s := range found.Messages {
+			got = append(got, s.Subject)
+		}
+		if err != nil || strings.Join(got, "|") != want {
+			t.Errorf("%s: %q %v, want %q", search, got, err, want)
+		}
+	}
+
 	yes := true
 	if err := p.SetFlags(ctx, []string{oldest.ID}, &yes, &yes); err != nil {
 		t.Fatal(err)
