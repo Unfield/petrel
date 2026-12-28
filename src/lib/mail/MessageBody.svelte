@@ -6,9 +6,9 @@
 	import Icon from './Icon.svelte';
 	import { ask } from './question.svelte';
 	import { foundIn } from './searchQuery';
-	import { deceptiveLink, escapeHTML } from './util';
+	import { deceptiveLink, escapeHTML, keepFiles } from './util';
 
-	let { html, plain, images, messageId, dark = false, junk = false, words = [], onquote }: { html: string; plain: boolean; images: boolean; messageId: string; dark?: boolean; /** From the spam folder: every link asks. */ junk?: boolean; words?: string[]; onquote?: (html: string) => void } = $props();
+	let { html, plain, images, messageId, dark = false, junk = false, words = [], onquote, onpicture }: { html: string; plain: boolean; images: boolean; messageId: string; dark?: boolean; /** From the spam folder: every link asks. */ junk?: boolean; words?: string[]; onquote?: (html: string) => void; /** Shows its pictures large: their Content-IDs, and which. */ onpicture?: (cids: string[], index: number) => void } = $props();
 
 	let frame = $state<HTMLIFrameElement>();
 	let height = $state(60);
@@ -39,6 +39,7 @@
 					: '');
 		const quote = `.petrel-alt{display:inline-block;max-width:100%;color:#57606a;font:13px/1.4 system-ui,sans-serif}
 			   .petrel-quote-hidden{display:none!important}
+			   img.petrel-large{cursor:zoom-in}
 			   .petrel-dots{display:flex;width:fit-content;align-items:center;justify-content:center;margin:8px 0;padding:0 8px;height:16px;border:0;border-radius:8px;background:var(--line,#e6e8eb);color:var(--muted,#57606a);font:700 13px/1 system-ui,sans-serif;letter-spacing:1px;cursor:pointer}
 			   .petrel-dots:hover{filter:brightness(.93)}`;
 		return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>${base}${quote}::highlight(petrel-found){background:#ffd666;color:#1f2328}</style></head><body>${body}</body></html>`;
@@ -194,6 +195,25 @@
 		const { key, code, shiftKey, altKey, ctrlKey, metaKey, repeat } = e;
 		if (!frame?.dispatchEvent(new KeyboardEvent('keydown', { key, code, shiftKey, altKey, ctrlKey, metaKey, repeat, bubbles: true, cancelable: true }))) e.preventDefault();
 	}
+	/** Pictures that came with the message open large, as in Gmail: those
+	 * worth it, not logos or what is a link. */
+	function pictures(d: Document) {
+		if (!onpicture) return;
+		const cid = (img: HTMLImageElement) => (img.src.startsWith(location.origin + '/api/mail/attachment?') && /^cid:(.+)/.exec(new URL(img.src).searchParams.get('part') ?? '')?.[1]) || '';
+		const large = (img: HTMLImageElement) => !!cid(img) && !img.closest('a[href]') && (img.width >= 200 || (img.width >= 60 && img.naturalWidth > img.width * 1.5));
+		for (const img of d.images) {
+			if (!large(img) || img.classList.contains('petrel-large')) continue;
+			img.classList.add('petrel-large');
+			img.tabIndex = 0;
+			img.title ||= t('m.lb.open');
+			const open = () => {
+				const all = [...d.querySelectorAll<HTMLImageElement>('img.petrel-large')];
+				onpicture(all.map(cid), all.indexOf(img));
+			};
+			img.addEventListener('click', open);
+			img.addEventListener('keydown', (e) => e.key === 'Enter' && open());
+		}
+	}
 	/** A click into the text is one beside any open menu: it closes. */
 	function passClick() {
 		// What the menus here and Tern's listen for.
@@ -240,6 +260,8 @@
 		};
 		d.addEventListener('keydown', passKey);
 		d.addEventListener('pointerdown', passClick);
+		// A file let go over the text would open here in its place.
+		for (const w of ['dragover', 'drop'] as const) d.addEventListener(w, keepFiles);
 		// Scrolling by hand over the text ends the scrolling Petrel does.
 		for (const w of ['wheel', 'touchmove']) d.addEventListener(w, () => frame?.dispatchEvent(new WheelEvent('wheel', { bubbles: true })), { passive: true });
 		d.addEventListener('click', follow);
@@ -275,10 +297,12 @@
 			img.classList.toggle('petrel-blank', !img.naturalWidth);
 			img.addEventListener('load', () => {
 				img.classList.remove('petrel-blank');
+				pictures(d);
 				fit(true);
 				measure();
 			});
 		}
+		pictures(d);
 		fit(true);
 		measure();
 	}

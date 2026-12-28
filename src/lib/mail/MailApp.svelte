@@ -29,7 +29,7 @@
 	import { MailStore } from './store.svelte';
 	import type { Account, CalEvent, Prefs } from './types';
 	import { locale } from './util';
-	import { accentFill, accentFg, hue, initials, isMac } from './util';
+	import { accentFill, accentFg, hue, initials, isMac, keepFiles } from './util';
 	import { filePicker } from './filepicker.svelte';
 	import { chooseLocale, shared } from '$lib/shared.svelte';
 	import './mail.css';
@@ -514,7 +514,7 @@
 
 <svelte:head><title>{title ? `${title} · ${brandName.name}` : brandName.name}</title></svelte:head>
 
-<svelte:window onkeydown={keydown} onclick={clicked} bind:innerWidth={width} />
+<svelte:window ondragover={keepFiles} ondrop={keepFiles} onkeydown={keydown} onclick={clicked} bind:innerWidth={width} />
 
 <div
 	class={['pm app', { solo, rail, 'tasks-on': store.ui.tasks && docked, 'drawer-open': store.ui.drawer, resizing: !!resizing, rows: resizing === 'rows' }]}

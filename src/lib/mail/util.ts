@@ -232,3 +232,11 @@ export function timeSpan(from: Date, to: Date): string {
 	const full = new Intl.DateTimeFormat(locale(), { dateStyle: 'full', timeStyle: 'short' });
 	return `${full.format(from)} – ${from.toDateString() === to.toDateString() ? new Intl.DateTimeFormat(locale(), { timeStyle: 'short' }).format(to) : full.format(to)}`;
 }
+
+/** Files let go where nothing takes them: without this the browser leaves
+ * Petrel to show them. */
+export function keepFiles(e: DragEvent) {
+	if (e.defaultPrevented || !e.dataTransfer?.types.includes('Files') || (e.target as Element | null)?.closest?.('input[type=file]')) return;
+	e.preventDefault();
+	e.dataTransfer.dropEffect = 'none';
+}

@@ -6,9 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-28
+
 ### Added
 
 - When a message couldn't be delivered, Petrel says whom it didn't reach and why in plain words, as Gmail and Outlook do, with the server's own answer to unfold. One click opens the message again, addressed just to them, to correct the address and send it.
+- Pictures in the text of a message open large with a click, as in Gmail, and the arrow keys go from one to the next.
 
 ### Changed
 
@@ -16,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A file dropped beside the message you're writing no longer makes the browser leave Petrel to show that file.
 - Keyboard shortcuts go on working after you click into the text of a message, and an open menu closes when you click there. Before, both stopped at the edge of the text. Scrolling, marking and copying in it work as they did.
 - A plain text message that is open when the screen turns dark, for example in the evening, stays readable. Its text kept the old color and vanished.
 - Saving a contact could fail while Petrel was saving something else in the same moment, and an import then left people out without a word. Changes made at the same time now wait for each other, and an import that can't be finished says so.
@@ -646,7 +650,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.15.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/Unfield/petrel/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/Unfield/petrel/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/Unfield/petrel/compare/v0.13.1...v0.14.0
 [0.13.1]: https://github.com/Unfield/petrel/compare/v0.13.0...v0.13.1

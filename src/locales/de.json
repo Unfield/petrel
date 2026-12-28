@@ -864,7 +864,8 @@
 		"lb": {
 			"close": "Schließen",
 			"prev": "Zurück",
-			"next": "Weiter"
+			"next": "Weiter",
+			"open": "Größer anzeigen"
 		},
 		"speak": {
 			"read": "Vorlesen",

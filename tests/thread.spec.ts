@@ -400,3 +400,39 @@ test('a report about a message I never sent opens nothing, and a delay only info
 	await shot('bounce-phone');
 	await page.setViewportSize({ width: 1440, height: 860 });
 });
+
+test('pictures in the text open large, and a file dropped beside does not lead away', async () => {
+	const png = (w: number, h: number, c: string) => page.evaluate(([w, h, c]) => { const x = document.createElement('canvas'); x.width = +w; x.height = +h; const g = x.getContext('2d')!; g.fillStyle = String(c); g.fillRect(0, 0, +w, +h); return x.toDataURL('image/png').split(',')[1].replace(/.{76}/g, '$&\n'); }, [w, h, c] as const);
+	const part = (cid: string, name: string, data: string) => `--p\nContent-Type: image/png; name="${name}"\nContent-Disposition: inline; filename="${name}"\nContent-ID: <${cid}>\nContent-Transfer-Encoding: base64\n\n${data}\n`;
+	const html = '<p>Two views</p><p><img src="cid:one@x" width="300"></p><p><img src="cid:two@x" width="300"></p><p><a href="https://office.test"><img src="cid:logo@x" width="240"></a> <img src="cid:tiny@x" width="24"></p>';
+	await deliver(
+		{ From: 'Mira Vogel <mira@office.test>', To: 'sam@petrel.test', Subject: `Views ${tag}`, 'Message-ID': `<views-${tag}@office.test>`, Date: new Date().toUTCString(), 'MIME-Version': '1.0', 'Content-Type': 'multipart/related; boundary=p' },
+		`--p\nContent-Type: text/html; charset=utf-8\n\n${html}\n${part('one@x', 'harbor.png', await png(900, 500, 'teal'))}${part('two@x', 'river.png', await png(900, 500, 'orange'))}${part('logo@x', 'logo.png', await png(240, 60, 'gray'))}${part('tiny@x', 'dot.png', await png(24, 24, 'red'))}--p--\n`
+	);
+	await page.goto('/mail');
+	await rows().filter({ hasText: `Views ${tag}` }).click();
+	const text = page.frameLocator('iframe.mbody').last();
+	await expect(text.locator('img.petrel-large')).toHaveCount(2);
+	await text.locator('img').nth(1).click();
+	const box = page.getByTestId('lightbox');
+	await expect(box).toContainText('river.png');
+	await expect(box).toContainText('2/2');
+	await expect.poll(() => box.locator('img').evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBe(900);
+	await shot('picture');
+	await page.keyboard.press('ArrowLeft');
+	await expect(box).toContainText('harbor.png');
+	await page.keyboard.press('Escape');
+	await expect(box).toHaveCount(0);
+	await expect(page.locator('.reader-inner h1')).toContainText(`Views ${tag}`);
+
+	// Whether the browser may do with a dropped file what it likes.
+	const let_go = (where: 'list' | 'text') => page.evaluate((where) => {
+		const f = [...document.querySelectorAll<HTMLIFrameElement>('iframe.mbody')].at(-1)!;
+		const [w, at] = where === 'text' ? [f.contentWindow as unknown as typeof globalThis, f.contentDocument!.body] : [globalThis, document.querySelector('.list')!];
+		const files = new w.DataTransfer();
+		files.items.add(new w.File(['x'], 'x.txt'));
+		return ['dragover', 'drop'].map((type) => at.dispatchEvent(new w.DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: files })));
+	}, where);
+	expect(await let_go('list')).toEqual([false, false]);
+	expect(await let_go('text')).toEqual([false, false]);
+});

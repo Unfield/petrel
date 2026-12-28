@@ -19,7 +19,7 @@
 	import PersonCard from './PersonCard.svelte';
 	import SnoozeMenu from './SnoozeMenu.svelte';
 	import type { MailStore } from './store.svelte';
-	import type { Attachment, Summary, DraggedPart } from './types';
+	import type { Attachment, Message, Summary, DraggedPart } from './types';
 	import { PART_TYPE } from './types';
 	import { display, escapeHTML, fmtLong, fmtShort, fmtSize, hue, initials, locale } from './util';
 
@@ -123,6 +123,14 @@
 	// Pictures large in the lightbox; PDFs and text in a tab of their own,
 	// as the browser shows them; anything else is downloaded.
 	let lightbox = $state<{ files: Attachment[]; index: number } | null>(null);
+	/** The pictures in the text of a message, large. */
+	function enlarge(m: Message, cids: string[], index: number) {
+		const files = cids.map((c) => m.attachments.find((a) => a.cid === c));
+		const at = files[index];
+		if (!at) return;
+		const known = [...new Set(files.filter((a) => !!a))];
+		lightbox = { files: known, index: known.indexOf(at) };
+	}
 	const PICTURE = /^image\/(png|jpe?g|gif|webp)$/;
 	const TAB = /^(application\/pdf|text\/plain)$/;
 	// An attached message (.eml) opens in Petrel, as Gmail does.
@@ -796,7 +804,7 @@
 								{#if tr}
 									<div class="msg-body tr-text">{tr.text}</div>
 								{:else}
-									<div class="msg-body"><MessageBody html={full.body.html} plain={full.body.plain} images={imagesOn(m)} messageId={m.id} junk={m.mailboxRole === 'junk'} dark={store.dark && !original.has(m.id)} {words} onquote={(html) => store.quote(m, html)} /></div>
+									<div class="msg-body"><MessageBody html={full.body.html} plain={full.body.plain} images={imagesOn(m)} messageId={m.id} junk={m.mailboxRole === 'junk'} dark={store.dark && !original.has(m.id)} {words} onquote={(html) => store.quote(m, html)} onpicture={(cids, i) => enlarge(full, cids, i)} /></div>
 								{/if}
 								{#if files.length}
 									{const zip = $derived(files.length > 1 && !full.pgp?.encrypted)}
