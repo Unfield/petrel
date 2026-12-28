@@ -1,0 +1,193 @@
+import { expect, test, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+
+// Needs `go run ./cmd/devmail -many 700`: PETREL_DEVMAIL=1 npm run test:e2e
+test.skip(!process.env.PETREL_DEVMAIL, 'needs cmd/devmail');
+test.describe.configure({ mode: 'default' });
+let page: Page;
+
+test.beforeAll(async ({ browser }) => {
+	page = await (await browser.newContext({ locale: 'en-US' })).newPage();
+	await page.goto('/signup');
+	await page.locator('input[type=email]').fill(`${randomUUID()}@petrel.test`);
+	const name = page.locator('form input:visible').first();
+	if ((await name.getAttribute('type')) !== 'email') await name.fill('Sam Taylor');
+	for (const x of await page.locator('input[type=password]').all()) await x.fill(randomUUID());
+	await page.locator('form button[type=submit]').first().click();
+	await page.waitForURL('**/mail');
+	await page.goto('/settings/mailboxes');
+	await page.getByRole('button', { name: 'Use the dev mail server' }).click();
+	await page.locator('input[type=password]').last().fill('petrel');
+	await page.getByRole('button', { name: 'Connect', exact: true }).click();
+	await expect(page.getByRole('button', { name: /disconnect|remove/i }).first()).toBeVisible();
+});
+
+const shot = async (n: string) => process.env.SHOTS && (await page.waitForTimeout(300), page.screenshot({ path: `${process.env.SHOTS}/write-${n}.png` }));
+const line = (f: string) => page.locator(`.compose:not(.min) .rcpts:has(input[id^="${f}"])`);
+const chips = (f: string) => line(f).locator('.rcpt .who');
+const body = () => page.locator('.compose:not(.min) .c-body');
+
+async function compose() {
+	await page.goto('/mail');
+	await page.locator('.compose-btn').click();
+	await expect(line('to').locator('input')).toBeFocused();
+}
+
+test('recipients become chips that can be changed and moved', async () => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await compose();
+	const to = line('to').locator('input');
+	await page.keyboard.type('anna@firma.de, ');
+	await page.keyboard.type('bob@firma.de ');
+	await page.keyboard.type('nonsense');
+	await page.keyboard.press('Enter');
+	await expect(chips('to')).toHaveText(['anna@firma.de', 'bob@firma.de', 'nonsense']);
+	await expect(line('to').locator('.rcpt.bad')).toHaveCount(1);
+	// Twice is once.
+	await page.keyboard.type('ANNA@firma.de,');
+	await expect(chips('to')).toHaveCount(3);
+	await shot('chips');
+	// Backspace marks the last one, and again removes it.
+	await page.keyboard.press('Backspace');
+	await expect(line('to').locator('.rcpt.bad')).toBeFocused();
+	await page.keyboard.press('Backspace');
+	await expect(chips('to')).toHaveCount(2);
+	// Enter on one makes it text again.
+	await page.keyboard.press('Enter');
+	await expect(to).toHaveValue('bob@firma.de');
+	await page.keyboard.type('carl@firma.de');
+	await page.keyboard.press('Tab');
+	await expect(chips('to')).toHaveText(['anna@firma.de', 'carl@firma.de']);
+	// A pasted list, with a comma in a name.
+	await to.focus();
+	await to.evaluate((el) => {
+		const d = new DataTransfer();
+		d.setData('text/plain', '"Fischer, Lena" <lena@firma.de>; Dora <dora@firma.de>\nemil@firma.de');
+		el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true }));
+	});
+	await expect(chips('to')).toHaveText(['anna@firma.de', 'carl@firma.de', 'Fischer, Lena', 'Dora', 'emil@firma.de']);
+	// Not writing there: the first ones and how many more.
+	await page.locator('.compose input[placeholder="Subject"]').click();
+	await expect(chips('to')).toHaveCount(3);
+	await expect(line('to').locator('.rest')).toHaveText('+2 more');
+	await shot('folded');
+	await line('to').locator('.rest').click();
+	await expect(chips('to')).toHaveCount(5);
+	await page.locator('.compose .cc-toggle').click();
+	await to.focus();
+	await line('to').locator('.rcpt', { hasText: 'Dora' }).dragTo(line('cc'));
+	await expect(chips('cc')).toHaveText(['Dora']);
+	await to.focus();
+	await expect(chips('to')).toHaveCount(4);
+});
+
+test('a suggestion is chosen with the keyboard', async () => {
+	await compose();
+	await page.keyboard.type('lena');
+	await expect(page.locator('.compose .ac > .ac-list')).toBeVisible();
+	await shot('suggest');
+	await page.keyboard.press('Enter');
+	await expect(chips('to').first()).toHaveText('Lena Fischer');
+	await expect(line('to').locator('input')).toBeFocused();
+	await expect(line('to').locator('input')).toHaveValue('');
+});
+
+test('links and lists while writing', async () => {
+	await compose();
+	await body().click();
+	await page.keyboard.type('See the plan');
+	for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowLeft');
+	await page.keyboard.press('ControlOrMeta+k');
+	const ed = page.getByTestId('link-editor');
+	await expect(ed.locator('input').first()).toHaveValue('plan');
+	await page.keyboard.type('keel.run/plan');
+	await shot('link');
+	await page.keyboard.press('Enter');
+	await expect(body().locator('a')).toHaveAttribute('href', 'https://keel.run/plan');
+	await expect(body()).toContainText('See the plan');
+	await body().locator('a').click();
+	await expect(ed).toBeVisible();
+	await ed.getByRole('button', { name: 'Remove' }).click();
+	await expect(body().locator('a')).toHaveCount(0);
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('- one');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('two');
+	await expect(body().locator('ul li')).toHaveText(['one', 'two']);
+	await expect(body()).toContainText('See the plan');
+	// An address pasted over words links them.
+	for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowLeft');
+	await body().evaluate((el) => {
+		const d = new DataTransfer();
+		d.setData('text/plain', 'https://example.com/a?b=1&c=2');
+		el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true }));
+	});
+	await expect(body().locator('li a')).toHaveAttribute('href', 'https://example.com/a?b=1&c=2');
+	await expect(body().locator('li a')).toHaveText('two');
+	await shot('list');
+});
+
+test('asks about a missing subject and a wrong address before sending', async () => {
+	await compose();
+	await page.keyboard.type('wrong,sam@petrel.test,');
+	await body().click();
+	await page.keyboard.type('Hello');
+	await page.locator('.compose').getByRole('button', { name: 'Send', exact: true }).click();
+	await expect(page.getByText('“wrong” is not an email address')).toBeVisible();
+	await line('to').locator('.rcpt.bad button').click();
+	await page.locator('.compose').getByRole('button', { name: 'Send', exact: true }).click();
+	const ask = page.getByRole('button', { name: 'Send without a subject' });
+	await expect(ask).toBeVisible();
+	await expect(page.locator('.compose input[placeholder="Subject"]')).toBeFocused();
+	await shot('subject');
+	await ask.click();
+	await expect(page.locator('.compose')).toHaveCount(0);
+});
+
+test('a draft to a name with a comma opens and saves again', async () => {
+	await compose();
+	const to = line('to').locator('input');
+	await to.fill('"Fischer, Lena" <lena.f@firma.de>,');
+	await expect(chips('to')).toHaveText(['Fischer, Lena']);
+	await page.locator('.compose input[placeholder="Subject"]').fill('Comma draft');
+	await page.locator('.compose').getByTitle('Save and close').or(page.locator('.compose .c-head .tb').last()).first().click();
+	await expect(page.locator('.compose')).toHaveCount(0);
+	await page.goto('/mail?folder=drafts');
+	await page.locator('.nav-item', { hasText: 'Drafts' }).click();
+	await page.locator('.row', { hasText: 'Comma draft' }).click();
+	await expect(chips('to')).toHaveText(['Fischer, Lena']);
+	const [res] = await Promise.all([page.waitForResponse((r) => /draft/.test(r.url()) && r.request().method() === 'POST'), body().pressSequentially('More')]);
+	expect(res.status()).toBeLessThan(300);
+});
+
+test('replying keeps names', async () => {
+	await page.goto('/mail');
+	await page.getByText('Lena Fischer').first().click();
+	await expect(page.locator('.reader-inner h1')).toBeVisible();
+	await page.keyboard.press('r');
+	await expect(chips('to')).toHaveText(['Lena Fischer']);
+	await expect(body()).toBeFocused();
+	await shot('reply');
+});
+
+test('rare options are in a menu, and show once they are on', async () => {
+	await compose();
+	const box = page.locator('.compose');
+	await page.getByTestId('compose-more').click();
+	await shot('more');
+	await page.getByTestId('important').click();
+	await expect(box.getByTitle('High importance: on')).toBeVisible();
+	await page.getByTestId('compose-more').click();
+	await page.getByTestId('vote').click();
+	await expect(page.getByTestId('vote-line')).toBeVisible();
+	// The whole bar is one row, however many are asked for.
+	const send = (await box.getByRole('button', { name: 'Send', exact: true }).boundingBox())!;
+	const bin = (await page.locator('.c-foot > .tb').last().boundingBox())!;
+	expect(Math.abs(send.y + send.height / 2 - bin.y - bin.height / 2)).toBeLessThan(4);
+	// Many recipients scroll, the text keeps its room.
+	await line('to').locator('input').click();
+	for (let i = 0; i < 40; i++) await page.keyboard.type(`person.${i}@firma.de,`);
+	expect((await line('to').boundingBox())!.height).toBeLessThan(150);
+	await expect(line('to').locator('input')).toBeInViewport();
+	await shot('many');
+});

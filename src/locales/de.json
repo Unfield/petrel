@@ -277,7 +277,18 @@
 			"sepCc": "Einzeln senden geht nur an die Empfänger unter „An“: Verschiebe Cc und Bcc nach „An“.",
 			"sepPgp": "Verschlüsselte oder signierte Nachrichten können nicht einzeln gesendet werden.",
 			"sepFields": "Serienfelder",
-			"sepField": "Einfügen: wird pro Empfänger ausgefüllt"
+			"sepField": "Einfügen: wird pro Empfänger ausgefüllt",
+			"badAddress": "„{x}“ ist keine E-Mail-Adresse",
+			"removeRecipient": "{x} entfernen",
+			"moreRecipients": "+{n} weitere",
+			"noSubject": "Die Nachricht hat keinen Betreff.",
+			"noSubjectSend": "Ohne Betreff senden",
+			"linkText": "Text",
+			"linkURL": "Adresse",
+			"linkOpen": "Öffnen",
+			"linkRemove": "Entfernen",
+			"linkApply": "Übernehmen",
+			"more": "Weitere Optionen"
 		},
 		"s": {
 			"title": "Einstellungen",
@@ -432,7 +443,10 @@
 			"undo": "Letzte Aktion rückgängig",
 			"sLarger": "Größer als (K, M, G; auch smaller:)",
 			"expandAll": "Alle Nachrichten aufklappen",
-			"collapseAll": "Alle Nachrichten zuklappen"
+			"collapseAll": "Alle Nachrichten zuklappen",
+			"link": "Link einfügen (beim Schreiben)",
+			"lists": "Liste, nummeriert oder mit Punkten",
+			"strike": "Durchstreichen"
 		},
 		"snoozed": "Zurückgestellt",
 		"labels": "Labels",

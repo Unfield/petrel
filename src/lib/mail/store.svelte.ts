@@ -1,3 +1,4 @@
+import { formatAddresses } from './addresses';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
 import type { Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, Scheduled, Summary, Task, Template, Toast, Category, Subscription, QuickStep } from './types';
@@ -1488,12 +1489,14 @@ export class MailStore {
 			return;
 		}
 		const replyTo = full?.replyTo?.length ? full.replyTo : m.from;
-		const to = (this.isMe(from?.email) ? m.to : replyTo).map((a) => a.email);
-		const cc = mode === 'replyAll' ? [...m.to, ...m.cc].map((a) => a.email).filter((e) => !this.isMe(e) && !to.includes(e)) : [];
+		const to = this.isMe(from?.email) ? m.to : replyTo;
+		// Everyone once, and nobody who is on To already.
+		const seen = new Set(to.map((a) => a.email.toLowerCase()));
+		const cc = mode === 'replyAll' ? [...m.to, ...m.cc].filter((a) => !this.isMe(a.email) && !seen.has(a.email.toLowerCase()) && seen.add(a.email.toLowerCase())) : [];
 		this.compose({
 			accountId: m.accountId,
-			to: to.join(', '),
-			cc: cc.join(', '),
+			to: formatAddresses(to),
+			cc: formatAddresses(cc),
 			showCc: cc.length > 0,
 			subject: 'Re: ' + subj,
 			replyTo: m.id,
@@ -1641,12 +1644,11 @@ export class MailStore {
 		await this.load(m.id);
 		const full = this.full.get(m.id);
 		if (!full) return;
-		const list = (l: { name?: string; email: string }[]) => l.map((a) => (a.name ? `${a.name} <${a.email}>` : a.email)).join(', ');
 		// Its images in the text stay there, not as attachments.
 		const shown = (a: Attachment) => a.inline && a.cid && full.body.html.includes('cid:' + a.cid);
 		const html = await this.#withImages(m.id, full.body.html, full.attachments);
 		this.compose({
-			accountId: m.accountId, to: list(full.to), cc: list(full.cc), bcc: list(full.bcc), showCc: full.cc.length + full.bcc.length > 0,
+			accountId: m.accountId, to: formatAddresses(full.to), cc: formatAddresses(full.cc), bcc: formatAddresses(full.bcc), showCc: full.cc.length + full.bcc.length > 0,
 			subject: full.subject, html: full.body.plain ? html.replace(/^<div class="petrel-plain">|<\/div>$/g, '') : html, draftId: m.id,
 			important: !!full.important,
 			identityId: this.accountById(m.accountId)?.identities?.find((i) => i.email === full.from[0]?.email.toLowerCase())?.id,

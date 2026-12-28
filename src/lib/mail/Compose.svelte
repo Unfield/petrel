@@ -6,7 +6,10 @@
 	import HelpWrite from './HelpWrite.svelte';
 	import EmojiPicker from './EmojiPicker.svelte';
 	import { plainText } from './translate';
+	import { emailsOn, formatAddress, isEmail, parseAddress, splitAddresses } from './addresses';
 	import Icon from './Icon.svelte';
+	import LinkEditor from './LinkEditor.svelte';
+	import Recipients from './Recipients.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Compose, OutFile } from './types';
 	import { escapeHTML, fmtSize, isMac, isPicture, pictureURL, signatureBlock } from './util';
@@ -14,7 +17,8 @@
 	let { store, c }: { store: MailStore; c: Compose } = $props();
 
 	let body = $state<HTMLDivElement>();
-	let toInput = $state<HTMLInputElement>();
+	let toLine = $state<Recipients>();
+	let subjectInput = $state<HTMLInputElement>();
 	let fileInput = $state<HTMLInputElement>();
 	let pictureInput = $state<HTMLInputElement>();
 	let shake = $state(false);
@@ -32,9 +36,9 @@
 
 	onMount(() => {
 		if (body) body.innerHTML = c.html;
-		const target = c.to ? body : toInput;
-		target?.focus();
-		if (target === body && body) {
+		if (!c.to) toLine?.focus();
+		else if (body) {
+			body.focus();
 			const r = document.createRange();
 			r.setStart(body, 0);
 			r.collapse(true);
@@ -75,8 +79,7 @@
 	let needPass = $state(false);
 	let pass = $state('');
 	let keyTimer: ReturnType<typeof setTimeout>;
-	const emailsOf = (s: string) => s.split(/[,;]/).map((x) => (x.match(/<([^>]+)>/)?.[1] ?? x).trim().toLowerCase()).filter((x) => x.includes('@'));
-	const everyone = $derived([...emailsOf(c.to), ...emailsOf(c.cc), ...emailsOf(c.bcc)]);
+	const everyone = $derived([c.to, c.cc, c.bcc].flatMap(emailsOn).filter((x) => x.includes('@')));
 	// With encryption on, check (and look up) every recipient's key as the
 	// list changes.
 	$effect(() => {
@@ -114,6 +117,21 @@
 	$effect(() => {
 		if (c.attachments.length) forgot = null;
 	});
+	// No subject: asks once too, with the field ready to type in.
+	let untitled = $state<(() => void) | null>(null);
+	let sendUntitled = false;
+	$effect(() => {
+		if (c.subject.trim()) untitled = null;
+	});
+	$effect(() => {
+		if (untitled) subjectInput?.focus();
+	});
+	function sendWithoutSubject() {
+		const go = untitled;
+		untitled = null;
+		sendUntitled = true;
+		go?.();
+	}
 	function attachInstead() {
 		forgot = null;
 		fileInput?.click();
@@ -138,8 +156,15 @@
 		if (!(c.to + c.cc + c.bcc).trim()) {
 			shake = false;
 			requestAnimationFrame(() => (shake = true));
-			toInput?.focus();
+			toLine?.focus();
 			store.notify(t('m.t.needTo'), undefined, true);
+			return false;
+		}
+		const wrong = [c.to, c.cc, c.bcc].flatMap(splitAddresses).map((x) => parseAddress(x).email).find((x) => !isEmail(x));
+		if (wrong) {
+			shake = false;
+			requestAnimationFrame(() => (shake = true));
+			store.notify(t('m.c.badAddress', { x: wrong }), undefined, true);
 			return false;
 		}
 		if (c.attachments.some((a) => a.progress !== undefined)) {
@@ -148,6 +173,10 @@
 		}
 		if (retry && !sendBare && !c.attachments.length && mentionsFile()) {
 			forgot = retry;
+			return false;
+		}
+		if (retry && !sendUntitled && !c.subject.trim()) {
+			untitled = retry;
 			return false;
 		}
 		return true;
@@ -335,6 +364,33 @@
 		};
 	})
 
+	// ─── Less used options, in a menu with their names ────
+
+	let moreOpen = $state(false);
+	let moreBtn = $state<HTMLButtonElement>();
+	const MORE = [
+		['important', 'important', 'm.c.important', () => !!c.important, () => update({ important: !c.important })],
+		['receipt', 'checkCheck', 'm.c.receipt', () => !!c.receipt, () => update({ receipt: !c.receipt })],
+		['separately', 'user', 'm.c.separately', () => !!c.separately, () => update({ separately: !c.separately })],
+		['vote', 'list', 'm.vote.add', () => c.vote !== undefined, () => update({ vote: c.vote === undefined ? t('m.vote.yesNo') : undefined })]
+	] as const;
+	const aboveMore = (pop: HTMLElement) => {
+		pop.showPopover?.();
+		const place = () => {
+			const b = moreBtn!.getBoundingClientRect();
+			pop.style.left = `${Math.round(Math.max(8, Math.min(b.left, innerWidth - pop.offsetWidth - 8)))}px`;
+			pop.style.top = `${Math.round(Math.max(8, b.top - pop.offsetHeight - 8))}px`;
+		};
+		place();
+		const away = (e: MouseEvent) => !pop.contains(e.target as Node) && !moreBtn?.contains(e.target as Node) && (moreOpen = false);
+		addEventListener('resize', place);
+		addEventListener('mousedown', away, true);
+		return () => {
+			removeEventListener('resize', place);
+			removeEventListener('mousedown', away, true);
+		};
+	};
+
 	// Switching the sender switches the signature too, and a different
 	// mailbox means a new draft there.
 	function from(identityId: number) {
@@ -438,11 +494,77 @@
 
 	function fmt(cmd: string) {
 		body?.focus();
-		if (cmd === 'createLink') {
-			const url = prompt('URL', 'https://');
-			if (url && /^(https?:|mailto:)/i.test(url)) document.execCommand('createLink', false, url);
-		} else document.execCommand(cmd);
+		document.execCommand(cmd);
 		changed();
+	}
+
+	// ─── Links ────────────────────────────────────────────
+
+	let link = $state<{ at: { x: number; top: number; bottom: number }; text: string; url: string; range: Range; el: HTMLAnchorElement | null } | null>(null);
+	/** Opens the link editor for the selection, or for the link the cursor is in. */
+	function editLink(el: HTMLAnchorElement | null = null) {
+		if (!body) return;
+		const sel = getSelection();
+		if (!sel?.rangeCount || !body.contains(sel.anchorNode)) {
+			body.focus();
+			if (!getSelection()?.rangeCount) return;
+		}
+		const range = getSelection()!.getRangeAt(0).cloneRange();
+		const from = range.startContainer;
+		el ??= (from instanceof Element ? from : from.parentElement)?.closest<HTMLAnchorElement>('a[href]') ?? null;
+		if (el && !body.contains(el)) el = null;
+		let box = (el ?? range).getBoundingClientRect();
+		if (!box.width && !box.height) box = (from instanceof Element ? from : from.parentElement!).getBoundingClientRect();
+		link = { at: { x: box.left, top: box.top, bottom: Math.min(box.bottom, box.top + 40) }, text: el?.textContent ?? range.toString(), url: el?.getAttribute('href') ?? '', range, el };
+	}
+	function select(r: Range) {
+		body?.focus();
+		const sel = getSelection();
+		sel?.removeAllRanges();
+		sel?.addRange(r);
+	}
+	function applyLink(text: string, url: string) {
+		const l = link;
+		link = null;
+		if (!l) return;
+		if (l.el) l.range.selectNode(l.el);
+		select(l.range);
+		// The same words keep their formatting; new ones replace the selection.
+		if (!l.el && text && text === l.range.toString().trim()) document.execCommand('createLink', false, url);
+		else document.execCommand('insertHTML', false, `<a href="${escapeHTML(url)}">${escapeHTML(text || url.replace(/^mailto:/i, ''))}</a>`);
+		getSelection()?.collapseToEnd();
+		changed();
+	}
+	function removeLink() {
+		const l = link;
+		link = null;
+		if (!l?.el) return;
+		l.range.selectNodeContents(l.el);
+		select(l.range);
+		document.execCommand('unlink');
+		getSelection()?.collapseToEnd();
+		changed();
+	}
+	function bodyClick(e: MouseEvent) {
+		const a = (e.target as Element).closest?.<HTMLAnchorElement>('a[href]');
+		if (!a || a.closest('.mention, blockquote, [data-signature]')) return;
+		e.preventDefault();
+		editLink(a);
+	}
+
+	/** "- " or "1. " at the start of a line begins a list, as in Outlook. */
+	function autoList(e: KeyboardEvent): boolean {
+		const sel = getSelection();
+		const node = sel?.anchorNode;
+		if (!sel?.isCollapsed || node?.nodeType !== Node.TEXT_NODE || node.parentElement?.closest('li, blockquote, a')) return false;
+		const mark = (node.textContent ?? '').slice(0, sel.anchorOffset);
+		if (!/^([-*]|1[.)])$/.test(mark)) return false;
+		const before = node.previousSibling;
+		if (before && before.nodeName !== 'BR' && !/^(DIV|P|UL|OL)$/.test(before.nodeName)) return false;
+		e.preventDefault();
+		for (let i = 0; i < mark.length; i++) document.execCommand('delete');
+		fmt(mark[0] === '1' ? 'insertOrderedList' : 'insertUnorderedList');
+		return true;
 	}
 
 	function discard() {
@@ -556,7 +678,19 @@
 			// Pictures go in the text, as in Gmail and Outlook; other files attach.
 			void insertPictures(files.filter(isPicture));
 			attach(files.filter((f) => !isPicture(f)));
+			return;
 		}
+		// An address pasted over words links them; on its own it becomes a link.
+		const url = e.clipboardData?.getData('text/plain').trim() ?? '';
+		const sel = getSelection();
+		if (!/^https?:\/\/\S+$/i.test(url) || !sel?.rangeCount || (sel.anchorNode instanceof Element ? sel.anchorNode : sel.anchorNode?.parentElement)?.closest('a')) return;
+		e.preventDefault();
+		if (sel.isCollapsed) document.execCommand('insertHTML', false, `<a href="${escapeHTML(url)}">${escapeHTML(url)}</a>`);
+		else {
+			document.execCommand('createLink', false, url);
+			getSelection()?.collapseToEnd();
+		}
+		changed();
 	}
 
 	/** Puts pictures in the text at the cursor, or at its end. */
@@ -593,9 +727,11 @@
 	}
 
 	/** Files dropped on the window: pictures on the text go in it. */
+	const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
 	function dropped(e: DragEvent) {
-		e.preventDefault();
 		dragging = false;
+		if (!hasFiles(e)) return; // text moved within the message
+		e.preventDefault();
 		const files = [...(e.dataTransfer?.files ?? [])];
 		const onText = !!body && e.target instanceof Node && body.contains(e.target);
 		if (!onText) return attach(files);
@@ -603,50 +739,17 @@
 		attach(files.filter((f) => !isPicture(f)));
 	}
 
-	// ─── Address suggestions ──────────────────────────────
+	// ─── Recipients ───────────────────────────────────────
 
 	type Field = 'to' | 'cc' | 'bcc';
-	let field = $state<Field | null>(null);
 	type Option = { name?: string; email: string; members?: { name?: string; email: string }[] };
-	let options = $state<Option[]>([]);
-	let active = $state(0);
-	let suggestTimer: ReturnType<typeof setTimeout>;
-
-	function typed(f: Field, value: string) {
-		update({ [f]: value });
-		changed();
-		field = f;
-		const term = value.split(/[,;]/).pop()?.trim() ?? '';
-		clearTimeout(suggestTimer);
-		if (term.length < 1) return void (options = []);
-		suggestTimer = setTimeout(async () => {
-			const taken = value.toLowerCase();
-			options = (await store.suggest(term)).filter((o) => o.members || !taken.includes(o.email + ','));
-			active = 0;
-		}, 120);
-	}
-
-	const fmtAddr = (o: { name?: string; email: string }) => (o.name ? `${o.name.replace(/[",<>]/g, '')} <${o.email}>` : o.email);
-	function choose(o: Option) {
-		if (!field) return;
-		const parts = c[field]
-			.split(/[,;]/)
-			.slice(0, -1)
-			.map((s) => s.trim())
-			.filter(Boolean);
-		// A group puts in its members who aren't on the line yet.
-		const have = parts.join(',').toLowerCase();
-		for (const p of o.members ?? [o]) if (!o.members || !have.includes(p.email.toLowerCase())) parts.push(fmtAddr(p));
-		update({ [field]: parts.join(', ') + ', ' });
-		options = [];
-	}
-
-	function fieldKeys(e: KeyboardEvent) {
-		if (!options.length) return;
-		if (e.key === 'ArrowDown') (e.preventDefault(), (active = (active + 1) % options.length));
-		else if (e.key === 'ArrowUp') (e.preventDefault(), (active = (active - 1 + options.length) % options.length));
-		else if (e.key === 'Enter' || e.key === 'Tab') (e.preventDefault(), choose(options[active]));
-		else if (e.key === 'Escape') (e.stopPropagation(), (options = []));
+	/** A recipient dragged to another line leaves this one. */
+	function take(from: string, address: string) {
+		const f = (['to', 'cc', 'bcc'] as const).find((x) => from === x + c.key);
+		const cur = store.composes.find((x) => x.key === c.key);
+		if (!f || !cur) return;
+		const left = splitAddresses(cur[f]).filter((x) => x !== address);
+		update({ [f]: left.length ? left.join(', ') + ', ' : '' });
 	}
 
 	// ─── @mentions, as in Outlook ─────────────────────────
@@ -697,10 +800,9 @@
 		after.setStartAfter(space);
 		sel?.addRange(after);
 		// Mentioned people get the message: added to To unless they're on it.
-		const on = [c.to, c.cc, c.bcc].join(',').toLowerCase();
-		if (!on.includes(o.email.toLowerCase())) {
+		if (!everyone.includes(o.email.toLowerCase())) {
 			const to = c.to.trim().replace(/[,;]\s*$/, '');
-			update({ to: (to ? to + ', ' : '') + fmtAddr(o) + ', ' });
+			update({ to: (to ? to + ', ' : '') + formatAddress(o) + ', ' });
 		}
 		mention = null;
 		mOptions = [];
@@ -708,6 +810,7 @@
 	}
 
 	function bodyKeys(e: KeyboardEvent) {
+		if (e.key === ' ' && !e.metaKey && !e.ctrlKey && !e.altKey && autoList(e)) return;
 		if (!mention || !mOptions.length) return;
 		if (e.key === 'ArrowDown') (e.preventDefault(), (mActive = (mActive + 1) % mOptions.length));
 		else if (e.key === 'ArrowUp') (e.preventDefault(), (mActive = (mActive - 1 + mOptions.length) % mOptions.length));
@@ -716,9 +819,9 @@
 	}
 
 	function keydown(e: KeyboardEvent) {
-		if (e.key === 'Escape' && (fmtOpen || laterOpen || tplOpen)) {
+		if (e.key === 'Escape' && (fmtOpen || laterOpen || tplOpen || moreOpen)) {
 			e.stopPropagation();
-			fmtOpen = laterOpen = tplOpen = false;
+			fmtOpen = laterOpen = tplOpen = moreOpen = false;
 			return;
 		}
 		if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
@@ -726,6 +829,17 @@
 			if (e.shiftKey && c.replyTo) sendArchive();
 			else send();
 		}
+		if (!(e.metaKey || e.ctrlKey) || e.altKey || !body?.contains(e.target as Node)) return;
+		// Gmail's shortcuts for the text.
+		const run = !e.shiftKey && e.key.toLowerCase() === 'k' ? () => editLink()
+			: e.shiftKey && e.code === 'Digit7' ? () => fmt('insertOrderedList')
+			: e.shiftKey && e.code === 'Digit8' ? () => fmt('insertUnorderedList')
+			: e.shiftKey && e.key.toLowerCase() === 'x' ? () => fmt('strikeThrough')
+			: !e.shiftKey && e.key === '\\' ? () => fmt('removeFormat') : null;
+		if (!run) return;
+		e.preventDefault();
+		e.stopPropagation();
+		run();
 	}
 
 	const mod = isMac() ? '⌘' : 'Ctrl';
@@ -733,45 +847,13 @@
 </script>
 
 {#snippet address(f: Field, label: string)}
-	<div class="c-field">
+	<div class="c-field c-rcpts">
 		<label for="{f}{c.key}">{label}</label>
-		<div class="ac">
-			{#if f === 'to'}
-				<input
-					id="to{c.key}"
-					bind:this={toInput}
-					value={c.to}
-					oninput={(e) => typed('to', e.currentTarget.value)}
-					onkeydown={fieldKeys}
-					onblur={() => setTimeout(() => field === 'to' && (options = []), 150)}
-					autocomplete="off"
-					spellcheck="false"
-				/>
-			{:else}
-				<input
-					id="{f}{c.key}"
-					value={c[f]}
-					oninput={(e) => typed(f, e.currentTarget.value)}
-					onkeydown={fieldKeys}
-					onblur={() => setTimeout(() => field === f && (options = []), 150)}
-					autocomplete="off"
-					spellcheck="false"
-				/>
-			{/if}
-			{#if field === f && options.length}
-				<div class="ac-list" role="listbox">
-					{#each options as o, i (o.members ? 'g:' + o.name : o.email)}
-						<button class={{ on: i === active, group: o.members }} role="option" aria-selected={i === active} onpointerenter={() => (active = i)} onmousedown={(e) => (e.preventDefault(), choose(o))}>
-							{#if o.members}
-								<Icon name="user" size={15} /><b>{o.name}</b><span>{t('m.c.groupOf', { n: o.members.length })}</span>
-							{:else}
-								<b>{o.name || o.email}</b>{#if o.name}<span>{o.email}</span>{/if}
-							{/if}
-						</button>
-					{/each}
-				</div>
-			{/if}
-		</div>
+		{#if f === 'to'}
+			<Recipients bind:this={toLine} {store} id="to{c.key}" {label} value={c.to} onchange={(v) => (update({ to: v }), changed())} ontake={take} />
+		{:else}
+			<Recipients {store} id="{f}{c.key}" {label} value={c[f]} onchange={(v) => (update({ [f]: v }), changed())} ontake={take} />
+		{/if}
 		{#if f === 'to' && !c.showCc}<button class="cc-toggle" onclick={() => update({ showCc: true })}>{t('m.c.ccBcc')}</button>{/if}
 	</div>
 {/snippet}
@@ -781,14 +863,14 @@
 	tabindex="-1"
 	class={['compose', { min: c.min, max: c.max, shake }]}
 	onkeydown={keydown}
-	ondragover={(e) => (e.preventDefault(), (dragging = true))}
+	ondragover={(e) => hasFiles(e) && (e.preventDefault(), (dragging = true))}
 	ondragleave={(e) => e.currentTarget === e.target && (dragging = false)}
 	ondrop={dropped}
 	aria-label={c.subject || t('m.c.new')}
 >
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 	<header class="c-head" onclick={() => c.min && update({ min: false })}>
-		<span class="c-title">{c.subject || t('m.c.new')}</span>
+		<span class="c-title">{c.subject || t('m.c.new')}</span>{#if savedAt}<span class="c-saved">{t('m.c.saved')}</span>{/if}
 		<button class="tb" onclick={(e) => (e.stopPropagation(), update({ min: !c.min, max: false }))} title={t('m.c.min')}><Icon name="minus" /></button>
 		<button class="tb" onclick={(e) => (e.stopPropagation(), update({ max: !c.max, min: false }))} title={t('m.c.max')}><Icon name="expand" size={16} /></button>
 		<button class="tb" onclick={(e) => (e.stopPropagation(), close())} title={t('m.c.close')}><Icon name="x" /></button>
@@ -831,13 +913,15 @@
 	{/if}
 	<div class="c-field">
 		<input
+			bind:this={subjectInput}
 			placeholder={t('m.c.subject')}
+			aria-label={t('m.c.subject')}
 			value={c.subject}
 			oninput={(e) => (update({ subject: e.currentTarget.value }), changed())}
 			onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), body?.focus())}
 		/>
 	</div>
-	<div class="c-body" contenteditable="true" bind:this={body} data-placeholder={t('m.c.body')} oninput={() => (changed(), mentionCheck())} onkeydown={bodyKeys} onblur={() => setTimeout(() => ((mention = null), (mOptions = [])), 150)} onpaste={paste} role="textbox" aria-multiline="true" tabindex="0"></div>
+	<div class="c-body" contenteditable="true" bind:this={body} data-placeholder={t('m.c.body')} oninput={() => (changed(), mentionCheck())} onkeydown={bodyKeys} onclick={bodyClick} onblur={() => setTimeout(() => ((mention = null), (mOptions = [])), 150)} onpaste={paste} role="textbox" aria-multiline="true" tabindex="0"></div>
 	{#if mention && mOptions.length}
 		<div class="ac-list mention-list" role="listbox" style:left="{mention.x}px" style:top="{mention.y + 6}px" data-testid="mentions">
 			{#each mOptions as o, i (o.email)}
@@ -866,6 +950,15 @@
 			<button class="btn sm" onclick={attachInstead}>{t('m.c.forgotAttach')}</button>
 			<button class="btn sm" onclick={sendAnyway}>{t('m.c.forgotSend')}</button>
 		</div>
+	{/if}
+	{#if untitled}
+		<div class="pgp-line warn" role="alert">
+			<Icon name="alert" size={15} /><span>{t('m.c.noSubject')}</span>
+			<button class="btn sm" onclick={sendWithoutSubject}>{t('m.c.noSubjectSend')}</button>
+		</div>
+	{/if}
+	{#if link}
+		{#key link}<LinkEditor at={link.at} text={link.text} url={link.url} existing={!!link.el} apply={applyLink} remove={removeLink} close={() => (link = null)} />{/key}
 	{/if}
 	{#if c.encrypt || needPass}
 		<div class={['pgp-line', { warn: c.encrypt && missing.length }]}>
@@ -912,7 +1005,7 @@
 		{/if}
 		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => fmt('bold')} title={t('m.c.bold')}><Icon name="bold" size={17} /></button>
 		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => fmt('italic')} title={t('m.c.italic')}><Icon name="italic" size={17} /></button>
-		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => fmt('createLink')} title={t('m.c.link')}><Icon name="link" size={17} /></button>
+		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => editLink()} title="{t('m.c.link')} ({mod}+K)"><Icon name="link" size={17} /></button>
 		<div class="pop-wrap">
 			<button class={['tb', { on: fmtOpen }]} bind:this={fmtBtn} onmousedown={(e) => e.preventDefault()} onclick={() => (fmtOpen = !fmtOpen)} title={t('m.c.format')} aria-expanded={fmtOpen}><Icon name="textFormat" size={17} /></button>
 			{#if fmtOpen}
@@ -984,10 +1077,8 @@
 		<span class="av-wrap" style="display:contents" onmousedown={rememberCursor} role="presentation"><Availability {store} insert={insertAvailability} /></span>
 		<button class="tb" onclick={() => fileInput?.click()} title={t('m.c.attach')}><Icon name="clip" size={17} /></button>
 		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => pictureInput?.click()} title={t('m.c.picture')} data-testid="insert-picture"><Icon name="image" size={17} /></button>
-		<button class={['tb', { imp: c.important }]} aria-pressed={!!c.important} onclick={() => update({ important: !c.important })} title={c.important ? t('m.c.importantOn') : t('m.c.important')} data-testid="important"><Icon name="important" size={17} /></button>
-		<button class={['tb', { on: c.vote !== undefined }]} aria-pressed={c.vote !== undefined} onclick={() => update({ vote: c.vote === undefined ? t('m.vote.yesNo') : undefined })} title={c.vote === undefined ? t('m.vote.add') : t('m.vote.remove')} data-testid="vote"><Icon name="list" size={17} /></button>
-		<button class={['tb', { on: c.separately }]} aria-pressed={!!c.separately} onclick={() => update({ separately: !c.separately })} title={c.separately ? t('m.c.separatelyOn') : t('m.c.separately')} data-testid="separately"><Icon name="user" size={17} /></button>
-		<button class={['tb', { on: c.receipt }]} aria-pressed={!!c.receipt} onclick={() => update({ receipt: !c.receipt })} title={c.receipt ? t('m.c.receiptOn') : t('m.c.receipt')} data-testid="receipt"><Icon name="checkCheck" size={17} /></button>
+		{#if c.important}<button class="tb imp" aria-pressed="true" onclick={() => update({ important: false })} title={t('m.c.importantOn')}><Icon name="important" size={17} /></button>{/if}
+		{#if c.receipt}<button class="tb on" aria-pressed="true" onclick={() => update({ receipt: false })} title={t('m.c.receiptOn')}><Icon name="checkCheck" size={17} /></button>{/if}
 		{#if filePicker.url}
 			<button class="tb" onclick={fromPicker} title={t('m.c.attachFrom', { x: filePicker.name })} data-testid="attach-from-picker"><Icon name="folder" size={17} /></button>
 		{/if}
@@ -996,9 +1087,17 @@
 			<button class={['tb', { on: c.encrypt }]} aria-pressed={!!c.encrypt} onclick={() => update({ encrypt: !c.encrypt })} title={c.encrypt ? t('m.pgp.encryptOn') : t('m.pgp.encrypt')}><Icon name="lock" size={17} /></button>
 			<button class={['tb', { on: c.sign }]} aria-pressed={!!c.sign} onclick={() => update({ sign: !c.sign })} title={c.sign ? t('m.pgp.signOn') : t('m.pgp.sign')}><Icon name="seal" size={17} /></button>
 		{/if}
+		<button class={['tb', { on: moreOpen }]} bind:this={moreBtn} onclick={() => (moreOpen = !moreOpen)} title={t('m.c.more')} aria-label={t('m.c.more')} aria-expanded={moreOpen} data-testid="compose-more"><Icon name="more" size={17} /></button>
+		{#if moreOpen}
+			<div class="pop later-pop" popover="manual" role="menu" tabindex="-1" {@attach aboveMore}>
+				{#each MORE as [key, icon, label, on, set] (key)}
+					<button role="menuitemcheckbox" class="lbl" aria-checked={on()} onclick={() => ((moreOpen = false), set())} data-testid={key}><Icon name={icon} size={16} /><span class="grow">{t(label)}</span>{#if on()}<Icon name="check" size={15} />{/if}</button>
+				{/each}
+			</div>
+		{/if}
 		<input type="file" multiple hidden bind:this={fileInput} onchange={(e) => (attach(e.currentTarget.files), (e.currentTarget.value = ''))} />
 		<input type="file" multiple hidden accept="image/png,image/jpeg,image/gif,image/webp" bind:this={pictureInput} onchange={(e) => (insertPictures([...(e.currentTarget.files ?? [])]), (e.currentTarget.value = ''))} />
-		<span class="c-saved">{savedAt ? t('m.c.saved') : ''}</span><span class="spacer"></span>
+		<span class="spacer"></span>
 		<button class="tb" onclick={discard} title={t('m.c.discard')}><Icon name="trash" size={17} /></button>
 	</footer>
 </div>

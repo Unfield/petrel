@@ -373,6 +373,8 @@
 .compose.min .c-head { cursor: pointer; border-bottom: 0; }
 .c-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .c-field { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--border); padding-inline: 16px; height: 44px; flex: none; }
+.c-field.c-rcpts { height: auto; min-height: 44px; align-items: flex-start; box-sizing: border-box; }
+.c-field.c-rcpts > label, .c-field.c-rcpts > .cc-toggle { height: 43px; padding-block: 0; display: grid; align-items: center; flex: none; }
 .c-field label { color: var(--text-3); font-size: 13.5px; min-width: 44px; }
 .c-field input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font: inherit; font-size: 14.5px; color: var(--text); }
 .c-field .from { color: var(--text-2); font-size: 14px; }
@@ -703,3 +705,12 @@ button.lchip:hover { filter: brightness(1.08); }
 .pm .tern-appbar .msearch { width: min(640px, 46vw); }
 .pm .tern-appbar .top-actions { display: flex; align-items: center; gap: 2px; }
 @media (max-width: 720px) { .pm .tern-appbar .msearch { width: 100%; } }
+/* Phones zoom in on fields with smaller letters, and don't zoom back. */
+@media (pointer: coarse) {
+  .pm :is(input, select, textarea), .pm .c-field input, .pm .ac input, .pm .c-body { font-size: 16px; }
+}
+/* On a computer the compose window's bar is always one row. */
+@media (min-width: 721px) {
+  .c-foot { flex-wrap: nowrap; }
+  .c-foot > .tb, .c-foot > .pop-wrap > .tb { flex: 0 1 36px; min-width: 28px; }
+}

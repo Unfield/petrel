@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Recipients are shown as chips, as in Gmail and Outlook: by name, with the address on hover. Enter, comma or Tab makes one, a pasted list makes one for each address, Backspace takes the last one away, Enter or a double click makes it text again, and chips can be dragged between To, Cc and Bcc. An address that can't be right is marked at once, and nothing is sent to it.
+- Links in a message have a proper editor for their text and address (⌘K or Ctrl+K). Clicking a link changes, opens or removes it; an address pasted over selected words links them.
+- "- " or "1. " at the start of a line begins a list; ⌘/Ctrl+Shift+7, 8 and X make numbered lists, bullets and strikethrough.
+- Petrel asks before sending a message without a subject.
+
+### Changed
+
+- The compose window's bar fits in one row: importance, read receipts, separate sending and polls moved to a menu that names them, and "Draft saved" to the title.
+- Replies keep the names of the people they go to, not only their addresses.
+
+### Fixed
+
+- Drafts to someone with a comma or bracket in their name ("Fischer, Lena") could not be saved or sent again once reopened.
+- Reply all no longer lists someone twice.
+- Text can be dragged within a message again.
+- iPhones no longer zoom in when a field is tapped.
+
 ## [0.2.0] - 2026-12-28
 
 ### Added

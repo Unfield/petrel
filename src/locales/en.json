@@ -277,7 +277,18 @@
 			"sepCc": "Sending separately goes to the To recipients only: move Cc and Bcc into To.",
 			"sepPgp": "Encrypted or signed messages can’t be sent separately.",
 			"sepFields": "Mail merge fields",
-			"sepField": "Insert: filled in for each recipient"
+			"sepField": "Insert: filled in for each recipient",
+			"badAddress": "“{x}” is not an email address",
+			"removeRecipient": "Remove {x}",
+			"moreRecipients": "+{n} more",
+			"noSubject": "This message has no subject.",
+			"noSubjectSend": "Send without a subject",
+			"linkText": "Text",
+			"linkURL": "Address",
+			"linkOpen": "Open",
+			"linkRemove": "Remove",
+			"linkApply": "Apply",
+			"more": "More options"
 		},
 		"s": {
 			"title": "Settings",
@@ -432,7 +443,10 @@
 			"undo": "Undo last action",
 			"sLarger": "Larger than (K, M, G; also smaller:)",
 			"expandAll": "Expand all messages",
-			"collapseAll": "Collapse all messages"
+			"collapseAll": "Collapse all messages",
+			"link": "Insert a link (while writing)",
+			"lists": "Numbered or bulleted list",
+			"strike": "Strikethrough"
 		},
 		"snoozed": "Snoozed",
 		"labels": "Labels",
