@@ -402,6 +402,8 @@
 
 	@media (hover: none) {
 		.fcard-actions { opacity: 1; }
+		/* Always there, so under the picture rather than on it. */
+		.files-grid:not(.rows) .fcard-actions { position: static; justify-content: space-around; border-top: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none; }
 	}
 	@media (max-width: 720px) {
 		.files { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }

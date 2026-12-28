@@ -1076,7 +1076,7 @@
 			<button class="tb" onclick={() => update({ at: undefined, min: false })} title={t('m.c.popOut')} data-testid="pop-out"><Icon name="external" size={16} /></button>
 		{:else}
 			<button class="tb" onclick={(e) => (e.stopPropagation(), update({ min: !min, max: false, at: undefined }))} title={t('m.c.min')}><Icon name="minus" /></button>
-			<button class="tb" onclick={(e) => (e.stopPropagation(), update({ max: !c.max, min: false, at: undefined }))} title={t('m.c.max')}><Icon name="expand" size={16} /></button>
+			<button class="tb hide-m" onclick={(e) => (e.stopPropagation(), update({ max: !c.max, min: false, at: undefined }))} title={t('m.c.max')}><Icon name="expand" size={16} /></button>
 		{/if}
 		<button class="tb" onclick={(e) => (e.stopPropagation(), close())} title={t('m.c.close')}><Icon name="x" /></button>
 	</header>

@@ -21,7 +21,7 @@
 	import type { MailStore } from './store.svelte';
 	import type { Attachment, Message, Summary, DraggedPart } from './types';
 	import { PART_TYPE } from './types';
-	import { display, escapeHTML, fmtLong, fmtShort, fmtSize, hue, initials, locale } from './util';
+	import { display, escapeHTML, fmtAgo, fmtDay, fmtShort, fmtSize, hue, initials, locale } from './util';
 
 	// Messages shown with their own light colors in dark mode.
 	const original = new SvelteSet<string>();
@@ -643,7 +643,7 @@
 									<button class="mh-to" onclick={() => (details.has(m.id) ? details.delete(m.id) : details.add(m.id))} aria-expanded={details.has(m.id)} title={t('m.r.details')} data-testid="details"><span>{t('m.toLine', { x: [...m.to, ...m.cc].map((a) => (isMe(a.email) ? t('m.me') : display(a))).join(', ') || '—' })}</span><Icon name={details.has(m.id) ? 'up' : 'down'} size={13} /></button>
 								</div>
 								<div class="mh-side">
-									<time datetime={m.date} title={new Date(m.date).toLocaleString()}>{fmtLong(m.date)}</time>
+									<time datetime={m.date} title={new Date(m.date).toLocaleString()}>{fmtDay(m.date)}{#if fmtAgo(m.date)}<span class="mh-ago">{` (${fmtAgo(m.date)})`}</span>{/if}</time>
 									{const usual = $derived(ways(m)[0])}
 									<button class="tb" onclick={() => reply(m, usual)} title={t(`m.a.${usual}`)}><Icon name={usual} /></button>
 									<button class="tb" onclick={() => reply(m, 'forward')} title={t('m.a.forward')}><Icon name="forward" /></button>

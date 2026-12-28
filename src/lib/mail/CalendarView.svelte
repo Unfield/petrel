@@ -904,7 +904,7 @@
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 				<div class={['mday', { other: d.getMonth() !== cursor.getMonth(), today: sameDay(d, today), over: carried?.over === +d }]} data-day={+d} ondblclick={(ev) => ev.target === ev.currentTarget && create(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9))}>
 					<button class="dnum" onclick={() => show('day', d)}>{d.getDate()}</button>
-					{#if weekStart === 1 && i % 7 === 0}<button class="wk" title={t('cal.weekNo', { n: weekNumber(d) })} onclick={() => show('week', d)}>{t('cal.weekShort', { n: weekNumber(d) })}</button>{/if}
+					{#if weekStart === 1 && i % 7 === 0}<button class="wk" title={t('cal.weekNo', { n: weekNumber(d) })} onclick={() => show('week', d)} aria-label={t('cal.weekShort', { n: weekNumber(d) })}><span class="wk-long">{t('cal.weekShort', { n: weekNumber(d) })}</span><span class="wk-n">{weekNumber(d)}</span></button>{/if}
 					{#each cells[i]?.list ?? [] as x, n (n)}{@render line(x, d)}{/each}
 					{#if cells[i]?.more}<button class="more-ev" onclick={() => show('day', d)}>{t('cal.more', { n: cells[i].more })}</button>{/if}
 				</div>
@@ -1129,9 +1129,14 @@
 	@container cal (max-width: 640px) {
 		.new-ev span, .cal-head .spacer, .print-cal { display: none; }
 		.new-ev { width: 34px; padding: 0; justify-content: center; }
-		.new-ev { margin-inline-start: auto; }
-		.cal-search { order: 11; flex: 0 1 150px; min-width: 0; }
+		.view-pick { margin-inline-start: auto; }
+		/* The title's row: the search is its symbol until it's used. */
+		.cal .cal-head h2 { order: 10; flex: 1 1 calc(100% - 124px); min-width: 0; margin: 0; font-size: 15px; overflow: hidden; text-overflow: ellipsis; }
+		.week-no { order: 10; }
+		.cal-search { order: 11; flex: 0 0 36px; height: 36px; padding: 0 10px; min-width: 0; overflow: hidden; }
 		.cal-search input { width: 100%; min-width: 0; }
+		.cal-search:focus-within, .cal-search:has(input:not(:placeholder-shown)) { flex: 1 1 100%; }
+		.cal-head:has(.cal-search:focus-within, .cal-search input:not(:placeholder-shown)) :is(h2, .week-no) { display: none; }
 	}
 	.cal { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 	.cal-head { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
@@ -1153,6 +1158,7 @@
 	.week-no { font-size: 12.5px; color: var(--text-3); white-space: nowrap; }
 	.wk { position: absolute; inset: 6px 6px auto auto; border: 0; background: none; padding: 2px 4px; border-radius: 6px; font: inherit; font-size: 11px; color: var(--text-3); cursor: pointer; }
 	:global([dir='rtl']) .wk { inset: 6px auto auto 6px; }
+	.wk-n { display: none; }
 	.wk:hover { background: var(--surface-2); color: var(--text); }
 	.mday { position: relative; min-height: 96px; border-inline-end: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 4px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 	.mday.other { background: color-mix(in oklab, var(--surface-2) 55%, transparent); }
@@ -1255,8 +1261,12 @@
 	.aday.past { opacity: .6; }
 	.ev-cal { position: absolute; top: 18px; inset-inline-end: 18px; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
 	@media (max-width: 720px) {
-		.cal-head h2 { font-size: 15px; flex: 1 0 calc(100% - 170px); width: 0; order: 10; margin: 0; overflow: hidden; text-overflow: ellipsis; }
 		.mday { min-height: 64px; }
+		/* Its number alone fits beside the day's. */
+		.wk-long { display: none; }
+		.wk { inset-inline-end: 2px; }
+		:global([dir='rtl']) .wk { inset-inline: auto 2px; }
+		.wk-n { display: inline; }
 		.chip-ev i { display: none; }
 		.aday { grid-template-columns: 56px minmax(0, 1fr); }
 		.aev { flex-wrap: wrap; column-gap: 8px; row-gap: 0; }

@@ -552,7 +552,7 @@ mark.hit { background: color-mix(in oklab, #f5b400 32%, transparent); color: inh
 /* ───────────── Mobile ───────────── */
 @media (max-width: 720px) {
   .msearch { height: 40px; padding-inline: 12px 8px; }
-  .msearch .kbd, .hide-m { display: none; }
+  .msearch .kbd, .pm .hide-m { display: none; }
   .shell { grid-template-columns: minmax(0, 1fr); }
   .sidebar {
     position: fixed; inset-block: 0; inset-inline-start: 0; width: 296px; background: var(--surface); z-index: 56; padding-top: 16px;
@@ -709,9 +709,11 @@ button.lchip:hover { filter: brightness(1.08); }
 
 .atts-save {
 	display: flex;
+	flex-wrap: wrap;
 	justify-content: flex-end;
 	gap: 8px;
-	margin: 12px 0 -4px;
+	margin: 12px 0 10px;
+	padding-inline: 68px 20px;
 }
 
 /* Drag and drop of messages onto folders and labels. */
@@ -766,3 +768,15 @@ button.lchip:hover { filter: brightness(1.08); }
 .c-unfold { align-self: flex-start; display: grid; place-items: center; width: 34px; height: 16px; margin: 0 16px 12px; padding: 0; border: 0; border-radius: 999px; background: var(--surface-3); color: var(--text-2); cursor: pointer; }
 .c-unfold:hover { color: var(--text); background: var(--border); }
 .mention-list[popover] { inset: auto; margin: 0; }
+@media (min-width: 721px) { .only-m { display: none; } }
+@container reader (max-width: 600px) {
+  .mh-ago { display: none; }
+  .atts-save { justify-content: flex-start; padding-inline: 14px; }
+}
+/* Small controls take a finger's width around them. */
+@media (pointer: coarse) {
+  .r-star { position: relative; }
+  .r-star::after { content: ''; position: absolute; inset: -12px -14px -10px -10px; }
+  .pm .rcpt button { position: relative; }
+  .pm .rcpt button::after { content: ''; position: absolute; inset: -8px; }
+}

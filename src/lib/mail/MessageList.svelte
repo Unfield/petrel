@@ -143,7 +143,7 @@
 	{#if n}
 		<div class="list-head bulk">
 			<button class="icon-btn sm" onclick={toggleAll} title={t('m.a.selectAll')}><Icon name={allChecked ? 'checkSquare' : 'square'} size={20} /></button>
-			<span class="bulk-count">{t('m.selected', { n })}</span><span class="spacer"></span>
+			<span class="bulk-count hide-m">{t('m.selected', { n })}</span><span class="bulk-count only-m" aria-label={t('m.selected', { n })}>{n}</span><span class="spacer"></span>
 			{#if !store.inTrash}<button class="tb" onclick={bulk((x) => store.archive(x))} title={t('m.a.archive')}><Icon name="archive" /></button>{/if}
 			<button class="tb" onclick={bulk((x) => store.trash(x))} title={store.inTrash ? t('m.a.deleteForever') : t('m.a.delete')}><Icon name="trash" /></button>
 			<button class="tb" onclick={bulk((x) => store.setSeen(store.idsOf(x).map((m) => m.id), pickedUnread))} title={pickedUnread ? t('m.a.read') : t('m.a.unread')}><Icon name={pickedUnread ? 'mailOpen' : 'mail'} /></button>

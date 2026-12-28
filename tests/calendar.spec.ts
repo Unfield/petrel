@@ -201,6 +201,32 @@ test('the bar above the calendar stays in one row', async () => {
 	}
 });
 
+test('on a phone the bar takes two rows, and the search opens over the title', async () => {
+	const ctx = await page.context().browser()!.newContext({ locale: 'de-DE', viewport: { width: 390, height: 780 }, hasTouch: true, isMobile: true, storageState: await page.context().storageState() });
+	const phone = await ctx.newPage();
+	await phone.goto('/mail?view=calendar');
+	const head = phone.locator('.cal-head');
+	const h = async () => (await head.boundingBox())!.height;
+	for (const v of ['day', 'week', 'month']) {
+		await head.locator('select').selectOption(v);
+		await expect.poll(h, { message: v }).toBeLessThan(112);
+		const title = head.locator('h2');
+		expect(await title.evaluate((e) => e.scrollWidth - e.clientWidth), `${v} is cut off`).toBeLessThanOrEqual(0);
+	}
+	// The week's number stands beside the day's, not on it.
+	const touching = await phone.locator('.mday').first().evaluate((c) => c.querySelector('.wk')!.getBoundingClientRect().left - c.querySelector('.dnum')!.getBoundingClientRect().right);
+	expect(touching).toBeGreaterThanOrEqual(0);
+	await head.locator('.cal-search').tap();
+	await expect(phone.getByTestId('cal-search')).toBeFocused();
+	await expect(head.locator('h2')).toBeHidden();
+	expect(await h()).toBeLessThan(112);
+	expect((await head.locator('.cal-search').boundingBox())!.width).toBeGreaterThan(300);
+	if (process.env.SHOTS) await phone.screenshot({ path: `${process.env.SHOTS}/cal-phone-search.png` });
+	await phone.getByTestId('cal-search').blur();
+	await expect(head.locator('h2')).toBeVisible();
+	await ctx.close();
+});
+
 test('on a phone the event comes up from below', async () => {
 	await page.setViewportSize({ width: 390, height: 800 });
 	await press('a');

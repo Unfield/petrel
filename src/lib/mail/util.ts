@@ -44,16 +44,25 @@ export function dateGroup(iso: string, now = new Date()): string {
 
 /** A date for the reading pane, with how long ago when it's recent. */
 export function fmtLong(iso: string): string {
+	const rel = fmtAgo(iso);
+	return rel ? `${fmtDay(iso)} (${rel})` : fmtDay(iso);
+}
+
+/** Its day and time, with the year unless it's this one. */
+export function fmtDay(iso: string): string {
 	const d = new Date(iso);
-	const L = locale();
-	const diff = (Date.now() - +d) / 60000;
-	const abs = d.toLocaleString(L, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
-	const rtf = new Intl.RelativeTimeFormat(L, { numeric: 'auto' });
+	return d.toLocaleString(locale(), { ...(d.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}), weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+}
+
+/** How long ago it was, within a week. */
+export function fmtAgo(iso: string): string {
+	const diff = (Date.now() - +new Date(iso)) / 60000;
+	const rtf = new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' });
 	let rel = '';
 	if (diff < 60) rel = rtf.format(-Math.max(1, Math.round(diff)), 'minute');
 	else if (diff < 1440) rel = rtf.format(-Math.round(diff / 60), 'hour');
 	else if (diff < 10080) rel = rtf.format(-Math.round(diff / 1440), 'day');
-	return rel ? `${abs} (${rel})` : abs;
+	return rel;
 }
 
 export function fmtSize(n: number): string {
