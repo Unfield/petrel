@@ -20,6 +20,7 @@
 	import SearchBox from './SearchBox.svelte';
 	import Icon from './Icon.svelte';
 	import MessageList from './MessageList.svelte';
+	import NetBar from './NetBar.svelte';
 	import Palette from './Palette.svelte';
 	import Reader from './Reader.svelte';
 	import Settings from './Settings.svelte';
@@ -120,6 +121,7 @@
 		if (innerWidth >= 1240 && !solo && localStorage.getItem('petrel-tasks-open')) store.ui.tasks = true;
 		restored = true;
 		let events: EventSource | undefined;
+		const unwatch = store.watchNet();
 		store.loadPgp();
 		if (accounts.length) {
 			// /mail?to=… opens a message to someone, as from the address book.
@@ -131,6 +133,8 @@
 			if (to || mailto) history.replaceState(history.state, '', location.pathname);
 			// Once the mailboxes are known, so it has its sender.
 			store.loadAccounts().then(() => {
+				// Again a little later: a reload's old page may still be closing.
+				if (!solo) void store.recover().then(() => (again2 = setTimeout(() => void store.recover(), 5000)));
 				if (mailto) {
 					const { html, ...m } = fromMailto(mailto);
 					store.compose(m, html);
@@ -142,8 +146,23 @@
 				store.fromURL(new URL(location.href));
 			}
 			// New mail and changes from other devices arrive here.
-			events = new EventSource('/api/mail/events');
-			events.addEventListener('change', async () => {
+			const listen = () => {
+				events?.close();
+				let ready = false;
+				events = new EventSource('/api/mail/events');
+				// Connected again, such as after sleep: what came meanwhile.
+				events.addEventListener('ready', () => (ready ? store.refreshSoon(300) : (ready = true)));
+				// Given up on for good (signed out, or an update of Petrel): it's
+				// opened again once the server answers.
+				events.addEventListener('error', () => {
+					if (events?.readyState !== EventSource.CLOSED) return;
+					clearTimeout(again);
+					again = setTimeout(() => void store.probe(), 4000);
+				});
+				events.addEventListener('change', change);
+			};
+			reopen = () => events?.readyState !== EventSource.OPEN && listen();
+			const change = async () => {
 				const before = store.unread('inbox', 'all');
 				clearTimeout(liveTimer);
 				liveTimer = setTimeout(async () => {
@@ -154,11 +173,17 @@
 						desktop();
 					}
 				}, 400);
-			});
+			};
+			listen();
 		} else if (new URLSearchParams(location.search).get('view') === 'contacts') store.fromURL(new URL(location.href));
 		// Back and forward show what their address asks for.
-		const onPop = () => store.fromURL(new URL(location.href));
-		addEventListener('popstate', onPop);
+		// The router needn't load anything for them.
+		const onPop = (e: PopStateEvent) => {
+			if (location.pathname !== '/mail') return;
+			e.stopImmediatePropagation();
+			store.fromURL(new URL(location.href));
+		};
+		addEventListener('popstate', onPop, true);
 		// A tapped notification of new mail opens its message here.
 		pushState().then((s) => (store.push = s));
 		const onWorker = async (e: MessageEvent) => {
@@ -177,16 +202,25 @@
 		addEventListener('beforeunload', onLeave);
 		return () => {
 			removeEventListener('beforeunload', onLeave);
-			removeEventListener('popstate', onPop);
+			removeEventListener('popstate', onPop, true);
 			navigator.serviceWorker?.removeEventListener('message', onWorker);
 			mq.removeEventListener('change', onMq);
 			dq.removeEventListener('change', onDq);
 			events?.close();
+			clearTimeout(again);
+			clearTimeout(again2);
+			unwatch();
 		};
 	});
 	/** The window's conversation is no longer there. */
 	let gone = $state(false);
 	let liveTimer: ReturnType<typeof setTimeout>;
+	let again: ReturnType<typeof setTimeout>;
+	let again2: ReturnType<typeof setTimeout>;
+	let reopen: () => void = () => {};
+	$effect(() => {
+		if (store.back) reopen();
+	});
 
 	// As Gmail: the inbox's unread count in the tab, and on the icon of
 	// the installed app.
@@ -589,6 +623,7 @@
 		{#each store.composes.filter((c) => c !== inlined) as c (c.key)}<Compose {store} {c} />{/each}
 	</div>
 
+	<NetBar {store} />
 	<div class={['toast', { show: !!store.toast, error: store.toast?.error }]} role="status" aria-live="polite">
 		{#if store.toast}
 			<span class="tmsg">{store.toast.msg}</span>

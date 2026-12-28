@@ -4,6 +4,7 @@ import { goto, t, type MessageKey } from '@ternkit/tern';
 import type { Contact, Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection } from './types';
 import { dataURL, display, escapeHTML, quoteHeader, signatureBlock } from './util';
 import { findWhen } from './when';
+import { holdTab, keep, takeOver, unkeep, TAB, type Kept } from './kept';
 import type { PushState } from '$lib/push';
 import { shareTheme } from '$lib/shared.svelte';
 
@@ -45,11 +46,24 @@ export const ROLE_FOLDERS = [
 	{ id: 'trash', icon: 'trash' }
 ] as const;
 
+/** Told when a request finds no connection, or no one signed in. */
+let onTrouble: (net: 'offline' | 'signedout') => void = () => {};
+/** The server wasn't reached, or didn't know who asked: worth another try. */
+const unreached = (e: unknown) => [0, 401, 409].includes((e as { status?: number }).status ?? -1);
+
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
-	const res = await fetch(url, {
-		...init,
-		headers: { accept: 'application/json', ...(init?.body ? { 'content-type': 'application/json' } : {}) }
-	});
+	let res: Response;
+	try {
+		res = await fetch(url, {
+			...init,
+			headers: { accept: 'application/json', ...(init?.body ? { 'content-type': 'application/json' } : {}) }
+		});
+	} catch (e) {
+		if ((e as Error).name === 'AbortError') throw e;
+		onTrouble('offline');
+		throw Object.assign(new Error(t('m.net.offline')), { status: 0 });
+	}
+	if (res.status === 401) onTrouble('signedout');
 	if (!res.ok) {
 		let msg = res.statusText;
 		try {
@@ -69,6 +83,9 @@ const post = <T>(url: string, body: unknown, keepalive = false) => api<T>(url, {
 /** The mail app's state: what's shown, and every action on it. */
 /** Whether I may send from a mailbox: mine, or shared with send rights. */
 export const canSend = (a: Account) => !a.shared || a.shared.send !== 'none';
+
+/** How saving a draft went. */
+export type Saved = 'saved' | 'here' | 'later';
 
 /** The message list's orders. */
 export const SORTS = ['newest', 'oldest', 'from', 'subject', 'size'] as const;
@@ -299,6 +316,7 @@ export class MailStore {
 		try {
 			this.accounts = await api<Account[]>('/api/mail/accounts');
 		} catch (e) {
+			if (unreached(e)) return; // said above everything, once
 			this.notify(t('m.t.error', { x: (e as Error).message }), undefined, true);
 		} finally {
 			this.accountsLoaded = true;
@@ -468,7 +486,7 @@ export class MailStore {
 			}
 		} catch (e) {
 			if (token === this.#listToken) {
-				this.errors = [(e as Error).message];
+				if (!unreached(e) || !this.messages.length) this.errors = [(e as Error).message];
 				this.#pendingOpen = null;
 			}
 		} finally {
@@ -591,7 +609,12 @@ export class MailStore {
 		if (href === this.#url) return;
 		this.#url = href;
 		if (location.pathname + location.search + location.hash === href) return;
-		void goto(href, { replaceState: !push, noScroll: true, keepFocus: true });
+		// Only the address changes: the router would load the page again for
+		// each folder and message, and leave for the browser's error page
+		// without a connection. MailApp takes Back and Forward itself.
+		const state = { ...history.state };
+		if (push) history.pushState(state, '', href);
+		else history.replaceState(state, '', href);
 	}
 
 	/** Shows what an address asks for: on load, and on back and forward. */
@@ -2035,11 +2058,191 @@ export class MailStore {
 		};
 	}
 
+	// ─── Connection, and what waits for it ─────────────────
+
+	/** No connection or signed out, once a second look confirmed it. */
+	net = $state<'ok' | 'offline' | 'signedout'>('ok');
+	/** Counts up each time the server is back, for what has to catch up. */
+	back = $state(0);
+	#probing: ReturnType<typeof setTimeout> | undefined;
+	#probes = 0;
+	#troubled = false;
+
+	/** Watches the connection, and takes over what closed windows left. */
+	watchNet(): () => void {
+		onTrouble = (net) => {
+			// It may be a hiccup: looked at again before it's said.
+			this.#troubled = true;
+			if (!this.#probing) this.#probing = setTimeout(() => this.probe(), net === 'offline' ? 700 : 0);
+		};
+		const now = () => (this.net !== 'ok' || this.#troubled) && void this.probe();
+		const lost = () => onTrouble('offline');
+		const seen = () => document.visibilityState === 'visible' && now();
+		addEventListener('online', now);
+		addEventListener('offline', lost);
+		addEventListener('focus', now);
+		document.addEventListener('visibilitychange', seen);
+		holdTab();
+		return () => {
+			onTrouble = () => {};
+			clearTimeout(this.#probing);
+			removeEventListener('online', now);
+			removeEventListener('offline', lost);
+			removeEventListener('focus', now);
+			document.removeEventListener('visibilitychange', seen);
+		};
+	}
+
+	/** Asks whether the server is there and knows me, until it does. */
+	async probe() {
+		clearTimeout(this.#probing);
+		this.#probing = undefined;
+		this.#troubled = true;
+		let net: 'ok' | 'offline' | 'signedout' = 'offline';
+		try {
+			const res = await fetch('/api/mail/accounts', { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(20_000) });
+			if (res.ok) {
+				net = 'ok';
+				const list = (await res.json()) as Account[];
+				// Someone else signed in: their mail, from the start.
+				if (this.net === 'signedout' && this.accounts.length && !list.some((a) => this.accountById(a.id))) return location.reload();
+				this.accounts = list;
+			} else if (res.status === 401) net = 'signedout';
+		} catch {
+			/* still offline */
+		}
+		clearTimeout(this.#probing);
+		this.#probing = undefined;
+		this.net = net;
+		if (net !== 'ok') {
+			this.#probing = setTimeout(() => this.probe(), Math.min(30_000, 3000 * 1.5 ** this.#probes++));
+			return;
+		}
+		this.#probes = 0;
+		this.#troubled = false;
+		this.back++;
+		this.refreshSoon(0);
+		await this.#catchUp();
+	}
+
+	/** Messages sent without a connection: they go once it's back. */
+	waiting = $state<Kept[]>([]);
+	/** Drafts closed that only this browser has. */
+	onlyHere = $state<Kept[]>([]);
+
+	/** Keeps what a window holds in this browser until the server has it.
+	 * Encrypted messages aren't: their text stays out of the browser's store. */
+	keepDraft(c: Compose, html: string, text: string): Kept | null {
+		if (c.encrypt) return null;
+		const k: Kept = { id: `${TAB}-${c.key}`, tab: TAB, kind: 'draft', c: { ...c, draftId: this.#draftOf(c) }, html, text, at: Date.now() };
+		return keep(k) ? k : null;
+	}
+	release(key: number) {
+		unkeep(`${TAB}-${key}`);
+	}
+
+	/** Takes over what windows closed or crashed left in this browser. */
+	async recover() {
+		const old = Date.now() - 864e5;
+		for (const k of await takeOver(this.accounts.map((a) => a.id))) {
+			// Ids of this window's own, which no open one has.
+			k.c = { ...k.c, key: ++this.#seq, html: k.html };
+			// A message a day late may no longer be meant: it's a draft again.
+			if (k.kind === 'send' && k.at > old) this.waiting = [...this.waiting, k];
+			else this.onlyHere = [...this.onlyHere, k];
+		}
+		await this.#catchUp(true);
+	}
+
+	#catching = false;
+	/** Sends and saves what waited. */
+	async #catchUp(recovered = false) {
+		if (this.#catching) return;
+		this.#catching = true;
+		try {
+			let saved = 0;
+			for (const k of [...this.onlyHere]) {
+				const how = await this.saveDraft(k.c, k.html, k.text);
+				if (how === 'later') break;
+				if (how !== 'saved') continue; // POP3 keeps no drafts: it stays here
+				saved++;
+				unkeep(k.id);
+				this.onlyHere = this.onlyHere.filter((x) => x.id !== k.id);
+			}
+			for (const k of [...this.waiting]) {
+				if (!this.waiting.some((x) => x.id === k.id)) continue; // taken back to edit
+				if ((await this.#deliver(k)) === 'later') break;
+			}
+			if (saved) {
+				this.refreshSoon(600);
+				if (recovered) this.notify(t(saved === 1 ? 'm.net.recoveredOne' : 'm.net.recovered', { n: saved }), undefined, false, 8000);
+			}
+		} finally {
+			this.#catching = false;
+		}
+		// Another window is still sending one: ask how that went.
+		if (this.net === 'ok' && this.waiting.length) setTimeout(() => this.#catchUp(), 15_000);
+	}
+
+	/** Opens drafts only this browser has. */
+	openOnlyHere() {
+		for (const k of this.onlyHere) this.#reopen(k);
+		this.onlyHere = [];
+	}
+	/** Takes back the newest message waiting to be sent, to change it. */
+	editWaiting() {
+		const k = this.waiting.at(-1);
+		if (!k) return;
+		this.waiting = this.waiting.filter((x) => x !== k);
+		this.#reopen(k);
+	}
+	#reopen(k: Kept) {
+		unkeep(k.id);
+		const c = { ...k.c, draftId: this.#draftOf(k.c), html: k.html, min: false };
+		this.composes = [...this.composes, c];
+		this.keepDraft(c, k.html, k.text);
+	}
+
+	/** Sends a message, once: 'later' when the server wasn't reached. */
+	async #deliver(k: Kept): Promise<'done' | 'later'> {
+		const { c, html, text } = k;
+		try {
+			// Sending deletes the draft: the one the last save made.
+			const draftId = await this.#settled(c);
+			const res = await post<{ copies?: number }>('/api/mail/send', { ...this.#payload({ ...c, draftId }, html, text), key: k.key });
+			this.waiting = this.waiting.filter((x) => x.id !== k.id);
+			unkeep(k.id);
+			this.#saved.delete(c.key);
+			this.notify((res.copies ?? 1) > 1 ? t('m.t.sentSeparately', { n: res.copies! }) : t('m.t.sent'));
+			this.#used(c.accountId);
+			if (c.followUp) void this.loadFollowUps();
+			if (c.replyTo) this.#patch([c.replyTo], { answered: true });
+			// Send and archive: the conversation answered leaves the inbox.
+			const it = k.archive && c.replyTo ? this.itemFor(c.replyTo) : null;
+			if (it && it.msgs.some((m) => m.mailboxRole === 'inbox')) this.move([it.id], 'archive', 'm.t.sentArchived');
+			this.refreshSoon(800);
+			return 'done';
+		} catch (e) {
+			if (unreached(e)) {
+				if (!this.waiting.some((x) => x.id === k.id)) {
+					this.waiting = [...this.waiting, k];
+					this.toast = null;
+				}
+				if ((e as { status?: number }).status === 409 && !this.#catching) setTimeout(() => this.#catchUp(), 5000);
+				return 'later';
+			}
+			this.waiting = this.waiting.filter((x) => x.id !== k.id);
+			this.notify(t('m.t.error', { x: (e as Error).message }), undefined, true);
+			this.#reopen(k);
+			return 'done';
+		}
+	}
+
 	// Saves of one compose window run one after another, each replacing the
 	// draft the last one made. Two at once, such as typing's autosave and
 	// closing, both replaced the same old draft and left two new ones; a
 	// save still running when the message was sent left one behind.
-	#saving = new Map<number, Promise<boolean>>();
+	#saving = new Map<number, Promise<Saved>>();
 	#saved = new Map<number, string>(); // the newest draft of each window, also once closed
 
 	/** The draft a window's next save replaces: only one in its account. */
@@ -2054,20 +2257,22 @@ export class MailStore {
 		return this.#draftOf(c);
 	}
 
-	/** Saves a draft to the account's Drafts, replacing the last save. */
-	saveDraft(c: Compose, html: string, text: string): Promise<boolean> {
-		const run = (this.#saving.get(c.key) ?? Promise.resolve(true)).then(async () => {
-			if (this.#dropped.has(c.key)) return false;
+	/** Saves a draft to the account's Drafts, replacing the last save.
+	 * 'here': the account can't keep it, 'later': the server wasn't reached. */
+	saveDraft(c: Compose, html: string, text: string): Promise<Saved> {
+		const run = (this.#saving.get(c.key) ?? Promise.resolve('saved')).then(async (): Promise<Saved> => {
+			if (this.#dropped.has(c.key)) return 'saved';
 			try {
 				const res = await post<{ id: string }>('/api/mail/draft', this.#payload({ ...c, draftId: this.#draftOf(c) }, html, text));
-				if (!res.id) return false;
+				if (!res.id) return 'here';
 				this.#saved.set(c.key, res.id);
 				this.#idsOf(c.key).add(res.id);
-				if (this.#dropped.has(c.key)) return false; // deleted meanwhile: #dropDrafts takes this copy
+				if (this.#dropped.has(c.key)) return 'saved'; // deleted meanwhile: #dropDrafts takes this copy
 				this.updateCompose(c.key, { draftId: res.id });
-				return true;
-			} catch {
-				return false;
+				return 'saved';
+			} catch (e) {
+				const status = (e as { status?: number }).status ?? 0;
+				return unreached(e) || status >= 500 ? 'later' : 'here';
 			}
 		});
 		this.#saving.set(c.key, run);
@@ -2093,6 +2298,7 @@ export class MailStore {
 			if (!ids.some((id) => had.has(id))) continue;
 			for (const id of had) own.add(id);
 			this.#dropped.add(c.key);
+			this.release(c.key);
 			this.closeCompose(c.key);
 			void this.#settled(c).then(async (last) => {
 				this.#saved.delete(c.key);
@@ -2105,6 +2311,7 @@ export class MailStore {
 	}
 
 	async discardDraft(c: Compose) {
+		this.release(c.key);
 		const id = await this.#settled(c);
 		this.#saved.delete(c.key);
 		if (id) await this.#act([id], 'delete').catch(() => {});
@@ -2172,26 +2379,14 @@ export class MailStore {
 		};
 		const timer = setTimeout(() => go(), wait);
 		this.#outbox.add(go);
+		// Kept until it's gone, so a crash or a reload doesn't lose it.
+		this.release(c.key);
+		const k: Kept = { id: `${TAB}-${c.key}`, tab: TAB, kind: 'send', c: { ...c, draftId: this.#draftOf(c) }, html, text, key: Array.from(crypto.getRandomValues(new Uint32Array(4)), (n) => n.toString(36)).join('-'), archive, at: Date.now() };
+		if (!c.encrypt) keep(k);
 		const deliver = async () => {
 			if (cancelled) return;
 			cancelled = true; // once only
-			try {
-				// Sending deletes the draft: the one the last save made.
-				const draftId = await this.#settled(c);
-				const res = await post<{ copies?: number }>('/api/mail/send', this.#payload({ ...c, draftId }, html, text));
-				this.#saved.delete(c.key);
-				this.notify((res.copies ?? 1) > 1 ? t('m.t.sentSeparately', { n: res.copies! }) : t('m.t.sent'));
-				this.#used(c.accountId);
-				if (c.followUp) void this.loadFollowUps();
-				if (c.replyTo) this.#patch([c.replyTo], { answered: true });
-				// Send and archive: the conversation answered leaves the inbox.
-				const it = archive && c.replyTo ? this.itemFor(c.replyTo) : null;
-				if (it && it.msgs.some((m) => m.mailboxRole === 'inbox')) this.move([it.id], 'archive', 'm.t.sentArchived');
-				this.refreshSoon(800);
-			} catch (e) {
-				this.notify(t('m.t.error', { x: (e as Error).message }), undefined, true);
-				this.composes = [...this.composes, { ...c, draftId: this.#draftOf(c), html, min: false }];
-			}
+			await this.#deliver(k);
 		};
 		this.notify(
 			t('m.t.sending'),
@@ -2200,7 +2395,7 @@ export class MailStore {
 				cancelled = true;
 				clearTimeout(timer);
 				this.#outbox.delete(go);
-				this.composes = [...this.composes, { ...c, draftId: this.#draftOf(c), html, min: false }];
+				this.#reopen(k);
 			},
 			false,
 			wait

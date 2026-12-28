@@ -26,6 +26,8 @@ const rows = () => page.locator('.list .row[data-id]');
 
 /** A finger across the row, by dx pixels. */
 async function swipe(row: ReturnType<typeof rows>, dx: number, name = '') {
+	// In the middle, wherever other tests' mail has pushed it.
+	await row.evaluate((el) => el.scrollIntoView({ block: 'center' }));
 	const b = (await row.boundingBox())!;
 	const cdp = await page.context().newCDPSession(page);
 	const y = b.y + b.height / 2;

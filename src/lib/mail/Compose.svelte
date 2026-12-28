@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { t } from '@ternkit/tern';
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import { filePicker, openPicker } from './filepicker.svelte';
 	import Availability from './Availability.svelte';
 	import HelpWrite from './HelpWrite.svelte';
@@ -94,11 +94,19 @@
 		store.unsaved.add(c.key);
 		hasSig = !!body?.querySelector('[data-signature]');
 		clearTimeout(editTimer);
-		editTimer = setTimeout(() => update({ html: html() }), 400);
+		editTimer = setTimeout(() => {
+			update({ html: html() });
+			if (dirty || saving) hold();
+		}, 400);
 		clearTimeout(saveTimer);
 		saveTimer = setTimeout(save, 4000);
 	}
 
+	/** Keeps the text in this browser until the server has it. */
+	const hold = () => ((c.to + c.subject).trim() || text()) && store.keepDraft(store.composes.find((x) => x.key === c.key) ?? c, html(), text());
+
+	/** The last save didn't reach the server: it's tried again. */
+	let unsaved = $state(false);
 	async function save() {
 		if (!dirty || (!(c.to + c.subject).trim() && !text() && !c.attachments.length)) return;
 		if (saving) return void (saveTimer = setTimeout(save, 1000));
@@ -107,9 +115,25 @@
 		dirty = false;
 		store.unsaved.delete(c.key);
 		const latest = store.composes.find((x) => x.key === c.key);
-		if (latest && (await store.saveDraft(latest, html(), text()))) savedAt = new Date();
+		const how = latest ? await store.saveDraft(latest, html(), text()) : 'saved';
 		saving = false;
+		if (!store.composes.some((x) => x.key === c.key)) return; // closed or sent meanwhile
+		unsaved = how === 'later';
+		if (how === 'saved') {
+			savedAt = new Date();
+			if (!dirty) store.release(c.key);
+		} else if (how === 'later') {
+			dirty = true;
+			store.unsaved.add(c.key);
+			hold();
+			clearTimeout(saveTimer);
+			saveTimer = setTimeout(save, 30_000);
+		} else hold();
 	}
+	// The server is back: what it missed is saved at once.
+	$effect(() => {
+		if (store.back) untrack(() => unsaved && void save());
+	});
 
 	// ─── OpenPGP ──────────────────────────────────────────
 	let missing = $state<string[]>([]);
@@ -602,15 +626,22 @@
 		const hasContent = (c.to + c.subject).trim() || text() || c.attachments.length;
 		store.closeCompose(c.key);
 		if (!hasContent) return;
-		if (await store.saveDraft({ ...c, html: html() }, html(), text())) {
+		const last = { ...c, html: html() };
+		const [h, x] = [html(), text()];
+		const held = store.keepDraft(last, h, x);
+		const how = await store.saveDraft(last, h, x);
+		if (how === 'saved') {
+			store.release(c.key);
 			store.notify(t('m.t.draftSaved'));
 			store.refreshSoon(600);
-		} else {
-			// The account can't keep drafts (POP3): keep it on this device.
-			const drafts = JSON.parse(localStorage.getItem('petrel-drafts') || '[]');
-			drafts.push({ ...c, html: html(), saved: Date.now() });
-			localStorage.setItem('petrel-drafts', JSON.stringify(drafts.slice(-20)));
+		} else if (held) {
+			// No connection, or an account that can't keep drafts (POP3):
+			// it's on this device, and the bar says so.
+			store.onlyHere = [...store.onlyHere, held];
 			store.notify(t('m.t.saved'));
+		} else {
+			store.composes = [...store.composes, last];
+			store.notify(t('m.net.notKept'), undefined, true);
 		}
 	}
 
@@ -898,7 +929,7 @@
 >
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 	<header class="c-head" onclick={() => min && update({ min: false, at: undefined })}>
-		<span class="c-title">{#if inline}<Icon name={c.mode ?? 'reply'} size={15} />{t(`m.a.${c.mode ?? 'reply'}`)}{:else}{c.subject || t('m.c.new')}{/if}</span>{#if savedAt}<span class="c-saved">{t('m.c.saved')}</span>{/if}
+		<span class="c-title">{#if inline}<Icon name={c.mode ?? 'reply'} size={15} />{t(`m.a.${c.mode ?? 'reply'}`)}{:else}{c.subject || t('m.c.new')}{/if}</span>{#if unsaved}<span class="c-saved">{t('m.c.savedHere')}</span>{:else if savedAt}<span class="c-saved">{t('m.c.saved')}</span>{/if}
 		{#if inline}
 			<button class="tb" onclick={() => update({ at: undefined, min: false })} title={t('m.c.popOut')} data-testid="pop-out"><Icon name="external" size={16} /></button>
 		{:else}

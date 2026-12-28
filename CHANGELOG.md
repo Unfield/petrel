@@ -6,12 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Petrel says when there's no connection or you've been signed out, and goes on by itself afterwards. What you're writing stays where it is while you sign in in a new tab.
+- A message sent without a connection waits and goes once it's back, also after closing the tab. It can be taken back until then. An answer lost on the way no longer means it may be sent twice.
+- What you write is kept on this device until the server has it, so a crash or a closed tab doesn't lose it: the next time it's in Drafts. Messages to be encrypted are left out, so their text isn't stored there.
+
 ### Changed
 
 - Folders, tabs and filters you've been to show at once when you come back, while Petrel asks the server what's new. The messages above and below the open one, and what the pointer rests on, are fetched before you click. Nothing counts as read, and no sender as known, until you open it.
 
 ### Fixed
 
+- A draft whose saving failed said "Draft saved" and wasn't tried again. It's saved as soon as the server can be reached.
+- A draft closed without a connection was kept on the device but never shown again. Those still there are brought back.
+- Choosing a folder without a connection no longer leaves Petrel for the browser's error page, and after being signed out no longer for the sign-in page. Going through folders and messages also takes one request less each.
+- Mail that came while the computer slept, or while Petrel was updated, shows without a reload.
 - Undo after going on to another folder puts the messages back in their own folder. For a moment it showed that folder's list in the wrong place.
 - A preview in Files no longer makes the message's sender a known one, which could quiet the caution about new senders.
 

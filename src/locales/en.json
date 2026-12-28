@@ -304,7 +304,8 @@
 			"linkApply": "Apply",
 			"more": "More options",
 			"popOut": "Write in its own window",
-			"showQuoted": "Show quoted text"
+			"showQuoted": "Show quoted text",
+			"savedHere": "Kept on this device"
 		},
 		"s": {
 			"title": "Settings",
@@ -913,6 +914,25 @@
 			"on": "Your vacation reply is on.",
 			"edit": "Change",
 			"off": "Turn off"
+		},
+		"net": {
+			"offline": "No connection.",
+			"signedOut": "You’ve been signed out.",
+			"signIn": "Sign in",
+			"retry": "Try again",
+			"edit": "Edit",
+			"open": "Open",
+			"kept": "What you write is kept.",
+			"stays": "What you write stays here while you sign in in a new tab.",
+			"waitingOne": "One message is waiting to be sent.",
+			"waiting": "{n} messages are waiting to be sent.",
+			"hereOne": "One draft is only on this device.",
+			"here": "{n} drafts are only on this device.",
+			"recoveredOne": "A draft that hadn’t been saved is in Drafts now.",
+			"recovered": "{n} drafts that hadn’t been saved are in Drafts now.",
+			"notKept": "The draft couldn’t be saved, so it stays open.",
+			"notHere": "This folder isn’t loaded yet",
+			"notHereSub": "It shows as soon as Petrel reaches the server again."
 		}
 	},
 	"e": {
@@ -1008,7 +1028,8 @@
 		"shareNoSend": "You may read this shared mailbox but not send from it. Ask its owner.",
 		"shareOwner": "Only the mailbox's owner can change that.",
 		"calRule": "This series follows a rule whose days can't be moved here. Change only this event, or its time.",
-		"caldav": "Enter the calendar address, starting with https://."
+		"caldav": "Enter the calendar address, starting with https://.",
+		"stillSending": "This message is still being sent."
 	},
 	"acc": {
 		"settings": {

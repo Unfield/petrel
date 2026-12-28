@@ -1445,3 +1445,59 @@ func TestPeek(t *testing.T) {
 		t.Error("opened a message of nobody's")
 	}
 }
+
+// A browser that lost the answer asks again: the message goes once.
+func TestSendOnce(t *testing.T) {
+	t.Setenv("PETREL_ALLOW_PRIVATE_HOSTS", "true")
+	ip, sp, _ := mailServer(t)
+	c := newClient(t)
+	c.PostForm("/signup", url.Values{"name": {"Ada"}, "email": {"ada@petrel.test"}, "password": {"a long enough password"}})
+	c.PostForm("/settings/mailboxes?/connect", url.Values{
+		"email": {"ada@example.test"}, "name": {"Ada"}, "password": {"secret"}, "protocol": {"imap"},
+		"host": {"127.0.0.1"}, "port": {strconv.Itoa(ip)}, "security": {"plain"},
+		"smtpHost": {"127.0.0.1"}, "smtpPort": {strconv.Itoa(sp)}, "smtpSecurity": {"plain"},
+	})
+	var accounts []app.AccountView
+	api(t, c, "GET", "/api/mail/accounts", nil, &accounts)
+	send := func(key, to string) int {
+		return api(t, c, "POST", "/api/mail/send", map[string]any{"accountId": accounts[0].ID, "to": to, "subject": "Once", "html": "<p>Hi</p>", "text": "Hi", "key": key}, nil)
+	}
+	arrived := func() int {
+		var list app.ListResult
+		api(t, c, "GET", "/api/mail/messages?mailbox=inbox&account=all", nil, &list)
+		return list.Total
+	}
+	for range 3 {
+		if s := send("k1", "ada@example.test"); s != 200 {
+			t.Fatalf("send: %d", s)
+		}
+	}
+	if n := arrived(); n != 1 {
+		t.Errorf("sent three times with one key: %d arrived", n)
+	}
+	// One that failed may be tried again under its key.
+	if s := send("k2", ""); s != 400 {
+		t.Errorf("without a recipient: %d", s)
+	}
+	if s := send("k2", "ada@example.test"); s != 200 {
+		t.Errorf("after a failure: %d", s)
+	}
+	// Still being sent: not now. Left behind by a server that stopped: yes.
+	for age, want := range map[time.Duration]int{time.Second: 409, time.Hour: 200} {
+		if _, err := app.Current.DB.Exec(`INSERT INTO sent_keys (user_id, key, at) VALUES (1, ?, ?)`, age.String(), time.Now().Add(-age).UnixMilli()); err != nil {
+			t.Fatal(err)
+		}
+		if s := send(age.String(), "ada@example.test"); s != want {
+			t.Errorf("begun %s ago: %d, want %d", age, s, want)
+		}
+	}
+	if n := arrived(); n != 3 {
+		t.Errorf("%d arrived, want 3", n)
+	}
+	// Without a key, as the apps send, each is its own.
+	send("", "ada@example.test")
+	send("", "ada@example.test")
+	if n := arrived(); n != 5 {
+		t.Errorf("without keys: %d arrived, want 5", n)
+	}
+}

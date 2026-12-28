@@ -23,6 +23,21 @@ type Out struct {
 
 func POST(ctx *kit.Ctx, in app.Draft) (Out, error) {
 	user := app.UserID(ctx)
+	if n, err := app.Current.Mail.BeginSend(ctx, user, in.Key); err != nil {
+		return Out{}, err
+	} else if n > 0 {
+		return Out{Sent: true, Copies: n}, nil // it went, only the answer got lost
+	}
+	// Once begun it's finished, also when the browser's connection breaks:
+	// it asks again, and is told how it ended.
+	bg, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+	defer cancel()
+	out, err := send(ctx, bg, user, in)
+	app.Current.Mail.EndSend(context.WithoutCancel(ctx), user, in.Key, out.Copies)
+	return out, err
+}
+
+func send(ctx *kit.Ctx, bg context.Context, user int64, in app.Draft) (Out, error) {
 	p, m, err := app.Current.Mail.Outgoing(ctx, user, in, true)
 	if err != nil {
 		return Out{}, err
@@ -41,12 +56,11 @@ func POST(ctx *kit.Ctx, in app.Draft) (Out, error) {
 		}
 		list = app.Separately(m)
 	}
-	bg := context.WithoutCancel(ctx)
 	for i := range list {
 		if in.FollowUp > 0 {
 			app.PrepareFollowUp(&list[i])
 		}
-		if err := p.Send(ctx, list[i]); err != nil {
+		if err := p.Send(bg, list[i]); err != nil {
 			if i == 0 {
 				return Out{}, app.MailError(ctx, err)
 			}

@@ -245,13 +245,19 @@
 			>
 		{/each}
 	</div>
-	{#each [...new Set(store.errors)] as e (e)}<div class="list-error"><Icon name="alert" size={16} />{e}</div>{/each}
+	{#each store.net === 'ok' ? [...new Set(store.errors)] : [] as e (e)}<div class="list-error"><Icon name="alert" size={16} />{e}</div>{/each}
 	<div class={['list', { selecting: n > 0 }]} {@attach swiping} {@attach (el) => (void store.listKey, (el.scrollTop = 0), undefined)} role="listbox" aria-label={store.folderName()}>
 		{#if store.loading && !store.items.length}
 			{#each Array(8) as _, i (i)}
 				<div class="row skeleton"><span class="av"></span><div class="r-main"><i style:width="{40 + ((i * 17) % 30)}%"></i><i style:width="{60 + ((i * 13) % 35)}%"></i></div></div>
 			{/each}
-		{:else if !store.items.length}
+		{:else if !store.items.length && store.net !== 'ok'}
+			<div class="empty">
+				<div class="big"><Icon name="alert" size={30} /></div>
+				<b>{t('m.net.notHere')}</b>
+				<span>{t('m.net.notHereSub')}</span>
+			</div>
+		{:else if !store.items.length && !store.errors.length}
 			<div class="empty">
 				<div class="big"><Icon name={filtered ? 'search' : 'check'} size={30} /></div>
 				<b>{filtered ? t('m.empty.search') : t('m.empty.title')}</b>

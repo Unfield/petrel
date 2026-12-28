@@ -304,7 +304,8 @@
 			"linkApply": "Übernehmen",
 			"more": "Weitere Optionen",
 			"popOut": "In eigenem Fenster schreiben",
-			"showQuoted": "Zitierten Text zeigen"
+			"showQuoted": "Zitierten Text zeigen",
+			"savedHere": "Auf diesem Gerät gesichert"
 		},
 		"s": {
 			"title": "Einstellungen",
@@ -913,6 +914,25 @@
 			"on": "Deine Abwesenheitsnotiz ist an.",
 			"edit": "Ändern",
 			"off": "Ausschalten"
+		},
+		"net": {
+			"offline": "Keine Verbindung.",
+			"signedOut": "Du wurdest abgemeldet.",
+			"signIn": "Anmelden",
+			"retry": "Erneut versuchen",
+			"edit": "Bearbeiten",
+			"open": "Öffnen",
+			"kept": "Was du schreibst, bleibt erhalten.",
+			"stays": "Was du schreibst, bleibt hier, während du dich in einem neuen Tab anmeldest.",
+			"waitingOne": "Eine Nachricht wartet auf das Senden.",
+			"waiting": "{n} Nachrichten warten auf das Senden.",
+			"hereOne": "Ein Entwurf ist nur auf diesem Gerät.",
+			"here": "{n} Entwürfe sind nur auf diesem Gerät.",
+			"recoveredOne": "Ein nicht gespeicherter Entwurf liegt jetzt in den Entwürfen.",
+			"recovered": "{n} nicht gespeicherte Entwürfe liegen jetzt in den Entwürfen.",
+			"notKept": "Der Entwurf konnte nicht gespeichert werden und bleibt deshalb offen.",
+			"notHere": "Dieser Ordner ist noch nicht geladen",
+			"notHereSub": "Er erscheint, sobald Petrel den Server wieder erreicht."
 		}
 	},
 	"e": {
@@ -1008,7 +1028,8 @@
 		"shareNoSend": "Dieses geteilte Postfach darfst du lesen, aber nicht daraus senden. Frag die Person, der es gehört.",
 		"shareOwner": "Das kann nur die Person ändern, der das Postfach gehört.",
 		"calRule": "Diese Serie folgt einer Regel, deren Tage sich hier nicht verschieben lassen. Ändere nur diesen Termin oder die Uhrzeit.",
-		"caldav": "Gib die Kalender-Adresse ein, beginnend mit https://."
+		"caldav": "Gib die Kalender-Adresse ein, beginnend mit https://.",
+		"stillSending": "Diese Nachricht wird noch gesendet."
 	},
 	"acc": {
 		"settings": {
