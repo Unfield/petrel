@@ -77,8 +77,7 @@ func nextDue(comp *ical.Component, due, today time.Time) (time.Time, bool) {
 		return time.Time{}, false
 	}
 	due, today = DayOf(due), DayOf(today)
-	opt.Dtstart = due
-	rule, err := rrule.NewRRule(*opt)
+	rule, err := newRule(*opt, due)
 	if err != nil {
 		return time.Time{}, false
 	}
@@ -86,13 +85,21 @@ func nextDue(comp *ical.Component, due, today time.Time) (time.Time, bool) {
 	if today.After(after) {
 		after = today
 	}
-	next := rule.After(after, false)
+	var next time.Time
+	passed := 0
+	for d := range follow(rule.Iterator) {
+		if d.After(after) {
+			next = d
+			break
+		}
+		passed++
+	}
 	if next.IsZero() {
 		return time.Time{}, false
 	}
 	// So many times: this one, and those passed over, are used up.
 	if opt.Count > 0 {
-		opt.Count -= len(rule.Between(due, next, true)) - 1
+		opt.Count -= passed
 		opt.Dtstart = time.Time{}
 		setRule(comp, opt, true)
 	}

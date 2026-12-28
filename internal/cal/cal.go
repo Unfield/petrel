@@ -170,8 +170,9 @@ func (c *Client) Events(ctx context.Context, calendar string, from, to time.Time
 		return nil, err
 	}
 	out := []Event{}
+	deadline := time.Now().Add(maxExpand)
 	for _, o := range objs {
-		out = append(out, expand(o.data, o.path, calendar, from, to)...)
+		out = append(out, expand(o.data, o.path, calendar, from, to, deadline)...)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Start.Before(out[j].Start) })
 	return out, nil
@@ -244,7 +245,9 @@ func person(p *ical.Prop) *Person {
 
 // expand turns a calendar object's events into occurrences in [from, to):
 // the series, less the dates its exceptions move, plus the exceptions.
-func expand(data *ical.Calendar, href, calendar string, from, to time.Time) []Event {
+// Past the deadline a series shows its first date only: many costly ones
+// together mustn't hold up the calendar.
+func expand(data *ical.Calendar, href, calendar string, from, to, deadline time.Time) []Event {
 	var out []Event
 	moved := map[int64]bool{}
 	var master *ical.Component
@@ -279,8 +282,8 @@ func expand(data *ical.Calendar, href, calendar string, from, to time.Time) []Ev
 		return out
 	}
 	readableDates(master)
-	set, err := recurrences(master)
-	if err != nil || set == nil {
+	dates, err := recurrences(master)
+	if err != nil || dates == nil || time.Now().After(deadline) {
 		// A rule Petrel can't read: the first one is still shown, on its day.
 		if e.End.After(from) && e.Start.Before(to) {
 			out = append(out, e)
@@ -288,11 +291,21 @@ func expand(data *ical.Calendar, href, calendar string, from, to time.Time) []Ev
 		return out
 	}
 	length := e.End.Sub(e.Start)
-	for i, start := range set.Between(from.Add(-length), to, true) {
+	steps, shown := 0, 0
+	for start := range dates {
+		if steps++; steps%1024 == 0 && time.Now().After(deadline) {
+			break
+		}
+		if start.Before(from.Add(-length)) {
+			continue
+		}
 		if e.AllDay && !DayOf(start).Before(to) || !e.AllDay && !start.Before(to) {
 			break
 		}
-		if moved[start.Unix()] || i > 2000 {
+		if shown++; shown > maxShown {
+			break
+		}
+		if moved[start.Unix()] {
 			continue
 		}
 		o := e

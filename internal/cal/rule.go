@@ -1,7 +1,6 @@
 package cal
 
 import (
-	"maps"
 	"slices"
 	"strings"
 	"time"
@@ -142,22 +141,6 @@ func (r Rule) option(start time.Time, date bool, loc *time.Location) *rrule.ROpt
 		}
 	}
 	return opt
-}
-
-// recurrences are the dates of a series, read on the server's clock. A
-// series of days ends with its last day there too: read as midnight UTC,
-// it would end the day before west of Greenwich.
-func recurrences(comp *ical.Component) (*rrule.Set, error) {
-	if p := comp.Props.Get(ical.PropRecurrenceRule); p != nil && isDate(comp.Props.Get(ical.PropDateTimeStart)) {
-		if opt, err := comp.Props.RecurrenceRule(); err == nil && opt != nil && !opt.Until.IsZero() {
-			u := opt.Until.UTC()
-			opt.Until = time.Date(u.Year(), u.Month(), u.Day(), 23, 59, 59, 0, time.Local).UTC()
-			props := maps.Clone(comp.Props)
-			comp = &ical.Component{Name: comp.Name, Props: props, Children: comp.Children}
-			setRule(comp, opt, false)
-		}
-	}
-	return comp.RecurrenceSet(time.Local)
 }
 
 // setRule writes a rule; a series of days ends on a day.

@@ -137,15 +137,24 @@ func readableDates(comp *ical.Component) {
 
 // nearest is the series' occurrence closest to t.
 func nearest(master *ical.Component, t time.Time) (time.Time, bool) {
-	set, err := recurrences(master)
-	if err != nil || set == nil {
+	dates, err := recurrences(master)
+	if err != nil || dates == nil {
 		return time.Time{}, false
 	}
 	date := isDate(master.Props.Get(ical.PropDateTimeStart))
 	if date { // dates are read on the server's clock
 		t = time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.Local)
 	}
-	before, after := set.Before(t, true), set.After(t, true)
+	var before, after time.Time
+	for d := range dates {
+		if !d.After(t) {
+			before = d
+		}
+		if !d.Before(t) {
+			after = d
+			break
+		}
+	}
 	best := before
 	if before.IsZero() || !after.IsZero() && after.Sub(t) < t.Sub(before) {
 		best = after

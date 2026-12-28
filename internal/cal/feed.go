@@ -45,8 +45,9 @@ func (f *Feed) Events(from, to time.Time) []Event {
 	f.mu.Lock() // reading a series tidies its dates
 	defer f.mu.Unlock()
 	out := []Event{}
+	deadline := time.Now().Add(maxExpand)
 	for _, uid := range f.order {
-		out = append(out, expand(f.objs[uid], uid, "", from, to)...)
+		out = append(out, expand(f.objs[uid], uid, "", from, to, deadline)...)
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Start.Before(out[j].Start) })
 	return out
