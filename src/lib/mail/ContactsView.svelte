@@ -7,6 +7,7 @@
 	import { birthdayText, readBirthday, writeBirthday } from './birthday';
 	import { apartPairs, byWeight, duplicates } from './duplicates';
 	import Icon from './Icon.svelte';
+	import { ask } from './question.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Contact, ProfileCard, Summary } from './types';
 	import { display, fmtShort, hue, initials, locale } from './util';
@@ -118,9 +119,9 @@
 	const alike = $derived(duplicates(everyone, store.prefs.apart ?? []));
 	let sorting = $state(false);
 	let merging = $state(false);
-	function sort() {
+	async function sort() {
 		menu = '';
-		if (!leave()) return;
+		if (!(await leave())) return;
 		store.openPerson('');
 		sorting = true;
 	}
@@ -179,9 +180,12 @@
 	let saving = $state(false);
 	let addingGroup = $state('');
 
+	async function dropGroup(name: string) {
+		if (await ask(t('acc.c.dropGroupSure', { x: name }), { yes: t('acc.c.dropGroup') })) void store.renameGroup(name, '');
+	}
 	/** Leaves the form, asking first if something would be lost. */
-	function leave() {
-		if (editing && JSON.stringify(editing) !== before && !confirm(t('acc.c.unsaved'))) return false;
+	async function leave(): Promise<boolean> {
+		if (editing && JSON.stringify(editing) !== before && !(await ask(t('acc.c.unsaved'), { yes: t('m.ask.discard'), no: t('m.ask.keep'), danger: true }))) return false;
 		editing = null;
 		return true;
 	}
@@ -194,8 +198,8 @@
 		before = JSON.stringify(editing);
 		wrong = addingGroup = '';
 	}
-	function add() {
-		if (!leave()) return;
+	async function add() {
+		if (!(await leave())) return;
 		// What was searched for in vain is likely who to add.
 		const fromSearch = q && !order.length ? (q.includes('@') ? blank(q) : blank('', store.peopleSearch.trim())) : blank();
 		edit({ ...fromSearch, groups: shownGroup ? [shownGroup.name] : [] });
@@ -255,9 +259,9 @@
 		else picked.add(c.email);
 		anchor = c.email;
 	}
-	function open(e: MouseEvent, c: Contact) {
+	async function open(e: MouseEvent, c: Contact) {
 		if (e.shiftKey || e.metaKey || e.ctrlKey) return known.has(c) && pick(e, c);
-		if (leave()) store.openPerson(c.email);
+		if (await leave()) store.openPerson(c.email);
 	}
 	function remove(who: Contact[]) {
 		if (!who.length) return;
@@ -295,8 +299,8 @@
 	const wide = $derived(width >= 720);
 	const detail = $derived(!!editing || !!person || sorting);
 
-	function step(by: number) {
-		if (!order.length || !leave()) return;
+	async function step(by: number) {
+		if (!order.length || !(await leave())) return;
 		const at = order.findIndex((c) => c.email === store.person);
 		const next = order[at < 0 ? 0 : Math.max(0, Math.min(order.length - 1, at + by))];
 		store.openPerson(next.email, !store.person);
@@ -319,7 +323,7 @@
 		};
 		if (e.key === 'Escape') {
 			if (renaming !== null) renaming = null;
-			else if (editing) leave();
+			else if (editing) void leave();
 			else if (picked.size) picked.clear();
 			else if (store.person) store.openPerson('');
 			else if (sorting) sorting = false;
@@ -395,7 +399,7 @@
 			<Icon name="search" size={15} />
 			<input bind:this={searchInput} bind:value={store.peopleSearch} type="search" placeholder={t('acc.c.search')} aria-label={t('acc.c.search')} onkeydown={(e) => {
 				if (e.key === 'Escape') (e.stopPropagation(), (store.peopleSearch = ''), e.currentTarget.blur());
-				else if (e.key === 'Enter' && order.length && leave()) store.openPerson(order[0].email);
+				else if (e.key === 'Enter' && order.length) void leave().then((ok) => ok && store.openPerson(order[0].email));
 				else if (e.key === 'ArrowDown') (e.preventDefault(), e.currentTarget.blur(), step(store.person ? 1 : 0));
 			}} data-testid="contacts-search" />
 		</label>
@@ -416,7 +420,7 @@
 					<span class="spacer"></span>
 					<button class="btn sm" disabled={!store.accounts.length} onclick={() => write(everyone.filter((c) => c.saved && has(c, shownGroup.name)))}><Icon name="mail" size={14} />{t('acc.c.writeGroup', { x: shownGroup.name })}</button>
 					<button class="tb" onclick={() => (renaming = shownGroup.name)} title={t('acc.c.renameGroup')} aria-label={t('acc.c.renameGroup')}><Icon name="edit" size={16} /></button>
-					<button class="tb" onclick={() => confirm(t('acc.c.dropGroupSure', { x: shownGroup.name })) && store.renameGroup(shownGroup.name, '')} title={t('acc.c.dropGroup')} aria-label={t('acc.c.dropGroup')}><Icon name="trash" size={16} /></button>
+					<button class="tb" onclick={() => dropGroup(shownGroup.name)} title={t('acc.c.dropGroup')} aria-label={t('acc.c.dropGroup')}><Icon name="trash" size={16} /></button>
 				{/if}
 			</div>
 		{/if}
@@ -534,7 +538,7 @@
 					{:else}
 						<ul class="mails">
 							{#each mail.list as m (m.id)}
-								<li><button onclick={() => leave() && store.showMessage(m)}>
+								<li><button onclick={async () => (await leave()) && store.showMessage(m)}>
 									<Icon name={m.mailboxRole === 'sent' ? 'send' : 'mail'} size={15} />
 									<span class="m-text"><b>{m.subject || t('m.noSubject')}</b><small>{m.mailboxRole === 'sent' ? '' : display(m.from[0]) + ' · '}{m.preview}</small></span>
 									<time datetime={m.date}>{fmtShort(m.date)}</time>

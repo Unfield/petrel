@@ -10,6 +10,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - In the calendar an event of several days is one bar across them, as in Gmail and Outlook, instead of a chip on each day. Drag it at any of its days to move it.
 - The calendar shows how you answered an invitation: outlined while you haven't, hatched for maybe, struck through when declined. Events that are over step back, and hours outside your working hours are shaded.
+- Questions such as whether to discard changes or empty the trash come in Petrel's own dialog, not the browser's gray box, and their buttons say what they do.
+
+### Security
+
+- A link that shows one address but opens another now shows the real address in full before you open it, its site standing out. Every link in a message in Spam asks first.
 
 ## [0.13.1] - 2026-12-28
 

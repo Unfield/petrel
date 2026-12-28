@@ -778,7 +778,7 @@
 								{#if tr}
 									<div class="msg-body tr-text">{tr.text}</div>
 								{:else}
-									<div class="msg-body"><MessageBody html={full.body.html} plain={full.body.plain} images={imagesOn(m)} messageId={m.id} dark={store.dark && !original.has(m.id)} {words} onquote={(html) => store.quote(m, html)} /></div>
+									<div class="msg-body"><MessageBody html={full.body.html} plain={full.body.plain} images={imagesOn(m)} messageId={m.id} junk={m.mailboxRole === 'junk'} dark={store.dark && !original.has(m.id)} {words} onquote={(html) => store.quote(m, html)} /></div>
 								{/if}
 								{#if files.length}
 									{const zip = $derived(files.length > 1 && !full.pgp?.encrypted)}

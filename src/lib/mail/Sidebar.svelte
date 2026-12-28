@@ -3,6 +3,7 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import { anchored } from './anchored';
 	import Icon from './Icon.svelte';
+	import { ask } from './question.svelte';
 	import { rest } from './warm';
 	import MiniMonth from './MiniMonth.svelte';
 	import { dropTarget } from './drag';
@@ -81,6 +82,14 @@
 		if (id === 'cal:') return store.addCalendar(calInto, n);
 		const c = store.calendars.find((x) => 'cal:' + x.id === id);
 		if (c && c.name !== n) await store.renameCalendar(c, n);
+	}
+	async function dropCalendar(c: (typeof store.calendars)[number]) {
+		menu = '';
+		if (await ask(t('cal.manage.removeSure', { x: c.name }), { yes: t('cal.delete'), danger: true })) void store.deleteCalendar(c);
+	}
+	async function dropFolder(b: { id: string; name: string; total: number }) {
+		menu = '';
+		if (await ask(t('m.fo.deleteConfirm', { name: b.name, n: b.total }), { yes: t('cal.delete'), danger: true })) void store.folderOp('delete', { folder: b.id });
 	}
 	let subscribing = $state(false);
 	/** What was typed stays when it isn't a calendar, to be put right. */
@@ -312,7 +321,7 @@
 									<button role="menuitem" onclick={() => ((menu = ''), importTo(c.id))}><Icon name="upload" size={16} />{t('cal.import.menu')}</button>
 									{#if !lastOwn(c)}
 										<hr />
-										<button role="menuitem" class="danger" onclick={() => ((menu = ''), confirm(t('cal.manage.removeSure', { x: c.name })) && store.deleteCalendar(c))}><Icon name="trash" size={16} />{t('cal.manage.remove')}</button>
+										<button role="menuitem" class="danger" onclick={() => dropCalendar(c)}><Icon name="trash" size={16} />{t('cal.manage.remove')}</button>
 									{/if}
 								{/if}
 							</div>
@@ -386,7 +395,7 @@
 								{#if b.unread}<button role="menuitem" onclick={() => ((menu = ''), store.folderOp('readAll', { folder: b.id }))}><Icon name="mailOpen" size={16} />{t('m.fo.readAll')}</button>{/if}
 								<button role="menuitem" onclick={() => startNaming(b.id, b.name)}><Icon name="edit" size={16} />{t('m.fo.rename')}</button>
 								<hr />
-								<button role="menuitem" class="danger" onclick={() => ((menu = ''), confirm(t('m.fo.deleteConfirm', { name: b.name, n: b.total })) && store.folderOp('delete', { folder: b.id }))}><Icon name="trash" size={16} />{t('m.fo.delete')}</button>
+								<button role="menuitem" class="danger" onclick={() => dropFolder(b)}><Icon name="trash" size={16} />{t('m.fo.delete')}</button>
 							</div>
 						{/if}
 					</div>

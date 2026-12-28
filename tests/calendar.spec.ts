@@ -98,11 +98,14 @@ test('an event is drawn, looked at, moved, and moved back', async () => {
 test('unsaved changes are asked about', async () => {
 	await draw(4, 13, 14);
 	await dialog().locator('.ev-title').fill('Half done');
-	page.once('dialog', (d) => d.dismiss());
 	await page.keyboard.press('Escape');
+	await expect(page.getByTestId('ask')).toContainText('Discard your changes?');
+	await shot('ask');
+	await page.keyboard.press('Escape');
+	await expect(page.getByTestId('ask')).toHaveCount(0);
 	await expect(dialog()).toBeVisible();
-	page.once('dialog', (d) => d.accept());
 	await page.keyboard.press('Escape');
+	await page.getByTestId('ask').getByRole('button', { name: 'Discard' }).click();
 	await expect(dialog()).toBeHidden();
 });
 
@@ -253,8 +256,9 @@ test('the last Friday of the month', async () => {
 	// Another day is another such day.
 	await dialog().getByLabel('Starts').fill('2027-03-09');
 	await expect(said).toHaveText('Every month on the second Tuesday');
-	page.once('dialog', (d) => d.accept());
 	await page.keyboard.press('Escape');
+	await expect(page.getByTestId('ask').getByRole('button', { name: 'Discard' })).toBeFocused();
+	await page.keyboard.press('Enter');
 	await expect(dialog()).toHaveCount(0);
 });
 
@@ -324,8 +328,8 @@ test('calendars are added, coloured, renamed, shown alone and deleted', async ()
 	await expect(ev).toHaveCount(0);
 	await pick('Personal', 'Show all');
 	await expect(ev).toBeVisible();
-	page.once('dialog', (d) => d.accept());
 	await pick('Band', 'Delete');
+	await page.getByTestId('ask').getByRole('button', { name: 'Delete' }).click();
 	await expect(row('Band')).toHaveCount(0);
 	await expect(ev).toHaveCount(0);
 	await expect(items.first()).toBeVisible();

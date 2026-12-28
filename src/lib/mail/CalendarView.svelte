@@ -4,6 +4,7 @@
 	import EventPeek from './EventPeek.svelte';
 	import EventPeople from './EventPeople.svelte';
 	import Icon from './Icon.svelte';
+	import { ask } from './question.svelte';
 	import type { MailStore } from './store.svelte';
 	import { birthdaysOn } from './birthday';
 	import CalendarPrint from './CalendarPrint.svelte';
@@ -361,8 +362,8 @@
 		before = JSON.stringify(ed);
 		editing = ed;
 	}
-	function closeEditor() {
-		if (editing && JSON.stringify(editing) !== before && !confirm(t('cal.discard'))) return;
+	async function closeEditor() {
+		if (editing && JSON.stringify(editing) !== before && !(await ask(t('cal.discard'), { yes: t('m.ask.discard'), no: t('m.ask.keep'), danger: true }))) return;
 		editing = null;
 	}
 
@@ -390,7 +391,7 @@
 
 	// "Only this event, or the series?"
 	let asking = $state<{ kind: 'edit' | 'delete'; done: (s: SeriesScope | null) => void } | null>(null);
-	function ask(kind: 'edit' | 'delete') {
+	function askScope(kind: 'edit' | 'delete') {
 		return new Promise<SeriesScope | null>((resolve) => {
 			asking = { kind, done: (s) => ((asking = null), resolve(s)) };
 		});
@@ -398,7 +399,7 @@
 	/** What of a series a change is for; null when it was called off. */
 	async function scopeFor(e: { occurrence?: string; exception?: boolean }): Promise<SeriesScope | null> {
 		if (!e.occurrence) return '';
-		return e.exception ? 'this' : ask('edit');
+		return e.exception ? 'this' : askScope('edit');
 	}
 
 	function toEdit(e: CalEvent): Edit {
@@ -645,7 +646,7 @@
 
 	async function remove(e: CalEvent) {
 		if (readonly(e)) return;
-		const scope = e.occurrence ? await ask('delete') : '';
+		const scope = e.occurrence ? await askScope('delete') : '';
 		if (scope === null) return;
 		editing = peek = null;
 		store.removeEvent(e, scope);

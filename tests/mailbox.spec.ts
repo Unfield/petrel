@@ -162,3 +162,23 @@ test('on a phone', async () => {
 	const [box, form] = [await part('vacation').locator('textarea').boundingBox(), await part('vacation').locator('form').boundingBox()];
 	expect(box!.x + box!.width).toBeLessThanOrEqual(form!.x + form!.width + 1);
 });
+
+test('an encryption key is made, and removed only when sure', async () => {
+	await page.setViewportSize({ width: 1280, height: 860 });
+	await page.goto('/settings/encryption');
+	await page.locator('input[name=passphrase]').first().fill('a long passphrase');
+	await page.locator('input[name=again]').fill('a long passphrase');
+	await page.getByRole('button', { name: 'Make key' }).click();
+	const key = page.locator('.keys li', { hasText: 'sam@petrel.test' });
+	await expect(key).toBeVisible();
+	const box = page.getByRole('alertdialog');
+	await key.getByRole('button', { name: 'Remove' }).click();
+	await expect(box).toContainText('Delete this key?');
+	await shot('key');
+	await box.getByRole('button', { name: 'Cancel' }).click();
+	await expect(box).toBeHidden();
+	await expect(key).toBeVisible();
+	await key.getByRole('button', { name: 'Remove' }).click();
+	await box.getByRole('button', { name: 'Remove' }).click();
+	await expect(key).toHaveCount(0);
+});

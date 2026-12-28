@@ -3,6 +3,7 @@
 	import { t, type MessageKey } from '@ternkit/tern';
 	import AwayBanner from './AwayBanner.svelte';
 	import Icon from './Icon.svelte';
+	import { ask } from './question.svelte';
 	import { rest } from './warm';
 	import SaveSearch from './SaveSearch.svelte';
 	import { marked, markedWords } from './searchQuery';
@@ -175,7 +176,7 @@
 				<button class="tb" onclick={() => store.folderHere('readAll')} title={t('m.fo.readAll')}><Icon name="mailOpen" /></button>
 			{/if}
 			{#if (store.folder === 'trash' || store.folder === 'junk' || store.boxRole(store.folder) === 'trash') && store.items.length}
-				<button class="btn sm empty-btn" onclick={() => confirm(t('m.fo.emptyConfirm')) && store.folderHere('empty')}>{store.folder === 'junk' ? t('m.fo.emptyJunk') : t('m.fo.emptyTrash')}</button>
+				<button class="btn sm empty-btn" onclick={async () => (await ask(t('m.fo.emptyConfirm'), { yes: t('m.ask.empty'), danger: true })) && store.folderHere('empty')}>{store.folder === 'junk' ? t('m.fo.emptyJunk') : t('m.fo.emptyTrash')}</button>
 			{/if}
 			{#if store.shown}
 				<div class="pop-wrap">

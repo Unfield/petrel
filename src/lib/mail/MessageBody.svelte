@@ -4,10 +4,11 @@
 	// allows images. Links open in a new tab, outside the sandbox.
 	import { t } from '@ternkit/tern';
 	import Icon from './Icon.svelte';
+	import { ask } from './question.svelte';
 	import { foundIn } from './searchQuery';
 	import { deceptiveLink, escapeHTML } from './util';
 
-	let { html, plain, images, messageId, dark = false, words = [], onquote }: { html: string; plain: boolean; images: boolean; messageId: string; dark?: boolean; words?: string[]; onquote?: (html: string) => void } = $props();
+	let { html, plain, images, messageId, dark = false, junk = false, words = [], onquote }: { html: string; plain: boolean; images: boolean; messageId: string; dark?: boolean; /** From the spam folder: every link asks. */ junk?: boolean; words?: string[]; onquote?: (html: string) => void } = $props();
 
 	let frame = $state<HTMLIFrameElement>();
 	let height = $state(60);
@@ -195,13 +196,19 @@
 			d.documentElement.style.colorScheme = getComputedStyle(frame!).colorScheme;
 		}
 		for (const a of d.querySelectorAll('a[href]')) a.setAttribute('rel', 'noopener noreferrer');
-		// A link whose text names another site than it opens asks first.
-		d.addEventListener('click', (e) => {
+		// A link whose text names another site than it opens asks first, and
+		// so does every one in spam.
+		const follow = async (e: MouseEvent) => {
 			const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
-			if (!a) return;
+			if (!a || e.button > 1 || !/^https?:$/.test(a.protocol)) return;
 			const shown = deceptiveLink(a.textContent ?? '', a.href);
-			if (shown && !confirm(t('m.r.linkWarn', { shown, real: new URL(a.href).hostname }))) e.preventDefault();
-		});
+			if (!shown && !junk) return;
+			e.preventDefault();
+			const yes = await ask(shown ? t('m.r.linkTitle') : t('m.r.linkJunk'), { note: shown ? t('m.r.linkNote', { shown }) : t('m.r.linkJunkNote'), link: a.href, yes: t('m.r.linkOpen'), danger: true, careful: true });
+			if (yes) window.open(a.href, '_blank', 'noopener,noreferrer');
+		};
+		d.addEventListener('click', follow);
+		d.addEventListener('auxclick', follow);
 		d.addEventListener('selectionchange', marked);
 		d.addEventListener('pointerdown', () => ((pressed = true), (mark = null)));
 		d.addEventListener('pointerup', () => ((pressed = false), marked()));

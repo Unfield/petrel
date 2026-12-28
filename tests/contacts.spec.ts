@@ -70,8 +70,8 @@ test('a contact is added, with a group, and changed', async () => {
 	await card().getByRole('button', { name: 'Edit' }).click();
 	await field('Company').fill('Northwind');
 	// Leaving asks, as there's something to lose.
-	page.once('dialog', (d) => d.dismiss());
 	await page.getByTestId('contact-add').click();
+	await page.getByTestId('ask').getByRole('button', { name: 'Keep editing' }).click();
 	await expect(field('Company')).toHaveValue('Northwind');
 	await save();
 	await expect(card().locator('.hero')).toContainText('Northwind');

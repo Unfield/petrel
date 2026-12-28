@@ -291,3 +291,41 @@ test('a code is copied with a click, and hidden pictures look tidy', async () =>
 		}
 	}
 });
+
+test('a link that goes elsewhere shows where, and links in spam ask', async () => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	const subject = `Your account ${tag}`;
+	await deliver({ From: 'Bank <info@bank.test>', To: 'sam@petrel.test', Subject: subject, 'Message-ID': `<${Math.random()}@bank.test>`, Date: new Date().toUTCString(), 'MIME-Version': '1.0', 'Content-Type': 'text/html; charset=utf-8' }, '<p><a href="http://127.0.0.1:1180/fake?next=signin">www.paypal.com</a></p><p><a href="http://127.0.0.1:1180/matches.ics">Read more</a></p>');
+	await page.goto('/mail');
+	const row = page.locator('.list .row', { hasText: subject });
+	for (const tab of ['primary', 'notifications']) {
+		await page.getByTestId(`tab-${tab}`).click();
+		if (await row.first().waitFor({ timeout: 3000 }).then(() => true, () => false)) break;
+	}
+	await row.click();
+	const body = page.frameLocator('iframe.mbody');
+	const box = page.getByTestId('ask');
+	await body.getByText('www.paypal.com').click();
+	await expect(box).toContainText('This link goes somewhere else');
+	await expect(box.locator('.link')).toHaveText('http://127.0.0.1:1180/fake?next=signin');
+	await expect(box.getByRole('button', { name: 'Cancel' })).toBeFocused();
+	await shot('link');
+	// Keys stay in the dialog: this would delete the message.
+	await page.keyboard.press('#');
+	await page.keyboard.press('Enter');
+	await expect(box).toHaveCount(0);
+	await expect(page.locator('.subject-line h1')).toHaveText(subject);
+	expect(page.context().pages()).toHaveLength(1);
+	await body.getByText('www.paypal.com').click();
+	const [pop] = await Promise.all([page.waitForEvent('popup'), box.getByRole('button', { name: 'Open anyway' }).click()]);
+	await pop.close();
+	// An honest link asks only once the message is in spam.
+	await page.locator('.subject-line h1').click();
+	await page.keyboard.press('!');
+	await page.locator('.sidebar .nav-item', { hasText: 'Spam' }).click();
+	await row.click();
+	await body.getByText('Read more').click();
+	await expect(box).toContainText('Open a link from spam?');
+	await page.keyboard.press('Escape');
+	await expect(box).toHaveCount(0);
+});

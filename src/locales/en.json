@@ -591,7 +591,6 @@
 			"cNameEmail": "The sender’s name shows {known}, but the message comes from {email}.",
 			"cLookalike": "{domain} looks like {known}, but it isn’t.",
 			"cFirst": "You don’t often get email from {email}.",
-			"linkWarn": "Careful: this link shows “{shown}” but goes to “{real}”. Open it anyway?",
 			"fileInvoice": "File as invoice",
 			"fileInvoiceHint": "Files this attachment with your invoices in {x}.",
 			"invoiceFiled": "Filed as an invoice in {x}.",
@@ -614,7 +613,12 @@
 			"quoteHint": "Quote the marked text in your reply",
 			"code": "Your code",
 			"codeCopy": "Copy",
-			"codeCopied": "Code copied."
+			"codeCopied": "Code copied.",
+			"linkTitle": "This link goes somewhere else",
+			"linkNote": "It shows “{shown}” but opens this address. Scams often look like this.",
+			"linkJunk": "Open a link from spam?",
+			"linkJunkNote": "Links in spam often lead to fake pages. Don’t enter passwords there.",
+			"linkOpen": "Open anyway"
 		},
 		"fo": {
 			"new": "New folder",
@@ -988,6 +992,11 @@
 			"notKept": "The draft couldn’t be saved, so it stays open.",
 			"notHere": "This folder isn’t loaded yet",
 			"notHereSub": "It shows as soon as Petrel reaches the server again."
+		},
+		"ask": {
+			"discard": "Discard",
+			"keep": "Keep editing",
+			"empty": "Delete for good"
 		}
 	},
 	"e": {
@@ -1426,7 +1435,6 @@
 			"created": "Made {date}",
 			"expires": "expires {date}",
 			"downloadPublic": "Public key",
-			"deleteConfirm": "Delete this key? Mail encrypted to it can’t be read without it.",
 			"unlocked": "Unlocked",
 			"lock": "Lock now",
 			"lockedHint": "Locked: Petrel asks for the passphrase when it needs the key.",
@@ -1452,7 +1460,9 @@
 				"import": "Imported",
 				"wkd": "Found on their domain (WKD)",
 				"autocrypt": "From their mail (Autocrypt)"
-			}
+			},
+			"deleteTitle": "Delete this key?",
+			"deleteNote": "Mail encrypted to it can’t be read without it."
 		},
 		"sh": {
 			"title": "Sharing",

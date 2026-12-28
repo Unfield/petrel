@@ -18,6 +18,7 @@
 	import TaskList from './TaskList.svelte';
 	import SubscriptionList from './SubscriptionList.svelte';
 	import SearchBox from './SearchBox.svelte';
+	import Ask from './Ask.svelte';
 	import Icon from './Icon.svelte';
 	import MessageList from './MessageList.svelte';
 	import NetBar from './NetBar.svelte';
@@ -648,4 +649,5 @@
 			<button class="x" onclick={() => (store.toast = null)} aria-label="Close"><Icon name="x" size={16} /></button>
 		{/if}
 	</div>
+	<Ask />
 </div>

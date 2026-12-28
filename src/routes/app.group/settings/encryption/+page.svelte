@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { brand } from '$lib/brand.svelte';
 	import { enhance, t } from '@ternkit/tern';
-	import { Alert, Badge, Button, Card } from '@ternkit/tern/ui';
+	import { Alert, AlertDialog, Badge, Button, Card } from '@ternkit/tern/ui';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
+	let asking = $state(false);
+	let dropping = '';
 	const f = $derived(form as { done?: string; emails?: string[]; message?: string; errors?: Record<string, string>; values?: Record<string, string> } | null);
 	// Which form the last answer is for, from the fields it echoes back.
 	const which = $derived(f?.values ? (f.values.again !== undefined ? 'generate' : f.values.new !== undefined ? 'import' : f.values.key !== undefined ? 'public' : f.values.email !== undefined ? 'lookup' : '') : '');
@@ -34,9 +36,9 @@
 							<span>{t('acc.pgp.created', { date: date(k.key.created) })}{k.key.expires ? ' · ' + t('acc.pgp.expires', { date: date(k.key.expires) }) : ''}</span>
 						</div>
 						<Button size="sm" variant="ghost" href="/api/pgp/public?id={k.id}" download="{k.email}.asc">{t('acc.pgp.downloadPublic')}</Button>
-						<form method="POST" action="?/delete" {@attach enhance(({ cancel }) => { if (!confirm(t('acc.pgp.deleteConfirm'))) cancel(); })}>
+						<form method="POST" action="?/delete" id="drop-{k.id}" {@attach enhance}>
 							<input type="hidden" name="id" value={k.id} />
-							<Button type="submit" size="sm" variant="ghost">{t('acc.box.remove')}</Button>
+							<Button type="button" size="sm" variant="ghost" onclick={() => ((dropping = String(k.id)), (asking = true))}>{t('acc.box.remove')}</Button>
 						</form>
 					</li>
 				{/each}
@@ -126,6 +128,15 @@
 		</div>
 	</Card>
 </div>
+
+<AlertDialog
+	bind:open={asking}
+	title={t('acc.pgp.deleteTitle')}
+	description={t('acc.pgp.deleteNote')}
+	confirmLabel={t('acc.box.remove')}
+	danger
+	onconfirm={() => (document.getElementById(`drop-${dropping}`) as HTMLFormElement | null)?.requestSubmit()}
+/>
 
 <style>
 	.sections { display: grid; gap: 1rem; }
