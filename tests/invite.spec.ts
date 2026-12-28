@@ -182,3 +182,30 @@ test('the calendar on paper has everything, and only the calendar', async () => 
 		await expect(page.locator('.cal-head')).toBeVisible();
 	}
 });
+
+test('the calendar shows how an invitation was answered', async () => {
+	const states = ['NEEDS-ACTION', 'TENTATIVE', 'DECLINED', 'ACCEPTED'];
+	const at = day(1, 9);
+	const headers = { 'Content-Type': 'text/calendar', Authorization: 'Basic ' + Buffer.from('empty@petrel.test:petrel').toString('base64') };
+	for (const [i, s] of states.entries()) {
+		const start = new Date(+at + i * 2 * 3600e3);
+		const data = ics('', [`UID:st-${i}-${tag}`, `DTSTART:${utc(start)}`, `DTEND:${utc(new Date(+start + 3600e3))}`, `SUMMARY:${s} ${tag}`, 'ORGANIZER:mailto:mia@example.com', `ATTENDEE;PARTSTAT=${s}:mailto:empty@petrel.test`]);
+		const res = await page.request.put(`http://127.0.0.1:1180/dav/me/calendars/personal/st-${i}-${tag}.ics`, { data, headers });
+		expect(res.ok(), `${s}: ${res.status()}`).toBe(true);
+	}
+	await page.goto('/mail?view=calendar');
+	await expect(page.locator('.cal-item').first()).toBeVisible();
+	await page.keyboard.press('w');
+	await page.locator('.cal-head .spinner').waitFor({ state: 'hidden' });
+	if (at.getDay() === 0) await page.keyboard.press('j'); // tomorrow is next week
+	const ev = (s: string) => page.locator('.ev', { hasText: `${s} ${tag}` });
+	await expect(ev('NEEDS-ACTION')).toHaveClass(/open/);
+	await expect(ev('TENTATIVE')).toHaveClass(/maybe/);
+	await expect(ev('DECLINED')).toHaveClass(/declined/);
+	await expect(ev('DECLINED')).toHaveAttribute('title', /Declined/);
+	await expect(ev('ACCEPTED')).not.toHaveClass(/open|maybe|declined/);
+	await shot('answers');
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await shot('answers-dark');
+	await page.emulateMedia({ colorScheme: 'light' });
+});

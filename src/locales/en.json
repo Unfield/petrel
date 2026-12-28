@@ -1688,6 +1688,11 @@
 			"sub": "Subscribed",
 			"failed": "Can’t be reached right now",
 			"copy": "Copy to my calendar"
+		},
+		"st": {
+			"open": "Not answered yet",
+			"maybe": "Maybe",
+			"declined": "Declined"
 		}
 	},
 	"native": {

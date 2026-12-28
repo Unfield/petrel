@@ -112,7 +112,8 @@
 	});
 
 	const shown = $derived([...events, ...feedEvents].sort((a, b) => +new Date(a.start) - +new Date(b.start)).filter((e) => !store.hiddenCalendars.has(e.calendar) && !store.isRemoved(e)));
-	const on = (d: Date) => shown.filter((e) => new Date(e.start) < addDays(d, 1) && new Date(e.end) > d && !(e.allDay && sameDay(new Date(e.end), d) && new Date(e.end).getHours() === 0 && !sameDay(new Date(e.start), d)));
+	const covers = (e: CalEvent, d: Date) => new Date(e.start) < addDays(d, 1) && new Date(e.end) > d && !(e.allDay && sameDay(new Date(e.end), d) && new Date(e.end).getHours() === 0 && !sameDay(new Date(e.start), d));
+	const on = (d: Date) => shown.filter((e) => covers(e, d));
 	// Tasks stand on the day they're due.
 	const tasks = $derived(store.hiddenCalendars.has('tasks') ? [] : store.tasks.filter((x) => x.due && !store.isRemoved(x)));
 	const tasksOn = (d: Date) => tasks.filter((x) => x.due!.slice(0, 10) === ymd(d));
@@ -135,8 +136,92 @@
 		store.taskOpen = x.id;
 		store.ui.tasks = true;
 	}
-	const timed = (d: Date) => on(d).filter((e) => !e.allDay && new Date(e.end).getTime() - new Date(e.start).getTime() < 24 * 3600e3);
-	const allDayOn = (d: Date) => on(d).filter((e) => e.allDay || new Date(e.end).getTime() - new Date(e.start).getTime() >= 24 * 3600e3);
+	const long = (e: CalEvent) => e.allDay || new Date(e.end).getTime() - new Date(e.start).getTime() >= 24 * 3600e3;
+	const timed = (d: Date) => on(d).filter((e) => !long(e));
+
+	/** Days in a row with what stands on them, line by line: an event of
+	 * several days is one bar across them, on the same line each day, and what
+	 * belongs to one day fills the lines between. */
+	type Bar = { e: CalEvent; i: number; span: number; before: boolean; after: boolean };
+	type Line = { bar: Bar } | { held: Bar } | { cake: { c: Contact; age?: number } } | { e: CalEvent } | { task: Task } | null;
+	function lines(row: Date[], month: boolean): { list: Line[]; more: number }[] {
+		const cells: Line[][] = row.map(() => []);
+		const bars = shown
+			.filter(long)
+			.map((e) => {
+				const at = row.map((d) => covers(e, d));
+				const i = at.indexOf(true);
+				return { e, i, span: at.filter(Boolean).length, before: i >= 0 && new Date(e.start) < row[i], after: i >= 0 && covers(e, addDays(row[at.lastIndexOf(true)], 1)) };
+			})
+			.filter((b) => b.i >= 0)
+			.sort((a, b) => a.i - b.i || b.span - a.span);
+		for (const bar of bars) {
+			const under = cells.slice(bar.i, bar.i + bar.span);
+			let n = 0;
+			while (under.some((c) => c[n])) n++;
+			under.forEach((c, k) => {
+				while (c.length < n) c.push(null);
+				c[n] = k ? { held: bar } : { bar };
+			});
+		}
+		row.forEach((d, i) => {
+			const own: Line[] = [...birthdays(d).map((cake) => ({ cake })), ...(month ? timed(d).map((e) => ({ e })) : []), ...tasksOn(d).map((task) => ({ task }))];
+			for (const x of own) {
+				const free = cells[i].indexOf(null);
+				if (free < 0) cells[i].push(x);
+				else cells[i][free] = x;
+			}
+		});
+		if (!month) return cells.map((list) => ({ list, more: 0 }));
+		// A month's day has room for four, or three and how many more. A bar
+		// without room on one of its days is left out on all of them.
+		const barOf = (x: Line) => (x && 'bar' in x ? x.bar : x && 'held' in x ? x.held : undefined);
+		const out = new Set<Bar>();
+		for (let again = true; again; ) {
+			again = false;
+			for (const c of cells) {
+				const room = c.length > 4 || c.some((x) => out.has(barOf(x)!)) ? 3 : 4;
+				for (const x of c.slice(room)) {
+					const b = barOf(x);
+					if (b && !out.has(b)) {
+						out.add(b);
+						again = true;
+					}
+				}
+			}
+		}
+		return cells.map((c) => {
+			const room = c.length > 4 || c.some((x) => out.has(barOf(x)!)) ? 3 : 4;
+			const list = c.slice(0, room).map((x) => (out.has(barOf(x)!) ? null : x));
+			return { list, more: c.filter(Boolean).length - list.filter(Boolean).length };
+		});
+	}
+	const cells = $derived.by(() => {
+		if (view === 'agenda') return [];
+		if (view !== 'month') return lines(days, false);
+		return Array.from({ length: days.length / 7 }, (_, w) => lines(days.slice(w * 7, w * 7 + 7), true)).flat();
+	});
+	/** The day of a bar that was taken hold of. */
+	function heldDay(ev: PointerEvent, d: Date, span: number): Date {
+		const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+		const part = (getComputedStyle(ev.currentTarget as HTMLElement).direction === 'rtl' ? r.right - ev.clientX : ev.clientX - r.left) / r.width;
+		return addDays(d, Math.min(span - 1, Math.max(0, Math.floor(part * span))));
+	}
+
+	/** My answer to someone's invitation, where it isn't yes. */
+	function answerTo(e: CalEvent): '' | 'open' | 'maybe' | 'declined' {
+		if (!e.organizer || !e.attendees?.length) return '';
+		const mine = myAddresses(e.calendar);
+		if (mine.has(e.organizer.email.toLowerCase())) return '';
+		const me = e.attendees.find((a) => mine.has(a.email.toLowerCase()));
+		if (!me) return '';
+		return me.status === 'DECLINED' ? 'declined' : me.status === 'TENTATIVE' ? 'maybe' : !me.status || me.status === 'NEEDS-ACTION' ? 'open' : '';
+	}
+	const look = (e: CalEvent) => [answerTo(e), { over: new Date(e.end) <= now }];
+	function tip(e: CalEvent): string {
+		const a = answerTo(e);
+		return a ? `${e.title} · ${t(`cal.st.${a}`)}` : e.title;
+	}
 
 	// Side by side when events overlap: each gets a column of its group.
 	function layoutDay(d: Date) {
@@ -538,7 +623,7 @@
 		const onmove = (m: PointerEvent) => {
 			if (!moved && Math.hypot(m.clientX - x0, m.clientY - y0) < 5) return;
 			moved = true;
-			const over = document.elementFromPoint(m.clientX, m.clientY)?.closest<HTMLElement>('.mday, .allday')?.dataset.day;
+			const over = document.elementsFromPoint(m.clientX, m.clientY).find((x): x is HTMLElement => x.matches('.mday, .allday'))?.dataset.day;
 			carried = { e, from: +d, over: over ? Number(over) : (carried?.over ?? +d) };
 		};
 		const onup = (u: PointerEvent) => {
@@ -635,9 +720,9 @@
 		return !ed.organizer || ed.organizer.email.toLowerCase() === c.email.toLowerCase();
 	}
 	// My place on someone else's invitation, to answer it from here.
+	const myAddresses = (calendar: string) => new Set([calOf(calendar)?.email, ...store.accounts.map((a) => a.email)].filter(Boolean).map((e) => e!.toLowerCase()));
 	function myAttendee(ed: Edit) {
-		const c = calOf(ed.calendar);
-		const mine = new Set([c?.email, ...store.accounts.map((a) => a.email)].filter(Boolean).map((e) => e!.toLowerCase()));
+		const mine = myAddresses(ed.calendar);
 		return ed.attendees.find((a) => mine.has(a.email.toLowerCase()));
 	}
 	let answering = $state(false);
@@ -725,6 +810,21 @@
 	<button class="chip-ev cake" title="{t('acc.c.birthday')}: {text}" onclick={() => store.showContacts(b.c.email)} data-testid="cal-birthday"><Icon name="cake" size={14} /><span>{text}</span></button>
 {/snippet}
 
+{#snippet line(x: Line, d: Date)}
+	{#if !x || 'held' in x}
+		<div class="gap"></div>
+	{:else if 'bar' in x}
+		{const { e, span, before, after } = $derived(x.bar)}
+		<button class={['chip-ev solid bar', look(e), { before, after, carried: carried?.e === e }]} style:--c={e.color} style:--span={span} onpointerdown={(ev) => carry(ev, e, heldDay(ev, d, span))} onclick={(ev) => open(e, ev)} title={tip(e)}>{#if !e.allDay && !before}<i>{time(new Date(e.start))}</i>{/if}{e.title || t('cal.untitled')}</button>
+	{:else if 'cake' in x}
+		{@render cake(x.cake)}
+	{:else if 'task' in x}
+		{@render taskChip(x.task, d)}
+	{:else}
+		<button class={['chip-ev', look(x.e), { carried: carried?.e === x.e }]} style:--c={x.e.color} onpointerdown={(ev) => carry(ev, x.e, d)} onclick={(ev) => open(x.e, ev)} title={tip(x.e)}><i>{time(new Date(x.e.start))}</i>{x.e.title || t('cal.untitled')}</button>
+	{/if}
+{/snippet}
+
 {#if printing}
 	{const grid = $derived(view === 'month' || view === 'week' || view === 'work')}
 	<CalendarPrint {title} columns={grid ? (view === 'work' ? 5 : 7) : 1} month={view === 'month' ? cursor.getMonth() : undefined} weeks={weekStart === 1} days={days.map((d) => ({ d, events: on(d), tasks: tasksOn(d), birthdays: birthdays(d) }))} />
@@ -791,23 +891,12 @@
 		<div class="month">
 			{#each days.slice(0, 7) as d (+d)}<div class="dow">{fmt({ weekday: 'short' }, d)}</div>{/each}
 			{#each days as d, i (+d)}
-				{const list = $derived(on(d))}
-				{const todo = $derived(tasksOn(d))}
-				{const cakes = $derived(birthdays(d))}
-				{const all = $derived(cakes.length + list.length + todo.length)}
-				{const room = $derived(all > 4 ? 3 : 4)}
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 				<div class={['mday', { other: d.getMonth() !== cursor.getMonth(), today: sameDay(d, today), over: carried?.over === +d }]} data-day={+d} ondblclick={(ev) => ev.target === ev.currentTarget && create(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9))}>
 					<button class="dnum" onclick={() => show('day', d)}>{d.getDate()}</button>
 					{#if weekStart === 1 && i % 7 === 0}<button class="wk" title={t('cal.weekNo', { n: weekNumber(d) })} onclick={() => show('week', d)}>{t('cal.weekShort', { n: weekNumber(d) })}</button>{/if}
-					{#each cakes.slice(0, room) as b (b.c.email)}{@render cake(b)}{/each}
-					{#each list.slice(0, Math.max(0, room - cakes.length)) as e (e.id + e.start)}
-						<button class={['chip-ev', { solid: e.allDay, carried: carried?.e === e }]} style:--c={e.color} onpointerdown={(ev) => carry(ev, e, d)} onclick={(ev) => open(e, ev)} title={e.title}>
-							{#if !e.allDay}<i>{time(new Date(e.start))}</i>{/if}{e.title}
-						</button>
-					{/each}
-					{#each todo.slice(0, Math.max(0, room - cakes.length - list.length)) as x (x.id)}{@render taskChip(x, d)}{/each}
-					{#if all > room}<button class="more-ev" onclick={() => show('day', d)}>{t('cal.more', { n: all - room })}</button>{/if}
+					{#each cells[i]?.list ?? [] as x, n (n)}{@render line(x, d)}{/each}
+					{#if cells[i]?.more}<button class="more-ev" onclick={() => show('day', d)}>{t('cal.more', { n: cells[i].more })}</button>{/if}
 				</div>
 			{/each}
 		</div>
@@ -823,7 +912,7 @@
 						<div class="alist">
 							{#each cakes as b (b.c.email)}{@render cake(b)}{/each}
 							{#each list as e (e.id + e.start)}
-								<button class="aev" style:--c={e.color} onclick={(ev) => open(e, ev)}>
+								<button class={['aev', look(e)]} title={tip(e)} style:--c={e.color} onclick={(ev) => open(e, ev)}>
 									<span class="dot"></span>
 									<span class="atime">{e.allDay ? t('cal.allDay') : `${time(new Date(e.start))} – ${time(new Date(e.end))}`}</span>
 									<b>{e.title}</b>{#if e.location}<span class="aloc">{e.location}</span>{/if}
@@ -845,12 +934,10 @@
 				<button class={['th', { today: sameDay(d, today) }]} onclick={() => show('day', d)}><span>{fmt({ weekday: 'short' }, d)}</span><b>{d.getDate()}</b></button>
 			{/each}
 			<div class="gutter allday-label">{t('cal.allDay')}</div>
-			{#each days as d (+d)}
+			{#each days as d, i (+d)}
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 				<div class={['allday', { over: carried?.over === +d }]} data-day={+d} onclick={(ev) => ev.target === ev.currentTarget && create(d, true)}>
-					{#each birthdays(d) as b (b.c.email)}{@render cake(b)}{/each}
-					{#each allDayOn(d) as e (e.id + e.start)}<button class={['chip-ev solid', { carried: carried?.e === e }]} style:--c={e.color} onpointerdown={(ev) => carry(ev, e, d)} onclick={(ev) => open(e, ev)} title={e.title}>{e.title}</button>{/each}
-					{#each tasksOn(d) as x (x.id)}{@render taskChip(x, d)}{/each}
+					{#each cells[i]?.list ?? [] as x, n (n)}{@render line(x, d)}{/each}
 				</div>
 			{/each}
 		</div>
@@ -860,15 +947,15 @@
 			</div>
 			{#each days as d (+d)}
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-				<div class={['col', { today: sameDay(d, today) }]} data-day={+d} onpointerdown={(ev) => draw(ev, d)} onclick={(e) => { if (e.target === e.currentTarget && !moved) create(quarter(Math.floor(e.offsetY / (HOUR / 2)) * 2, d)); }}>
+				<div class={['col', { today: sameDay(d, today) }]} data-day={+d} style:--ws={d.getDay() % 6 ? (store.prefs.workStart ?? 9) : 24} style:--we={d.getDay() % 6 ? (store.prefs.workEnd ?? 17) : 24} onpointerdown={(ev) => draw(ev, d)} onclick={(e) => { if (e.target === e.currentTarget && !moved) create(quarter(Math.floor(e.offsetY / (HOUR / 2)) * 2, d)); }}>
 					{#if drawn?.day === +d}<div class="drawn" style:top="{drawn.from * QUARTER}px" style:height="{(drawn.to - drawn.from) * QUARTER}px">{time(quarter(drawn.from, d))} – {time(quarter(drawn.to, d))}</div>{/if}
 					{#each layoutDay(d) as p (p.e.id + p.e.start)}
 						{const key = $derived(p.e.id + p.e.start)}
 						{const g = $derived(drag?.key === key ? drag : null)}
 						{const movable = $derived(mayMove(p.e))}
 						<button
-							title={p.e.title}
-							class={['ev', { movable, dragging: !!g }]}
+							title={tip(p.e)}
+							class={['ev', look(p.e), { movable, dragging: !!g }]}
 							style:--c={p.e.color}
 							style:top="{p.top + (g?.dy ?? 0)}px"
 							style:height="{Math.max(QUARTER, p.height + (g?.dh ?? 0))}px"
@@ -1060,6 +1147,26 @@
 	.chip-ev { display: block; text-align: start; border: 0; background: none; font: inherit; font-size: 12px; color: var(--text); padding: 1px 6px; border-radius: 5px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-inline-start: 3px solid var(--c); min-width: 0; }
 	.chip-ev.solid { background: color-mix(in oklab, var(--c) 22%, transparent); border-inline-start-color: var(--c); }
 	.chip-ev:hover { background: color-mix(in oklab, var(--c) 16%, transparent); }
+	.mday > .chip-ev, .mday > .chip-task, .mday > .gap, .allday > .chip-ev, .allday > .chip-task, .allday > .gap { height: 20px; flex: none; line-height: 18px; }
+	.gap { pointer-events: none; }
+	/* One bar over all its days: their widths, and what lies between them. */
+	.chip-ev.bar { position: relative; z-index: 1; width: calc(var(--span) * 100% + (var(--span) - 1) * var(--between)); background: color-mix(in oklab, var(--c) 22%, var(--surface)); font-weight: 500; }
+	.chip-ev.bar:hover { background: color-mix(in oklab, var(--c) 32%, var(--surface)); }
+	.mday { --between: 9px; }
+	.allday { --between: 5px; }
+	.bar.before { border-inline-start: 0; padding-inline-start: 9px; border-start-start-radius: 0; border-end-start-radius: 0; }
+	.bar.after { border-start-end-radius: 0; border-end-end-radius: 0; }
+	/* What's over steps back; what I haven't agreed to is only outlined,
+	   maybe is hatched, declined is struck through. */
+	.chip-ev.over, .ev.over, .aev.over { opacity: .62; }
+	.chip-ev.open, .ev.open { background: var(--surface); box-shadow: inset 0 0 0 1px var(--c); }
+	.chip-ev.maybe, .ev.maybe { background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--c) 26%, var(--surface)) 0 5px, color-mix(in oklab, var(--c) 9%, var(--surface)) 5px 10px); }
+	.chip-ev.declined, .ev.declined b, .aev.declined b { text-decoration: line-through; }
+	.chip-ev.declined, .ev.declined { background: var(--surface); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c) 45%, transparent); color: var(--text-2); }
+	.chip-ev.declined:not(.over), .ev.declined:not(.over), .aev.declined:not(.over) { opacity: .75; }
+	.aev.open .dot, .aev.declined .dot { background: none; box-shadow: inset 0 0 0 2px var(--c); }
+	.ev.dragging { opacity: .92; }
+	.chip-ev.carried { opacity: .45; }
 	.chip-ev i { font-style: normal; color: var(--text-3); margin-inline-end: 4px; font-size: 11px; }
 	.cake { display: flex; align-items: center; gap: 5px; border-inline-start: 0; padding-inline: 4px; color: var(--accent-ink); }
 	.cake span { overflow: hidden; text-overflow: ellipsis; color: var(--text); }
@@ -1080,7 +1187,7 @@
 	.tgrid-head.zones > .gutter:first-child { align-items: end; padding: 0 6px 4px 0; }
 	.zn { font-size: 10px; color: var(--text-3); text-align: end; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.gutter .hl { height: var(--hour); font-size: 10.5px; color: var(--text-3); text-align: end; padding-inline-end: 6px; transform: translateY(-7px); }
-	.col { position: relative; height: calc(24 * var(--hour)); border-inline-start: 1px solid var(--border); background-image: repeating-linear-gradient(to bottom, var(--border) 0 1px, transparent 1px var(--hour)); cursor: cell; }
+	.col { position: relative; height: calc(24 * var(--hour)); border-inline-start: 1px solid var(--border); --off: color-mix(in oklab, var(--text) 3.5%, transparent); background-image: repeating-linear-gradient(to bottom, var(--border) 0 1px, transparent 1px var(--hour)), linear-gradient(to bottom, var(--off) calc(var(--ws) * var(--hour)), transparent 0 calc(var(--we) * var(--hour)), var(--off) 0); cursor: cell; }
 	.col.today { background-color: color-mix(in oklab, var(--accent) 4%, transparent); }
 	.ev { position: absolute; border: 0; border-radius: 6px; padding: 3px 6px; text-align: start; font: inherit; font-size: 12px; overflow: hidden; cursor: pointer; background: color-mix(in oklab, var(--c) 24%, var(--surface)); border-inline-start: 3px solid var(--c); color: var(--text); display: flex; flex-direction: column; line-height: 1.25; }
 	.ev:hover { background: color-mix(in oklab, var(--c) 34%, var(--surface)); }

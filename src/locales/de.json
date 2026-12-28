@@ -2007,6 +2007,11 @@
 			"sub": "Abonniert",
 			"failed": "Gerade nicht erreichbar",
 			"copy": "In meinen Kalender kopieren"
+		},
+		"st": {
+			"open": "Noch nicht beantwortet",
+			"maybe": "Vielleicht",
+			"declined": "Abgesagt"
 		}
 	},
 	"native": {

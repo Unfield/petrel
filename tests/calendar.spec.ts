@@ -373,3 +373,56 @@ test('a calendar is subscribed to by its address, only read, and left', async ()
 	await expect(row).toHaveCount(0);
 	await expect(ev).toHaveCount(0);
 });
+
+test('an event of several days is one bar, week by week', async () => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	const calendars = (await (await page.request.get('/api/cal/calendars')).json()) as { id: string }[];
+	const at = (n: number, h = 0) => new Date(2027, 2, n, h);
+	const add = async (title: string, start: Date, end: Date, allDay: boolean) => {
+		// All days go out as the date's midnight UTC.
+		const u = (d: Date) => (allDay ? new Date(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate())) : d);
+		const res = await page.request.post('/api/cal/event', { data: { id: '', calendar: calendars[0].id, title, start: u(start), end: u(end), allDay, location: '', description: '', repeat: '' } });
+		expect(res.ok(), await res.text()).toBe(true);
+	};
+	const trip = `Trip ${tag}`, fair = `Fair ${tag}`;
+	await add(trip, at(10), at(17), true); // Wednesday to the next Tuesday
+	await add(fair, at(11), at(13), true);
+	for (const h of [9, 11, 13, 15]) await add(`Talk ${h} ${tag}`, at(12, h), at(12, h + 1), false);
+	await page.goto('/mail?view=calendar');
+	await expect(page.locator('.cal-item').first()).toBeVisible();
+	await page.keyboard.press('m');
+	const month = page.locator('.cal-head h2');
+	for (let i = 0; i < 6 && !(await month.textContent())!.includes('March 2027'); i++) await page.locator('.cal-head').getByRole('button', { name: 'Later', exact: true }).click();
+	await expect(month).toHaveText('March 2027');
+	const bars = page.locator('.bar', { hasText: trip });
+	await expect(bars).toHaveCount(2);
+	const cell = (n: number) => page.locator(`.mday[data-day="${+at(n)}"]`);
+	const box = async (l: ReturnType<typeof page.locator>) => (await l.boundingBox())!;
+	const [a, wed, sat] = [await box(bars.first()), await box(cell(10)), await box(cell(13))];
+	expect(a.x).toBeGreaterThanOrEqual(wed.x);
+	expect(a.x + a.width).toBeGreaterThan(sat.x + sat.width - 12);
+	expect(a.x + a.width).toBeLessThanOrEqual(sat.x + sat.width);
+	const f = await box(page.locator('.bar', { hasText: fair }));
+	expect(f.y).toBeGreaterThanOrEqual(a.y + a.height);
+	await shot('bars');
+	// Friday has two bars, four talks and what other tests left there: one
+	// fits, the rest is counted.
+	const friday = ((await (await page.request.get(`/api/cal/events?from=${at(12, 1).toISOString()}&to=${at(12, 23).toISOString()}`)).json()) as { title: string }[]).length;
+	expect(friday).toBeGreaterThanOrEqual(6);
+	await expect(cell(12).locator('.chip-ev:not(.bar)')).toHaveCount(1);
+	await expect(cell(12).locator('.more-ev')).toHaveText(`${friday - 3} more`);
+	// Held at its Friday and dropped a day later.
+	await page.mouse.move(wed.x + wed.width * 2.5, a.y + a.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(sat.x + sat.width / 2, sat.y + sat.height / 2, { steps: 6 });
+	await page.mouse.up();
+	await expect(cell(11).locator('.bar', { hasText: trip })).toBeVisible();
+	await expect(cell(10).locator('.bar', { hasText: trip })).toHaveCount(0);
+	await cell(11).locator('.dnum').click();
+	await page.keyboard.press('w');
+	await expect(page.locator('.allday .bar', { hasText: trip })).toHaveCount(1);
+	await shot('bars-week');
+	await page.locator('.bar', { hasText: fair }).click();
+	await expect(peek()).toContainText(fair);
+	await page.keyboard.press('Escape');
+});
