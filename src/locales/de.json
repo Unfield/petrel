@@ -2044,7 +2044,9 @@
 			"none": "In den nächsten Arbeitstagen passt keine Zeit allen.",
 			"find": "Gemeinsame Zeit finden",
 			"unknown": "Nicht bekannt ist, wann frei ist: {x}"
-		}
+		},
+		"map": "Karte",
+		"writeGuests": "E-Mail an alle"
 	},
 	"native": {
 		"title": "Angemeldet. Zurück zur App …",

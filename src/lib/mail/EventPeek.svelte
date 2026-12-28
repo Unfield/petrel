@@ -2,6 +2,7 @@
 	// An event at a glance, beside where it was clicked: when, where, with
 	// whom, my answer; editing it is one more click, as in Gmail and Outlook.
 	import { t, type MessageKey } from '@ternkit/tern';
+	import { formatAddresses } from './addresses';
 	import Icon from './Icon.svelte';
 	import ProposeForm from './ProposeForm.svelte';
 	import type { MailStore } from './store.svelte';
@@ -54,6 +55,22 @@
 		return `${fmt({ ...date, ...clock }, s)} – ${fmt({ ...date, ...clock }, en)}`;
 	});
 	const people = $derived(e.attendees ?? []);
+	/** Everyone on it but me and the rooms, to write to. */
+	const others = $derived.by(() => {
+		const all = [...(e.organizer ? [e.organizer] : []), ...people.filter((p) => !p.kind)];
+		return all.filter((p, i) => p.email && !store.isMe(p.email) && all.findIndex((x) => x.email.toLowerCase() === p.email.toLowerCase()) === i);
+	});
+	function write() {
+		const account = store.calendars.find((c) => c.id === e.calendar)?.account;
+		const c = { ...(account ? { accountId: account } : {}), to: formatAddresses(others.map((p) => ({ email: p.email, name: p.name ?? '' }))) + ', ', subject: e.title };
+		onclose();
+		store.compose(c);
+	}
+	/** An address rather than a room or a link: a street or a town to find. */
+	const mapped = $derived(
+		!!e.location && !/https?:/.test(e.location) && !people.some((p) => p.kind && p.name === e.location) &&
+			(/,\s*\S/.test(e.location) || /\b\d{5}\b/.test(e.location) || /(stra(ß|ss)e|str\.|platz|allee|gasse|\bweg|\b(street|st|road|rd|avenue|ave|lane|square))\s*\d*/i.test(e.location))
+	);
 	const counts = $derived(
 		(['ACCEPTED', 'TENTATIVE', 'DECLINED', 'NEEDS-ACTION'] as const).map((s) => [s, people.filter((p) => (p.status || 'NEEDS-ACTION') === s).length] as const).filter((c) => c[1])
 	);
@@ -87,20 +104,21 @@
 		</div>
 		<div class="line head"><span class="sq"></span><div><h3>{e.title || t('cal.untitled')}</h3><p>{when}</p>{#if e.occurrence}<p class="dim">{e.exception ? t('cal.exception') : e.rule ? ruleText(e.rule, new Date(e.start)) : t(`cal.r.${e.repeat === 'custom' ? 'series' : e.repeat}` as MessageKey)}</p>{/if}</div></div>
 		{#if e.url}<div class="line"><Icon name="video" size={17} /><a class="btn primary sm" href={e.url} target="_blank" rel="noopener noreferrer">{e.url.includes('://chat.') ? t('cal.join') : t('cal.openLink')}</a></div>{/if}
-		{#if e.location}<div class="line"><Icon name="pin" size={17} /><p>{#each parts(e.location) as p, i (i)}{#if p.link}<a href={p.x} target="_blank" rel="noopener noreferrer">{p.x}</a>{:else}{p.x}{/if}{/each}</p></div>{/if}
+		{#if e.location}<div class="line"><Icon name="pin" size={17} /><p>{#each parts(e.location) as p, i (i)}{#if p.link}<a href={p.x} target="_blank" rel="noopener noreferrer">{p.x}</a>{:else}{p.x}{/if}{/each}{#if mapped}{' · '}<a href="https://www.openstreetmap.org/search?query={encodeURIComponent(e.location ?? '')}" target="_blank" rel="noopener noreferrer">{t('cal.map')}</a>{/if}</p></div>{/if}
 		{#if people.length}
 			<div class="line"><Icon name="user" size={17} />
 				<div class="who">
 					<p class="dim">{counts.map(([s, n]) => `${n} ${t(`cal.ps.${s}` as MessageKey)}`).join(', ')}</p>
-					{#each people.slice(0, 8) as p (p.email)}<p title={p.email}><span class={['st', (p.status || 'NEEDS-ACTION').toLowerCase()]}></span>{p.name || p.email}{#if e.organizer?.email === p.email}<span class="dim"> · {t('cal.organizer')}</span>{/if}</p>{/each}
+					{#each people.slice(0, 8) as p (p.email)}<p title={p.email}><span class={['st', (p.status || 'NEEDS-ACTION').toLowerCase()]}></span>{p.name || p.email}{#if e.organizer?.email === p.email}<span class="dim">{' · '}{t('cal.organizer')}</span>{/if}</p>{/each}
 					{#if people.length > 8}<p class="dim">{t('cal.more', { n: people.length - 8 })}</p>{/if}
+					{#if others.length && store.accounts.length}<button class="btn sm" onclick={write} data-testid="peek-write"><Icon name="mail" size={14} />{t('cal.writeGuests')}</button>{/if}
 				</div>
 			</div>
 		{/if}
 		{#if e.description}<div class="line"><Icon name="list" size={17} /><p class="desc">{#each parts(e.description) as p, i (i)}{#if p.link}<a href={p.x} target="_blank" rel="noopener noreferrer">{p.x}</a>{:else}{p.x}{/if}{/each}</p></div>{/if}
 		{#if e.private}<div class="line dim"><Icon name="lock" size={17} /><p>{e.locked ? t('cal.privateLocked') : t('cal.private')}</p></div>{/if}
 		{#if e.away || e.show === 'free'}<div class="line dim"><Icon name="clock" size={17} /><p>{e.away ? t('cal.show.away') : t('cal.show.free')}</p></div>{/if}
-		{#if calendar}<div class="line dim"><Icon name="calendar" size={17} /><p>{calendar.name}{#if calendar.email} · {calendar.email}{/if}</p></div>{/if}
+		{#if calendar}<div class="line dim"><Icon name="calendar" size={17} /><p>{calendar.name}{#if calendar.email}{' · '}{calendar.email}{/if}</p></div>{/if}
 		{#if !mine && me}
 			<div class="answer" data-testid="ev-answer">
 				<span>{t('cal.going')}</span>
@@ -127,6 +145,7 @@
 	h3 { margin: 0 0 2px; font-size: 18px; line-height: 1.3; font-weight: 650; overflow-wrap: anywhere; }
 	p { margin: 0; overflow-wrap: anywhere; }
 	p a { color: var(--accent-ink); }
+	.who .btn { margin-top: 6px; }
 	.dim { color: var(--text-3); }
 	.desc { white-space: pre-wrap; }
 	.st { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-inline-end: 8px; border: 1.5px solid var(--text-3); box-sizing: border-box; }

@@ -1725,7 +1725,9 @@
 			"none": "No time in the next workdays works for everyone.",
 			"find": "Find a time for everyone",
 			"unknown": "Free times not known for: {x}"
-		}
+		},
+		"map": "Map",
+		"writeGuests": "Email everyone"
 	},
 	"native": {
 		"title": "Signed in. Back to the app…",

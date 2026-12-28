@@ -165,6 +165,8 @@
 		else if (e.key.length === 1) input?.focus(); // typing goes on in the field
 	}
 
+	/** Been in: the field keeps its room then, so nothing moves under a click. */
+	let used = $state(false);
 	const DRAG = 'application/x-petrel-address';
 	function dropped(e: DragEvent) {
 		over = false;
@@ -188,13 +190,13 @@
 <div
 	class="ac"
 	bind:this={root}
-	onfocusin={() => (within = true)}
+	onfocusin={() => (within = used = true)}
 	onfocusout={left}
 	ondragover={(e) => e.dataTransfer?.types.includes(DRAG) && (e.preventDefault(), e.stopPropagation(), (over = true))}
 	ondragleave={(e) => !root?.contains(e.relatedTarget as Node) && (over = false)}
 	ondrop={dropped}
 >
-	<div class={['rcpts', { over }]} onclick={(e) => e.target === e.currentTarget && input?.focus()}>
+	<div class={['rcpts', { over, used }]} onclick={(e) => e.target === e.currentTarget && input?.focus()}>
 	{#each shown as c, i (c)}
 		{const a = $derived(parseAddress(c))}
 		{const bad = $derived(!isEmail(a.email))}
@@ -273,6 +275,11 @@
 	.rcpts input {
 		flex: 1 1 90px;
 		height: 28px;
+	}
+	/* No empty line of its own below full ones until it's needed. */
+	.rcpts:not(.used) .rcpt ~ input {
+		flex-basis: 12px;
+		min-width: 0;
 	}
 	.rcpt {
 		display: inline-flex;

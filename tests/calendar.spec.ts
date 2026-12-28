@@ -515,3 +515,25 @@ test('times that suit everyone are suggested', async () => {
 	await page.unroute('**/api/cal/freebusy');
 	await page.setViewportSize({ width: 1440, height: 860 });
 });
+
+test('everyone in an event is written to, and its place found on a map', async () => {
+	await page.setViewportSize({ width: 1440, height: 860 });
+	const calendars = (await (await page.request.get('/api/cal/calendars')).json()) as { id: string }[];
+	const title = `Offsite ${tag}`;
+	const res = await page.request.post('/api/cal/event', { data: { id: '', calendar: calendars[0].id, title, start: new Date(2027, 6, 6, 10), end: new Date(2027, 6, 6, 12), allDay: false, location: 'Hafenstraße 12, Hamburg', description: '', repeat: '', invite: true, attendees: [{ email: 'mia@northwind.test', name: 'Mia Chen' }, { email: 'room@northwind.test', name: 'Harbor', kind: 'room' }] } });
+	expect(res.ok(), await res.text()).toBe(true);
+	await page.goto('/mail?view=calendar');
+	await expect(page.locator('.cal-item').first()).toBeVisible();
+	await page.getByTestId('cal-search').fill(title);
+	await page.locator('.aev', { hasText: title }).click();
+	const peek = page.getByTestId('event-peek');
+	await expect(peek.getByRole('link', { name: 'Map' })).toHaveAttribute('href', /openstreetmap\.org\/search\?query=Hafenstra%C3%9Fe%2012%2C%20Hamburg$/);
+	await shot('write');
+	await peek.getByTestId('peek-write').click();
+	await expect(peek).toBeHidden();
+	const to = page.locator('.compose .rcpt');
+	await expect(to).toHaveCount(1);
+	await expect(to).toContainText('Mia Chen');
+	await expect(page.locator('.compose').getByRole('textbox', { name: 'Subject' })).toHaveValue(title);
+	await shot('written');
+});

@@ -6,15 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-28
+
 ### Added
 
 - Events can show you as busy, free or out of office, as in Gmail and Outlook. Free ones don't block a time when others look for one, when you share your availability, or as a conflict on an invitation. New all-day events start out as free.
 - Private events: a lock marks them, and people you share the calendar with see only their time in Petrel, not what they are, and can't change them there.
 - Times that work for everyone, as in Gmail and Outlook: when a guest or a room is busy at the time you chose, the event suggests others in your working hours, and one click takes one. “Find a time for everyone” shows them any time. It needs a server that tells when people are free, such as keel.
+- Write to everyone in an event with one click, as in Gmail and Outlook, and open its address on a map (OpenStreetMap).
 
 ### Fixed
 
 - Calendars others share with you, and invitations you declined, no longer count as your own time when you share your availability. What's in shared calendars no longer shows as a conflict on an invitation either.
+- A reply to several people no longer shows an empty line below Cc before you add anyone.
 - Typing quickly into a new event's other fields could end up in its title.
 - The guests of an event stand in tidy rows again, with their names. They were cut down to a letter or two.
 - When you change a meeting, its guests no longer show as busy because of that same meeting.
@@ -627,7 +631,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/Unfield/petrel/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/Unfield/petrel/compare/v0.13.1...v0.14.0
 [0.13.1]: https://github.com/Unfield/petrel/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/Unfield/petrel/compare/v0.12.0...v0.13.0
