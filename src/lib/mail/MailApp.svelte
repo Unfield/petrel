@@ -337,6 +337,7 @@
 			const max = store.composes.find((c) => c.max);
 			if (max) return store.updateCompose(max.key, { max: false });
 			if ((e.target as HTMLElement).closest?.('.compose')) return;
+			if (store.view === 'calendar') return store.calKeys?.(e);
 			if (store.checked.size) return store.checked.clear();
 			if (store.openId && layout === 'off') return store.close();
 			return;
@@ -354,6 +355,8 @@
 		}
 		const el = e.target as HTMLElement;
 		if (el.closest?.('input, textarea, select, [contenteditable="true"]') || mod || e.altKey) return;
+		// The calendar has its own; g and ? work everywhere.
+		if (store.view === 'calendar' && !prefix && e.key !== 'g' && e.key !== '?') return store.calKeys?.(e);
 		const cur = store.openId ?? store.cursorId;
 		const target = store.replyTarget();
 		// With conversations selected, a shortcut is for all of them.

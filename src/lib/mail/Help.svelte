@@ -8,6 +8,7 @@
 	const mod = isMac() ? '⌘' : 'Ctrl';
 	const nav: [string, string[]][] = [['next', ['J']], ['prev', ['K']], ['open', ['Enter']], ['back', ['U']], ['search', ['/']], ['palette', [mod, 'K']], ['help', ['?']], ['close', ['Esc']], ['goInbox', ['G', 'I']], ['goStarred', ['G', 'S']], ['goSent', ['G', 'T']], ['goDrafts', ['G', 'D']], ['goArchive', ['G', 'A']]];
 	const acts: [string, string[]][] = [['compose', ['C']], ['reply', ['R']], ['replyAll', ['A']], ['forward', ['F']], ['archive', ['E']], ['delete', ['#']], ['star', ['S']], ['move', ['V']], ['label', ['L']], ['snooze', ['B']], ['mute', ['M']], ['select', ['X']], ['selectRange', ['Shift', '↑ ↓']], ['selectAll', ['*', 'A']], ['selectNone', ['*', 'N']], ['spam', ['!']], ['undo', ['Z']], ['read', ['Shift', 'I']], ['unread', ['Shift', 'U']], ['expandAll', [';']], ['collapseAll', [':']], ['send', [mod, 'Enter']], ['sendArchive', [mod, 'Shift', 'Enter']], ['link', [mod, 'K']], ['lists', [mod, 'Shift', '7 8']], ['strike', [mod, 'Shift', 'X']]];
+	const cal: [string, string[]][] = [['calToday', ['T']], ['calMove', ['J', 'K']], ['calViews', ['D', 'W', 'M', 'A']], ['calWork', ['X']], ['calNew', ['C']], ['calSearch', ['/']]];
 	const ops: [string, string][] = [['sFrom', 'from:anna'], ['sTo', 'to:bob@firma.de'], ['sSubject', 'subject:"Q3 Plan"'], ['sAttach', 'has:attachment'], ['sUnread', 'is:unread'], ['sStarred', 'is:starred'], ['sIn', 'in:sent'], ['sNot', '-newsletter'], ['sLabel', 'label:work'], ['sNewer', 'newer_than:7d'], ['sBefore', 'before:2026-12-01'], ['sLarger', 'larger:10M'], ['sPhrase', '"genau diese Worte"']];
 	const close = () => (store.ui.help = false);
 </script>
@@ -17,11 +18,13 @@
 	<div class="help" role="dialog" aria-modal="true" aria-label={t('m.h.title')}>
 		<div class="help-head"><h2>{t('m.h.title')}</h2><button class="icon-btn" onclick={close} aria-label="Close"><Icon name="x" /></button></div>
 		<div class="help-grid">
-			{#each [['nav', nav], ['actions', acts]] as const as [title, rows] (title)}
+			{#each [[['nav', nav], ['cal', cal]], [['actions', acts]]] as [string, [string, string[]][]][][] as column, i (i)}
 				<div>
+					{#each column as [title, rows] (title)}
 					<h3>{t(`m.h.${title}` as MessageKey)}</h3>
 					{#each rows as [k, keys] (k)}
 						<div class="hk"><span>{t(`m.h.${k}` as MessageKey)}</span><span>{#each keys as key (key)}<span class="kbd">{key}</span>{/each}</span></div>
+					{/each}
 					{/each}
 				</div>
 			{/each}
@@ -38,6 +41,7 @@
 </div>
 
 <style>
+	.help-grid h3:not(:first-child) { margin-top: 22px; }
 	.help-search {
 		padding: 0 22px 20px;
 	}

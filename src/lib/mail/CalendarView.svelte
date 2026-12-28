@@ -1,27 +1,42 @@
 <script lang="ts">
-	import { untrack } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { i18n, t, type MessageKey } from '@ternkit/tern';
+	import EventPeek from './EventPeek.svelte';
 	import EventPeople from './EventPeople.svelte';
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
-	import type { CalEvent } from './types';
-	import { locale } from './util';
+	import type { CalEvent, SeriesScope } from './types';
+	import { locale, weekStartsOn } from './util';
 
 	let { store }: { store: MailStore } = $props();
 
 	const HOUR = 48; // px per hour in the week and day views
-	type View = 'month' | 'week' | 'day' | 'agenda';
-	let view = $state<View>('week');
-	let cursor = $state(startOfDay(new Date()));
+	const VIEWS = ['day', 'work', 'week', 'month', 'agenda'] as const;
+	type View = (typeof VIEWS)[number];
+	// Kept on this device: a phone shows less than a desk.
+	const kept = (typeof localStorage === 'undefined' ? '' : localStorage.getItem('petrel-cal-view')) as View;
+	let view = $state<View>(VIEWS.includes(kept) ? kept : typeof innerWidth !== 'undefined' && innerWidth < 720 ? 'day' : 'week');
+	function show(v: View, at?: Date) {
+		view = v;
+		if (at) store.calDate = at;
+		localStorage.setItem('petrel-cal-view', v);
+	}
+	const cursor = $derived(store.calDate);
+	const go = (d: Date) => (store.calDate = startOfDay(d));
 	let events = $state<CalEvent[]>([]);
 	let loading = $state(false);
 	let failed = $state('');
 	let editing = $state<Edit | null>(null);
 	let saving = $state(false);
 	let grid = $state<HTMLElement>();
+	/** The event shown at a glance, beside where it was clicked. */
+	let peek = $state<{ e: CalEvent; at: DOMRect } | null>(null);
 
 	type Edit = {
 		id: string;
+		/** One of a series: which, and whether it was changed apart from it. */
+		occurrence?: string;
+		exception?: boolean;
 		calendar: string;
 		title: string;
 		date: string;
@@ -41,8 +56,7 @@
 		attendees: NonNullable<CalEvent['attendees']>;
 	};
 
-	// Monday first in most of the world, Sunday in the US.
-	const weekStart = $derived(i18n.locale === 'en' && !/GB|IE|AU|NZ/.test(navigator.language) ? 0 : 1);
+	const weekStart = $derived(weekStartsOn(i18n.locale));
 	const fmt = (o: Intl.DateTimeFormatOptions, d: Date) => new Intl.DateTimeFormat(locale(), o).format(d);
 	const time = (d: Date) => fmt({ hour: 'numeric', minute: '2-digit' }, d);
 
@@ -67,6 +81,10 @@
 	// The days the view shows.
 	const range = $derived.by(() => {
 		if (view === 'day') return { from: cursor, to: addDays(cursor, 1) };
+		if (view === 'work') {
+			const mon = addDays(startOfWeek(cursor), (8 - weekStart) % 7);
+			return { from: mon, to: addDays(mon, 5) };
+		}
 		if (view === 'week') return { from: startOfWeek(cursor), to: addDays(startOfWeek(cursor), 7) };
 		if (view === 'agenda') return { from: cursor, to: addDays(cursor, 30) };
 		const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
@@ -85,7 +103,7 @@
 		return `${fmt({ day: 'numeric', month: 'short' }, range.from)} – ${fmt({ day: 'numeric', month: 'short', year: 'numeric' }, last)}`;
 	});
 
-	const shown = $derived(events.filter((e) => !store.hiddenCalendars.has(e.calendar)));
+	const shown = $derived(events.filter((e) => !store.hiddenCalendars.has(e.calendar) && !store.isRemoved(e)));
 	const on = (d: Date) => shown.filter((e) => new Date(e.start) < addDays(d, 1) && new Date(e.end) > d && !(e.allDay && sameDay(new Date(e.end), d) && new Date(e.end).getHours() === 0 && !sameDay(new Date(e.start), d)));
 	const timed = (d: Date) => on(d).filter((e) => !e.allDay && new Date(e.end).getTime() - new Date(e.start).getTime() < 24 * 3600e3);
 	const allDayOn = (d: Date) => on(d).filter((e) => e.allDay || new Date(e.end).getTime() - new Date(e.start).getTime() >= 24 * 3600e3);
@@ -124,8 +142,12 @@
 		failed = '';
 		try {
 			if (!store.calendars.length) await store.loadCalendars();
+			const gone = store.removing.filter((r) => r.done);
 			const list = await store.loadEvents(range.from, range.to);
-			if (n === seq) events = list;
+			if (n !== seq) return;
+			events = list;
+			// What was deleted before this isn't in the list any more.
+			if (gone.length) store.removing = store.removing.filter((r) => !gone.includes(r));
 		} catch (e) {
 			if (n === seq) failed = (e as Error).message;
 		} finally {
@@ -139,9 +161,9 @@
 		// set them to a new empty list, ran again, and never finished.
 		untrack(load);
 	});
-	// Start the week and day views at 7:00, or at the first event.
+	// The week and day views start at 7:00.
 	$effect(() => {
-		if ((view === 'week' || view === 'day') && grid) grid.scrollTop = 7 * HOUR - 8;
+		if (grid) grid.scrollTop = 7 * HOUR - 8;
 	});
 
 	// A new event asked for by address (keel Chat's "Termin" button): the
@@ -164,7 +186,7 @@
 			start.setMinutes(0, 0, 0);
 			start.setHours(start.getHours() + 1);
 		}
-		cursor = startOfDay(start);
+		go(start);
 		create(start, !!req.allDay);
 		if (!editing) return;
 		editing.title = req.title;
@@ -174,8 +196,8 @@
 	});
 
 	function step(n: number) {
-		if (view === 'month') cursor = new Date(cursor.getFullYear(), cursor.getMonth() + n, 1);
-		else cursor = addDays(cursor, n * (view === 'week' ? 7 : view === 'agenda' ? 30 : 1));
+		if (view === 'month') go(new Date(cursor.getFullYear(), cursor.getMonth() + n, 1));
+		else go(addDays(cursor, n * (view === 'week' || view === 'work' ? 7 : view === 'agenda' ? 30 : 1)));
 	}
 
 	const REMINDERS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
@@ -187,40 +209,86 @@
 		return t('cal.rem.minutes', { n: m });
 	}
 
-	function create(start: Date, allDay = false) {
+	function create(start: Date, allDay = false, until?: Date) {
 		const cal = store.defaultCalendar();
 		if (!cal) return store.notify(t('cal.noCalendars'), undefined, true);
-		const end = allDay ? start : new Date(+start + 3600e3);
-		editing = { id: '', calendar: cal.id, title: '', date: ymd(start), start: hm(start), endDate: ymd(end), end: hm(end), allDay, location: '', description: '', repeat: '', away: false, reminder: allDay ? -1 : 15, uid: crypto.randomUUID(), url: '', attendees: [] };
+		const end = until ?? (allDay ? start : new Date(+start + 3600e3));
+		peek = null;
+		edit({ id: '', calendar: cal.id, title: '', date: ymd(start), start: hm(start), endDate: ymd(end), end: hm(end), allDay, location: '', description: '', repeat: '', away: false, reminder: allDay ? -1 : 15, uid: crypto.randomUUID(), url: '', attendees: [] });
 	}
 
-	function open(e: CalEvent) {
+	function open(e: CalEvent, ev: MouseEvent) {
 		if (moved) return; // the click that ends a drag
-		editing = toEdit(e);
+		peek = { e, at: (ev.currentTarget as HTMLElement).getBoundingClientRect() };
+	}
+
+	// Closing the editor asks before it loses what was typed.
+	let before = '';
+	function edit(ed: Edit) {
+		before = JSON.stringify(ed);
+		editing = ed;
+	}
+	function closeEditor() {
+		if (editing && JSON.stringify(editing) !== before && !confirm(t('cal.discard'))) return;
+		editing = null;
+	}
+
+	/** Moves the start, and the end along with it. */
+	function setStart(to: { date?: string; start?: string }) {
+		if (!editing || to.date === '' || to.start === '') return;
+		const length = +endOf(editing) - +startOf(editing);
+		Object.assign(editing, to);
+		const en = new Date(+startOf(editing) + Math.max(0, length));
+		const last = editing.allDay ? addDays(new Date(+en + 3600e3 * 2), -1) : en;
+		editing.endDate = ymd(last);
+		if (!editing.allDay) editing.end = hm(en);
+	}
+	function setAllDay(on: boolean) {
+		if (!editing) return;
+		editing.allDay = on;
+		// Days have no times to go back to: the morning, then.
+		if (!on && editing.start === editing.end) Object.assign(editing, { start: '09:00', end: '10:00' });
+	}
+
+	// "Only this event, or the series?"
+	let asking = $state<{ kind: 'edit' | 'delete'; done: (s: SeriesScope | null) => void } | null>(null);
+	function ask(kind: 'edit' | 'delete') {
+		return new Promise<SeriesScope | null>((resolve) => {
+			asking = { kind, done: (s) => ((asking = null), resolve(s)) };
+		});
+	}
+	/** What of a series a change is for; null when it was called off. */
+	async function scopeFor(e: { occurrence?: string; exception?: boolean }): Promise<SeriesScope | null> {
+		if (!e.occurrence) return '';
+		return e.exception ? 'this' : ask('edit');
 	}
 
 	function toEdit(e: CalEvent): Edit {
 		const s = new Date(e.start);
 		// All-day events end at the start of the day after.
 		const en = e.allDay ? addDays(new Date(e.end), -1) : new Date(e.end);
-		return { id: e.id, calendar: e.calendar, title: e.title, date: ymd(s), start: hm(s), endDate: ymd(en), end: hm(en), allDay: e.allDay, location: e.location ?? '', description: e.description ?? '', repeat: e.repeat ?? '', away: !!e.away, reminder: e.reminder ?? -1, uid: e.uid, url: e.url ?? '', organizer: e.organizer, attendees: e.attendees ?? [] };
+		return { id: e.id, occurrence: e.occurrence, exception: e.exception, calendar: e.calendar, title: e.title, date: ymd(s), start: hm(s), endDate: ymd(en), end: hm(en), allDay: e.allDay, location: e.location ?? '', description: e.description ?? '', repeat: e.repeat ?? '', away: !!e.away, reminder: e.reminder ?? -1, uid: e.uid, url: e.url ?? '', organizer: e.organizer, attendees: e.attendees ?? [] };
 	}
 
 	async function save() {
-		if (!editing) return;
+		if (!editing || saving) return;
+		// Another repetition is the series' own.
+		const repeats = editing.repeat !== (JSON.parse(before) as Edit).repeat;
+		const scope = editing.id && !(repeats && !editing.exception) ? await scopeFor(editing) : '';
+		if (scope === null || !editing) return;
 		saving = true;
-		if (await persist(editing)) editing = null;
+		if (await persist(editing, scope)) editing = null;
 		saving = false;
 		load();
 	}
 
 	/** Saves an event as edit says; people invited hear of the change. */
-	async function persist(ed: Edit): Promise<boolean> {
+	async function persist(ed: Edit, scope: SeriesScope = '', undo?: () => void): Promise<boolean> {
 		const start = ed.allDay ? new Date(`${ed.date}T00:00`) : new Date(`${ed.date}T${ed.start}`);
 		let end = ed.allDay ? addDays(new Date(`${ed.endDate}T00:00`), 1) : new Date(`${ed.endDate}T${ed.end}`);
 		if (end <= start) end = ed.allDay ? addDays(start, 1) : new Date(+start + 3600e3);
 		const invite = mayInvite(ed);
-		const ok = await store.saveEvent({ id: ed.id, calendar: ed.calendar, title: ed.title, start: start.toISOString(), end: end.toISOString(), allDay: ed.allDay, location: ed.location, description: ed.description, repeat: ed.repeat, away: ed.away, reminder: ed.reminder, uid: ed.id ? undefined : ed.uid, url: ed.url, invite, attendees: invite ? ed.attendees : undefined });
+		const ok = await store.saveEvent({ id: ed.id, calendar: ed.calendar, title: ed.title, start: start.toISOString(), end: end.toISOString(), allDay: ed.allDay, location: ed.location, description: ed.description, repeat: ed.repeat, away: ed.away, reminder: ed.reminder, uid: ed.id ? undefined : ed.uid, url: ed.url, invite, attendees: invite ? ed.attendees : undefined, occurrence: ed.occurrence, scope }, undo);
 		// New colleagues on the list join the event's chat room too.
 		if (ok && invite && ed.url && calOf(ed.calendar)?.meetings) {
 			void store.meeting({ calendar: ed.calendar, uid: ed.uid, title: ed.title, start: start.toISOString(), end: end.toISOString(), attendees: ed.attendees.filter((a) => !a.kind).map((a) => a.email) });
@@ -254,7 +322,7 @@
 		const now = Date.now();
 		const best = new Map<string, CalEvent>();
 		for (const e of pool) {
-			if (store.hiddenCalendars.has(e.calendar)) continue;
+			if (store.hiddenCalendars.has(e.calendar) || store.isRemoved(e)) continue;
 			const text = [e.title, e.location, e.description, e.organizer?.name, e.organizer?.email, ...(e.attendees ?? []).flatMap((a) => [a.name, a.email])].filter(Boolean).join(' ').toLowerCase();
 			if (!words.every((w) => text.includes(w))) continue;
 			const k = e.calendar + ' ' + e.uid;
@@ -266,29 +334,27 @@
 		}
 		return [...best.values()].sort((a, b) => +new Date(a.start) - +new Date(b.start));
 	});
-	function openFound(e: CalEvent) {
-		cursor = startOfDay(new Date(e.start));
-		query = '';
-		open(e);
+	function openFound(e: CalEvent, ev: MouseEvent) {
+		go(new Date(e.start));
+		open(e, ev);
 	}
 
 	/** A copy of the open event, as a new one: same time, people and
 	 * details, its own video call later. */
-	function duplicate() {
-		if (!editing) return;
-		const ed = editing;
-		editing = { ...ed, id: '', uid: crypto.randomUUID(), title: t('cal.copyOf', { x: ed.title }), url: '', organizer: undefined, attendees: mayInvite(ed) ? ed.attendees.map((a) => ({ ...a, status: 'NEEDS-ACTION' })) : [] };
+	function duplicate(ed: Edit) {
+		peek = null;
+		edit({ ...ed, id: '', occurrence: undefined, exception: undefined, uid: crypto.randomUUID(), title: t('cal.copyOf', { x: ed.title }), url: '', organizer: undefined, attendees: mayInvite(ed) ? ed.attendees.map((a) => ({ ...a, status: 'NEEDS-ACTION' })) : [] });
 	}
 
-	// Dragging an event in the day and week views, as in Gmail and Outlook:
-	// its body moves it (to another day too), its bottom edge changes its
-	// end; in quarter hours. Only my own single events: a series, someone
-	// else's invitation or a shared calendar open the editor instead.
+	// Dragging an event, as in Gmail and Outlook: its body moves it (to
+	// another day too), its bottom edge changes its end; in quarter hours. In
+	// the month it moves by days. Only my own events, not someone else's
+	// invitation or a shared calendar's.
 	const QUARTER = HOUR / 4;
 	let drag = $state<{ key: string; dy: number; dh: number; dx: number; px: number } | null>(null);
 	let moved = false;
 	function mayMove(e: CalEvent) {
-		return !e.repeat && !e.allDay && mayInvite(toEdit(e));
+		return mayInvite(toEdit(e));
 	}
 	function grab(ev: PointerEvent, e: CalEvent, key: string, resize: boolean) {
 		if (ev.button !== 0 || !mayMove(e)) return;
@@ -306,7 +372,7 @@
 			moved = true;
 			drag = resize ? { key, dy: 0, dh: dy, dx: 0, px: 0 } : { key, dy, dh: 0, dx, px: dx * width };
 		};
-		const onup = async () => {
+		const onup = (u: PointerEvent) => {
 			removeEventListener('pointermove', onmove);
 			removeEventListener('pointerup', onup);
 			removeEventListener('pointercancel', onup);
@@ -314,29 +380,164 @@
 			drag = null;
 			// The click after a drag shouldn't open the event.
 			setTimeout(() => (moved = false));
+			if (u.type === 'pointercancel') return;
 			if (!d || (!d.dy && !d.dh && !d.dx)) return;
-			const shift = (d.dy / HOUR) * 3600e3 + d.dx * 24 * 3600e3;
-			const s = new Date(+new Date(e.start) + shift);
-			let en = new Date(+new Date(e.end) + shift + (d.dh / HOUR) * 3600e3);
+			const by = (d.dy / HOUR) * 3600e3;
+			const s = new Date(+addDays(new Date(e.start), d.dx) + by);
+			let en = new Date(+addDays(new Date(e.end), d.dx) + by + (d.dh / HOUR) * 3600e3);
 			if (en <= s) en = new Date(+s + 15 * 60e3);
-			const ed = { ...toEdit(e), date: ymd(s), start: hm(s), endDate: ymd(en), end: hm(en) };
-			// Show it there at once; the calendar's answer follows.
-			const old = { start: e.start, end: e.end };
-			events = events.map((x) => (x === e ? { ...x, start: s.toISOString(), end: en.toISOString() } : x));
-			if (!(await persist(ed))) events = events.map((x) => (x.id === e.id && x.start === s.toISOString() ? { ...x, ...old } : x));
-			load();
+			void move(e, s, en);
 		};
 		addEventListener('pointermove', onmove);
 		addEventListener('pointerup', onup);
 		addEventListener('pointercancel', onup);
 	}
 
-	async function remove() {
-		if (!editing?.id || !confirm(editing.repeat ? t('cal.deleteSeries') : t('cal.deleteConfirm'))) return;
-		if (await store.deleteEvent(editing.id)) {
-			editing = null;
+	/** Moves an event there, shown at once; Undo puts it back. */
+	async function move(e: CalEvent, start: Date, end: Date) {
+		const scope = await scopeFor(e);
+		if (scope === null) return;
+		const by = +start - +new Date(e.start);
+		const put = (at: Date, to: Date) => (events = events.map((x) => (x.id === e.id && x.occurrence === e.occurrence ? { ...x, start: at.toISOString(), end: to.toISOString() } : x)));
+		put(start, end);
+		// A series moved as a whole has its occurrences elsewhere now.
+		const later = (at: string) => {
+			const days = Math.round((+startOfDay(start) - +startOfDay(new Date(e.start))) / 864e5);
+			const d = addDays(new Date(at), days);
+			return new Date(+d + by - (+addDays(new Date(e.start), days) - +new Date(e.start))).toISOString();
+		};
+		const back = async () => {
+			await persist({ ...toEdit(e), occurrence: e.occurrence && !scope ? later(e.occurrence) : e.occurrence }, scope);
 			load();
+		};
+		if (!(await persist(toEdit({ ...e, start: start.toISOString(), end: end.toISOString() }), scope, () => void back()))) put(new Date(e.start), new Date(e.end));
+		load();
+	}
+
+	// Drawing a new event over free time.
+	let drawn = $state<{ day: number; from: number; to: number } | null>(null);
+	const quarter = (n: number, d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), 0, n * 15);
+	function draw(ev: PointerEvent, d: Date) {
+		if (ev.button !== 0 || ev.pointerType === 'touch' || ev.target !== ev.currentTarget) return;
+		const top = (ev.currentTarget as HTMLElement).getBoundingClientRect().top;
+		const scroll = grid?.scrollTop ?? 0;
+		const at = (y: number) => Math.max(0, Math.min(96, (y - top + (grid?.scrollTop ?? 0) - scroll) / QUARTER));
+		const first = Math.floor(at(ev.clientY));
+		const y0 = ev.clientY;
+		moved = false;
+		const onmove = (m: PointerEvent) => {
+			if (!moved && Math.abs(m.clientY - y0) < 6) return;
+			moved = true;
+			const y = at(m.clientY);
+			drawn = y >= first ? { day: +d, from: first, to: Math.max(first + 1, Math.ceil(y)) } : { day: +d, from: Math.floor(y), to: first + 1 };
+		};
+		const onup = (u: PointerEvent) => {
+			removeEventListener('pointermove', onmove);
+			removeEventListener('pointerup', onup);
+			removeEventListener('pointercancel', onup);
+			const x = drawn;
+			drawn = null;
+			setTimeout(() => (moved = false));
+			if (x && u.type === 'pointerup') create(quarter(x.from, d), false, quarter(x.to, d));
+		};
+		addEventListener('pointermove', onmove);
+		addEventListener('pointerup', onup);
+		addEventListener('pointercancel', onup);
+	}
+
+	// Dragging to another day of the month.
+	let carried = $state<{ e: CalEvent; from: number; over: number } | null>(null);
+	function carry(ev: PointerEvent, e: CalEvent, d: Date) {
+		if (ev.button !== 0 || ev.pointerType === 'touch' || !mayMove(e)) return;
+		const x0 = ev.clientX, y0 = ev.clientY;
+		moved = false;
+		const onmove = (m: PointerEvent) => {
+			if (!moved && Math.hypot(m.clientX - x0, m.clientY - y0) < 5) return;
+			moved = true;
+			const over = document.elementFromPoint(m.clientX, m.clientY)?.closest<HTMLElement>('.mday')?.dataset.day;
+			carried = { e, from: +d, over: over ? Number(over) : (carried?.over ?? +d) };
+		};
+		const onup = (u: PointerEvent) => {
+			removeEventListener('pointermove', onmove);
+			removeEventListener('pointerup', onup);
+			removeEventListener('pointercancel', onup);
+			const c = carried;
+			carried = null;
+			setTimeout(() => (moved = false));
+			const days = c ? Math.round((c.over - c.from) / 864e5) : 0;
+			if (days && u.type === 'pointerup') void move(e, addDays(new Date(e.start), days), addDays(new Date(e.end), days));
+		};
+		addEventListener('pointermove', onmove);
+		addEventListener('pointerup', onup);
+		addEventListener('pointercancel', onup);
+	}
+
+	async function remove(e: CalEvent) {
+		const scope = e.occurrence ? await ask('delete') : '';
+		if (scope === null) return;
+		editing = peek = null;
+		store.removeEvent(e, scope);
+	}
+	/** The event the editor is open for. */
+	let edited: CalEvent | null = null;
+	function editPeeked() {
+		if (!peek) return;
+		edited = peek.e;
+		edit(toEdit(peek.e));
+		peek = null;
+	}
+
+	/** Shortcuts, as in Gmail's calendar. */
+	function keys(e: KeyboardEvent) {
+		if (e.key === 'Escape') {
+			if (asking) asking.done(null);
+			else if (editing) closeEditor();
+			else if (peek) peek = null;
+			return;
 		}
+		if (editing || asking) return;
+		const at = peek;
+		const map: Record<string, () => unknown> = {
+			t: () => go(new Date()),
+			j: () => step(1),
+			n: () => step(1),
+			ArrowRight: () => step(1),
+			k: () => step(-1),
+			p: () => step(-1),
+			ArrowLeft: () => step(-1),
+			d: () => show('day'),
+			x: () => show('work'),
+			w: () => show('week'),
+			m: () => show('month'),
+			a: () => show('agenda'),
+			c: () => create(nextFree()),
+			'/': () => searchInput?.focus(),
+			z: () => {
+				const undo = store.toast?.undo;
+				store.toast = null;
+				undo?.();
+			}
+		};
+		if (at) Object.assign(map, { e: editPeeked, Delete: () => remove(at.e), Backspace: () => remove(at.e) });
+		const fn = map[e.key];
+		if (!fn) return;
+		e.preventDefault();
+		if (e.key !== 'e' && e.key !== 'Delete' && e.key !== 'Backspace') peek = null;
+		fn();
+	}
+	onMount(() => {
+		store.calKeys = keys;
+		const tick = setInterval(() => (now = new Date()), 30_000);
+		return () => {
+			clearInterval(tick);
+			if (store.calKeys === keys) store.calKeys = null;
+		};
+	});
+	/** The next full hour today, or ten o'clock on the day shown. */
+	function nextFree() {
+		const n = new Date();
+		if (sameDay(cursor, n) && n.getHours() < 23) return new Date(n.getFullYear(), n.getMonth(), n.getDate(), n.getHours() + 1);
+		return new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate(), 10);
 	}
 
 	// I may change who is invited to my own events, not to someone else's
@@ -353,12 +554,13 @@
 		return ed.attendees.find((a) => mine.has(a.email.toLowerCase()));
 	}
 	let answering = $state(false);
-	async function answer(status: 'accepted' | 'tentative' | 'declined') {
-		if (!editing?.id) return;
+	async function answer(e: CalEvent, status: 'accepted' | 'tentative' | 'declined') {
 		answering = true;
-		if (await store.answerEvent(editing.id, status)) {
-			const me = myAttendee(editing);
-			if (me) me.status = status.toUpperCase();
+		if (await store.answerEvent(e.id, status)) {
+			for (const ed of [peek && toEdit(peek.e), editing]) {
+				const me = ed && myAttendee(ed);
+				if (me) me.status = status.toUpperCase();
+			}
 			load();
 		}
 		answering = false;
@@ -392,7 +594,8 @@
 
 	const focus = (el: HTMLInputElement) => void requestAnimationFrame(() => el.focus());
 	const calOf = (id: string) => store.calendars.find((c) => c.id === id);
-	const today = startOfDay(new Date());
+	let now = $state(new Date());
+	const today = $derived(startOfDay(now));
 	const hours = Array.from({ length: 24 }, (_, h) => h);
 	const hourLabel = (h: number) => fmt({ hour: 'numeric' }, new Date(2000, 0, 1, h));
 	// A second time zone beside the hours, as Outlook shows: what o'clock it
@@ -423,9 +626,9 @@
 
 <section class="pane cal" aria-label={t('cal.title')}>
 	<div class="cal-head">
-		<button class="btn sm" onclick={() => (cursor = startOfDay(new Date()))}>{t('cal.today')}</button>
-		<button class="tb" onclick={() => step(-1)} title={t('cal.prev')}><Icon name="back" /></button>
-		<button class="tb flip" onclick={() => step(1)} title={t('cal.next')}><Icon name="back" /></button>
+		<button class="btn sm" onclick={() => go(new Date())}>{t('cal.today')}</button>
+		<button class="tb" onclick={() => step(-1)} title={t('cal.prev')} aria-label={t('cal.prev')}><Icon name="back" /></button>
+		<button class="tb flip" onclick={() => step(1)} title={t('cal.next')} aria-label={t('cal.next')}><Icon name="back" /></button>
 		<h2>{title}</h2>
 		{#if loading}<span class="spinner"></span>{/if}
 		<span class="spacer"></span>
@@ -434,11 +637,14 @@
 			<input bind:this={searchInput} bind:value={query} type="search" placeholder={t('cal.search')} aria-label={t('cal.search')} onfocus={ensurePool} onkeydown={(e) => e.key === 'Escape' && ((query = ''), searchInput?.blur())} data-testid="cal-search" />
 		</label>
 		<div class="views" role="radiogroup" aria-label={t('cal.view')}>
-			{#each ['day', 'week', 'month', 'agenda'] as const as v (v)}
-				<button class={{ on: view === v }} role="radio" aria-checked={view === v} onclick={() => (view = v)}>{t(`cal.${v}` as MessageKey)}</button>
+			{#each VIEWS as v (v)}
+				<button class={{ on: view === v }} role="radio" aria-checked={view === v} onclick={() => show(v)}>{t(`cal.${v}` as MessageKey)}</button>
 			{/each}
 		</div>
-		<button class="btn primary sm" onclick={() => create(new Date(Math.max(+cursor, +today) + 10 * 3600e3))}><Icon name="plus" size={16} />{t('cal.new')}</button>
+		<select class="view-pick" aria-label={t('cal.view')} value={view} onchange={(e) => show(e.currentTarget.value as View)}>
+			{#each VIEWS as v (v)}<option value={v}>{t(`cal.${v}` as MessageKey)}</option>{/each}
+		</select>
+		<button class="btn primary sm new-ev" title={t('cal.new')} aria-label={t('cal.new')} onclick={() => create(nextFree())}><Icon name="plus" size={16} /><span>{t('cal.new')}</span></button>
 	</div>
 
 	{#if failed}<div class="list-error"><Icon name="alert" size={16} />{failed}</div>{/if}
@@ -454,7 +660,7 @@
 					<div class={['aday', { today: sameDay(d, today), past: +new Date(e.end) < Date.now() }]}>
 						<div class="adate"><b>{d.getDate()}</b><span>{fmt({ weekday: 'short', month: 'short', ...(d.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}) }, d)}</span></div>
 						<div class="alist">
-							<button class="aev" style:--c={e.color} onclick={() => openFound(e)}>
+							<button class="aev" style:--c={e.color} onclick={(ev) => openFound(e, ev)}>
 								<span class="dot"></span>
 								<span class="atime">{e.allDay ? t('cal.allDay') : `${time(d)} – ${time(new Date(e.end))}`}</span>
 								<b>{e.title || t('cal.untitled')}</b>{#if e.repeat}<span class="aloc" title={t('cal.repeats')}><Icon name="refresh" size={13} /></span>{/if}{#if e.location}<span class="aloc">{e.location}</span>{/if}
@@ -472,14 +678,14 @@
 			{#each days as d (+d)}
 				{const list = $derived(on(d))}
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-				<div class={['mday', { other: d.getMonth() !== cursor.getMonth(), today: sameDay(d, today) }]} ondblclick={() => create(new Date(+d + 9 * 3600e3))}>
-					<button class="dnum" onclick={() => ((cursor = d), (view = 'day'))}>{d.getDate()}</button>
+				<div class={['mday', { other: d.getMonth() !== cursor.getMonth(), today: sameDay(d, today), over: carried?.over === +d }]} data-day={+d} ondblclick={(ev) => ev.target === ev.currentTarget && create(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9))}>
+					<button class="dnum" onclick={() => show('day', d)}>{d.getDate()}</button>
 					{#each list.slice(0, 3) as e (e.id + e.start)}
-						<button class={['chip-ev', { solid: e.allDay }]} style:--c={e.color} onclick={() => open(e)} title={e.title}>
+						<button class={['chip-ev', { solid: e.allDay, carried: carried?.e === e }]} style:--c={e.color} onpointerdown={(ev) => carry(ev, e, d)} onclick={(ev) => open(e, ev)} title={e.title}>
 							{#if !e.allDay}<i>{time(new Date(e.start))}</i>{/if}{e.title}
 						</button>
 					{/each}
-					{#if list.length > 3}<button class="more-ev" onclick={() => ((cursor = d), (view = 'day'))}>{t('cal.more', { n: list.length - 3 })}</button>{/if}
+					{#if list.length > 3}<button class="more-ev" onclick={() => show('day', d)}>{t('cal.more', { n: list.length - 3 })}</button>{/if}
 				</div>
 			{/each}
 		</div>
@@ -492,7 +698,7 @@
 						<div class="adate"><b>{d.getDate()}</b><span>{fmt({ weekday: 'short', month: 'short' }, d)}</span></div>
 						<div class="alist">
 							{#each list as e (e.id + e.start)}
-								<button class="aev" style:--c={e.color} onclick={() => open(e)}>
+								<button class="aev" style:--c={e.color} onclick={(ev) => open(e, ev)}>
 									<span class="dot"></span>
 									<span class="atime">{e.allDay ? t('cal.allDay') : `${time(new Date(e.start))} – ${time(new Date(e.end))}`}</span>
 									<b>{e.title}</b>{#if e.location}<span class="aloc">{e.location}</span>{/if}
@@ -510,13 +716,13 @@
 		<div class={['tgrid-head', { zones: zone2 }]} style:--n={days.length}>
 			<div class="gutter">{#if zone2}<span class="zn" title={zone2.replaceAll('_', ' ')}>{zoneName}</span><span class="zn">{hereName}</span>{/if}</div>
 			{#each days as d (+d)}
-				<button class={['th', { today: sameDay(d, today) }]} onclick={() => ((cursor = d), (view = 'day'))}><span>{fmt({ weekday: 'short' }, d)}</span><b>{d.getDate()}</b></button>
+				<button class={['th', { today: sameDay(d, today) }]} onclick={() => show('day', d)}><span>{fmt({ weekday: 'short' }, d)}</span><b>{d.getDate()}</b></button>
 			{/each}
 			<div class="gutter allday-label">{t('cal.allDay')}</div>
 			{#each days as d (+d)}
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-				<div class="allday" ondblclick={() => create(d, true)}>
-					{#each allDayOn(d) as e (e.id + e.start)}<button class="chip-ev solid" style:--c={e.color} onclick={() => open(e)} title={e.title}>{e.title}</button>{/each}
+				<div class="allday" onclick={(ev) => ev.target === ev.currentTarget && create(d, true)}>
+					{#each allDayOn(d) as e (e.id + e.start)}<button class="chip-ev solid" style:--c={e.color} onclick={(ev) => open(e, ev)} title={e.title}>{e.title}</button>{/each}
 				</div>
 			{/each}
 		</div>
@@ -526,7 +732,8 @@
 			</div>
 			{#each days as d (+d)}
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-				<div class={['col', { today: sameDay(d, today) }]} onclick={(e) => { if (e.target === e.currentTarget) { const y = e.offsetY; create(new Date(+d + Math.floor(y / (HOUR / 2)) * 1800e3)); } }}>
+				<div class={['col', { today: sameDay(d, today) }]} data-day={+d} onpointerdown={(ev) => draw(ev, d)} onclick={(e) => { if (e.target === e.currentTarget && !moved) create(quarter(Math.floor(e.offsetY / (HOUR / 2)) * 2, d)); }}>
+					{#if drawn?.day === +d}<div class="drawn" style:top="{drawn.from * QUARTER}px" style:height="{(drawn.to - drawn.from) * QUARTER}px">{time(quarter(drawn.from, d))} – {time(quarter(drawn.to, d))}</div>{/if}
 					{#each layoutDay(d) as p (p.e.id + p.e.start)}
 						{const key = $derived(p.e.id + p.e.start)}
 						{const g = $derived(drag?.key === key ? drag : null)}
@@ -540,13 +747,13 @@
 							style:width="calc({100 / p.cols}% - 4px)"
 							style:translate={g?.px ? `${g.px}px 0` : undefined}
 							onpointerdown={(ev) => grab(ev, p.e, key, false)}
-							onclick={() => open(p.e)}
+							onclick={(ev) => open(p.e, ev)}
 						>
 							<b>{p.e.title}</b><span>{g ? time(new Date(+new Date(p.e.start) + (g.dy / HOUR) * 3600e3)) + ' – ' + time(new Date(+new Date(p.e.end) + ((g.dy + g.dh) / HOUR) * 3600e3)) : time(new Date(p.e.start))}{p.e.location ? ' · ' + p.e.location : ''}</span>
 							{#if movable}<span class="ev-resize" aria-hidden="true" onpointerdown={(ev) => (ev.stopPropagation(), grab(ev, p.e, key, true))}></span>{/if}
 						</button>
 					{/each}
-					{#if sameDay(d, today)}<div class="now" style:top="{((Date.now() - +d) / 3600e3) * HOUR}px"></div>{/if}
+					{#if sameDay(d, today)}<div class="now" style:top="{((+now - +d) / 3600e3) * HOUR}px"></div>{/if}
 				</div>
 			{/each}
 		</div>
@@ -555,13 +762,13 @@
 
 {#if editing}
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-	<div class="ev-scrim" onclick={() => (editing = null)}></div>
-	<div class="ev-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-label={editing.id ? t('cal.edit') : t('cal.new')} onkeydown={(e) => e.key === 'Escape' && (editing = null)}>
+	<div class="ev-scrim" onclick={closeEditor}></div>
+	<div class="ev-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-label={editing.id ? t('cal.edit') : t('cal.new')}>
 		<input class="ev-title" bind:value={editing.title} placeholder={t('cal.titlePlaceholder')} {@attach focus} onkeydown={(e) => e.key === 'Enter' && save()} />
 		<div class="ev-row">
-			<label class="check"><input type="checkbox" bind:checked={editing.allDay} />{t('cal.allDay')}</label>
+			<label class="check"><input type="checkbox" bind:checked={() => editing!.allDay, setAllDay} />{t('cal.allDay')}</label>
 			<label class="check"><input type="checkbox" bind:checked={editing.away} />{t('cal.away')}</label>
-			<select bind:value={editing.repeat} aria-label={t('cal.repeat')}>
+			<select bind:value={editing.repeat} disabled={editing.exception} aria-label={t('cal.repeat')}>
 				<option value="">{t('cal.once')}</option>
 				{#each ['daily', 'weekly', 'monthly', 'yearly'] as r (r)}<option value={r}>{t(`cal.r.${r}` as MessageKey)}</option>{/each}
 				{#if editing.repeat === 'custom'}<option value="custom">{t('cal.r.custom')}</option>{/if}
@@ -573,13 +780,13 @@
 			</select>
 		</div>
 		<div class="ev-row">
-			<input type="date" bind:value={editing.date} onchange={() => editing && editing.endDate < editing.date && (editing.endDate = editing.date)} aria-label={t('cal.starts')} />
-			{#if !editing.allDay}<input type="time" bind:value={editing.start} aria-label={t('cal.startTime')} />{/if}
+			<input type="date" bind:value={() => editing!.date, (date) => setStart({ date })} aria-label={t('cal.starts')} />
+			{#if !editing.allDay}<input type="time" bind:value={() => editing!.start, (start) => setStart({ start })} aria-label={t('cal.startTime')} />{/if}
 			<span>–</span>
 			<input type="date" bind:value={editing.endDate} min={editing.date} aria-label={t('cal.ends')} />
 			{#if !editing.allDay}<input type="time" bind:value={editing.end} aria-label={t('cal.endTime')} />{/if}
 		</div>
-		{#if editing.repeat && editing.id}<p class="ev-note">{t('cal.seriesNote')}</p>{/if}
+		{#if editing.exception}<p class="ev-note">{t('cal.exception')}</p>{/if}
 		{#if editing.away}<p class="ev-note">{t('cal.awayNote')}</p>{/if}
 		<input bind:value={editing.location} placeholder={t('cal.location')} />
 		{#if editing.url}
@@ -604,7 +811,7 @@
 				<div class="ev-answer" data-testid="ev-answer">
 					<span>{t('cal.going')}</span>
 					{#each [['accepted', 'cal.accept', 'ACCEPTED'], ['tentative', 'cal.maybe', 'TENTATIVE'], ['declined', 'cal.decline', 'DECLINED']] as const as [s, label, code] (s)}
-						<button class={['btn sm', { primary: me.status === code }]} disabled={answering} onclick={() => answer(s)}>{t(label)}</button>
+						<button class={['btn sm', { primary: me.status === code }]} disabled={answering} onclick={() => edited && answer(edited, s)}>{t(label)}</button>
 					{/each}
 				</div>
 			{/if}
@@ -613,8 +820,8 @@
 			<EventPeople {store} calendar={editing.calendar} start={startOf(editing)} end={endOf(editing)} allDay={editing.allDay} bind:attendees={editing.attendees} editable={mayInvite(editing)} />
 		{/if}
 		<div class="ev-foot">
-			{#if editing.id}<button class="btn" onclick={remove}><Icon name="trash" size={16} />{t('cal.delete')}</button>{/if}
-			{#if editing.id}<button class="btn" onclick={duplicate} data-testid="ev-duplicate"><Icon name="copy" size={16} />{t('cal.duplicate')}</button>{/if}
+			{#if editing.id}<button class="btn" onclick={() => edited && remove(edited)}><Icon name="trash" size={16} />{t('cal.delete')}</button>{/if}
+			{#if editing.id}<button class="btn" onclick={() => editing && duplicate(editing)} data-testid="ev-duplicate"><Icon name="copy" size={16} />{t('cal.duplicate')}</button>{/if}
 			<span class="spacer"></span>
 			<button class="btn" onclick={() => (editing = null)}>{t('acc.box.cancel')}</button>
 			<button class="btn primary" onclick={save} disabled={saving}>{t('acc.settings.save')}</button>
@@ -623,7 +830,61 @@
 	</div>
 {/if}
 
+{#if peek}
+	{const e = $derived(peek.e)}
+	<EventPeek
+		event={e}
+		at={peek.at}
+		calendar={calOf(e.calendar)}
+		mine={mayInvite(toEdit(e))}
+		me={myAttendee(toEdit(e))}
+		{answering}
+		onanswer={(s) => answer(e, s)}
+		onedit={editPeeked}
+		onduplicate={() => duplicate(toEdit(e))}
+		ondelete={() => remove(e)}
+		onclose={() => (peek = null)}
+	/>
+{/if}
+
+{#if asking}
+	{const q = $derived(asking)}
+	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+	<div class="ev-scrim ask" onclick={() => q.done(null)}></div>
+	<div class="ev-dialog ask" role="alertdialog" tabindex="-1" aria-modal="true" aria-label={t(`cal.s.${q.kind}` as MessageKey)} data-testid="series-scope" {@attach (el: HTMLElement) => el.querySelector('button')?.focus()}>
+		<h3>{t(`cal.s.${q.kind}` as MessageKey)}</h3>
+		<button class="btn" onclick={() => q.done('this')}>{t('cal.s.this')}</button>
+		{#if q.kind === 'delete'}<button class="btn" onclick={() => q.done('following')}>{t('cal.s.following')}</button>{/if}
+		<button class="btn" onclick={() => q.done('')}>{t('cal.s.all')}</button>
+		<div class="ev-foot"><span class="spacer"></span><button class="btn" onclick={() => q.done(null)}>{t('acc.box.cancel')}</button></div>
+	</div>
+{/if}
+
 <style>
+	.ev-scrim.ask { z-index: 72; }
+	.ev-dialog.ask { z-index: 73; width: min(340px, 92vw); top: 26vh; }
+	.ev-dialog.ask h3 { margin: 0 0 4px; font-size: 16px; font-weight: 650; }
+	.ev-dialog.ask > .btn { justify-content: flex-start; height: 40px; }
+	.drawn { position: absolute; inset-inline: 2px; z-index: 4; box-sizing: border-box; padding: 2px 6px; border-radius: 6px; background: var(--accent-soft); border: 1.5px solid var(--accent); color: var(--accent-ink); font-size: 11px; font-weight: 600; overflow: hidden; pointer-events: none; }
+	.mday.over { background: var(--accent-soft); }
+	.chip-ev.carried { opacity: .45; }
+	.tgrid-head, .tgrid { scrollbar-gutter: stable; }
+	.tgrid-head { overflow: hidden; }
+	/* Narrow: the views become a menu, then the new-event button its icon. */
+	.cal { container: cal / inline-size; }
+	.view-pick { display: none; height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; }
+	.new-ev { white-space: nowrap; flex: none; }
+	@container cal (max-width: 1040px) {
+		.cal-head .views { display: none; }
+		.view-pick { display: block; }
+	}
+	@container cal (max-width: 640px) {
+		.new-ev span, .cal-head .spacer { display: none; }
+		.new-ev { width: 34px; padding: 0; justify-content: center; }
+		.new-ev { margin-inline-start: auto; }
+		.cal-search { order: 11; flex: 0 1 150px; min-width: 0; }
+		.cal-search input { width: 100%; min-width: 0; }
+	}
 	.cal { display: flex; flex-direction: column; min-height: 0; overflow: hidden; }
 	.cal-head { display: flex; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
 	.cal-head h2 { font-size: 17px; margin: 0 6px; font-weight: 650; white-space: nowrap; }
@@ -685,8 +946,10 @@
 	.aev { display: flex; align-items: baseline; gap: 10px; border: 0; background: none; font: inherit; text-align: start; padding: 5px 8px; border-radius: 8px; cursor: pointer; color: var(--text); }
 	.aev:hover { background: var(--surface-2); }
 	.aev .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--c); flex: none; align-self: center; }
-	.atime { color: var(--text-2); font-size: 13px; min-width: 110px; }
-	.aloc { color: var(--text-3); font-size: 13px; }
+	.atime { color: var(--text-2); font-size: 13px; min-width: 110px; white-space: nowrap; flex: none; }
+	.aloc { color: var(--text-3); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.aev b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
+	.alist { min-width: 0; }
 
 	.ev-scrim { position: fixed; inset: 0; background: rgb(0 0 0 / 0.25); z-index: 70; }
 	.ev-dialog { position: fixed; inset-inline-start: 50%; top: 12vh; transform: translateX(-50%); width: min(520px, 94vw); max-height: 84vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 20px 60px rgb(0 0 0 / 0.3); padding: 18px; display: grid; gap: 10px; z-index: 71; }
@@ -712,8 +975,11 @@
 	.aday.past { opacity: .6; }
 	.ev-cal { position: absolute; top: 18px; inset-inline-end: 18px; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
 	@media (max-width: 720px) {
-		.cal-head h2 { font-size: 15px; width: 100%; order: 10; margin: 4px 0 0; }
+		.cal-head h2 { font-size: 15px; flex: 1 0 calc(100% - 170px); width: 0; order: 10; margin: 0; overflow: hidden; text-overflow: ellipsis; }
 		.mday { min-height: 64px; }
 		.chip-ev i { display: none; }
+		.aday { grid-template-columns: 56px minmax(0, 1fr); }
+		.aev { flex-wrap: wrap; column-gap: 8px; row-gap: 0; }
+		.aev .aloc { flex-basis: 100%; padding-inline-start: 17px; }
 	}
 </style>

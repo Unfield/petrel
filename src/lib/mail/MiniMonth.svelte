@@ -1,0 +1,56 @@
+<script lang="ts">
+	// A small month in the sidebar, to go to a day of the calendar.
+	import { i18n, t } from '@ternkit/tern';
+	import Icon from './Icon.svelte';
+	import type { MailStore } from './store.svelte';
+	import { locale, weekStartsOn } from './util';
+
+	let { store }: { store: MailStore } = $props();
+	const first = $derived(weekStartsOn(i18n.locale));
+	// The month shown: follows the calendar, and pages on its own.
+	let page = $derived(new Date(store.calDate.getFullYear(), store.calDate.getMonth(), 1));
+	const days = $derived.by(() => {
+		const lead = (page.getDay() - first + 7) % 7;
+		return Array.from({ length: 42 }, (_, i) => new Date(page.getFullYear(), page.getMonth(), 1 - lead + i));
+	});
+	const same = (a: Date, b: Date) => a.toDateString() === b.toDateString();
+	const now = new Date();
+	const turn = (n: number) => (page = new Date(page.getFullYear(), page.getMonth() + n, 1));
+	function pick(d: Date) {
+		store.calDate = d;
+		store.ui.drawer = false;
+	}
+</script>
+
+<div class="mini" data-testid="mini-month">
+	<div class="mini-head">
+		<b>{new Intl.DateTimeFormat(locale(), { month: 'long', year: 'numeric' }).format(page)}</b>
+		<button onclick={() => turn(-1)} aria-label={t('cal.prev')}><Icon name="left" size={15} /></button>
+		<button onclick={() => turn(1)} aria-label={t('cal.next')}><Icon name="right" size={15} /></button>
+	</div>
+	<div class="mini-grid">
+		{#each days.slice(0, 7) as d (+d)}<span class="dw">{new Intl.DateTimeFormat(locale(), { weekday: 'narrow' }).format(d)}</span>{/each}
+		{#each days as d (+d)}
+			<button
+				class={{ other: d.getMonth() !== page.getMonth(), today: same(d, now), on: same(d, store.calDate) }}
+				aria-label={new Intl.DateTimeFormat(locale(), { dateStyle: 'full' }).format(d)}
+				aria-current={same(d, now) ? 'date' : undefined}
+				onclick={() => pick(d)}>{d.getDate()}</button
+			>
+		{/each}
+	</div>
+</div>
+
+<style>
+	.mini { padding: 8px 8px 10px; }
+	.mini-head { display: flex; align-items: center; padding-inline-start: 7px; font-size: 13px; margin-bottom: 4px; }
+	.mini-head b { flex: 1; font-weight: 620; }
+	.mini-head button { width: 28px; height: 28px; }
+	.mini-grid { display: grid; grid-template-columns: repeat(7, 1fr); justify-items: center; }
+	.dw { font-size: 10.5px; color: var(--text-3); padding: 3px 0; }
+	button { border: 0; background: none; color: var(--text); font: inherit; font-size: 12px; width: 28px; height: 28px; border-radius: 50%; cursor: pointer; display: grid; place-items: center; padding: 0; }
+	button:hover { background: var(--surface-3); }
+	.other { color: var(--text-3); }
+	.on { background: var(--accent-soft); color: var(--accent-ink); font-weight: 650; }
+	.today { background: var(--accent); color: var(--accent-fg); font-weight: 650; }
+</style>

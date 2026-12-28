@@ -1,0 +1,359 @@
+package cal
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"sort"
+	"strings"
+	"time"
+
+	"github.com/emersion/go-ical"
+	"github.com/teambition/rrule-go"
+)
+
+// A repeating event is one object: the series, and for each occurrence
+// that differs an exception of its own (RECURRENCE-ID); the ones left out
+// are dates on the series (EXDATE).
+
+// ErrRule: the series repeats by a rule that can't be moved to other days.
+var ErrRule = errors.New("cal: this series' days can't be changed here")
+
+// What of a series a change is for.
+const (
+	ScopeAll       = ""          // every occurrence
+	ScopeThis      = "this"      // the one named
+	ScopeFollowing = "following" // it and the later ones (deleting only)
+)
+
+// instant is the time a property names, dates as midnight UTC.
+func instant(p *ical.Prop) (time.Time, bool) {
+	if p == nil {
+		return time.Time{}, false
+	}
+	t, err := p.DateTime(time.Local)
+	if err != nil {
+		return time.Time{}, false
+	}
+	if isDate(p) {
+		t = DayOf(t)
+	}
+	return t, true
+}
+
+func isDate(p *ical.Prop) bool { return p != nil && p.ValueType() == ical.ValueDate }
+
+// zoneOf is the zone the series keeps its clock times in, else the
+// caller's, else UTC.
+func zoneOf(master *ical.Component, zone string) *time.Location {
+	if master != nil {
+		if p := master.Props.Get(ical.PropDateTimeStart); p != nil {
+			if id := p.Params.Get(ical.PropTimezoneID); id != "" {
+				if loc, err := time.LoadLocation(id); err == nil {
+					return loc
+				}
+			}
+		}
+	}
+	if zone != "" && zone != "Local" {
+		if loc, err := time.LoadLocation(zone); err == nil {
+			return loc
+		}
+	}
+	return time.UTC
+}
+
+// timeProp is a DTSTART, RECURRENCE-ID or EXDATE for t: a date, or a time
+// on the zone's clock.
+func timeProp(name string, t time.Time, date bool, loc *time.Location) *ical.Prop {
+	p := ical.NewProp(name)
+	if date {
+		p.SetDate(t.UTC())
+	} else {
+		p.SetDateTime(t.In(loc))
+	}
+	return p
+}
+
+// split finds a calendar object's series and its exceptions.
+func split(data *ical.Calendar) (master *ical.Component, exceptions []*ical.Component) {
+	for _, ch := range data.Children {
+		if ch.Name != ical.CompEvent {
+			continue
+		}
+		if ch.Props.Get(ical.PropRecurrenceID) != nil {
+			exceptions = append(exceptions, ch)
+		} else {
+			master = ch
+		}
+	}
+	return master, exceptions
+}
+
+// splitExdates gives each left-out date a property of its own: some
+// calendars write several into one, which the iCalendar reader refuses.
+func splitExdates(comp *ical.Component) {
+	old := comp.Props[ical.PropExceptionDates]
+	if !slices.ContainsFunc(old, func(p ical.Prop) bool { return strings.Contains(p.Value, ",") }) {
+		return
+	}
+	var out []ical.Prop
+	for _, p := range old {
+		for _, v := range strings.Split(p.Value, ",") {
+			one := p
+			one.Value = strings.TrimSpace(v)
+			out = append(out, one)
+		}
+	}
+	comp.Props[ical.PropExceptionDates] = out
+}
+
+// nearest is the series' occurrence closest to t.
+func nearest(master *ical.Component, t time.Time) (time.Time, bool) {
+	set, err := master.RecurrenceSet(time.Local)
+	if err != nil || set == nil {
+		return time.Time{}, false
+	}
+	date := isDate(master.Props.Get(ical.PropDateTimeStart))
+	if date { // dates are read on the server's clock
+		t = time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.Local)
+	}
+	before, after := set.Before(t, true), set.After(t, true)
+	best := before
+	if before.IsZero() || !after.IsZero() && after.Sub(t) < t.Sub(before) {
+		best = after
+	}
+	if date {
+		best = DayOf(best)
+	}
+	return best, !best.IsZero()
+}
+
+// exception is the occurrence's own event in data, made from the series
+// when it has none yet.
+func exception(data *ical.Calendar, master *ical.Component, exceptions []*ical.Component, at time.Time, loc *time.Location) *ical.Component {
+	for _, x := range exceptions {
+		if t, ok := instant(x.Props.Get(ical.PropRecurrenceID)); ok && t.Equal(at) {
+			return x
+		}
+	}
+	x := ical.NewComponent(ical.CompEvent)
+	for name, props := range master.Props {
+		switch name {
+		case ical.PropRecurrenceRule, ical.PropRecurrenceDates, ical.PropExceptionDates, "EXRULE":
+			continue
+		}
+		for _, p := range props {
+			p.Params = cloneParams(p.Params)
+			x.Props[name] = append(x.Props[name], p)
+		}
+	}
+	for _, ch := range master.Children {
+		c := ical.NewComponent(ch.Name)
+		for name, props := range ch.Props {
+			for _, p := range props {
+				p.Params = cloneParams(p.Params)
+				c.Props[name] = append(c.Props[name], p)
+			}
+		}
+		x.Children = append(x.Children, c)
+	}
+	x.Props.Set(timeProp(ical.PropRecurrenceID, at, isDate(master.Props.Get(ical.PropDateTimeStart)), loc))
+	data.Children = append(data.Children, x)
+	return x
+}
+
+func cloneParams(in ical.Params) ical.Params {
+	out := ical.Params{}
+	for k, v := range in {
+		out[k] = slices.Clone(v)
+	}
+	return out
+}
+
+// shift moves the series so that its occurrence at from starts at to: the
+// series' start, the dates left out, and which occurrence each exception
+// stands for, on the zone's clock. It gives back the series' new start.
+func shift(master *ical.Component, exceptions []*ical.Component, from, to time.Time, date bool, loc *time.Location) (time.Time, error) {
+	if date {
+		loc = time.UTC
+	}
+	f, t := from.In(loc), to.In(loc)
+	days := int(time.Date(t.Year(), t.Month(), t.Day(), 0, 0, 0, 0, time.UTC).Sub(time.Date(f.Year(), f.Month(), f.Day(), 0, 0, 0, 0, time.UTC)).Hours() / 24)
+	minutes := (t.Hour()*60 + t.Minute()) - (f.Hour()*60 + f.Minute())
+	move := func(x time.Time) time.Time {
+		x = x.In(loc)
+		return time.Date(x.Year(), x.Month(), x.Day()+days, x.Hour(), x.Minute()+minutes, x.Second(), 0, loc)
+	}
+	if days != 0 {
+		if err := shiftRule(master, days); err != nil {
+			return time.Time{}, err
+		}
+	}
+	start, _ := instant(master.Props.Get(ical.PropDateTimeStart))
+	for i, p := range master.Props[ical.PropExceptionDates] {
+		if x, ok := instant(&p); ok {
+			master.Props[ical.PropExceptionDates][i] = *timeProp(ical.PropExceptionDates, move(x), date, loc)
+		}
+	}
+	for _, e := range exceptions {
+		if x, ok := instant(e.Props.Get(ical.PropRecurrenceID)); ok {
+			e.Props.Set(timeProp(ical.PropRecurrenceID, move(x), date, loc))
+		}
+	}
+	return move(start), nil
+}
+
+// shiftRule moves a rule's days along: weekdays by as many days, and
+// rules that go by the start need nothing. Others stay as they are, so
+// the change is refused.
+func shiftRule(master *ical.Component, days int) error {
+	opt, err := master.Props.RecurrenceRule()
+	if err != nil || opt == nil {
+		return nil
+	}
+	if len(opt.Bymonthday)+len(opt.Bymonth)+len(opt.Byyearday)+len(opt.Byweekno)+len(opt.Bysetpos) > 0 {
+		return ErrRule
+	}
+	if len(opt.Byweekday) == 0 {
+		return nil
+	}
+	if opt.Freq != rrule.WEEKLY {
+		return ErrRule
+	}
+	week := []rrule.Weekday{rrule.MO, rrule.TU, rrule.WE, rrule.TH, rrule.FR, rrule.SA, rrule.SU}
+	for i, d := range opt.Byweekday {
+		opt.Byweekday[i] = week[((d.Day()+days)%7+7)%7]
+	}
+	setRule(master, opt)
+	return nil
+}
+
+func setRule(comp *ical.Component, opt *rrule.ROption) {
+	p := ical.NewProp(ical.PropRecurrenceRule)
+	p.SetValueType(ical.ValueRecurrence)
+	p.Value = opt.RRuleString()
+	comp.Props.Set(p)
+}
+
+// DeleteOccurrence leaves one occurrence out of a series, or it and all
+// the later ones (scope). Without a scope the whole event goes.
+func (c *Client) DeleteOccurrence(ctx context.Context, href string, at time.Time, scope string) error {
+	if scope == ScopeAll || at.IsZero() {
+		return c.Delete(ctx, href)
+	}
+	obj, err := c.c.GetCalendarObject(ctx, href)
+	if err != nil {
+		return err
+	}
+	data := obj.Data
+	master, _ := split(data)
+	if master == nil || master.Props.Get(ical.PropRecurrenceRule) == nil {
+		return c.Delete(ctx, href)
+	}
+	splitExdates(master)
+	first := master.Props.Get(ical.PropDateTimeStart)
+	date := isDate(first)
+	start, _ := instant(first)
+	if scope == ScopeFollowing && !at.After(start) {
+		return c.Delete(ctx, href)
+	}
+	data.Children = slices.DeleteFunc(data.Children, func(ch *ical.Component) bool {
+		t, ok := instant(ch.Props.Get(ical.PropRecurrenceID))
+		return ch.Name == ical.CompEvent && ok && (t.Equal(at) || scope == ScopeFollowing && t.After(at))
+	})
+	if scope == ScopeFollowing {
+		opt, err := master.Props.RecurrenceRule()
+		if err != nil {
+			return err
+		}
+		opt.Count = 0
+		if date {
+			opt.Until = at.AddDate(0, 0, -1)
+		} else {
+			opt.Until = at.Add(-time.Second).UTC()
+		}
+		setRule(master, opt)
+		if date { // a series of days ends on a day
+			p := master.Props.Get(ical.PropRecurrenceRule)
+			p.Value = strings.Replace(p.Value, opt.Until.Format("20060102T150405Z"), opt.Until.Format("20060102"), 1)
+		}
+	} else {
+		master.Props.Add(timeProp(ical.PropExceptionDates, at, date, zoneOf(master, "")))
+	}
+	bump(master)
+	_, err = c.c.PutCalendarObject(ctx, href, data)
+	return err
+}
+
+// addZones describes the zones the events' times are in, as iCalendar
+// wants it: every change of the clocks from the first event on, for some
+// years.
+func addZones(data *ical.Calendar) {
+	need := map[string]time.Time{}
+	have := map[string]bool{}
+	for _, ch := range data.Children {
+		if ch.Name == ical.CompTimezone {
+			id, _ := ch.Props.Text(ical.PropTimezoneID)
+			have[id] = true
+			continue
+		}
+		p := ch.Props.Get(ical.PropDateTimeStart)
+		if p == nil || p.Params.Get(ical.PropTimezoneID) == "" {
+			continue
+		}
+		id := p.Params.Get(ical.PropTimezoneID)
+		if t, ok := instant(p); ok && (need[id].IsZero() || t.Before(need[id])) {
+			need[id] = t
+		}
+	}
+	ids := []string{}
+	for id := range need {
+		if !have[id] {
+			ids = append(ids, id)
+		}
+	}
+	sort.Strings(ids)
+	for _, id := range ids {
+		if loc, err := time.LoadLocation(id); err == nil {
+			data.Children = append([]*ical.Component{timezone(loc, need[id])}, data.Children...)
+		}
+	}
+}
+
+func timezone(loc *time.Location, from time.Time) *ical.Component {
+	z := ical.NewComponent(ical.CompTimezone)
+	z.Props.SetText(ical.PropTimezoneID, loc.String())
+	add := func(at time.Time, before int) {
+		name, offset := at.Zone()
+		kind := ical.CompTimezoneStandard
+		if at.IsDST() {
+			kind = ical.CompTimezoneDaylight
+		}
+		o := ical.NewComponent(kind)
+		start := ical.NewProp(ical.PropDateTimeStart)
+		// The clock's reading just before the change.
+		start.Value = at.UTC().Add(time.Duration(before) * time.Second).Format("20060102T150405")
+		o.Props.Set(start)
+		for prop, off := range map[string]int{ical.PropTimezoneOffsetFrom: before, ical.PropTimezoneOffsetTo: offset} {
+			p := ical.NewProp(prop)
+			p.SetValueType(ical.ValueUTCOffset)
+			p.Value = time.Unix(0, 0).In(time.FixedZone("", off)).Format("-0700")
+			o.Props.Set(p)
+		}
+		o.Props.SetText(ical.PropTimezoneName, name)
+		z.Children = append(z.Children, o)
+	}
+	t := time.Date(from.Year()-1, 1, 1, 0, 0, 0, 0, time.UTC).In(loc)
+	_, off := t.Zone()
+	add(t, off)
+	for end := t.AddDate(12, 0, 0); ; {
+		_, next := t.ZoneBounds()
+		if next.IsZero() || next.After(end) {
+			return z
+		}
+		_, before := t.Zone()
+		t = next.In(loc)
+		add(t, before)
+	}
+}

@@ -1,7 +1,7 @@
 import { formatAddresses } from './addresses';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
-import type { Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, Summary, Task, Template, Toast, Category, Subscription, QuickStep } from './types';
+import type { Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, Summary, Task, Template, Toast, Category, Subscription, QuickStep } from './types';
 import { dataURL, display, escapeHTML, quoteHeader, signatureBlock } from './util';
 import { findWhen } from './when';
 import type { PushState } from '$lib/push';
@@ -63,7 +63,8 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 	return res.status === 204 ? (undefined as T) : res.json();
 }
 
-const post = <T>(url: string, body: unknown) => api<T>(url, { method: 'POST', body: JSON.stringify(body) });
+/** keepalive: also goes through when the page is closing. */
+const post = <T>(url: string, body: unknown, keepalive = false) => api<T>(url, { method: 'POST', body: JSON.stringify(body), keepalive });
 
 /** The mail app's state: what's shown, and every action on it. */
 /** Whether I may send from a mailbox: mine, or shared with send rights. */
@@ -685,6 +686,12 @@ export class MailStore {
 	/** Push notifications on this device (Settings). */
 	push = $state<PushState>('unsupported');
 	calendars = $state<CalendarInfo[]>([]);
+	/** The day the calendar is at. */
+	calDate = $state(new Date(new Date().setHours(0, 0, 0, 0)));
+	/** The open calendar's keyboard shortcuts. */
+	calKeys: ((e: KeyboardEvent) => void) | null = null;
+	/** Events on their way out, which Undo still brings back. */
+	removing = $state<{ id: string; occurrence?: string; scope: SeriesScope; done?: boolean }[]>([]);
 	/** Calendars the user switched off, kept on this device. */
 	hiddenCalendars = new SvelteSet<string>(typeof localStorage === 'undefined' ? [] : JSON.parse(localStorage.getItem('petrel-hidden-calendars') || '[]'));
 
@@ -857,10 +864,10 @@ export class MailStore {
 		return list.map((e) => (e.allDay ? { ...e, start: local(e.start), end: local(e.end) } : e));
 	}
 
-	async saveEvent(e: { id: string; calendar: string; title: string; start: string; end: string; allDay: boolean; location: string; description: string; repeat: string; away: boolean; reminder?: number; uid?: string; url?: string; invite?: boolean; attendees?: Person[] }): Promise<boolean> {
+	async saveEvent(e: { id: string; calendar: string; title: string; start: string; end: string; allDay: boolean; location: string; description: string; repeat: string; away: boolean; reminder?: number; uid?: string; url?: string; invite?: boolean; attendees?: Person[]; occurrence?: string; scope?: SeriesScope }, undo?: () => void): Promise<boolean> {
 		try {
-			await post('/api/cal/event', e);
-			this.notify(t('cal.saved'));
+			await post('/api/cal/event', { ...e, zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+			this.notify(t('cal.saved'), undo);
 			// A colleague's calendar says nothing about which mailbox is mine.
 			const cal = this.calendars.find((c) => c.id === e.calendar);
 			if (cal) this.#used(cal.shared ? this.defaultAccount() : cal.account, cal.id);
@@ -883,16 +890,44 @@ export class MailStore {
 		}
 	}
 
-	async deleteEvent(id: string): Promise<boolean> {
-		try {
-			await post('/api/cal/delete', { id });
-			this.notify(t('cal.deleted'));
-			return true;
-		} catch (err) {
-			this.#failed(err);
-			return false;
-		}
+	/** Deletes an event, or some of a series, once Undo has had its time:
+	 * invitations are only called off then. */
+	removeEvent(e: CalEvent, scope: SeriesScope = '') {
+		const r = { id: e.id, occurrence: e.occurrence, scope };
+		this.removing.push(r);
+		const same = (x: { id: string; occurrence?: string; scope: string }) => x.id === r.id && x.occurrence === r.occurrence && x.scope === r.scope;
+		const forget = () => (this.removing = this.removing.filter((x) => !same(x)));
+		let settled = false;
+		const run = async () => {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timer);
+			removeEventListener('pagehide', run);
+			try {
+				await post('/api/cal/delete', { id: r.id, occurrence: r.occurrence, scope }, true);
+				const mine = this.removing.find(same);
+				if (mine) mine.done = true;
+			} catch (err) {
+				forget();
+				this.#failed(err);
+			}
+		};
+		const timer = setTimeout(run, 6500);
+		addEventListener('pagehide', run);
+		this.notify(t('cal.deleted'), () => {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timer);
+			removeEventListener('pagehide', run);
+			forget();
+		});
 	}
+
+	/** Whether an event is one of those being deleted. */
+	isRemoved(e: CalEvent) {
+		return this.removing.some((r) => r.id === e.id && (!r.scope || !e.occurrence || !r.occurrence || +new Date(e.occurrence) === +new Date(r.occurrence) || (r.scope === 'following' && +new Date(e.occurrence) > +new Date(r.occurrence))));
+	}
+
 
 	/** Answers an invitation in a message. */
 	async respond(id: string, part: string, status: 'accepted' | 'tentative' | 'declined') {

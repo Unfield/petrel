@@ -464,7 +464,14 @@
 			"collapseAll": "Alle Nachrichten zuklappen",
 			"link": "Link einfügen (beim Schreiben)",
 			"lists": "Liste, nummeriert oder mit Punkten",
-			"strike": "Durchstreichen"
+			"strike": "Durchstreichen",
+			"cal": "Kalender",
+			"calToday": "Heute",
+			"calMove": "Später, früher",
+			"calViews": "Tag, Woche, Monat, Liste",
+			"calWork": "Arbeitswoche",
+			"calNew": "Neuer Termin",
+			"calSearch": "Termine suchen"
 		},
 		"snoozed": "Zurückgestellt",
 		"labels": "Labels",
@@ -943,7 +950,9 @@
 		"shareEmail": "Gib die Adresse der Person ein, mit der du es teilen willst.",
 		"shareSelf": "Das ist schon dein eigenes Postfach.",
 		"shareNoSend": "Dieses geteilte Postfach darfst du lesen, aber nicht daraus senden. Frag die Person, der es gehört.",
-		"shareOwner": "Das kann nur die Person ändern, der das Postfach gehört."
+		"shareOwner": "Das kann nur die Person ändern, der das Postfach gehört.",
+		"calRule": "Diese Serie folgt einer Regel, deren Tage sich hier nicht verschieben lassen. Ändere nur diesen Termin oder die Uhrzeit.",
+		"caldav": "Gib die Kalender-Adresse ein, beginnend mit https://."
 	},
 	"acc": {
 		"settings": {
@@ -1034,7 +1043,8 @@
 				"srv": "Die Server wurden in den DNS-Einträgen dieser Domain gefunden.",
 				"guess": "Es wurden keine Einstellungen gefunden: Das sind übliche Vermutungen. Prüfe sie bei deinem Anbieter.",
 				"dev": "Einstellungen für den lokalen Test-Mailserver (go run ./cmd/devmail)."
-			}
+			},
+			"caldav": "Kalender-Adresse (CalDAV), falls Petrel sie nicht findet"
 		},
 		"login": {
 			"title": "Anmelden",
@@ -1615,14 +1625,11 @@
 		"ends": "Ende",
 		"startTime": "Startzeit",
 		"endTime": "Endzeit",
-		"seriesNote": "Änderungen gelten für jeden Termin der Serie.",
 		"location": "Ort",
 		"description": "Beschreibung",
 		"calendar": "Kalender",
 		"organizer": "Organisator",
 		"delete": "Löschen",
-		"deleteConfirm": "Diesen Termin löschen?",
-		"deleteSeries": "Jeden Termin dieser Serie löschen?",
 		"saved": "Termin gespeichert",
 		"deleted": "Termin gelöscht",
 		"r": {
@@ -1630,7 +1637,8 @@
 			"weekly": "Jede Woche",
 			"monthly": "Jeden Monat",
 			"yearly": "Jedes Jahr",
-			"custom": "Benutzerdefiniert (bleibt, wie es ist)"
+			"custom": "Benutzerdefiniert (bleibt, wie es ist)",
+			"series": "Teil einer Serie"
 		},
 		"ps": {
 			"ACCEPTED": "zugesagt",
@@ -1702,7 +1710,19 @@
 		"noResults": "Keine Termine gefunden",
 		"duplicate": "Duplizieren",
 		"copyOf": "{x} (Kopie)",
-		"repeats": "Wiederholt sich"
+		"repeats": "Wiederholt sich",
+		"work": "Arbeitswoche",
+		"close": "Schließen",
+		"openLink": "Link öffnen",
+		"exception": "Einzeln geänderter Termin einer Serie",
+		"discard": "Deine Änderungen verwerfen?",
+		"s": {
+			"edit": "Serientermin ändern",
+			"delete": "Serientermin löschen",
+			"this": "Nur dieser Termin",
+			"following": "Dieser und alle folgenden",
+			"all": "Alle Termine der Serie"
+		}
 	},
 	"native": {
 		"title": "Angemeldet. Zurück zur App …",

@@ -464,7 +464,14 @@
 			"collapseAll": "Collapse all messages",
 			"link": "Insert a link (while writing)",
 			"lists": "Numbered or bulleted list",
-			"strike": "Strikethrough"
+			"strike": "Strikethrough",
+			"cal": "Calendar",
+			"calToday": "Today",
+			"calMove": "Later, earlier",
+			"calViews": "Day, week, month, list",
+			"calWork": "Work week",
+			"calNew": "New event",
+			"calSearch": "Search events"
 		},
 		"snoozed": "Snoozed",
 		"labels": "Labels",
@@ -943,7 +950,9 @@
 		"shareEmail": "Enter the address of the person to share it with.",
 		"shareSelf": "It is your own mailbox already.",
 		"shareNoSend": "You may read this shared mailbox but not send from it. Ask its owner.",
-		"shareOwner": "Only the mailbox's owner can change that."
+		"shareOwner": "Only the mailbox's owner can change that.",
+		"calRule": "This series follows a rule whose days can't be moved here. Change only this event, or its time.",
+		"caldav": "Enter the calendar address, starting with https://."
 	},
 	"acc": {
 		"settings": {
@@ -1034,7 +1043,8 @@
 				"srv": "Found the servers in this domain’s DNS records.",
 				"guess": "Couldn’t find settings automatically: these are common guesses. Check them with your provider.",
 				"dev": "Settings for the local dev mail server (go run ./cmd/devmail)."
-			}
+			},
+			"caldav": "Calendar address (CalDAV), if Petrel doesn't find it"
 		},
 		"login": {
 			"title": "Sign in",
@@ -1296,14 +1306,11 @@
 		"ends": "Ends",
 		"startTime": "Start time",
 		"endTime": "End time",
-		"seriesNote": "Changes apply to every occurrence.",
 		"location": "Location",
 		"description": "Description",
 		"calendar": "Calendar",
 		"organizer": "Organizer",
 		"delete": "Delete",
-		"deleteConfirm": "Delete this event?",
-		"deleteSeries": "Delete every occurrence of this event?",
 		"saved": "Event saved",
 		"deleted": "Event deleted",
 		"r": {
@@ -1311,7 +1318,8 @@
 			"weekly": "Every week",
 			"monthly": "Every month",
 			"yearly": "Every year",
-			"custom": "Custom (kept as it is)"
+			"custom": "Custom (kept as it is)",
+			"series": "Part of a series"
 		},
 		"ps": {
 			"ACCEPTED": "accepted",
@@ -1383,7 +1391,19 @@
 		"noResults": "No events found",
 		"duplicate": "Duplicate",
 		"copyOf": "{x} (copy)",
-		"repeats": "Repeats"
+		"repeats": "Repeats",
+		"work": "Work week",
+		"close": "Close",
+		"openLink": "Open link",
+		"exception": "Changed apart from its series",
+		"discard": "Discard your changes?",
+		"s": {
+			"edit": "Change a repeating event",
+			"delete": "Delete a repeating event",
+			"this": "Only this event",
+			"following": "This and all following",
+			"all": "All events in the series"
+		}
 	},
 	"native": {
 		"title": "Signed in. Back to the app…",

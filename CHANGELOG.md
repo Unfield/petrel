@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- One event of a series can be changed or deleted on its own: Petrel asks whether you mean only this one or all of them, and when deleting also this and the following ones.
+- A click on an event shows it at a glance beside where you clicked: time, place, people, video call and your answer. Editing is one more click, as in Gmail and Outlook.
+- New events are drawn over free time in the day and week views, and events, series too, are dragged to another day in the month.
+- A small month in the sidebar goes to any day, and there is a work week view. The view you choose is kept on each device.
+- Keyboard shortcuts in the calendar: T for today, J and K to go on and back, D, X, W, M and A for the views, C for a new event, / to search.
+- Undo after moving or deleting an event. People invited only hear that it's off once Undo is gone.
+- The address of a CalDAV calendar can be given when connecting a mailbox, when Petrel doesn't find it.
+
+### Changed
+
+- Moving an event's start moves its end along, and the editor asks before it drops what you typed.
+
+### Fixed
+
+- Changing a later event of a series no longer cuts off the earlier ones.
+- A series keeps its time of day when the clocks change.
+- The line for the current time moves along while the calendar is open.
+
 ## [0.3.0] - 2026-12-28
 
 ### Added

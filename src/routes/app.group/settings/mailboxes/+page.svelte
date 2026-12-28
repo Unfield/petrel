@@ -49,6 +49,9 @@
 		}
 	}
 
+	/** The calendar server's address, when it can't be found. */
+	let caldav = $state('');
+
 	function useDevServer() {
 		s = {
 			protocol: 'imap',
@@ -57,6 +60,7 @@
 			smtp: { host: '127.0.0.1', port: 1587, security: 'plain' },
 			jmapUrl: ''
 		};
+		caldav = 'http://127.0.0.1:1180/dav/';
 		if (!email) email = 'sam@petrel.test';
 		source = 'dev';
 		advanced = true;
@@ -183,6 +187,7 @@
 							</label>
 						</fieldset>
 					{/if}
+					<label class="wide">{t('acc.mb.caldav')}<input name="caldav" bind:value={caldav} placeholder="https://example.com/.well-known/caldav" /></label>
 				</div>
 				{#if s.protocol === 'jmap'}
 					<input type="hidden" name="security" value="tls" /><input type="hidden" name="smtpSecurity" value="tls" />

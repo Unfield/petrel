@@ -255,12 +255,21 @@ type EventInput struct {
 	// attendees stay as they are.
 	Invite    bool         `json:"invite"`
 	Attendees []cal.Person `json:"attendees" validate:"max=100,dive"`
+	// Occurrence is the one of a series that was edited, as its event says;
+	// Scope is "this" to change only that one.
+	Occurrence *time.Time `json:"occurrence"`
+	Scope      string     `json:"scope" validate:"omitempty,oneof=this"`
+	// Zone is the user's time zone, which a series keeps its time in.
+	Zone string `json:"zone" validate:"max=64"`
 }
 
 func calError(ctx context.Context, err error) error {
 	var ke *kit.HTTPError
 	if errors.As(err, &ke) {
 		return err
+	}
+	if errors.Is(err, cal.ErrRule) {
+		return kit.Error(http.StatusBadRequest, tr(ctx, "e.calRule"))
 	}
 	var ne net.Error
 	if errors.As(err, &ne) || errors.Is(err, mail.ErrBlocked) {
@@ -294,7 +303,11 @@ func (m *MailAccounts) SaveEvent(ctx context.Context, userID int64, in EventInpu
 		return "", calError(ctx, err)
 	}
 	ci := cal.Input{Href: href, Calendar: path, Title: in.Title, Start: in.Start, End: in.End, AllDay: in.AllDay,
-		Location: in.Location, Description: in.Description, Repeat: in.Repeat, Away: in.Away, UID: in.UID, URL: in.URL, Reminder: in.Reminder}
+		Location: in.Location, Description: in.Description, Repeat: in.Repeat, Away: in.Away, UID: in.UID, URL: in.URL, Reminder: in.Reminder,
+		Scope: in.Scope, Zone: in.Zone}
+	if in.Occurrence != nil {
+		ci.Occurrence = *in.Occurrence
+	}
 	if in.Invite {
 		// Someone else's shared calendar: no invitations in its owner's name.
 		if cal.IsShared(path) && len(in.Attendees) > 0 {
@@ -314,8 +327,9 @@ func (m *MailAccounts) SaveEvent(ctx context.Context, userID int64, in EventInpu
 	return GlobalID(account, h), nil
 }
 
-// DeleteEvent deletes an event, every occurrence of it.
-func (m *MailAccounts) DeleteEvent(ctx context.Context, userID int64, id string) error {
+// DeleteEvent deletes an event: every occurrence of it, only the one named,
+// or that one and the later ones (scope, as in package cal).
+func (m *MailAccounts) DeleteEvent(ctx context.Context, userID int64, id string, at *time.Time, scope string) error {
 	account, href, ok := SplitID(id)
 	if !ok {
 		return kit.NotFound()
@@ -324,7 +338,10 @@ func (m *MailAccounts) DeleteEvent(ctx context.Context, userID int64, id string)
 	if err != nil {
 		return calError(ctx, err)
 	}
-	if err := client.Delete(ctx, href); err != nil {
+	if at == nil {
+		at, scope = &time.Time{}, cal.ScopeAll
+	}
+	if err := client.DeleteOccurrence(ctx, href, *at, scope); err != nil {
 		return calError(ctx, err)
 	}
 	return nil

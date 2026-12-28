@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -55,6 +56,10 @@ type Event struct {
 	// Repeat is daily, weekly, monthly or yearly for a simple repeating
 	// event, "custom" for any other rule.
 	Repeat string `json:"repeat,omitempty"`
+	// Occurrence names one of a series: when it starts by the series' rule.
+	Occurrence *time.Time `json:"occurrence,omitempty"`
+	// Exception: this one was changed apart from its series.
+	Exception bool `json:"exception,omitempty"`
 	// Away marks an absence (out of office); on keel it turns on the
 	// mailbox's vacation reply for the event's time.
 	Away bool `json:"away,omitempty"`
@@ -241,10 +246,12 @@ func expand(data *ical.Calendar, href, calendar string, from, to time.Time) []Ev
 			continue
 		}
 		if p := comp.Props.Get(ical.PropRecurrenceID); p != nil {
+			e := read(comp)
 			if t, err := p.DateTime(time.Local); err == nil {
 				moved[t.Unix()] = true
+				at, _ := instant(p)
+				e.Occurrence, e.Exception = &at, true
 			}
-			e := read(comp)
 			e.Href, e.Calendar = href, calendar
 			if e.End.After(from) && e.Start.Before(to) {
 				out = append(out, e)
@@ -264,12 +271,16 @@ func expand(data *ical.Calendar, href, calendar string, from, to time.Time) []Ev
 		}
 		return out
 	}
+	splitExdates(master)
 	set, err := master.RecurrenceSet(time.Local)
 	if err != nil || set == nil {
 		return append(out, e)
 	}
 	length := e.End.Sub(e.Start)
 	for i, start := range set.Between(from.Add(-length), to, true) {
+		if e.AllDay && !DayOf(start).Before(to) || !e.AllDay && !start.Before(to) {
+			break
+		}
 		if moved[start.Unix()] || i > 2000 {
 			continue
 		}
@@ -278,6 +289,7 @@ func expand(data *ical.Calendar, href, calendar string, from, to time.Time) []Ev
 			start = DayOf(start)
 		}
 		o.Start, o.End = start, start.Add(length)
+		o.Occurrence = &start
 		out = append(out, o)
 	}
 	return out
@@ -329,13 +341,23 @@ type Input struct {
 	Invite    bool
 	Organizer Person
 	Attendees []Person
+	// Occurrence is the one of a series that was edited, as Event gives it;
+	// Scope says whether only it changes (ScopeThis) or every one. Without
+	// it, the one nearest to Start is meant.
+	Occurrence time.Time
+	Scope      string
+	// Zone is the user's time zone: a series keeps its time of day there
+	// when the clocks change.
+	Zone string
 }
 
 // Save creates or changes an event. Changing a repeating event changes
-// the series, keeping its exceptions and anything Petrel doesn't edit.
+// the series, keeping its exceptions and anything Petrel doesn't edit,
+// or only one of its occurrences (Scope).
 func (c *Client) Save(ctx context.Context, in Input) (string, error) {
 	var calData *ical.Calendar
 	var comp *ical.Component
+	var exceptions []*ical.Component
 	href := in.Href
 	if href != "" {
 		obj, err := c.c.GetCalendarObject(ctx, href)
@@ -343,10 +365,9 @@ func (c *Client) Save(ctx context.Context, in Input) (string, error) {
 			return "", err
 		}
 		calData = obj.Data
-		for _, ch := range calData.Children {
-			if ch.Name == ical.CompEvent && ch.Props.Get(ical.PropRecurrenceID) == nil {
-				comp = ch
-			}
+		comp, exceptions = split(calData)
+		if comp == nil && len(exceptions) > 0 && in.Scope == ScopeThis {
+			comp = exceptions[0] // invited to single dates of a series
 		}
 		if comp == nil {
 			return "", errors.New("cal: the event is empty")
@@ -363,6 +384,63 @@ func (c *Client) Save(ctx context.Context, in Input) (string, error) {
 		comp.Props.SetText(ical.PropUID, uid)
 		calData.Children = append(calData.Children, comp)
 		href = strings.TrimSuffix(in.Calendar, "/") + "/" + url.PathEscape(uid) + ".ics"
+	}
+	if in.AllDay {
+		in.Start, in.End = NearestDay(in.Start), NearestDay(in.End)
+	}
+	zone := in.Zone
+	if len(exceptions) > 0 || comp.Props.Get(ical.PropExceptionDates) != nil {
+		zone = "" // its dates are told apart by the zone it has
+	}
+	loc := zoneOf(comp, zone)
+	series := in.Href != "" && comp.Props.Get(ical.PropRecurrenceRule) != nil
+	one := false
+	if series {
+		splitExdates(comp)
+		first := comp.Props.Get(ical.PropDateTimeStart)
+		start, _ := instant(first)
+		at := in.Occurrence
+		if at.IsZero() {
+			at = start
+			if near, ok := nearest(comp, in.Start); ok && in.Start.After(start) {
+				at = near
+			}
+		}
+		if one = in.Scope == ScopeThis; one {
+			comp = exception(calData, comp, exceptions, at, loc)
+		} else if in.AllDay == isDate(first) {
+			// The one edited moves; the series moves with it.
+			length := in.End.Sub(in.Start)
+			moved, err := shift(comp, exceptions, at, in.Start, in.AllDay, loc)
+			if err != nil {
+				return "", err
+			}
+			in.Start, in.End = moved, moved.Add(length)
+			if in.Repeat == "" { // no series any more
+				comp.Props.Del(ical.PropExceptionDates)
+				comp.Props.Del(ical.PropRecurrenceDates)
+				calData.Children = slices.DeleteFunc(calData.Children, func(ch *ical.Component) bool { return slices.Contains(exceptions, ch) })
+			}
+		} else {
+			// Days instead of times, or the other way round: what was left
+			// out or changed can't be told apart any more.
+			comp.Props.Del(ical.PropExceptionDates)
+			calData.Children = slices.DeleteFunc(calData.Children, func(ch *ical.Component) bool { return slices.Contains(exceptions, ch) })
+			length := in.End.Sub(in.Start)
+			if !in.AllDay {
+				days := int(DayOf(in.Start.In(loc)).Sub(at).Hours() / 24)
+				f := start.AddDate(0, 0, days)
+				s := in.Start.In(loc)
+				in.Start = time.Date(f.Year(), f.Month(), f.Day(), s.Hour(), s.Minute(), 0, 0, loc)
+			} else {
+				days := int(in.Start.Sub(DayOf(at.In(loc))).Hours() / 24)
+				in.Start = DayOf(start.In(loc)).AddDate(0, 0, days)
+			}
+			in.End = in.Start.Add(length)
+		}
+	}
+	if !series && (in.Repeat == "" || comp.Props.Get(ical.PropRecurrenceID) != nil) {
+		loc = time.UTC // a single time is the same everywhere
 	}
 	comp.Props.SetDateTime(ical.PropDateTimeStamp, time.Now().UTC())
 	comp.Props.SetText(ical.PropSummary, in.Title)
@@ -385,7 +463,6 @@ func (c *Client) Save(ctx context.Context, in Input) (string, error) {
 	}
 	comp.Props.Del(ical.PropDuration)
 	if in.AllDay {
-		in.Start, in.End = NearestDay(in.Start), NearestDay(in.End)
 		comp.Props.SetDate(ical.PropDateTimeStart, in.Start)
 		end := in.End
 		if !end.After(in.Start) {
@@ -393,19 +470,34 @@ func (c *Client) Save(ctx context.Context, in Input) (string, error) {
 		}
 		comp.Props.SetDate(ical.PropDateTimeEnd, end)
 	} else {
-		comp.Props.SetDateTime(ical.PropDateTimeStart, in.Start.UTC())
-		comp.Props.SetDateTime(ical.PropDateTimeEnd, in.End.UTC())
+		comp.Props.SetDateTime(ical.PropDateTimeStart, in.Start.In(loc))
+		comp.Props.SetDateTime(ical.PropDateTimeEnd, in.End.In(loc))
 	}
-	if in.Repeat != "custom" {
+	if in.Repeat != "custom" && !one && comp.Props.Get(ical.PropRecurrenceID) == nil {
 		comp.Props.Del(ical.PropRecurrenceRule)
 		freq := map[string]rrule.Frequency{"daily": rrule.DAILY, "weekly": rrule.WEEKLY, "monthly": rrule.MONTHLY, "yearly": rrule.YEARLY}
 		if f, ok := freq[in.Repeat]; ok {
 			comp.Props.SetRecurrenceRule(&rrule.ROption{Freq: f})
 		}
 	}
-	// Each change counts up, so invitees' calendars take the newest.
+	if in.Href != "" {
+		bump(comp)
+	} else {
+		sp := ical.NewProp(ical.PropSequence)
+		sp.Value = "0"
+		comp.Props.Set(sp)
+	}
+	addZones(calData)
+	if _, err := c.c.PutCalendarObject(ctx, href, calData); err != nil {
+		return "", err
+	}
+	return href, nil
+}
+
+// bump counts a change, so invitees' calendars take the newest.
+func bump(comp *ical.Component) {
 	seq := 0
-	if p := comp.Props.Get(ical.PropSequence); p != nil && in.Href != "" {
+	if p := comp.Props.Get(ical.PropSequence); p != nil {
 		if n, err := p.Int(); err == nil {
 			seq = n + 1
 		}
@@ -413,10 +505,6 @@ func (c *Client) Save(ctx context.Context, in Input) (string, error) {
 	sp := ical.NewProp(ical.PropSequence)
 	sp.Value = fmt.Sprint(seq)
 	comp.Props.Set(sp)
-	if _, err := c.c.PutCalendarObject(ctx, href, calData); err != nil {
-		return "", err
-	}
-	return href, nil
 }
 
 func setOptional(comp *ical.Component, name, value string) {

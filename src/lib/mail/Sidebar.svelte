@@ -2,6 +2,7 @@
 	import { t } from '@ternkit/tern';
 	import { SvelteSet } from 'svelte/reactivity';
 	import Icon from './Icon.svelte';
+	import MiniMonth from './MiniMonth.svelte';
 	import { dropTarget } from './drag';
 	import { fmtSize } from './util';
 	import { keywordOf, ROLE_FOLDERS, type MailStore } from './store.svelte';
@@ -212,6 +213,7 @@
 	<button class={['nav-item', { active: store.view === 'calendar' }]} title={t('cal.title')} onclick={() => store.showCalendar()}>
 		<Icon name="calendar" /><span class="label">{t('cal.title')}</span>
 	</button>
+	{#if store.view === 'calendar'}<MiniMonth {store} />{/if}
 	{#if store.view === 'calendar' && store.calendars.length}
 		{#each store.calendars as c (c.id)}
 			<div class="folder-row">

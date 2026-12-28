@@ -1,0 +1,127 @@
+<script lang="ts">
+	// An event at a glance, beside where it was clicked: when, where, with
+	// whom, my answer; editing it is one more click, as in Gmail and Outlook.
+	import { t, type MessageKey } from '@ternkit/tern';
+	import Icon from './Icon.svelte';
+	import type { CalEvent, CalendarInfo } from './types';
+	import { locale } from './util';
+
+	type Answer = 'accepted' | 'tentative' | 'declined';
+	let {
+		event: e,
+		at,
+		calendar,
+		mine,
+		me,
+		answering = false,
+		onanswer,
+		onedit,
+		onduplicate,
+		ondelete,
+		onclose
+	}: {
+		event: CalEvent;
+		at: DOMRect;
+		calendar?: CalendarInfo;
+		/** My own event, not an invitation. */
+		mine: boolean;
+		me?: { status?: string };
+		answering?: boolean;
+		onanswer: (s: Answer) => void;
+		onedit: () => void;
+		onduplicate: () => void;
+		ondelete: () => void;
+		onclose: () => void;
+	} = $props();
+
+	const fmt = (o: Intl.DateTimeFormatOptions, d: Date) => new Intl.DateTimeFormat(locale(), o).format(d);
+	const when = $derived.by(() => {
+		const s = new Date(e.start);
+		const en = e.allDay ? new Date(+new Date(e.end) - 12 * 3600e3) : new Date(e.end);
+		const date: Intl.DateTimeFormatOptions = { weekday: 'long', day: 'numeric', month: 'long', ...(s.getFullYear() !== new Date().getFullYear() ? { year: 'numeric' } : {}) };
+		const clock: Intl.DateTimeFormatOptions = { hour: 'numeric', minute: '2-digit' };
+		if (e.allDay) return s.toDateString() === en.toDateString() ? fmt(date, s) : `${fmt(date, s)} – ${fmt(date, en)}`;
+		if (s.toDateString() === en.toDateString()) return `${fmt(date, s)} · ${fmt(clock, s)} – ${fmt(clock, en)}`;
+		return `${fmt({ ...date, ...clock }, s)} – ${fmt({ ...date, ...clock }, en)}`;
+	});
+	const people = $derived(e.attendees ?? []);
+	const counts = $derived(
+		(['ACCEPTED', 'TENTATIVE', 'DECLINED', 'NEEDS-ACTION'] as const).map((s) => [s, people.filter((p) => (p.status || 'NEEDS-ACTION') === s).length] as const).filter((c) => c[1])
+	);
+	/** Text with its links to click. */
+	const parts = (s: string) => s.split(/(https?:\/\/[^\s<>"]+)/).map((x, i) => ({ x, link: i % 2 === 1 }));
+
+	// Right of the event, left of it, or wherever it fits.
+	function place(el: HTMLElement) {
+		const gap = 8, r = el.getBoundingClientRect(), w = innerWidth, h = innerHeight;
+		if (w > 720) {
+			const right = at.right + gap + r.width < w - gap;
+			const left = at.left - gap - r.width > gap;
+			const x = right ? at.right + gap : left ? at.left - gap - r.width : Math.min(Math.max(gap, at.left), w - r.width - gap);
+			const y = right || left ? at.top : at.bottom + gap;
+			el.style.left = Math.round(x) + 'px';
+			el.style.top = Math.round(Math.max(gap, Math.min(y, h - r.height - gap))) + 'px';
+		}
+		el.focus({ preventScroll: true });
+	}
+</script>
+
+<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+<div class="peek-scrim" onclick={onclose}></div>
+{#key e.id + e.start}
+	<div class="peek" role="dialog" tabindex="-1" aria-label={e.title || t('cal.untitled')} {@attach place} style:--c={e.color} data-testid="event-peek">
+		<div class="bar">
+			<button class="tb" onclick={onedit} title={t('cal.edit')} aria-label={t('cal.edit')} data-testid="peek-edit"><Icon name="edit" /></button>
+			<button class="tb" onclick={onduplicate} title={t('cal.duplicate')} aria-label={t('cal.duplicate')}><Icon name="copy" /></button>
+			<button class="tb" onclick={ondelete} title={t('cal.delete')} aria-label={t('cal.delete')} data-testid="peek-delete"><Icon name="trash" /></button>
+			<button class="tb" onclick={onclose} title={t('cal.close')} aria-label={t('cal.close')}><Icon name="x" /></button>
+		</div>
+		<div class="line head"><span class="sq"></span><div><h3>{e.title || t('cal.untitled')}</h3><p>{when}</p>{#if e.occurrence}<p class="dim">{e.exception ? t('cal.exception') : t(`cal.r.${e.repeat === 'custom' ? 'series' : e.repeat}` as MessageKey)}</p>{/if}</div></div>
+		{#if e.url}<div class="line"><Icon name="video" size={17} /><a class="btn primary sm" href={e.url} target="_blank" rel="noopener noreferrer">{e.url.includes('://chat.') ? t('cal.join') : t('cal.openLink')}</a></div>{/if}
+		{#if e.location}<div class="line"><Icon name="pin" size={17} /><p>{#each parts(e.location) as p, i (i)}{#if p.link}<a href={p.x} target="_blank" rel="noopener noreferrer">{p.x}</a>{:else}{p.x}{/if}{/each}</p></div>{/if}
+		{#if people.length}
+			<div class="line"><Icon name="user" size={17} />
+				<div class="who">
+					<p class="dim">{counts.map(([s, n]) => `${n} ${t(`cal.ps.${s}` as MessageKey)}`).join(', ')}</p>
+					{#each people.slice(0, 8) as p (p.email)}<p title={p.email}><span class={['st', (p.status || 'NEEDS-ACTION').toLowerCase()]}></span>{p.name || p.email}{#if e.organizer?.email === p.email}<span class="dim"> · {t('cal.organizer')}</span>{/if}</p>{/each}
+					{#if people.length > 8}<p class="dim">{t('cal.more', { n: people.length - 8 })}</p>{/if}
+				</div>
+			</div>
+		{/if}
+		{#if e.description}<div class="line"><Icon name="list" size={17} /><p class="desc">{#each parts(e.description) as p, i (i)}{#if p.link}<a href={p.x} target="_blank" rel="noopener noreferrer">{p.x}</a>{:else}{p.x}{/if}{/each}</p></div>{/if}
+		{#if calendar}<div class="line dim"><Icon name="calendar" size={17} /><p>{calendar.name} · {calendar.email}</p></div>{/if}
+		{#if !mine && me}
+			<div class="answer" data-testid="ev-answer">
+				<span>{t('cal.going')}</span>
+				{#each [['accepted', 'cal.accept', 'ACCEPTED'], ['tentative', 'cal.maybe', 'TENTATIVE'], ['declined', 'cal.decline', 'DECLINED']] as const as [s, label, code] (s)}
+					<button class={['btn sm', { primary: me.status === code }]} disabled={answering} onclick={() => onanswer(s)}>{t(label)}</button>
+				{/each}
+			</div>
+		{/if}
+	</div>
+{/key}
+
+<style>
+	.peek-scrim { position: fixed; inset: 0; z-index: 60; }
+	.peek { position: fixed; z-index: 61; width: 370px; max-height: min(560px, calc(100dvh - 16px)); overflow-y: auto; box-sizing: border-box; padding: 6px 18px 16px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 16px 50px rgb(0 0 0 / .24); outline: none; }
+	.bar { display: flex; justify-content: flex-end; margin-inline-end: -10px; }
+	.line { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 14px; padding: 7px 0; font-size: 13.5px; line-height: 1.45; align-items: start; }
+	.line :global(.ic) { color: var(--text-3); margin-top: 1px; }
+	.line .btn { justify-self: start; text-decoration: none; }
+	.sq { width: 13px; height: 13px; border-radius: 4px; background: var(--c); margin: 6px 2px; }
+	h3 { margin: 0 0 2px; font-size: 18px; line-height: 1.3; font-weight: 650; overflow-wrap: anywhere; }
+	p { margin: 0; overflow-wrap: anywhere; }
+	p a { color: var(--accent-ink); }
+	.dim { color: var(--text-3); }
+	.desc { white-space: pre-wrap; }
+	.st { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-inline-end: 8px; border: 1.5px solid var(--text-3); box-sizing: border-box; }
+	.st.accepted { background: #2f9e44; border-color: #2f9e44; }
+	.st.declined { background: var(--danger); border-color: var(--danger); }
+	.st.tentative { background: #f5b400; border-color: #f5b400; }
+	.answer { display: flex; align-items: center; gap: 6px; font-size: 13.5px; border-top: 1px solid var(--border); margin-top: 8px; padding-top: 12px; }
+	.answer span { margin-inline-end: auto; }
+	@media (max-width: 720px) {
+		.peek-scrim { background: rgb(0 0 0 / .3); }
+		.peek { inset: auto 0 0 0; width: auto; max-height: 80dvh; border-radius: 18px 18px 0 0; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+	}
+</style>

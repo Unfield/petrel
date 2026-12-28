@@ -197,6 +197,10 @@ export type CalEvent = {
 	location?: string;
 	description?: string;
 	repeat?: string;
+	/** One of a series: when it starts by the series' rule. */
+	occurrence?: string;
+	/** Changed apart from its series. */
+	exception?: boolean;
 	/** Out of office: on keel the mailbox answers automatically meanwhile. */
 	away?: boolean;
 	/** The event's link, such as its video call in keel Chat. */
@@ -206,6 +210,9 @@ export type CalEvent = {
 	organizer?: Person;
 	attendees?: Person[];
 };
+
+/** What of a series a change is for: all of it, only this one, or this and the later ones. */
+export type SeriesScope = '' | 'this' | 'following';
 
 export type CalendarInfo = { id: string; account: number; email: string; name: string; color: string; shared?: boolean; meetings?: boolean };
 

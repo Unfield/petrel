@@ -42,6 +42,7 @@ type Connect struct {
 	SMTPPort     int    `form:"smtpPort" validate:"max=65535" label:"SMTP port"`
 	SMTPSecurity string `form:"smtpSecurity" validate:"oneof=tls|starttls|plain"`
 	JMAPURL      string `form:"jmapUrl" validate:"max=500" label:"JMAP session URL"`
+	CalDAV       string `form:"caldav" validate:"max=500" label:"Calendar address"`
 }
 
 type Remove struct {
@@ -82,6 +83,12 @@ var Actions = kit.Actions{
 			}
 			s.Incoming = mail.Server{Host: strings.TrimSpace(in.Host), Port: in.Port, Security: mail.Security(in.Security)}
 			s.SMTP = mail.Server{Host: strings.TrimSpace(in.SMTPHost), Port: in.SMTPPort, Security: mail.Security(in.SMTPSecurity)}
+		}
+		if in.CalDAV = strings.TrimSpace(in.CalDAV); in.CalDAV != "" {
+			if !strings.HasPrefix(in.CalDAV, "https://") && !(app.Current.Mail.AllowPrivate() && strings.HasPrefix(in.CalDAV, "http://")) {
+				return Done{}, kit.FieldError("caldav", ctx.T("e.caldav"))
+			}
+			s.CalDAV = in.CalDAV
 		}
 		c := mail.Credentials{Username: s.Username, Password: in.Password}
 		if err := app.Current.Mail.Test(ctx, s, c); err != nil {

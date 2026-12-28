@@ -3,7 +3,8 @@
 //
 //	go run ./cmd/devmail
 //
-// POP3 serves the same inboxes on 127.0.0.1:1110.
+// POP3 serves the same inboxes on 127.0.0.1:1110, and CalDAV calendars on
+// http://127.0.0.1:1180/dav/.
 //
 // Then connect a mailbox in Petrel (with PETREL_ALLOW_PRIVATE_HOSTS=true)
 // as sam@petrel.test, password "petrel", IMAP 127.0.0.1:1143 and SMTP
@@ -20,6 +21,7 @@ import (
 	"io"
 	"log"
 	"net"
+	"net/http"
 	"regexp"
 	"strings"
 	"time"
@@ -30,6 +32,7 @@ import (
 	gomail "github.com/emersion/go-message/mail"
 	"github.com/emersion/go-smtp"
 
+	"petrel/internal/cal/caltest"
 	"petrel/internal/devpop3"
 )
 
@@ -39,6 +42,7 @@ func main() {
 	imapAddr := flag.String("imap", "127.0.0.1:1143", "IMAP address")
 	smtpAddr := flag.String("smtp", "127.0.0.1:1587", "SMTP address")
 	pop3Addr := flag.String("pop3", "127.0.0.1:1110", "POP3 address (serves the IMAP inboxes)")
+	davAddr := flag.String("dav", "127.0.0.1:1180", "CalDAV address")
 	drip := flag.Duration("drip", time.Minute, "deliver a new sample message after this long (0 to turn off)")
 	many := flag.Int("many", 0, "put this many more messages in each Archive, to try a long folder")
 	flag.Parse()
@@ -80,6 +84,14 @@ func main() {
 		log.Fatal(err)
 	}
 	go func() { log.Fatal(devpop3.Serve(pop3Ln, *imapAddr)) }()
+
+	davLn, err := net.Listen("tcp", *davAddr)
+	if err != nil {
+		log.Fatal(err)
+	}
+	go func() {
+		log.Fatal(http.Serve(davLn, &caltest.Server{Password: "petrel", Calendars: []string{"Personal", "Team"}}))
+	}()
 
 	s := smtp.NewServer(backend{})
 	s.Addr, s.Domain, s.AllowInsecureAuth = *smtpAddr, "localhost", true

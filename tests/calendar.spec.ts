@@ -1,0 +1,207 @@
+import { expect, test, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+
+// Needs `go run ./cmd/devmail`: PETREL_DEVMAIL=1 npm run test:e2e
+test.skip(!process.env.PETREL_DEVMAIL, 'needs cmd/devmail');
+test.describe.configure({ mode: 'default' });
+let page: Page;
+const tag = randomUUID().slice(0, 4);
+
+test.beforeAll(async ({ browser }) => {
+	test.setTimeout(30_000);
+	page = await (await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 860 } })).newPage();
+	page.setDefaultTimeout(6000);
+	await page.goto('/signup');
+	await page.locator('input[type=email]').fill(`${randomUUID()}@petrel.test`);
+	const name = page.locator('form input:visible').first();
+	if ((await name.getAttribute('type')) !== 'email') await name.fill('Sam Taylor');
+	for (const x of await page.locator('input[type=password]').all()) await x.fill(randomUUID());
+	await page.locator('form button[type=submit]').first().click();
+	await page.waitForURL('**/mail');
+	await page.goto('/settings/mailboxes');
+	await page.getByRole('button', { name: 'Use the dev mail server' }).click();
+	await page.locator('input[type=password]').last().fill('petrel');
+	await page.getByRole('button', { name: 'Connect', exact: true }).click();
+	await expect(page.getByRole('button', { name: /disconnect|remove/i }).first()).toBeVisible();
+	await page.goto('/mail?view=calendar');
+	await expect(cols()).toHaveCount(7);
+	await expect(page.locator('.cal-item')).toHaveCount(2);
+});
+
+const shot = async (n: string) => process.env.SHOTS && (await page.waitForTimeout(300), page.screenshot({ path: `${process.env.SHOTS}/cal-${n}.png` }));
+const cols = () => page.locator('.tgrid .col');
+const ev = (title: string) => page.locator('.ev', { hasText: title });
+const peek = () => page.getByTestId('event-peek');
+const dialog = () => page.locator('.ev-dialog:not(.ask)');
+const scope = (name: string) => page.getByTestId('series-scope').getByRole('button', { name });
+const press = async (k: string) => {
+	await expect(page.locator('.cal-head .spinner')).toBeHidden(); // loaded, and listening
+	await page.keyboard.press(k);
+};
+const HOUR = 48;
+
+/** Draws an event on a day of the shown week, 9:00 being hour 9. */
+async function draw(day: number, from: number, to: number) {
+	const b = (await cols().nth(day).boundingBox())!;
+	await page.mouse.move(b.x + 20, b.y + from * HOUR + 2);
+	await page.mouse.down();
+	await page.mouse.move(b.x + 20, b.y + (from + 0.5) * HOUR, { steps: 3 });
+	await page.mouse.move(b.x + 20, b.y + to * HOUR - 2, { steps: 3 });
+	await page.mouse.up();
+}
+async function drag(title: string, dx: number, dy: number) {
+	const b = (await ev(title).first().boundingBox())!;
+	const w = (await cols().first().boundingBox())!.width;
+	await page.mouse.move(b.x + 15, b.y + 12);
+	await page.mouse.down();
+	await page.mouse.move(b.x + 15 + dx * w, b.y + 12 + dy * HOUR, { steps: 5 });
+	await page.mouse.up();
+}
+/** Which day columns show it. */
+const where = async (title: string) => {
+	const out: number[] = [];
+	for (let i = 0; i < (await cols().count()); i++) if (await cols().nth(i).locator('.ev', { hasText: title }).count()) out.push(i);
+	return out.join();
+};
+
+test('an event is drawn, looked at, moved, and moved back', async () => {
+	const t = `Plan ${tag}`;
+	await press('j'); // next week, whatever today is
+	await draw(2, 9, 10.5);
+	await expect(dialog().getByLabel('Start time')).toHaveValue('09:00');
+	await expect(dialog().getByLabel('End time')).toHaveValue('10:30');
+	// The end follows the start.
+	await dialog().getByLabel('Start time').fill('10:00');
+	await expect(dialog().getByLabel('End time')).toHaveValue('11:30');
+	await dialog().getByPlaceholder('Add a title').or(dialog().locator('.ev-title')).first().fill(t);
+	await dialog().getByPlaceholder('Location').fill('Room 4, https://maps.example.com/x');
+	await dialog().getByRole('button', { name: 'Save' }).click();
+	await expect(ev(t)).toBeVisible();
+	await ev(t).click();
+	await expect(peek()).toContainText('10:00 AM – 11:30 AM');
+	await expect(peek().getByRole('link', { name: 'https://maps.example.com/x' })).toBeVisible();
+	await shot('peek');
+	await page.keyboard.press('Escape');
+	await expect(peek()).toBeHidden();
+
+	await drag(t, 1, 2);
+	await expect.poll(() => where(t)).toBe('3');
+	await expect(ev(t)).toContainText('12:00 PM');
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect.poll(() => where(t)).toBe('2');
+	await expect(ev(t)).toContainText('10:00 AM');
+	await page.reload();
+	await press('j');
+	await expect(ev(t)).toContainText('10:00 AM');
+});
+
+test('unsaved changes are asked about', async () => {
+	await draw(4, 13, 14);
+	await dialog().locator('.ev-title').fill('Half done');
+	page.once('dialog', (d) => d.dismiss());
+	await page.keyboard.press('Escape');
+	await expect(dialog()).toBeVisible();
+	page.once('dialog', (d) => d.accept());
+	await page.keyboard.press('Escape');
+	await expect(dialog()).toBeHidden();
+});
+
+test('one of a series is changed and deleted on its own', async () => {
+	const t = `Daily ${tag}`;
+	await draw(1, 14, 15);
+	await dialog().locator('.ev-title').fill(t);
+	await dialog().getByLabel('Repeat').selectOption('daily');
+	await dialog().getByRole('button', { name: 'Save' }).click();
+	await expect.poll(() => where(t)).toBe('1,2,3,4,5,6');
+
+	await cols().nth(2).locator('.ev', { hasText: t }).click();
+	await page.keyboard.press('e');
+	await dialog().locator('.ev-title').fill(`Other ${tag}`);
+	await dialog().getByRole('button', { name: 'Save' }).click();
+	await shot('scope');
+	await scope('Only this event').click();
+	await expect.poll(() => where(`Other ${tag}`)).toBe('2');
+	await expect.poll(() => where(t)).toBe('1,3,4,5,6');
+
+	await cols().nth(3).locator('.ev', { hasText: t }).click();
+	await page.keyboard.press('Delete');
+	await scope('Only this event').click();
+	await expect.poll(() => where(t)).toBe('1,4,5,6');
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect.poll(() => where(t)).toBe('1,3,4,5,6');
+
+	await cols().nth(5).locator('.ev', { hasText: t }).click();
+	await peek().getByTestId('peek-delete').click();
+	await scope('This and all following').click();
+	await expect.poll(() => where(t)).toBe('1,3,4');
+	// Leaving right away still deletes it.
+	await page.reload();
+	await press('j');
+	await expect.poll(() => where(t)).toBe('1,3,4');
+	await shot('week');
+
+	// The whole series, an hour later, and back.
+	await drag(t, 0, 1);
+	await scope('All events').click();
+	await expect(cols().nth(4).locator('.ev', { hasText: t })).toContainText('3:00 PM');
+	await expect.poll(() => where(t)).toBe('1,3,4');
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(cols().nth(4).locator('.ev', { hasText: t })).toContainText('2:00 PM');
+	await expect.poll(() => where(`Other ${tag}`)).toBe('2');
+});
+
+test('the month: dragging to another day, the small month, views that stay', async () => {
+	const t = `Plan ${tag}`;
+	await press('m');
+	const chip = page.locator('.chip-ev', { hasText: t });
+	const day = page.locator('.mday', { has: chip });
+	const from = Number(await day.getAttribute('data-day'));
+	const cells = page.locator('.mday');
+	const all = await cells.evaluateAll((l) => l.map((x) => Number((x as HTMLElement).dataset.day)));
+	const to = cells.nth(all.indexOf(from) + (all.indexOf(from) > 34 ? -7 : 7));
+	const target = await to.getAttribute('data-day');
+	await chip.hover();
+	await page.mouse.down();
+	const b = (await to.boundingBox())!;
+	await page.mouse.move(b.x + 40, b.y + 40, { steps: 6 });
+	await page.mouse.up();
+	await expect(day).toHaveAttribute('data-day', target!);
+	await shot('month');
+	await page.reload();
+	await expect(page.locator('.month')).toBeVisible();
+	await press('x');
+	await expect(cols()).toHaveCount(5);
+	await press('d');
+	await expect(cols()).toHaveCount(1);
+	await page.getByTestId('mini-month').getByRole('button', { name: /\b15, / }).click();
+	await expect(page.locator('.cal-head h2')).toContainText('15');
+	await shot('day');
+	await press('w');
+	await press('t');
+	await expect(page.locator('.now')).toBeVisible();
+	await page.keyboard.press('?');
+	await expect(page.getByText('Work week').last()).toBeVisible();
+	await shot('help');
+	await page.keyboard.press('Escape');
+});
+
+test('the bar above the calendar stays in one row', async () => {
+	for (const [width, rows] of [[1500, 1], [1280, 1], [1000, 1], [390, 2]]) {
+		await page.setViewportSize({ width, height: 860 });
+		for (const v of ['d', 'w']) {
+			await press(v);
+			// The title is a row of its own on a phone.
+			await expect.poll(async () => (await page.locator('.cal-head').boundingBox())!.height, { message: `${width} ${v}` }).toBeLessThan(rows * 60);
+			expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+		}
+		await shot(`bar-${width}`);
+	}
+});
+
+test('on a phone the event comes up from below', async () => {
+	await page.setViewportSize({ width: 390, height: 800 });
+	await press('a');
+	await page.locator('.aev', { hasText: tag }).first().click();
+	await expect(peek()).toBeVisible();
+	await shot('phone');
+});

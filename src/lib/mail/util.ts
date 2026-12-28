@@ -1,6 +1,9 @@
 import { i18n, t } from '@ternkit/tern';
 import type { Address } from './types';
 
+/** Monday first in most of the world, Sunday in the US. */
+export const weekStartsOn = (lang: string) => (lang === 'en' && !/GB|IE|AU|NZ/.test(typeof navigator === 'undefined' ? '' : navigator.language) ? 0 : 1);
+
 export const locale = () => (i18n.locale === 'de' ? 'de-DE' : 'en-US');
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
