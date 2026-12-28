@@ -377,7 +377,7 @@
 		<h3>{t('m.a.account')}</h3>
 		<div class="s-links">
 			<a class="btn" href="/settings/mailboxes"><Icon name="inbox" size={16} />{t('m.a.mailboxes')}</a>
-			<a class="btn" href="/contacts"><Icon name="user" size={16} />{t('nav.contacts')}</a>
+			<button class="btn" onclick={() => ((store.ui.settings = false), store.showContacts())}><Icon name="contacts" size={16} />{t('nav.contacts')}</button>
 			<a class="btn" href="/settings"><Icon name="user" size={16} />{t('m.a.account')}</a>
 		</div>
 	</div>

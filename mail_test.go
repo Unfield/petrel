@@ -589,27 +589,35 @@ func TestFolderTools(t *testing.T) {
 	}
 }
 
+func saveContact(t *testing.T, c *kittest.Client, contact map[string]any) {
+	t.Helper()
+	api(t, c, "POST", "/api/contacts/list", contact, nil)
+}
+
+func importContacts(t *testing.T, c *kittest.Client, file string, want int) {
+	t.Helper()
+	var body bytes.Buffer
+	mw := multipart.NewWriter(&body)
+	fw, _ := mw.CreateFormFile("file", "people")
+	io.WriteString(fw, file)
+	mw.Close()
+	req, _ := http.NewRequest("POST", c.URL("/api/contacts/import"), &body)
+	req.Header.Set("Content-Type", mw.FormDataContentType())
+	req.Header.Set("Origin", c.URL(""))
+	if p := c.Do(req); p.Status != want {
+		t.Fatalf("import: %d %s", p.Status, p.Body)
+	}
+}
+
 // TestContacts: the address book, with vCards in and out.
 func TestContacts(t *testing.T) {
 	c := newClient(t)
 	c.PostForm("/signup", url.Values{"name": {"Ada"}, "email": {"ada@petrel.test"}, "password": {"a long enough password"}})
-	if p := c.PostForm("/contacts?/save", url.Values{"name": {"Charles Babbage"}, "email": {"Charles@Engine.example"}, "company": {"Difference, Inc."}}); p.Status != 200 {
-		t.Fatalf("save: %d %s", p.Status, p.Body)
-	}
+	saveContact(t, c, map[string]any{"name": "Charles Babbage", "email": "Charles@Engine.example", "company": "Difference, Inc."})
 	// Changing the address replaces the contact.
-	c.PostForm("/contacts?/save", url.Values{"was": {"charles@engine.example"}, "name": {"Charles Babbage"}, "email": {"cb@engine.example"}, "phone": {"+44 20 1234"}})
-	var body bytes.Buffer
-	mw := multipart.NewWriter(&body)
-	fw, _ := mw.CreateFormFile("file", "people.vcf")
-	io.WriteString(fw, "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Mary Somerville\r\nitem1.EMAIL;TYPE=INTERNET:mary@science.example\r\nNOTE:Line one\\nline two\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:No Address\r\nEND:VCARD\r\n")
-	mw.Close()
-	req, _ := http.NewRequest("POST", c.URL("/contacts?/import"), &body)
-	req.Header.Set("Content-Type", mw.FormDataContentType())
-	req.Header.Set("Origin", c.URL(""))
-	if p := c.Do(req); p.Status != 200 {
-		t.Fatalf("import: %d %s", p.Status, p.Body)
-	}
-	page := c.Get("/contacts")
+	saveContact(t, c, map[string]any{"was": "charles@engine.example", "name": "Charles Babbage", "email": "cb@engine.example", "phone": "+44 20 1234"})
+	importContacts(t, c, "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Mary Somerville\r\nitem1.EMAIL;TYPE=INTERNET:mary@science.example\r\nNOTE:Line one\\nline two\r\nEND:VCARD\r\nBEGIN:VCARD\r\nVERSION:3.0\r\nFN:No Address\r\nEND:VCARD\r\n", 200)
+	page := c.Get("/api/contacts/list")
 	for _, want := range []string{"Charles Babbage", "cb@engine.example", "Mary Somerville"} {
 		if !strings.Contains(page.Body, want) {
 			t.Errorf("contacts page lacks %q", want)
@@ -622,8 +630,8 @@ func TestContacts(t *testing.T) {
 	if !strings.Contains(vcf.Body, "FN:Mary Somerville") || !strings.Contains(vcf.Body, `NOTE:Line one\nline two`) || !strings.Contains(vcf.Body, "TEL:+44 20 1234") {
 		t.Errorf("export: %s", vcf.Body)
 	}
-	c.PostForm("/contacts?/remove", url.Values{"email": {"mary@science.example"}})
-	if strings.Contains(c.Get("/contacts").Body, "Mary Somerville") {
+	api(t, c, "POST", "/api/contacts/change", map[string]any{"emails": []string{"mary@science.example"}, "remove": true}, nil)
+	if strings.Contains(c.Get("/api/contacts/list").Body, "Mary Somerville") {
 		t.Error("removed contact still there")
 	}
 	var people []map[string]string
@@ -637,18 +645,8 @@ func TestContacts(t *testing.T) {
 func TestContactGroups(t *testing.T) {
 	c := newClient(t)
 	c.PostForm("/signup", url.Values{"name": {"Ada"}, "email": {"ada@petrel.test"}, "password": {"a long enough password"}})
-	c.PostForm("/contacts?/save", url.Values{"name": {"Charles Babbage"}, "email": {"cb@engine.example"}, "groups": {" Engine Team , family,Engine team"}})
-	var body bytes.Buffer
-	mw := multipart.NewWriter(&body)
-	fw, _ := mw.CreateFormFile("file", "people.vcf")
-	io.WriteString(fw, "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Mary Somerville\r\nEMAIL:mary@science.example\r\nCATEGORIES:engine team,R\\, D\r\nEND:VCARD\r\n")
-	mw.Close()
-	req, _ := http.NewRequest("POST", c.URL("/contacts?/import"), &body)
-	req.Header.Set("Content-Type", mw.FormDataContentType())
-	req.Header.Set("Origin", c.URL(""))
-	if p := c.Do(req); p.Status != 200 {
-		t.Fatalf("import: %d %s", p.Status, p.Body)
-	}
+	saveContact(t, c, map[string]any{"name": "Charles Babbage", "email": "cb@engine.example", "groups": []string{" Engine Team ", " family", "Engine team"}})
+	importContacts(t, c, "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Mary Somerville\r\nEMAIL:mary@science.example\r\nCATEGORIES:engine team,R\\, D\r\nEND:VCARD\r\n", 200)
 
 	type sugg struct {
 		Name    string
@@ -671,15 +669,55 @@ func TestContactGroups(t *testing.T) {
 		t.Errorf("export: %s", vcf.Body)
 	}
 	// Searching the address book finds people by group.
-	if page := c.Get("/contacts?q=family"); !strings.Contains(page.Body, "Charles Babbage") || strings.Contains(page.Body, "mary@science.example\",\"name") {
+	if page := c.Get("/api/contacts/list?q=family"); !strings.Contains(page.Body, "Charles Babbage") || strings.Contains(page.Body, "mary@science.example\",\"name") {
 		t.Errorf("search by group failed")
 	}
 	// Clearing the groups takes the contact out of them.
-	c.PostForm("/contacts?/save", url.Values{"was": {"cb@engine.example"}, "name": {"Charles Babbage"}, "email": {"cb@engine.example"}, "groups": {""}})
+	saveContact(t, c, map[string]any{"was": "cb@engine.example", "name": "Charles Babbage", "email": "cb@engine.example", "groups": []string{}})
 	out = nil
 	api(t, c, "GET", "/api/mail/contacts?q=engine", nil, &out)
 	if len(out) < 1 || len(out[0].Members) != 1 {
 		t.Errorf("after clearing: %+v", out)
+	}
+}
+
+// TestContactsCSV: the address books Gmail and Outlook export, added to what
+// is known already.
+func TestContactsCSV(t *testing.T) {
+	c := newClient(t)
+	c.PostForm("/signup", url.Values{"name": {"Ada"}, "email": {"ada@petrel.test"}, "password": {"a long enough password"}})
+	saveContact(t, c, map[string]any{"name": "Mary", "email": "mary@science.example", "notes": "Met in Rome", "groups": []string{"Friends"}})
+	importContacts(t, c, "First Name,Middle Name,Last Name,Organization Name,Notes,Labels,E-mail 1 - Label,E-mail 1 - Value,Phone 1 - Value\r\nMary,,Somerville,Royal Society,,Science ::: * myContacts,Work,Mary@science.example,+44 1 ::: +44 2\r\nNo,,Address,,,,,,\r\n", 200)
+	// Outlook in German, as Windows writes it.
+	importContacts(t, c, "Vorname;Nachname;Firma;E-Mail-Adresse;Mobiltelefon;Kategorien\nJ\xf6rg;M\xfcller;\"Bau; Co\";joerg@bau.example;0171 1;Bau;Kunden\n", 200)
+	importContacts(t, c, "just some text\nwithout people\n", 400)
+	var book struct{ Saved []app.Contact }
+	api(t, c, "GET", "/api/contacts/list", nil, &book)
+	if len(book.Saved) != 2 {
+		t.Fatalf("saved: %+v", book.Saved)
+	}
+	j, m := book.Saved[0], book.Saved[1]
+	if m.Name != "Mary Somerville" || m.Company != "Royal Society" || m.Phone != "+44 1" || m.Notes != "Met in Rome" || strings.Join(m.Groups, "|") != "Friends|Science" {
+		t.Errorf("from Gmail: %+v", m)
+	}
+	if j.Name != "Jörg Müller" || j.Company != "Bau; Co" || j.Phone != "0171 1" || strings.Join(j.Groups, "|") != "Bau" {
+		t.Errorf("from Outlook: %+v", j)
+	}
+
+	// Several at once, and a group under another name.
+	api(t, c, "POST", "/api/contacts/change", map[string]any{"emails": []string{"mary@science.example", "joerg@bau.example", "nobody@x.example"}, "add": "Crew"}, nil)
+	api(t, c, "POST", "/api/contacts/change", map[string]any{"emails": []string{"mary@science.example"}, "drop": "friends"}, nil)
+	api(t, c, "POST", "/api/contacts/group", map[string]any{"name": "crew", "to": "Bau"}, nil)
+	api(t, c, "POST", "/api/contacts/group", map[string]any{"name": "Science", "to": ""}, nil)
+	api(t, c, "GET", "/api/contacts/list", nil, &book)
+	if len(book.Saved) != 2 || strings.Join(book.Saved[0].Groups, "|") != "Bau" || strings.Join(book.Saved[1].Groups, "|") != "Bau" {
+		t.Errorf("groups: %+v", book.Saved)
+	}
+	// Someone else's address book stays out of reach.
+	c2 := newClient(t)
+	c2.PostForm("/signup", url.Values{"name": {"Eve"}, "email": {"eve@petrel.test"}, "password": {"a long enough password"}})
+	if p := c2.Get("/api/contacts/list"); strings.Contains(p.Body, "mary@") {
+		t.Error("someone else's contacts")
 	}
 }
 

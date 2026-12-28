@@ -221,6 +221,18 @@ export type CalendarShare = { email: string; name?: string; write: boolean };
 export type Toast = { id: number; msg: string; undo?: () => void; error?: boolean };
 
 /** A profile card from keel's company directory (found: false for everyone else). */
+/** Someone in the address book, saved by the user or learned from mail. */
+export interface Contact {
+	email: string;
+	name: string;
+	phone: string;
+	company: string;
+	notes: string;
+	groups: string[];
+	saved: boolean;
+	uses: number;
+}
+
 export interface ProfileCard {
 	found: boolean;
 	/** In the user's address book. */

@@ -1,7 +1,7 @@
 import { formatAddresses } from './addresses';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
-import type { Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, Summary, Task, Template, Toast, Category, Subscription, QuickStep } from './types';
+import type { Contact, Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, Summary, Task, Template, Toast, Category, Subscription, QuickStep } from './types';
 import { dataURL, display, escapeHTML, quoteHeader, signatureBlock } from './util';
 import { findWhen } from './when';
 import type { PushState } from '$lib/push';
@@ -495,6 +495,10 @@ export class MailStore {
 		const p = new URLSearchParams();
 		if (this.view === 'calendar') p.set('view', 'calendar');
 		else if (this.view === 'files') p.set('view', 'files');
+		else if (this.view === 'contacts') {
+			p.set('view', 'contacts');
+			if (this.person) p.set('person', this.person);
+		}
 		else {
 			if (this.folder !== 'inbox') p.set('folder', this.folder);
 			// With a main mailbox, a bare /mail opens that one, so All inboxes
@@ -529,6 +533,9 @@ export class MailStore {
 		if (q.get('followups') === '1') this.ui.followUps = true;
 		if (q.get('view') === 'files') {
 			if (this.view !== 'files') this.showFiles();
+		} else if (q.get('view') === 'contacts') {
+			const person = q.get('person') ?? '';
+			if (this.view !== 'contacts' || person !== this.person) this.showContacts(person, q.get('q') ?? '');
 		} else if (q.get('view') === 'calendar' || url.hash === '#calendar') {
 			if (this.view !== 'calendar') this.showCalendar();
 			// A new event asked for from elsewhere, such as keel Chat:
@@ -680,7 +687,7 @@ export class MailStore {
 	// ─── Calendar ──────────────────────────────────────────
 
 	/** Mail, or the calendar. */
-	view = $state<'mail' | 'calendar' | 'files'>('mail');
+	view = $state<'mail' | 'calendar' | 'files' | 'contacts'>('mail');
 	/** A new event to open in the calendar, prefilled from the address. */
 	newEvent = $state<{ title: string; attendees: string[]; room: string; description?: string; start?: Date; allDay?: boolean } | null>(null);
 	/** Push notifications on this device (Settings). */
@@ -756,6 +763,150 @@ export class MailStore {
 		this.view = 'files';
 		this.openId = null;
 		this.ui.drawer = false;
+	}
+
+	// ─── Contacts ──────────────────────────────────────────
+
+	/** The person open in Contacts, by address. */
+	person = $state('');
+	/** What Contacts is searched for. */
+	peopleSearch = $state('');
+	people = $state<Contact[]>([]);
+	peopleLoaded = $state(false);
+	/** Contacts on their way out, which Undo still brings back. */
+	leaving = new SvelteSet<string>();
+	/** The open view's own keyboard shortcuts; true when it used the key. */
+	viewKeys: ((e: KeyboardEvent) => boolean) | null = null;
+
+	showContacts(person = '', search = '') {
+		this.#push = true;
+		this.view = 'contacts';
+		this.person = person;
+		this.peopleSearch = search;
+		this.openId = null;
+		this.ui.drawer = false;
+	}
+
+	/** Opens someone in Contacts, or closes them with ''. */
+	openPerson(email: string, push = true) {
+		if (email === this.person) return;
+		this.#push = push;
+		this.person = email;
+	}
+
+	/** The saved contacts, and the people learned from mail. */
+	async loadPeople() {
+		try {
+			const r = await this.findPeople('');
+			this.people = [...r.saved, ...r.learned];
+			this.peopleLoaded = true;
+		} catch (err) {
+			this.#failed(err);
+		}
+	}
+
+	findPeople(q: string) {
+		return api<{ saved: Contact[]; learned: Contact[]; directory: { name?: string; email: string }[] }>('/api/contacts/list?q=' + encodeURIComponent(q));
+	}
+
+	/** Saves a contact; was is their address before, when it changed. It
+	 * throws what's wrong with it. */
+	async savePerson(c: Contact, was = '') {
+		const { email, name, phone, company, notes, groups } = c;
+		await post('/api/contacts/list', { was, email, name, phone, company, notes, groups });
+		for (const key of [...this.#cards.keys()]) if (key.endsWith(' ' + email.toLowerCase())) this.#cards.delete(key);
+		await this.loadPeople();
+	}
+
+	removePeople(emails: string[], said: string) {
+		for (const e of emails) this.leaving.add(e);
+		const back = () => emails.forEach((e) => this.leaving.delete(e));
+		this.#later(
+			said,
+			async () => {
+				await post('/api/contacts/change', { emails, remove: true }, true);
+				for (const key of [...this.#cards.keys()]) if (emails.some((e) => key.endsWith(' ' + e))) this.#cards.delete(key);
+				this.people = this.people.filter((p) => !emails.includes(p.email));
+				back();
+			},
+			back
+		);
+	}
+
+	/** Puts people in a group, or takes them out of it. */
+	async groupPeople(emails: string[], group: string, on: boolean) {
+		try {
+			await post('/api/contacts/change', on ? { emails, add: group } : { emails, drop: group });
+			await this.loadPeople();
+		} catch (err) {
+			this.#failed(err);
+		}
+	}
+
+	/** Renames a contact group, or removes it, its people staying. */
+	async renameGroup(name: string, to: string) {
+		try {
+			await post('/api/contacts/group', { name, to });
+			await this.loadPeople();
+		} catch (err) {
+			this.#failed(err);
+		}
+	}
+
+	/** Adds the people in a file: vCards, or Gmail's or Outlook's CSV. */
+	async importPeople(file: File) {
+		const body = new FormData();
+		body.append('file', file);
+		try {
+			const res = await fetch('/api/contacts/import', { method: 'POST', body, headers: { accept: 'application/json' } });
+			const r = await res.json().catch(() => ({}));
+			if (!res.ok) throw new Error(r.message || r.error || res.statusText);
+			this.notify(t('acc.c.imported', { n: r.n }));
+			await this.loadPeople();
+		} catch (err) {
+			this.notify((err as Error).message, undefined, true);
+		}
+	}
+
+	/** The latest mail from and to someone, in every folder. */
+	async mailWith(email: string): Promise<Summary[]> {
+		const ask = (q: string) => api<{ messages: Summary[] }>('/api/mail/messages?' + new URLSearchParams({ mailbox: 'all', account: 'all', limit: '8', q }));
+		const found = (await Promise.all([ask(`from:${email}`), ask(`to:${email}`)])).flatMap((r) => r.messages);
+		const byId = new Map(found.filter((m) => m.mailboxRole !== 'trash' && m.mailboxRole !== 'junk').map((m) => [m.id, m]));
+		return [...byId.values()].sort((a, b) => +new Date(b.date) - +new Date(a.date)).slice(0, 8);
+	}
+
+	/** Goes to a message, in its folder. */
+	async showMessage(m: Summary) {
+		const folder = ['inbox', 'sent', 'archive', 'drafts'].includes(m.mailboxRole) ? m.mailboxRole : m.mailboxId;
+		await goto(`/mail?folder=${encodeURIComponent(folder)}&account=${m.accountId}&open=${encodeURIComponent(m.id)}`);
+		this.fromURL(new URL(location.href));
+	}
+
+	/** Does something once the time to undo it has passed, or the page closes. */
+	#later(said: string, run: () => Promise<unknown>, undo: () => void) {
+		let settled = false;
+		const go = async () => {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timer);
+			removeEventListener('pagehide', go);
+			try {
+				await run();
+			} catch (err) {
+				undo();
+				this.#failed(err);
+			}
+		};
+		const timer = setTimeout(go, 6500);
+		addEventListener('pagehide', go);
+		this.notify(said, () => {
+			if (settled) return;
+			settled = true;
+			clearTimeout(timer);
+			removeEventListener('pagehide', go);
+			undo();
+		});
 	}
 
 	/** Messages with attachments in every folder, newest first, for Files. */
@@ -897,30 +1048,15 @@ export class MailStore {
 		this.removing.push(r);
 		const same = (x: { id: string; occurrence?: string; scope: string }) => x.id === r.id && x.occurrence === r.occurrence && x.scope === r.scope;
 		const forget = () => (this.removing = this.removing.filter((x) => !same(x)));
-		let settled = false;
-		const run = async () => {
-			if (settled) return;
-			settled = true;
-			clearTimeout(timer);
-			removeEventListener('pagehide', run);
-			try {
+		this.#later(
+			said,
+			async () => {
 				await post('/api/cal/delete', { id: r.id, occurrence: r.occurrence, scope }, true);
 				const mine = this.removing.find(same);
 				if (mine) mine.done = true;
-			} catch (err) {
-				forget();
-				this.#failed(err);
-			}
-		};
-		const timer = setTimeout(run, 6500);
-		addEventListener('pagehide', run);
-		this.notify(said, () => {
-			if (settled) return;
-			settled = true;
-			clearTimeout(timer);
-			removeEventListener('pagehide', run);
-			forget();
-		});
+			},
+			forget
+		);
 	}
 
 	/** Whether an event is one of those being deleted. */

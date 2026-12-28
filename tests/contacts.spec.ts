@@ -1,0 +1,183 @@
+import { expect, test, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+
+// Needs `go run ./cmd/devmail`: PETREL_DEVMAIL=1 npm run test:e2e
+test.skip(!process.env.PETREL_DEVMAIL, 'needs cmd/devmail');
+test.describe.configure({ mode: 'default' });
+let page: Page;
+const tag = randomUUID().slice(0, 4);
+
+test.beforeAll(async ({ browser }) => {
+	test.setTimeout(30_000);
+	page = await (await browser.newContext({ locale: 'en-US', viewport: { width: 1440, height: 860 } })).newPage();
+	page.setDefaultTimeout(6000);
+	await page.goto('/signup');
+	await page.locator('input[type=email]').fill(`${randomUUID()}@petrel.test`);
+	const name = page.locator('form input:visible').first();
+	if ((await name.getAttribute('type')) !== 'email') await name.fill('Sam Taylor');
+	for (const x of await page.locator('input[type=password]').all()) await x.fill(randomUUID());
+	await page.locator('form button[type=submit]').first().click();
+	await page.waitForURL('**/mail');
+	await page.goto('/settings/mailboxes');
+	await page.getByRole('button', { name: 'Use the dev mail server' }).click();
+	for (const f of await page.locator('input:visible').all()) if ((await f.inputValue()) === 'sam@petrel.test') await f.fill('sam.taylor@northwind.test');
+	await page.locator('input[type=password]').last().fill('petrel');
+	await page.getByRole('button', { name: 'Connect', exact: true }).click();
+	await expect(page.getByRole('button', { name: /disconnect|remove/i }).first()).toBeVisible();
+	await page.goto('/mail');
+	await expect(rows().first()).toBeVisible();
+});
+
+const shot = async (n: string) => process.env.SHOTS && (await page.waitForTimeout(300), page.screenshot({ path: `${process.env.SHOTS}/contacts-${n}.png` }));
+const rows = () => page.locator('.list .row:not(.skeleton)');
+const people = () => page.getByTestId('contacts-list');
+const who = (name: string) => people().locator('li', { hasText: name });
+const open = (name: string) => who(name).locator('.who-main').click();
+const card = () => page.getByTestId('contact');
+const field = (name: string) => card().getByRole('textbox', { name, exact: true });
+const save = () => card().getByRole('button', { name: 'Save' }).click();
+const group = (name: string) => page.getByRole('group', { name: 'Groups' }).getByRole('button', { name });
+
+test('old links lead to the contacts beside the mail', async () => {
+	await page.goto('/contacts');
+	await page.waitForURL('**/mail?view=contacts');
+	await expect(people()).toBeVisible();
+	await shot('empty');
+	await page.goto('/mail');
+	await expect(rows().first()).toBeVisible();
+	await page.keyboard.press('g');
+	await page.keyboard.press('c');
+	await expect(people()).toBeVisible();
+});
+
+test('a contact is added, with a group, and changed', async () => {
+	await page.getByTestId('contact-add').click();
+	await field('Name').fill('Mia Chen');
+	await field('Email address').fill('Mia.Chen@northwind.test');
+	await field('Phone').fill('+44 20 1234');
+	await card().getByRole('textbox', { name: 'New group' }).fill('Design');
+	await card().getByRole('textbox', { name: 'New group' }).press('Enter');
+	await field('Notes').fill('Prefers mornings');
+	await shot('form');
+	await save();
+	await expect(card().getByRole('heading', { name: 'Mia Chen' })).toBeVisible();
+	await expect(page).toHaveURL(/person=mia\.chen/);
+	await expect(who('Mia Chen')).toBeVisible();
+	await expect(group('Design')).toBeVisible();
+	// The mail with them is there.
+	await expect(card().locator('.mails li', { hasText: 'Design crit' })).toBeVisible();
+	await shot('person');
+	await card().getByRole('button', { name: 'Edit' }).click();
+	await field('Company').fill('Northwind');
+	// Leaving asks, as there's something to lose.
+	page.once('dialog', (d) => d.dismiss());
+	await page.getByTestId('contact-add').click();
+	await expect(field('Company')).toHaveValue('Northwind');
+	await save();
+	await expect(card().locator('.hero')).toContainText('Northwind');
+});
+
+test('a file from Gmail is read, and what it is not', async () => {
+	const file = page.getByTestId('contacts-file');
+	await file.setInputFiles({ name: 'contacts.csv', mimeType: 'text/csv', buffer: Buffer.from('First Name,Last Name,E-mail 1 - Value,Labels\nAda,Lovelace,ada@engine.test,Engine\nCharles,Babbage,cb@engine.test,Engine\nÖrjan,Berg,orjan@berg.test,\n') });
+	await expect(page.locator('.toast')).toContainText('Imported 3 contacts');
+	await expect(people().locator('h3').first()).toHaveText('A');
+	await expect(people().locator('h3', { hasText: /^O$/ })).toBeVisible();
+	await file.setInputFiles({ name: 'x.csv', mimeType: 'text/csv', buffer: Buffer.from('nothing') });
+	await expect(page.locator('.toast.error')).toContainText('No contacts found');
+});
+
+test('groups filter, are written to and renamed', async () => {
+	await group('Engine').click();
+	await expect(people().locator('li')).toHaveCount(2);
+	await shot('group');
+	await page.getByRole('button', { name: 'Rename group' }).click();
+	const f = page.getByRole('textbox', { name: 'Rename group' });
+	await f.fill('Machines');
+	await f.press('Enter');
+	await expect(group('Machines')).toHaveAttribute('aria-pressed', 'true');
+	await expect(people().locator('li')).toHaveCount(2);
+	await page.getByRole('button', { name: 'Write to Machines' }).click();
+	await expect(page.locator('.compose')).toContainText('Ada Lovelace');
+	await expect(page.locator('.compose')).toContainText('Charles Babbage');
+	await page.locator('.compose').getByRole('button', { name: /discard/i }).click();
+	await expect(page.locator('.compose')).toHaveCount(0);
+	await group('All').click();
+});
+
+test('several are put in a group and removed, and come back', async () => {
+	await who('Ada Lovelace').getByRole('checkbox').click();
+	await who('Örjan Berg').getByRole('checkbox').click({ modifiers: ['Shift'] });
+	const n = await people().locator('[aria-checked=true]').count();
+	expect(n).toBeGreaterThanOrEqual(4);
+	await shot('picked');
+	await page.getByRole('button', { name: 'Group', exact: true }).click();
+	await page.locator('.pop').getByRole('textbox', { name: 'New group' }).fill('Everyone');
+	await page.locator('.pop').getByRole('textbox', { name: 'New group' }).press('Enter');
+	await expect(group('Everyone')).toContainText(String(n));
+	await page.keyboard.press('#');
+	await expect(who('Ada Lovelace')).toHaveCount(0);
+	await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+	await expect(who('Ada Lovelace')).toBeVisible();
+	await open('Charles Babbage');
+	await page.keyboard.press('Delete');
+	await expect(who('Charles Babbage')).toHaveCount(0);
+	// Closing the page doesn't bring them back.
+	await page.reload();
+	await expect(who('Ada Lovelace')).toBeVisible();
+	await expect(who('Charles Babbage')).toHaveCount(0);
+});
+
+test('search, keys and the way to a message and back', async () => {
+	await page.keyboard.press('/');
+	await page.keyboard.type('mia');
+	await expect(people().locator('li')).toHaveCount(1);
+	await page.keyboard.press('Enter');
+	await expect(card().getByRole('heading', { name: 'Mia Chen' })).toBeVisible();
+	await card().locator('.mails button', { hasText: 'Design crit' }).click();
+	await expect(page.locator('.reader-pane')).toContainText('Design crit tomorrow');
+	await page.goBack();
+	await expect(card().getByRole('heading', { name: 'Mia Chen' })).toBeVisible();
+	await page.getByTestId('contacts-search').fill('');
+	await page.getByTestId('contacts-search').blur();
+	const at = page.url();
+	await page.keyboard.press('j');
+	await expect.poll(() => page.url()).not.toBe(at);
+	await card().getByRole('button', { name: 'Email', exact: true }).click();
+	await expect(page.locator('.compose')).toBeVisible();
+	await page.locator('.compose').getByRole('button', { name: /discard/i }).click();
+});
+
+test('shortcuts for mail leave it alone among the files', async () => {
+	await page.goto('/mail');
+	await expect(rows().first()).toBeVisible();
+	const n = await rows().count();
+	await page.keyboard.press('j');
+	await page.getByTestId('nav-files').click();
+	await expect(page.getByTestId('files-grid')).toBeVisible();
+	await page.keyboard.press('#');
+	await page.keyboard.press('g');
+	await page.keyboard.press('#');
+	await expect(page.locator('.toast.show')).toHaveCount(0);
+	await page.goBack();
+	await expect(rows()).toHaveCount(n);
+});
+
+test('on a phone, one at a time', async () => {
+	await page.setViewportSize({ width: 390, height: 800 });
+	await page.goto('/mail?view=contacts');
+	await expect(who('Mia Chen')).toBeVisible();
+	await shot('390');
+	await open('Mia Chen');
+	await expect(people()).toHaveCount(0);
+	await expect(card().locator('.mails li').first()).toBeVisible();
+	await shot('390-person');
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+	await card().getByRole('button', { name: 'Back' }).click();
+	await expect(who('Mia Chen')).toBeVisible();
+	await page.setViewportSize({ width: 1440, height: 860 });
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await open('Mia Chen');
+	await expect(card().locator('.mails li').first()).toBeVisible();
+	await shot('dark');
+});

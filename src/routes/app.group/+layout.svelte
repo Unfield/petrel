@@ -40,7 +40,7 @@
 		{ items: [{ label: t('nav.mail'), href: '/mail', icon: mailIcon }] },
 		{
 			items: [
-				{ label: t('nav.contacts'), href: '/contacts', icon: contactsIcon },
+				{ label: t('nav.contacts'), href: '/mail?view=contacts', icon: contactsIcon },
 				{ label: t('nav.mailboxes'), href: '/settings/mailboxes', icon: mailboxesIcon },
 				{ label: t('nav.settings'), href: '/settings', icon: settingsIcon },
 				{ label: t('nav.security'), href: '/settings/security', icon: securityIcon },

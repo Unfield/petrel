@@ -68,7 +68,7 @@
 			<button class="btn" onclick={() => store.compose({ accountId, to: email })}><Icon name="pencil" size={16} />{t('card.mail')}</button>
 			<button class="btn" onclick={copy}><Icon name="copy" size={16} />{t('card.copy')}</button>
 			{#if card?.saved}
-				<a class="btn" href="/contacts?q={encodeURIComponent(email)}" data-testid="card-contact"><Icon name="user" size={16} />{t('card.inContacts')}</a>
+				<button class="btn" onclick={() => store.showContacts(email.toLowerCase())} data-testid="card-contact"><Icon name="user" size={16} />{t('card.inContacts')}</button>
 			{:else if card}
 				<button class="btn" data-testid="card-add" onclick={async () => {
 					const c = card;

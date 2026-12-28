@@ -2,7 +2,7 @@
 	// Every attachment in one place, newest first, as Outlook's Files: find a
 	// file by name, sender or kind, open it, save it to keel Office or go to
 	// the email it came with.
-	import { goto, t, type MessageKey } from '@ternkit/tern';
+	import { t, type MessageKey } from '@ternkit/tern';
 	import Icon from './Icon.svelte';
 	import AttachedMessage from './AttachedMessage.svelte';
 	import { filePicker, openPicker } from './filepicker.svelte';
@@ -120,12 +120,6 @@
 		);
 	}
 
-	async function showMail(e: Entry) {
-		const folder = ['inbox', 'sent', 'archive', 'drafts'].includes(e.m.mailboxRole) ? e.m.mailboxRole : e.m.mailboxId;
-		await goto(`/mail?folder=${encodeURIComponent(folder)}&account=${e.m.accountId}&open=${encodeURIComponent(e.m.id)}`);
-		store.fromURL(new URL(location.href));
-	}
-
 	const ext = (name: string) => (name.includes('.') ? name.split('.').pop()!.toUpperCase().slice(0, 4) : '');
 </script>
 
@@ -154,7 +148,7 @@
 					</span>
 				</button>
 				<div class="fcard-actions">
-					<button class="btn sm" onclick={() => showMail(e)} data-testid="files-show-mail"><Icon name="mail" size={14} />{t('m.files.showMail')}</button>
+					<button class="btn sm" onclick={() => store.showMessage(e.m)} data-testid="files-show-mail"><Icon name="mail" size={14} />{t('m.files.showMail')}</button>
 					{#if filePicker.url}<button class="btn sm" onclick={() => saveTo(e)} title={t('m.r.saveTo', { x: filePicker.name })}><Icon name="folder" size={14} />{filePicker.name}</button>{/if}
 				</div>
 			</div>

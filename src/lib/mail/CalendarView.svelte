@@ -911,7 +911,7 @@
 	@container cal (min-width: 641px) {
 		.cal .cal-head { flex-wrap: nowrap; }
 		.cal .cal-head h2 { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
-		.cal-head .cal-search { flex: 0 1 auto; min-width: 110px; }
+		.cal-head .cal-search { flex: 0 1000 auto; min-width: 110px; }
 		.cal-search input { min-width: 0; }
 	}
 	@container cal (max-width: 640px) {

@@ -8,6 +8,7 @@
 	import { onMount } from 'svelte';
 	import { pushState, signOut } from '$lib/push';
 	import CalendarView from './CalendarView.svelte';
+	import ContactsView from './ContactsView.svelte';
 	import FilesView from './FilesView.svelte';
 	import Compose from './Compose.svelte';
 	import Help from './Help.svelte';
@@ -154,7 +155,7 @@
 					}
 				}, 400);
 			});
-		}
+		} else if (new URLSearchParams(location.search).get('view') === 'contacts') store.fromURL(new URL(location.href));
 		// Back and forward show what their address asks for.
 		const onPop = () => store.fromURL(new URL(location.href));
 		addEventListener('popstate', onPop);
@@ -190,7 +191,7 @@
 	// As Gmail: the inbox's unread count in the tab, and on the icon of
 	// the installed app.
 	const inboxUnread = $derived(hasAccounts ? store.unread('inbox', 'all') : 0);
-	const title = $derived(solo ? store.opened?.latest.subject || t('m.noSubject') : (inboxUnread ? `(${inboxUnread}) ` : '') + (store.view === 'calendar' ? t('cal.title') : store.view === 'files' ? t('m.files.title') : store.title));
+	const title = $derived(solo ? store.opened?.latest.subject || t('m.noSubject') : (inboxUnread ? `(${inboxUnread}) ` : '') + (store.view === 'calendar' ? t('cal.title') : store.view === 'files' ? t('m.files.title') : store.view === 'contacts' ? t('nav.contacts') : store.title));
 	$effect(() => {
 		const n = navigator as Navigator & { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
 		if (inboxUnread) n.setAppBadge?.(inboxUnread).catch(() => {});
@@ -352,6 +353,7 @@
 			if (store.taskOpen) return void (store.taskOpen = '');
 			if (store.ui.tasks && !docked) return void (store.ui.tasks = false);
 			if (store.view === 'calendar') return store.calKeys?.(e);
+			if (store.viewKeys?.(e)) return;
 			if (store.checked.size) return store.checked.clear();
 			if (store.openId && layout === 'off') return store.close();
 			return;
@@ -371,6 +373,8 @@
 		if (el.closest?.('input, textarea, select, [contenteditable="true"]') || mod || e.altKey) return;
 		// The calendar has its own; g and ? work everywhere.
 		if (store.view === 'calendar' && !prefix && e.key !== 'g' && e.key !== '?') return store.calKeys?.(e);
+		// Contacts have theirs, and files none for a message out of sight.
+		if ((store.view === 'contacts' || store.view === 'files') && !prefix && e.key !== 'g' && (store.viewKeys?.(e) || !['c', 'z', '/', '?'].includes(e.key))) return;
 		const cur = store.openId ?? store.cursorId;
 		const target = store.replyTarget();
 		// With conversations selected, a shortcut is for all of them.
@@ -432,6 +436,11 @@
 				store.ui.tasks = !store.ui.tasks;
 				return;
 			}
+			if (first === 'g' && e.key === 'c') {
+				e.preventDefault();
+				store.showContacts();
+				return;
+			}
 			const go: Record<string, string> = { i: 'inbox', s: 'starred', t: 'sent', d: 'drafts', a: 'archive' };
 			const pick: Record<string, () => void> = {
 				a: () => store.items.forEach((i) => store.checked.add(i.id)),
@@ -445,6 +454,7 @@
 				two();
 				return;
 			}
+			if (store.view !== 'mail') return;
 		}
 		if (e.key === 'g' || e.key === '*') {
 			prefix = e.key;
@@ -519,7 +529,9 @@
 
 	<div class="shell">
 		{#if !solo}<Sidebar {store} />{/if}
-		{#if !hasAccounts}
+		{#if store.view === 'contacts'}
+			<main class="main" data-layout="off"><ContactsView {store} /></main>
+		{:else if !hasAccounts}
 			<main class="main" data-layout="off">
 				<section class="pane welcome">
 					<div class="mark">
@@ -559,7 +571,7 @@
 		{#if store.ui.tasks && hasAccounts && !solo}<TaskList {store} {docked} />{/if}
 	</div>
 
-	{#if hasAccounts && !solo && store.view !== 'calendar'}
+	{#if hasAccounts && !solo && store.view !== 'calendar' && store.view !== 'contacts'}
 		<button class="fab" onclick={() => store.compose()}><Icon name="pencil" /><span>{t('m.compose')}</span></button>
 	{/if}
 

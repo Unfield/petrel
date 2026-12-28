@@ -2,15 +2,23 @@ package app
 
 import (
 	"bufio"
+	"bytes"
+	"cmp"
 	"context"
+	"database/sql"
+	"encoding/csv"
+	"errors"
 	"fmt"
 	"io"
 	"net/mail"
+	"slices"
 	"sort"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Unfield/Tern/kit"
+	"golang.org/x/text/encoding/charmap"
 
 	pmail "petrel/internal/mail"
 )
@@ -125,8 +133,8 @@ func (m *MailAccounts) Contacts(ctx context.Context, userID int64, saved bool, q
 		order = "CASE WHEN name = '' THEN email ELSE lower(name) END"
 	}
 	rows, err := m.db.QueryContext(ctx, `SELECT email, name, phone, company, notes, groups, saved, uses FROM contacts
-		WHERE user_id = ? AND saved = ? AND (email LIKE ? OR lower(name) LIKE ? OR lower(company) LIKE ? OR lower(groups) LIKE ?)
-		ORDER BY `+order+` LIMIT ?`, userID, saved, like, like, like, like, limit)
+		WHERE user_id = ? AND saved = ? AND (email LIKE ? OR lower(name) LIKE ? OR lower(company) LIKE ? OR lower(groups) LIKE ? OR phone LIKE ?)
+		ORDER BY `+order+` LIMIT ?`, userID, saved, like, like, like, like, like, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -147,7 +155,7 @@ func (m *MailAccounts) Contacts(ctx context.Context, userID int64, saved bool, q
 func clip(s string, n int) string {
 	s = strings.TrimSpace(s)
 	if len(s) > n {
-		s = s[:n]
+		s = strings.ToValidUTF8(s[:n], "")
 	}
 	return s
 }
@@ -233,10 +241,53 @@ func (m *MailAccounts) ExportContacts(ctx context.Context, userID int64, w io.Wr
 	return nil
 }
 
-// ImportContacts reads vCards (2.1 to 4.0) and saves each that has an email
-// address, returning how many.
+// maxImport is how large an address book to import may be.
+const maxImport = 10 << 20
+
+// ErrNoContacts: a file to import is neither vCards nor a CSV with addresses.
+var ErrNoContacts = errors.New("no contacts in this file")
+
+// ImportContacts reads vCards (2.1 to 4.0), or the CSV Gmail and Outlook
+// export, and saves each person who has an email address, returning how many.
+// Someone already in the address book keeps what the file says nothing about.
 func (m *MailAccounts) ImportContacts(ctx context.Context, userID int64, r io.Reader) (int, error) {
-	sc := bufio.NewScanner(io.LimitReader(r, 10<<20))
+	data, err := io.ReadAll(io.LimitReader(r, maxImport))
+	if err != nil {
+		return 0, err
+	}
+	var list []Contact
+	if bytes.Contains(bytes.ToUpper(data), []byte("BEGIN:VCARD")) {
+		list, err = readVCards(data)
+	} else {
+		list, err = readContactsCSV(data)
+	}
+	if err != nil {
+		return 0, err
+	}
+	saved, err := m.Contacts(ctx, userID, true, "", 100000)
+	if err != nil {
+		return 0, err
+	}
+	have := make(map[string]Contact, len(saved))
+	for _, c := range saved {
+		have[c.Email] = c
+	}
+	done := map[string]bool{}
+	for _, c := range list {
+		c.Email = strings.ToLower(strings.TrimSpace(c.Email))
+		if old, ok := have[c.Email]; ok {
+			c.Name, c.Phone, c.Company, c.Notes = cmp.Or(c.Name, old.Name), cmp.Or(c.Phone, old.Phone), cmp.Or(c.Company, old.Company), cmp.Or(c.Notes, old.Notes)
+			c.Groups = append(append([]string{}, old.Groups...), c.Groups...)
+		}
+		if m.SaveContact(ctx, userID, c, "") == nil {
+			have[c.Email], done[c.Email] = c, true
+		}
+	}
+	return len(done), nil
+}
+
+func readVCards(data []byte) ([]Contact, error) {
+	sc := bufio.NewScanner(bytes.NewReader(data))
 	sc.Buffer(make([]byte, 64<<10), 1<<20)
 	// Unfold: a line starting with a space continues the one before.
 	var lines []string
@@ -249,7 +300,7 @@ func (m *MailAccounts) ImportContacts(ctx context.Context, userID int64, r io.Re
 		lines = append(lines, l)
 	}
 	unescape := strings.NewReplacer(`\n`, "\n", `\N`, "\n", `\,`, ",", `\;`, ";", `\\`, `\`)
-	n := 0
+	var out []Contact
 	var c *Contact
 	for _, l := range lines {
 		key, value, ok := strings.Cut(l, ":")
@@ -304,13 +355,181 @@ func (m *MailAccounts) ImportContacts(ctx context.Context, userID int64, r io.Re
 				c.Notes = value
 			}
 		case "END":
-			if c != nil && c.Email != "" && m.SaveContact(ctx, userID, *c, "") == nil {
-				n++
+			if c != nil && c.Email != "" {
+				out = append(out, *c)
 			}
 			c = nil
 		}
 	}
-	return n, sc.Err()
+	return out, sc.Err()
+}
+
+// csvColumns are the columns of an address book's CSV, by what they hold:
+// Gmail's (old and new), Outlook's in English and German. Earlier ones win.
+var csvColumns = map[string][]string{
+	"email":   {"e-mail 1 - value", "e-mail address", "e-mail-adresse", "email address", "email", "e-mail"},
+	"name":    {"name", "display name", "anzeigename", "file as"},
+	"first":   {"first name", "given name", "vorname"},
+	"middle":  {"middle name", "additional name", "weitere vornamen"},
+	"last":    {"last name", "family name", "nachname"},
+	"phone":   {"phone 1 - value", "mobile phone", "mobiltelefon", "business phone", "telefon geschäftlich", "telefon (geschäftlich)", "home phone", "telefon privat", "telefon (privat)", "phone", "telefon"},
+	"company": {"organization name", "organization 1 - name", "company", "firma"},
+	"notes":   {"notes", "notizen"},
+	"groups":  {"labels", "group membership", "categories", "kategorien", "groups", "gruppen"},
+}
+
+// readContactsCSV reads an address book as Gmail and Outlook export it.
+func readContactsCSV(data []byte) ([]Contact, error) {
+	data = bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))
+	if !utf8.Valid(data) { // Outlook on Windows
+		data, _ = charmap.Windows1252.NewDecoder().Bytes(data)
+	}
+	first, _, _ := bytes.Cut(data, []byte("\n"))
+	r := csv.NewReader(bytes.NewReader(data))
+	r.FieldsPerRecord, r.LazyQuotes = -1, true
+	for _, sep := range ";\t" {
+		if bytes.Count(first, []byte(string(sep))) > bytes.Count(first, []byte(string(r.Comma))) {
+			r.Comma = sep
+		}
+	}
+	head, err := r.Read()
+	if err != nil {
+		return nil, ErrNoContacts
+	}
+	at := map[string]int{}
+	for i, h := range head {
+		if h = strings.ToLower(strings.TrimSpace(h)); h != "" {
+			if _, ok := at[h]; !ok {
+				at[h] = i
+			}
+		}
+	}
+	known := false
+	for _, h := range csvColumns["email"] {
+		if _, ok := at[h]; ok {
+			known = true
+		}
+	}
+	if !known {
+		return nil, ErrNoContacts
+	}
+	var out []Contact
+	for {
+		row, err := r.Read()
+		if err == io.EOF {
+			return out, nil
+		}
+		if err != nil {
+			return nil, ErrNoContacts
+		}
+		get := func(field string) string {
+			for _, h := range csvColumns[field] {
+				if i, ok := at[h]; ok && i < len(row) {
+					// Gmail puts several values in one cell with " ::: ".
+					if v := strings.TrimSpace(row[i]); v != "" {
+						if field != "groups" {
+							v, _, _ = strings.Cut(v, " ::: ")
+						}
+						return v
+					}
+				}
+			}
+			return ""
+		}
+		c := Contact{Email: get("email"), Phone: get("phone"), Company: get("company"), Notes: get("notes")}
+		c.Name = cmp.Or(strings.Join(strings.Fields(get("first")+" "+get("middle")+" "+get("last")), " "), get("name"))
+		for _, g := range strings.FieldsFunc(strings.ReplaceAll(get("groups"), ":::", ";"), func(r rune) bool { return r == ';' || r == ',' }) {
+			// "* myContacts" is Gmail's own, for everyone.
+			if g = strings.TrimSpace(g); !strings.HasPrefix(g, "*") {
+				c.Groups = append(c.Groups, g)
+			}
+		}
+		if c.Email != "" {
+			out = append(out, c)
+		}
+	}
+}
+
+// ContactsChange is one change to several contacts: they go, or into a
+// group, or out of one.
+type ContactsChange struct {
+	Emails []string `json:"emails" validate:"max=2000"`
+	Remove bool     `json:"remove"`
+	Add    string   `json:"add" validate:"max=60"`
+	Drop   string   `json:"drop" validate:"max=60"`
+}
+
+// ChangeContacts makes one change to several contacts. Someone put in a
+// group is a saved contact from then on.
+func (m *MailAccounts) ChangeContacts(ctx context.Context, userID int64, in ContactsChange) error {
+	return m.oneChange(ctx, func(tx *sql.Tx) error {
+		for _, e := range in.Emails {
+			e = strings.ToLower(strings.TrimSpace(e))
+			if in.Remove {
+				if _, err := tx.ExecContext(ctx, `DELETE FROM contacts WHERE user_id = ? AND email = ?`, userID, e); err != nil {
+					return err
+				}
+				continue
+			}
+			var gs string
+			err := tx.QueryRowContext(ctx, `SELECT groups FROM contacts WHERE user_id = ? AND email = ?`, userID, e).Scan(&gs)
+			if errors.Is(err, sql.ErrNoRows) {
+				continue
+			}
+			if err != nil {
+				return err
+			}
+			groups := withoutGroup(splitGroups(gs), in.Drop)
+			if in.Add != "" {
+				groups = append(groups, in.Add)
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE contacts SET groups = ?, saved = 1 WHERE user_id = ? AND email = ?`, joinGroups(CleanGroups(groups)), userID, e); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+func withoutGroup(groups []string, name string) []string {
+	return slices.DeleteFunc(groups, func(g string) bool { return name != "" && strings.EqualFold(g, name) })
+}
+
+// RenameGroup gives a contact group another name, joining one that has it
+// already. Without a name the group goes; its people stay.
+func (m *MailAccounts) RenameGroup(ctx context.Context, userID int64, from, to string) error {
+	list, err := m.Contacts(ctx, userID, true, "", 100000)
+	if err != nil {
+		return err
+	}
+	return m.oneChange(ctx, func(tx *sql.Tx) error {
+		for _, c := range list {
+			groups := withoutGroup(slices.Clone(c.Groups), from)
+			if len(groups) == len(c.Groups) {
+				continue
+			}
+			if to != "" {
+				groups = append(groups, to)
+			}
+			if _, err := tx.ExecContext(ctx, `UPDATE contacts SET groups = ? WHERE user_id = ? AND email = ?`, joinGroups(CleanGroups(groups)), userID, c.Email); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// oneChange runs a change to several contacts as one.
+func (m *MailAccounts) oneChange(ctx context.Context, change func(*sql.Tx) error) error {
+	tx, err := m.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if err := change(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // ImportAttachedContacts saves the people in a vCard attached to a
