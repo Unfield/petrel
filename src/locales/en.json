@@ -1074,7 +1074,8 @@
 		"calImportMany": "The file has more than {n} events. Split it up.",
 		"calImportFile": "This file has no events Petrel can read.",
 		"calImportBig": "The file is too large. Up to 10 MB work.",
-		"calNotProposal": "This isn’t a proposal for one of your events."
+		"calNotProposal": "This isn’t a proposal for one of your events.",
+		"birthday": "There’s no such birthday. Check the day and month."
 	},
 	"acc": {
 		"settings": {
@@ -1369,7 +1370,11 @@
 			"mail": "Email address",
 			"call": "Call",
 			"name": "Name",
-			"editTitle": "Edit contact"
+			"editTitle": "Edit contact",
+			"birthday": "Birthday",
+			"day": "Day",
+			"month": "Month",
+			"year": "Year (optional)"
 		},
 		"pgp": {
 			"title": "Encryption",
@@ -1613,7 +1618,10 @@
 			"known": "{n, plural, one {1 was there already} other {# were there already}}",
 			"failed": "{n, plural, one {1 wasn’t taken by the server} other {# weren’t taken by the server}}",
 			"big": "The file is too large. Up to 10 MB work."
-		}
+		},
+		"birthdays": "Birthdays",
+		"turns": "{name} turns {n}",
+		"print": "Print"
 	},
 	"native": {
 		"title": "Signed in. Back to the app…",

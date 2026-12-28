@@ -3,12 +3,15 @@
 	// whom, my answer; editing it is one more click, as in Gmail and Outlook.
 	import { t, type MessageKey } from '@ternkit/tern';
 	import Icon from './Icon.svelte';
-	import type { CalEvent, CalendarInfo } from './types';
+	import ProposeForm from './ProposeForm.svelte';
+	import type { MailStore } from './store.svelte';
+	import type { CalEvent, CalendarInfo, Proposal } from './types';
 	import { ruleText } from './repeat';
 	import { locale } from './util';
 
 	type Answer = 'accepted' | 'tentative' | 'declined';
 	let {
+		store,
 		event: e,
 		at,
 		calendar,
@@ -21,6 +24,7 @@
 		ondelete,
 		onclose
 	}: {
+		store: MailStore;
 		event: CalEvent;
 		at: DOMRect;
 		calendar?: CalendarInfo;
@@ -28,13 +32,14 @@
 		mine: boolean;
 		me?: { status?: string };
 		answering?: boolean;
-		onanswer: (s: Answer) => void;
+		onanswer: (s: Answer, other?: Proposal) => Promise<boolean>;
 		onedit: () => void;
 		onduplicate: () => void;
 		ondelete: () => void;
 		onclose: () => void;
 	} = $props();
 
+	let proposing = $state(false);
 	const fmt = (o: Intl.DateTimeFormatOptions, d: Date) => new Intl.DateTimeFormat(locale(), o).format(d);
 	const when = $derived.by(() => {
 		const s = new Date(e.start);
@@ -98,6 +103,10 @@
 					<button class={['btn sm', { primary: me.status === code }]} disabled={answering} onclick={() => onanswer(s)}>{t(label)}</button>
 				{/each}
 			</div>
+			{#if !e.allDay && !e.repeat && !e.occurrence}
+				{#if proposing}<ProposeForm {store} event={e} send={async (p) => (await onanswer('tentative', p)) && (proposing = false)} />
+				{:else}<button class="btn sm propose" onclick={() => (proposing = true)} data-testid="peek-propose"><Icon name="clock" size={14} />{t('cal.propose')}</button>{/if}
+			{/if}
 		{/if}
 	</div>
 {/key}
@@ -120,6 +129,7 @@
 	.st.declined { background: var(--danger); border-color: var(--danger); }
 	.st.tentative { background: #f5b400; border-color: #f5b400; }
 	.answer { display: flex; align-items: center; gap: 6px; font-size: 13.5px; border-top: 1px solid var(--border); margin-top: 8px; padding-top: 12px; }
+	.propose { margin-top: 8px; }
 	.answer span { margin-inline-end: auto; }
 	@media (max-width: 720px) {
 		.peek-scrim { background: rgb(0 0 0 / .3); }

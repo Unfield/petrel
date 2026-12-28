@@ -122,7 +122,7 @@ func (c *Client) Object(ctx context.Context, href string) (*ical.Calendar, *Even
 	}
 	for _, ch := range obj.Data.Children {
 		if ch.Name == ical.CompEvent && ch.Props.Get(ical.PropRecurrenceID) == nil {
-			e := Event{}
+			e := Event{AllDay: isDate(ch.Props.Get(ical.PropDateTimeStart))}
 			if s, err := ch.Props.Text(ical.PropSummary); err == nil {
 				e.Title = s
 			}

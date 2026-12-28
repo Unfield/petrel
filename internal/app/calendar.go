@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/Unfield/Tern/kit"
+	"github.com/emersion/go-ical"
 	"github.com/emersion/go-webdav/caldav"
 
 	"petrel/internal/cal"
@@ -541,6 +542,40 @@ func (m *MailAccounts) TakeProposal(ctx context.Context, userID int64, message, 
 	return nil
 }
 
+// inviteAnswer is the mail that tells an event's organizer my answer, or
+// the other time I propose, which makes status a maybe.
+func inviteAnswer(ctx context.Context, raw *ical.Calendar, ev *cal.Event, me, name string, status *string, other *Proposal) (mail.Outgoing, error) {
+	var none mail.Outgoing
+	method := "REPLY"
+	word := map[string]string{"ACCEPTED": "cal.accepted", "TENTATIVE": "cal.tentative", "DECLINED": "cal.declined"}[*status]
+	said := map[string]any{"name": firstNonEmpty(name, me), "title": ev.Title}
+	subject, text := tr(ctx, word), tr(ctx, word+"Text", said)
+	reply, err := cal.Reply(raw, me, name, *status)
+	if err != nil {
+		return none, kit.Error(http.StatusBadRequest, tr(ctx, "e.calNotInvite"))
+	}
+	if other != nil {
+		if !other.End.After(other.Start) || ev.AllDay {
+			return none, kit.Error(http.StatusBadRequest, tr(ctx, "e.calTimes"))
+		}
+		*status, method = "TENTATIVE", "COUNTER"
+		if reply, err = cal.Counter(raw, me, name, other.Start, other.End, other.Note); err != nil {
+			return none, calError(ctx, err)
+		}
+		said["when"] = firstNonEmpty(other.When, other.Start.UTC().Format("2006-01-02 15:04 MST"))
+		subject, text = tr(ctx, "cal.proposed"), tr(ctx, "cal.proposedText", said)
+		if other.Note != "" {
+			text += "\n\n" + other.Note
+		}
+	}
+	ics, err := cal.Encode(reply)
+	if err != nil {
+		return none, err
+	}
+	return mail.Outgoing{From: mail.Address{Name: name, Email: me}, To: []mail.Address{{Name: ev.Organizer.Name, Email: ev.Organizer.Email}},
+		Subject: subject + ": " + ev.Title, Text: text, Calendar: ics, CalendarMethod: method}, nil
+}
+
 // RespondInvite answers an invitation: by mail to the organizer, and in
 // the first calendar of the account it came to, unless declined. An answer
 // that proposes another time is a maybe until the organizer decides.
@@ -578,34 +613,11 @@ func (m *MailAccounts) RespondInvite(ctx context.Context, userID int64, message,
 			}
 		}
 	}
-	reply, err := cal.Reply(raw, me, name, status)
-	if err != nil {
-		return kit.Error(http.StatusBadRequest, tr(ctx, "e.calNotInvite"))
-	}
-	method := "REPLY"
-	word := map[string]string{"ACCEPTED": "cal.accepted", "TENTATIVE": "cal.tentative", "DECLINED": "cal.declined"}[status]
-	subject := tr(ctx, word) + ": " + inv.Event.Title
-	text := tr(ctx, word+"Text", map[string]any{"name": firstNonEmpty(name, me), "title": inv.Event.Title})
-	if other != nil {
-		if !other.End.After(other.Start) || inv.Event.AllDay {
-			return kit.Error(http.StatusBadRequest, tr(ctx, "e.calTimes"))
-		}
-		status, method = "TENTATIVE", "COUNTER"
-		if reply, err = cal.Counter(raw, me, name, other.Start, other.End, other.Note); err != nil {
-			return calError(ctx, err)
-		}
-		subject = tr(ctx, "cal.proposed") + ": " + inv.Event.Title
-		text = tr(ctx, "cal.proposedText", map[string]any{"name": firstNonEmpty(name, me), "title": inv.Event.Title, "when": firstNonEmpty(other.When, other.Start.UTC().Format("2006-01-02 15:04 MST"))})
-		if other.Note != "" {
-			text += "\n\n" + other.Note
-		}
-	}
-	ics, err := cal.Encode(reply)
+	msg, err := inviteAnswer(ctx, raw, &inv.Event, me, name, &status, other)
 	if err != nil {
 		return err
 	}
-	err = p.Send(ctx, mail.Outgoing{From: mail.Address{Name: name, Email: me}, To: []mail.Address{{Name: inv.Event.Organizer.Name, Email: inv.Event.Organizer.Email}},
-		Subject: subject, Text: text, Calendar: ics, CalendarMethod: method})
+	err = p.Send(ctx, msg)
 	if err != nil {
 		return MailError(ctx, err)
 	}
@@ -725,7 +737,7 @@ func (m *MailAccounts) Rooms(ctx context.Context, userID int64, calendar string)
 // AnswerEvent answers an invitation already in my calendar, as Outlook's
 // Accept, Tentative and Decline do: the organizer gets my answer by mail
 // and the event keeps it.
-func (m *MailAccounts) AnswerEvent(ctx context.Context, userID int64, id, status string) error {
+func (m *MailAccounts) AnswerEvent(ctx context.Context, userID int64, id, status string, other *Proposal) error {
 	status = strings.ToUpper(status)
 	if !cal.Answers[status] {
 		return kit.Error(http.StatusBadRequest, tr(ctx, "e.calAnswer"))
@@ -765,19 +777,16 @@ func (m *MailAccounts) AnswerEvent(ctx context.Context, userID int64, id, status
 	if me == "" || ev.Organizer == nil {
 		return kit.Error(http.StatusBadRequest, tr(ctx, "e.calNotInvite"))
 	}
-	if _, organizing := mine[strings.ToLower(ev.Organizer.Email)]; !organizing {
-		reply, err := cal.Reply(raw, me, name, status)
-		if err != nil {
-			return kit.Error(http.StatusBadRequest, tr(ctx, "e.calNotInvite"))
-		}
-		ics, err := cal.Encode(reply)
+	_, organizing := mine[strings.ToLower(ev.Organizer.Email)]
+	if organizing && other != nil {
+		return kit.Error(http.StatusBadRequest, tr(ctx, "e.calNotInvite"))
+	}
+	if !organizing {
+		msg, err := inviteAnswer(ctx, raw, ev, me, name, &status, other)
 		if err != nil {
 			return err
 		}
-		word := map[string]string{"ACCEPTED": "cal.accepted", "TENTATIVE": "cal.tentative", "DECLINED": "cal.declined"}[status]
-		err = p.Send(ctx, mail.Outgoing{From: mail.Address{Name: name, Email: me}, To: []mail.Address{{Name: ev.Organizer.Name, Email: ev.Organizer.Email}},
-			Subject: tr(ctx, word) + ": " + ev.Title, Text: tr(ctx, word+"Text", map[string]any{"name": firstNonEmpty(name, me), "title": ev.Title}),
-			Calendar: ics, CalendarMethod: "REPLY"})
+		err = p.Send(ctx, msg)
 		if err != nil {
 			return MailError(ctx, err)
 		}

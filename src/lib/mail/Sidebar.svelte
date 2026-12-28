@@ -230,6 +230,11 @@
 			<span class={['cbox', { off: store.hiddenCalendars.has('tasks') }]} style:--c="var(--accent)"></span><span class="label">{t('m.tk.title')}</span>
 		</button>
 	{/if}
+	{#if store.view === 'calendar' && store.people.some((c) => c.birthday)}
+		<button class="nav-item cal-item" onclick={() => store.toggleCalendar('birthdays')} role="switch" aria-checked={!store.hiddenCalendars.has('birthdays')} data-testid="cal-birthdays">
+			<span class={['cbox', { off: store.hiddenCalendars.has('birthdays') }]} style:--c="var(--accent)"></span><span class="label">{t('cal.birthdays')}</span>
+		</button>
+	{/if}
 	{#if store.view === 'calendar' && store.calendars.length}
 		{#each store.calendars as c (c.id)}
 			<div class="folder-row">

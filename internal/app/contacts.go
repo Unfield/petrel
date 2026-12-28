@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net/http"
 	"net/mail"
 	"slices"
 	"sort"
@@ -32,8 +33,11 @@ type Contact struct {
 	Company string   `json:"company"`
 	Notes   string   `json:"notes"`
 	Groups  []string `json:"groups"`
-	Saved   bool     `json:"saved"`
-	Uses    int      `json:"uses"`
+	// Birthday is 1990-05-12, or --05-12 without the year. Saving nil keeps
+	// the one there is: older apps don't know it.
+	Birthday *string `json:"birthday,omitempty"`
+	Saved    bool    `json:"saved"`
+	Uses     int     `json:"uses"`
 }
 
 const (
@@ -132,7 +136,7 @@ func (m *MailAccounts) Contacts(ctx context.Context, userID int64, saved bool, q
 	if saved {
 		order = "CASE WHEN name = '' THEN email ELSE lower(name) END"
 	}
-	rows, err := m.db.QueryContext(ctx, `SELECT email, name, phone, company, notes, groups, saved, uses FROM contacts
+	rows, err := m.db.QueryContext(ctx, `SELECT email, name, phone, company, notes, groups, birthday, saved, uses FROM contacts
 		WHERE user_id = ? AND saved = ? AND (email LIKE ? OR lower(name) LIKE ? OR lower(company) LIKE ? OR lower(groups) LIKE ? OR phone LIKE ?)
 		ORDER BY `+order+` LIMIT ?`, userID, saved, like, like, like, like, like, limit)
 	if err != nil {
@@ -142,9 +146,12 @@ func (m *MailAccounts) Contacts(ctx context.Context, userID int64, saved bool, q
 	out := []Contact{}
 	for rows.Next() {
 		var c Contact
-		var gs string
-		if err := rows.Scan(&c.Email, &c.Name, &c.Phone, &c.Company, &c.Notes, &gs, &c.Saved, &c.Uses); err != nil {
+		var gs, born string
+		if err := rows.Scan(&c.Email, &c.Name, &c.Phone, &c.Company, &c.Notes, &gs, &born, &c.Saved, &c.Uses); err != nil {
 			return nil, err
+		}
+		if born != "" {
+			c.Birthday = &born
 		}
 		c.Groups = splitGroups(gs)
 		out = append(out, c)
@@ -165,19 +172,28 @@ func clip(s string, n int) string {
 func (m *MailAccounts) SaveContact(ctx context.Context, userID int64, c Contact, was string) error {
 	c.Email = strings.ToLower(strings.TrimSpace(c.Email))
 	if a, err := mail.ParseAddress(c.Email); err != nil || a.Address != c.Email {
-		return kit.FieldError("email", tr(ctx, "e.identityEmail"))
+		return kit.Error(http.StatusBadRequest, tr(ctx, "e.identityEmail"))
 	}
 	c.Name, c.Phone, c.Company, c.Notes = clip(c.Name, 200), clip(c.Phone, 50), clip(c.Company, 200), clip(c.Notes, 4000)
 	c.Groups = CleanGroups(c.Groups)
 	was = strings.ToLower(strings.TrimSpace(was))
+	born := ""
+	if c.Birthday == nil {
+		err := m.db.QueryRowContext(ctx, `SELECT birthday FROM contacts WHERE user_id = ? AND email = ?`, userID, cmp.Or(was, c.Email)).Scan(&born)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+	} else if born = Birthday(*c.Birthday); born == "" && strings.TrimSpace(*c.Birthday) != "" {
+		return kit.Error(http.StatusBadRequest, tr(ctx, "e.birthday"))
+	}
 	if was != "" && was != c.Email {
 		if _, err := m.db.ExecContext(ctx, `DELETE FROM contacts WHERE user_id = ? AND email = ?`, userID, was); err != nil {
 			return err
 		}
 	}
-	_, err := m.db.ExecContext(ctx, `INSERT INTO contacts (user_id, email, name, phone, company, notes, groups, saved, uses, last_used) VALUES (?, ?, ?, ?, ?, ?, ?, 1, 0, ?)
-		ON CONFLICT (user_id, email) DO UPDATE SET name = excluded.name, phone = excluded.phone, company = excluded.company, notes = excluded.notes, groups = excluded.groups, saved = 1`,
-		userID, c.Email, c.Name, c.Phone, c.Company, c.Notes, joinGroups(c.Groups), time.Now().UnixMilli())
+	_, err := m.db.ExecContext(ctx, `INSERT INTO contacts (user_id, email, name, phone, company, notes, groups, birthday, saved, uses, last_used) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?)
+		ON CONFLICT (user_id, email) DO UPDATE SET name = excluded.name, phone = excluded.phone, company = excluded.company, notes = excluded.notes, groups = excluded.groups, birthday = excluded.birthday, saved = 1`,
+		userID, c.Email, c.Name, c.Phone, c.Company, c.Notes, joinGroups(c.Groups), born, time.Now().UnixMilli())
 	return err
 }
 
@@ -222,6 +238,15 @@ func (m *MailAccounts) ExportContacts(ctx context.Context, userID int64, w io.Wr
 		fmt.Fprintf(w, "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:%s\r\nN:%s;;;;\r\nEMAIL;TYPE=INTERNET:%s\r\n", vcf(fn), vcf(fn), vcf(c.Email))
 		if c.Phone != "" {
 			fmt.Fprintf(w, "TEL:%s\r\n", vcf(c.Phone))
+		}
+		if c.Birthday != nil {
+			// Without a year 3.0 has no way to say so but Apple's, which
+			// Google and Outlook read too.
+			if day, ok := strings.CutPrefix(*c.Birthday, "--"); ok {
+				fmt.Fprintf(w, "BDAY;X-APPLE-OMIT-YEAR=1604:1604-%s\r\n", day)
+			} else {
+				fmt.Fprintf(w, "BDAY:%s\r\n", *c.Birthday)
+			}
 		}
 		if c.Company != "" {
 			fmt.Fprintf(w, "ORG:%s\r\n", vcf(c.Company))
@@ -350,6 +375,10 @@ func readVCards(data []byte) ([]Contact, error) {
 			if c != nil {
 				c.Company = strings.TrimRight(strings.ReplaceAll(value, ";", " "), " ")
 			}
+		case "BDAY":
+			if b := Birthday(value); c != nil && b != "" {
+				c.Birthday = &b
+			}
 		case "NOTE":
 			if c != nil {
 				c.Notes = value
@@ -367,15 +396,16 @@ func readVCards(data []byte) ([]Contact, error) {
 // csvColumns are the columns of an address book's CSV, by what they hold:
 // Gmail's (old and new), Outlook's in English and German. Earlier ones win.
 var csvColumns = map[string][]string{
-	"email":   {"e-mail 1 - value", "e-mail address", "e-mail-adresse", "email address", "email", "e-mail"},
-	"name":    {"name", "display name", "anzeigename", "file as"},
-	"first":   {"first name", "given name", "vorname"},
-	"middle":  {"middle name", "additional name", "weitere vornamen"},
-	"last":    {"last name", "family name", "nachname"},
-	"phone":   {"phone 1 - value", "mobile phone", "mobiltelefon", "business phone", "telefon geschäftlich", "telefon (geschäftlich)", "home phone", "telefon privat", "telefon (privat)", "phone", "telefon"},
-	"company": {"organization name", "organization 1 - name", "company", "firma"},
-	"notes":   {"notes", "notizen"},
-	"groups":  {"labels", "group membership", "categories", "kategorien", "groups", "gruppen"},
+	"email":    {"e-mail 1 - value", "e-mail address", "e-mail-adresse", "email address", "email", "e-mail"},
+	"name":     {"name", "display name", "anzeigename", "file as"},
+	"first":    {"first name", "given name", "vorname"},
+	"middle":   {"middle name", "additional name", "weitere vornamen"},
+	"last":     {"last name", "family name", "nachname"},
+	"phone":    {"phone 1 - value", "mobile phone", "mobiltelefon", "business phone", "telefon geschäftlich", "telefon (geschäftlich)", "home phone", "telefon privat", "telefon (privat)", "phone", "telefon"},
+	"company":  {"organization name", "organization 1 - name", "company", "firma"},
+	"notes":    {"notes", "notizen"},
+	"birthday": {"birthday", "geburtstag"},
+	"groups":   {"labels", "group membership", "categories", "kategorien", "groups", "gruppen"},
 }
 
 // readContactsCSV reads an address book as Gmail and Outlook export it.
@@ -437,6 +467,9 @@ func readContactsCSV(data []byte) ([]Contact, error) {
 			return ""
 		}
 		c := Contact{Email: get("email"), Phone: get("phone"), Company: get("company"), Notes: get("notes")}
+		if b := Birthday(get("birthday")); b != "" {
+			c.Birthday = &b
+		}
 		c.Name = cmp.Or(strings.Join(strings.Fields(get("first")+" "+get("middle")+" "+get("last")), " "), get("name"))
 		for _, g := range strings.FieldsFunc(strings.ReplaceAll(get("groups"), ":::", ";"), func(r rune) bool { return r == ';' || r == ',' }) {
 			// "* myContacts" is Gmail's own, for everyone.

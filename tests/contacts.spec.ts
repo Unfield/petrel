@@ -200,3 +200,38 @@ test('fields on a phone are large enough that it does not zoom in', async () => 
 	}
 	await phone.context().close();
 });
+
+test('birthdays stand in the calendar', async () => {
+	await page.setViewportSize({ width: 1440, height: 860 });
+	await page.goto('/mail?view=contacts');
+	const now = new Date();
+	await page.getByTestId('contact-add').click();
+	await field('Name').fill(`Bea ${tag}`);
+	await field('Email address').fill(`bea-${tag}@example.com`);
+	const born = page.getByTestId('contact-birthday');
+	await born.getByLabel('Day').fill('31');
+	await born.getByLabel('Month').selectOption('2');
+	await save();
+	await expect(card().getByRole('alert')).toContainText('no such birthday');
+	await expect(field('Email address')).toHaveAttribute('aria-invalid', 'false');
+	await born.getByLabel('Day').fill(String(now.getDate()));
+	await born.getByLabel('Month').selectOption(String(now.getMonth() + 1));
+	await born.getByLabel('Year (optional)').fill(String(now.getFullYear() - 30));
+	await shot('birthday-form');
+	await save();
+	await expect(card()).toContainText(String(now.getFullYear() - 30));
+	await shot('birthday');
+
+	await page.goto('/mail?view=calendar');
+	const cake = page.getByTestId('cal-birthday').filter({ hasText: `Bea ${tag} turns 30` });
+	for (const key of ['w', 'm', 'a', 'd']) {
+		await page.keyboard.press(key);
+		await expect(cake.first()).toBeVisible();
+		await shot(`birthday-${key}`);
+	}
+	await page.getByTestId('cal-birthdays').click();
+	await expect(cake).toHaveCount(0);
+	await page.getByTestId('cal-birthdays').click();
+	await cake.first().click();
+	await expect(card()).toContainText(`Bea ${tag}`);
+});

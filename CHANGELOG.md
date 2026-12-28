@@ -6,9 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-28
+
 ### Added
 
-- Propose another time for an invitation, as in Gmail and Outlook: the card says whether you're free then, and the organizer gets your proposal by mail. When a guest proposes one to you, one click moves the event there.
+- Propose another time for an invitation, as in Gmail and Outlook: in the message or on the event in your calendar. The form says whether you're free then, and the organizer gets your proposal by mail. When a guest proposes one to you, one click moves the event there.
+- Birthdays of your contacts, as in Outlook and Google Contacts: they show in the calendar with the age someone turns, and come along when contacts are imported or exported. The year can be left out.
+- Print the calendar, as in Outlook: the printer button or Ctrl+P puts the day, week, month or list you see on paper, with every event in full.
 - Import events from a calendar file (.ics): from a calendar's ⋯ menu in the sidebar, or by dropping the file on the calendar. Events it has already are left alone, and nobody is invited.
 - “Add to calendar” for events that come as a file in a message, such as a train ticket or a booking.
 
@@ -555,7 +559,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/Unfield/petrel/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/Unfield/petrel/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/Unfield/petrel/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/Unfield/petrel/compare/v0.7.0...v0.8.0

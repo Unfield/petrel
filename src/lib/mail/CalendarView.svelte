@@ -1,13 +1,15 @@
 <script lang="ts">
-	import { onMount, untrack } from 'svelte';
+	import { flushSync, onMount, untrack } from 'svelte';
 	import { i18n, t, type MessageKey } from '@ternkit/tern';
 	import EventPeek from './EventPeek.svelte';
 	import EventPeople from './EventPeople.svelte';
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
+	import { birthdaysOn } from './birthday';
+	import CalendarPrint from './CalendarPrint.svelte';
 	import RepeatEditor from './RepeatEditor.svelte';
 	import { nthOf, weekdayOf, weekNumber } from './repeat';
-	import type { CalEvent, RepeatRule, SeriesScope, Task } from './types';
+	import type { CalEvent, Contact, Proposal, RepeatRule, SeriesScope, Task } from './types';
 	import { locale, weekStartsOn, ymd } from './util';
 
 	let { store }: { store: MailStore } = $props();
@@ -110,6 +112,20 @@
 	// Tasks stand on the day they're due.
 	const tasks = $derived(store.hiddenCalendars.has('tasks') ? [] : store.tasks.filter((x) => x.due && !store.isRemoved(x)));
 	const tasksOn = (d: Date) => tasks.filter((x) => x.due!.slice(0, 10) === ymd(d));
+	// So do the birthdays of my contacts.
+	const born = $derived(store.hiddenCalendars.has('birthdays') ? [] : store.people.filter((c) => c.birthday && !store.leaving.has(c.email)));
+	const birthdays = (d: Date) => birthdaysOn(born, d);
+
+	/** On the page while the browser prints, by the button or Ctrl+P. */
+	let printing = $state(false);
+	onMount(() => {
+		if (!store.peopleLoaded) void store.loadPeople();
+		const on = () => flushSync(() => (printing = true));
+		const off = () => (printing = false);
+		addEventListener('beforeprint', on);
+		addEventListener('afterprint', off);
+		return () => (removeEventListener('beforeprint', on), removeEventListener('afterprint', off));
+	});
 	function openTask(x: Task) {
 		if (moved) return;
 		store.taskOpen = x.id;
@@ -612,9 +628,10 @@
 		return ed.attendees.find((a) => mine.has(a.email.toLowerCase()));
 	}
 	let answering = $state(false);
-	async function answer(e: CalEvent, status: 'accepted' | 'tentative' | 'declined') {
+	async function answer(e: CalEvent, status: 'accepted' | 'tentative' | 'declined', other?: Proposal) {
 		answering = true;
-		if (await store.answerEvent(e.id, status)) {
+		const ok = await store.answerEvent(e.id, status, other);
+		if (ok) {
 			for (const ed of [peek && toEdit(peek.e), editing]) {
 				const me = ed && myAttendee(ed);
 				if (me) me.status = status.toUpperCase();
@@ -622,6 +639,7 @@
 			load();
 		}
 		answering = false;
+		return ok;
 	}
 	let meeting = $state(false);
 	async function addMeeting(room = '') {
@@ -689,6 +707,16 @@
 	</div>
 {/snippet}
 
+{#snippet cake(b: { c: Contact; age?: number })}
+	{const text = $derived(b.age ? t('cal.turns', { name: b.c.name || b.c.email, n: b.age }) : b.c.name || b.c.email)}
+	<button class="chip-ev cake" title="{t('acc.c.birthday')}: {text}" onclick={() => store.showContacts(b.c.email)} data-testid="cal-birthday"><Icon name="cake" size={14} /><span>{text}</span></button>
+{/snippet}
+
+{#if printing}
+	{const grid = $derived(view === 'month' || view === 'week' || view === 'work')}
+	<CalendarPrint {title} columns={grid ? (view === 'work' ? 5 : 7) : 1} month={view === 'month' ? cursor.getMonth() : undefined} weeks={weekStart === 1} days={days.map((d) => ({ d, events: on(d), tasks: tasksOn(d), birthdays: birthdays(d) }))} />
+{/if}
+
 <section
 	class="pane cal"
 	aria-label={t('cal.title')}
@@ -717,6 +745,7 @@
 		<select class="view-pick" aria-label={t('cal.view')} value={view} onchange={(e) => show(e.currentTarget.value as View)}>
 			{#each VIEWS as v (v)}<option value={v}>{t(`cal.${v}` as MessageKey)}</option>{/each}
 		</select>
+		<button class="tb print-cal" onclick={() => window.print()} title={t('cal.print')} aria-label={t('cal.print')}><Icon name="printer" /></button>
 		<button class="btn primary sm new-ev" title={t('cal.new')} aria-label={t('cal.new')} onclick={() => create(nextFree())}><Icon name="plus" size={16} /><span>{t('cal.new')}</span></button>
 	</div>
 
@@ -751,18 +780,21 @@
 			{#each days as d, i (+d)}
 				{const list = $derived(on(d))}
 				{const todo = $derived(tasksOn(d))}
-				{const room = $derived(list.length + todo.length > 4 ? 3 : 4)}
+				{const cakes = $derived(birthdays(d))}
+				{const all = $derived(cakes.length + list.length + todo.length)}
+				{const room = $derived(all > 4 ? 3 : 4)}
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 				<div class={['mday', { other: d.getMonth() !== cursor.getMonth(), today: sameDay(d, today), over: carried?.over === +d }]} data-day={+d} ondblclick={(ev) => ev.target === ev.currentTarget && create(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9))}>
 					<button class="dnum" onclick={() => show('day', d)}>{d.getDate()}</button>
 					{#if weekStart === 1 && i % 7 === 0}<button class="wk" title={t('cal.weekNo', { n: weekNumber(d) })} onclick={() => show('week', d)}>{t('cal.weekShort', { n: weekNumber(d) })}</button>{/if}
-					{#each list.slice(0, room) as e (e.id + e.start)}
+					{#each cakes.slice(0, room) as b (b.c.email)}{@render cake(b)}{/each}
+					{#each list.slice(0, Math.max(0, room - cakes.length)) as e (e.id + e.start)}
 						<button class={['chip-ev', { solid: e.allDay, carried: carried?.e === e }]} style:--c={e.color} onpointerdown={(ev) => carry(ev, e, d)} onclick={(ev) => open(e, ev)} title={e.title}>
 							{#if !e.allDay}<i>{time(new Date(e.start))}</i>{/if}{e.title}
 						</button>
 					{/each}
-					{#each todo.slice(0, Math.max(0, room - list.length)) as x (x.id)}{@render taskChip(x, d)}{/each}
-					{#if list.length + todo.length > room}<button class="more-ev" onclick={() => show('day', d)}>{t('cal.more', { n: list.length + todo.length - room })}</button>{/if}
+					{#each todo.slice(0, Math.max(0, room - cakes.length - list.length)) as x (x.id)}{@render taskChip(x, d)}{/each}
+					{#if all > room}<button class="more-ev" onclick={() => show('day', d)}>{t('cal.more', { n: all - room })}</button>{/if}
 				</div>
 			{/each}
 		</div>
@@ -771,10 +803,12 @@
 			{#each days as d (+d)}
 				{const list = $derived(on(d))}
 				{const todo = $derived(tasksOn(d))}
-				{#if list.length || todo.length}
+				{const cakes = $derived(birthdays(d))}
+				{#if list.length || todo.length || cakes.length}
 					<div class={['aday', { today: sameDay(d, today) }]}>
 						<div class="adate"><b>{d.getDate()}</b><span>{fmt({ weekday: 'short', month: 'short' }, d)}</span></div>
 						<div class="alist">
+							{#each cakes as b (b.c.email)}{@render cake(b)}{/each}
 							{#each list as e (e.id + e.start)}
 								<button class="aev" style:--c={e.color} onclick={(ev) => open(e, ev)}>
 									<span class="dot"></span>
@@ -789,7 +823,7 @@
 			{:else}
 				<div></div>
 			{/each}
-			{#if !shown.length && !days.some((d) => tasksOn(d).length) && !loading}<div class="cal-empty"><b>{t('cal.nothing')}</b></div>{/if}
+			{#if !shown.length && !days.some((d) => tasksOn(d).length || birthdays(d).length) && !loading}<div class="cal-empty"><b>{t('cal.nothing')}</b></div>{/if}
 		</div>
 	{:else}
 		<div class={['tgrid-head', { zones: zone2 }]} style:--n={days.length}>
@@ -801,6 +835,7 @@
 			{#each days as d (+d)}
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 				<div class={['allday', { over: carried?.over === +d }]} data-day={+d} onclick={(ev) => ev.target === ev.currentTarget && create(d, true)}>
+					{#each birthdays(d) as b (b.c.email)}{@render cake(b)}{/each}
 					{#each allDayOn(d) as e (e.id + e.start)}<button class={['chip-ev solid', { carried: carried?.e === e }]} style:--c={e.color} onpointerdown={(ev) => carry(ev, e, d)} onclick={(ev) => open(e, ev)} title={e.title}>{e.title}</button>{/each}
 					{#each tasksOn(d) as x (x.id)}{@render taskChip(x, d)}{/each}
 				</div>
@@ -916,13 +951,14 @@
 {#if peek}
 	{const e = $derived(peek.e)}
 	<EventPeek
+		{store}
 		event={e}
 		at={peek.at}
 		calendar={calOf(e.calendar)}
 		mine={mayInvite(toEdit(e))}
 		me={myAttendee(toEdit(e))}
 		{answering}
-		onanswer={(s) => answer(e, s)}
+		onanswer={(s, other) => answer(e, s, other)}
 		onedit={editPeeked}
 		onduplicate={() => duplicate(toEdit(e))}
 		ondelete={() => remove(e)}
@@ -975,7 +1011,7 @@
 		.cal-search input { min-width: 0; }
 	}
 	@container cal (max-width: 640px) {
-		.new-ev span, .cal-head .spacer { display: none; }
+		.new-ev span, .cal-head .spacer, .print-cal { display: none; }
 		.new-ev { width: 34px; padding: 0; justify-content: center; }
 		.new-ev { margin-inline-start: auto; }
 		.cal-search { order: 11; flex: 0 1 150px; min-width: 0; }
@@ -1011,6 +1047,10 @@
 	.chip-ev.solid { background: color-mix(in oklab, var(--c) 22%, transparent); border-inline-start-color: var(--c); }
 	.chip-ev:hover { background: color-mix(in oklab, var(--c) 16%, transparent); }
 	.chip-ev i { font-style: normal; color: var(--text-3); margin-inline-end: 4px; font-size: 11px; }
+	.cake { display: flex; align-items: center; gap: 5px; border-inline-start: 0; padding-inline: 4px; color: var(--accent-ink); }
+	.cake span { overflow: hidden; text-overflow: ellipsis; color: var(--text); }
+	.cake :global(.ic) { flex: none; }
+	.alist .cake { font-size: 14px; padding: 5px; gap: 8px; }
 	.more-ev { border: 0; background: none; font: inherit; font-size: 11.5px; color: var(--text-3); text-align: start; padding: 0 6px; cursor: pointer; }
 
 	.tgrid-head { display: grid; grid-template-columns: 56px repeat(var(--n), minmax(0, 1fr)); border-bottom: 1px solid var(--border); }

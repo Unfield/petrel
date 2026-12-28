@@ -225,3 +225,10 @@ export function deceptiveLink(text: string, href: string): string | null {
 	}
 	return siteOf(shownHost) === siteOf(real.hostname) ? null : m[2].toLowerCase().replace(/^www\./, '');
 }
+
+/** "Thursday, December 31, 2026 at 10:00 AM – 11:00 AM", naming the second
+ * day only if it is another. */
+export function timeSpan(from: Date, to: Date): string {
+	const full = new Intl.DateTimeFormat(locale(), { dateStyle: 'full', timeStyle: 'short' });
+	return `${full.format(from)} – ${from.toDateString() === to.toDateString() ? new Intl.DateTimeFormat(locale(), { timeStyle: 'short' }).format(to) : full.format(to)}`;
+}

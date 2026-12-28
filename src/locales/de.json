@@ -1074,7 +1074,8 @@
 		"calImportMany": "Die Datei hat mehr als {n} Termine. Teil sie auf.",
 		"calImportFile": "In dieser Datei sind keine Termine, die Petrel lesen kann.",
 		"calImportBig": "Die Datei ist zu groß. Bis 10 MB sind möglich.",
-		"calNotProposal": "Das ist kein Vorschlag zu einem deiner Termine."
+		"calNotProposal": "Das ist kein Vorschlag zu einem deiner Termine.",
+		"birthday": "Diesen Geburtstag gibt es nicht. Prüf Tag und Monat."
 	},
 	"acc": {
 		"settings": {
@@ -1369,7 +1370,11 @@
 			"mail": "E-Mail-Adresse",
 			"call": "Anrufen",
 			"name": "Name",
-			"editTitle": "Kontakt bearbeiten"
+			"editTitle": "Kontakt bearbeiten",
+			"birthday": "Geburtstag",
+			"day": "Tag",
+			"month": "Monat",
+			"year": "Jahr (optional)"
 		},
 		"pgp": {
 			"title": "Verschlüsselung",
@@ -1932,7 +1937,10 @@
 			"known": "{n, plural, one {1 war schon da} other {# waren schon da}}",
 			"failed": "{n, plural, one {1 nahm der Server nicht an} other {# nahm der Server nicht an}}",
 			"big": "Die Datei ist zu groß. Bis 10 MB sind möglich."
-		}
+		},
+		"birthdays": "Geburtstage",
+		"turns": "{name} wird {n}",
+		"print": "Drucken"
 	},
 	"native": {
 		"title": "Angemeldet. Zurück zur App …",

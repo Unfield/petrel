@@ -4,10 +4,11 @@
 	import { t } from '@ternkit/tern';
 	import { onMount, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
+	import { birthdayText, readBirthday, writeBirthday } from './birthday';
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Contact, ProfileCard, Summary } from './types';
-	import { display, fmtShort, hue, initials } from './util';
+	import { display, fmtShort, hue, initials, locale } from './util';
 
 	let { store }: { store: MailStore } = $props();
 
@@ -129,9 +130,16 @@
 	// ─── Editing ───────────────────────────────────────────
 
 	let editing = $state<Contact | null>(null);
+	/** The birthday's parts, as they're typed. */
+	let born = $state({ day: '', month: '', year: '' });
+	const MONTHS = Array.from({ length: 12 }, (_, i) => new Intl.DateTimeFormat(locale(), { month: 'long' }).format(new Date(2000, i, 1)));
+	function setBorn() {
+		if (editing) editing.birthday = writeBirthday(born.day.trim(), born.month, born.year.trim()) || undefined;
+	}
 	let was = $state('');
 	let before = '';
 	let wrong = $state('');
+	const wrongDay = $derived(!!wrong && wrong === t('e.birthday'));
 	let saving = $state(false);
 	let addingGroup = $state('');
 
@@ -143,6 +151,8 @@
 	}
 	function edit(c: Contact) {
 		editing = { ...$state.snapshot(c), groups: [...(c.groups ?? [])] };
+		const b = readBirthday(c.birthday);
+		born = { day: b ? String(b.day) : '', month: b ? String(b.month) : '', year: b?.year ? String(b.year) : '' };
 		was = c.email;
 		before = JSON.stringify(editing);
 		wrong = addingGroup = '';
@@ -398,12 +408,21 @@
 			<form class="form" onsubmit={save}>
 				<h2>{was ? t('acc.c.editTitle') : t('acc.c.add')}</h2>
 				<label>{t('acc.c.name')}<input {@attach focus} bind:value={editing.name} autocomplete="off" maxlength="200" /></label>
-				<label>{t('acc.c.mail')}<input type="email" bind:value={editing.email} required spellcheck="false" autocomplete="off" aria-invalid={!!wrong} /></label>
-				{#if wrong}<p class="wrong" role="alert">{wrong}</p>{/if}
+				<label>{t('acc.c.mail')}<input type="email" bind:value={editing.email} required spellcheck="false" autocomplete="off" aria-invalid={!!wrong && !wrongDay} /></label>
+				{#if wrong && !wrongDay}<p class="wrong" role="alert">{wrong}</p>{/if}
 				<div class="two">
 					<label>{t('acc.c.phone')}<input type="tel" bind:value={editing.phone} autocomplete="off" maxlength="50" /></label>
 					<label>{t('acc.c.company')}<input bind:value={editing.company} autocomplete="off" maxlength="200" /></label>
 				</div>
+				<fieldset data-testid="contact-birthday">
+					<legend>{t('acc.c.birthday')}</legend>
+					<div class="born">
+						<input inputmode="numeric" maxlength="2" bind:value={born.day} oninput={setBorn} placeholder={t('acc.c.day')} aria-label={t('acc.c.day')} />
+						<select bind:value={born.month} onchange={setBorn} aria-label={t('acc.c.month')}><option value="">{t('acc.c.month')}</option>{#each MONTHS as m, i (i)}<option value={String(i + 1)}>{m}</option>{/each}</select>
+						<input inputmode="numeric" maxlength="4" bind:value={born.year} oninput={setBorn} placeholder={t('acc.c.year')} aria-label={t('acc.c.year')} />
+					</div>
+				</fieldset>
+				{#if wrongDay}<p class="wrong" role="alert">{wrong}</p>{/if}
 				<fieldset>
 					<legend>{t('acc.c.groups')}</legend>
 					<div class="pills">
@@ -449,6 +468,7 @@
 					<li><Icon name="mail" size={16} /><span>{person.email}</span><button class="tb" title={t('card.copy')} aria-label={t('card.copy')} onclick={() => void navigator.clipboard?.writeText(person.email).then(() => store.notify(t('card.copied')))}><Icon name="copy" size={15} /></button></li>
 					{#each phones as p (p)}<li><Icon name="phone" size={16} /><a href="tel:{p.replace(/[^+\d]/g, '')}">{p}</a></li>{/each}
 					{#if card?.found && card.office}<li><Icon name="pin" size={16} /><span>{card.office}</span></li>{/if}
+					{#if person.birthday}<li><Icon name="cake" size={16} /><span>{birthdayText(person.birthday)}</span></li>{/if}
 					{#if person.groups?.length}<li><Icon name="tag" size={16} /><span class="pills">{#each person.groups as g (g)}<button class="chip" onclick={() => ((group = g), (store.peopleSearch = ''), !wide && store.openPerson(''))}>{g}</button>{/each}</span></li>{/if}
 				</ul>
 				{#if person.notes}<div class="notes"><h3>{t('acc.c.notes')}</h3><p>{person.notes}</p></div>{/if}
@@ -534,6 +554,8 @@
 	.form fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 	.form input, .form textarea, .group-bar input { font: inherit; font-weight: 400; min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); min-width: 0; }
 	.form input:focus-visible, .form textarea:focus-visible, .group-bar input:focus-visible { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+	.born { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1.4fr); gap: 8px; }
+	.form .born select { font: inherit; font-weight: 400; height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); min-width: 0; }
 	.form textarea { padding-block: 10px; resize: vertical; }
 	.form .new-group, .group-bar input { min-height: 30px; font-size: 12.5px; }
 	.form .new-group { width: 130px; border-radius: 999px; }

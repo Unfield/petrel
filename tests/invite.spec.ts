@@ -129,3 +129,56 @@ test('a calendar file is dropped on the calendar', async () => {
 	await (await pick).setFiles({ name: 'more.ics', mimeType: 'text/calendar', buffer: Buffer.from(file.replaceAll('drop-', 'pick-').replace('Dropped', 'Picked')) });
 	await expect(page.locator('.cal').getByText(`Picked ${tag}`).first()).toBeVisible();
 });
+
+test('another time is proposed from the calendar', async () => {
+	const at = day(4, 10);
+	await arrive(`Review ${tag}`, 'REQUEST', ics('REQUEST', [`UID:review-${tag}`, `DTSTART:${utc(at)}`, `DTEND:${utc(day(4, 11))}`, `SUMMARY:Review ${tag}`, 'ORGANIZER;CN=Mia Winter:mailto:mia@example.com', 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:empty@petrel.test']));
+	await card().getByRole('button', { name: 'Yes', exact: true }).or(card().getByRole('button', { name: 'Accept' })).first().click();
+	await expect.poll(async () => (await events(day(4, 0), day(5, 0))).some((e) => e.title === `Review ${tag}`)).toBe(true);
+	await page.goto('/mail?view=calendar');
+	await expect(page.locator('.cal-item').first()).toBeVisible();
+	await page.keyboard.press('a');
+	await page.locator('.aev', { hasText: `Review ${tag}` }).click();
+	await page.getByTestId('peek-propose').click();
+	const form = page.getByTestId('propose-form');
+	await form.getByLabel('Start time').fill('16:00');
+	await form.getByLabel('Start time').blur();
+	await expect(form.getByTestId('propose-free').or(form.getByTestId('propose-conflict'))).toBeVisible();
+	await shot('propose-peek');
+	const sent = page.waitForResponse('**/api/cal/answer');
+	await form.getByRole('button', { name: 'Send proposal' }).click();
+	const res = await sent;
+	expect(res.ok(), await res.text()).toBe(true);
+	expect(res.request().postDataJSON().other.start).toBe(day(4, 16).toISOString());
+	await expect(form).toHaveCount(0);
+	// It stays where it was until Mia decides.
+	expect((await events(day(4, 0), day(5, 0))).find((e) => e.title === `Review ${tag}`)!.start).toContain(at.toISOString().slice(0, 16));
+});
+
+test('the calendar on paper has everything, and only the calendar', async () => {
+	const made = await page.request.get('/api/cal/calendars');
+	const [cal] = (await made.json()) as { id: string }[];
+	const lines = Array.from({ length: 7 }, (_, i) => ics('', [`UID:busy-${i}-${tag}`, `DTSTART:${utc(day(4, 9 + i))}`, `DTEND:${utc(day(4, 10 + i))}`, `SUMMARY:Busy ${i} ${tag}`]).replace(/BEGIN:VCALENDAR[^]*?(?=BEGIN:VEVENT)|END:VCALENDAR\r\n/g, '')).join('');
+	const put = await page.request.post(`/api/cal/import?calendar=${encodeURIComponent(cal.id)}`, { headers: { 'content-type': 'text/calendar' }, data: `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\n${lines}END:VCALENDAR\r\n` });
+	expect(put.ok(), await put.text()).toBe(true);
+	await page.goto('/mail?view=calendar');
+	await expect(page.locator('.cal-item').first()).toBeVisible();
+	for (const key of ['m', 'w', 'd', 'a']) {
+		await page.keyboard.press(key);
+		if (key === 'd') for (let i = 0; i < 4; i++) await page.keyboard.press('j');
+		await page.waitForTimeout(400);
+		await page.evaluate(() => dispatchEvent(new Event('beforeprint')));
+		await page.emulateMedia({ media: 'print' });
+		const paper = page.locator('.cal-print');
+		await expect(paper).toBeVisible();
+		await expect(page.locator('.cal-head')).toBeHidden();
+		if (key === 'm' || key === 'd' || key === 'a') if (key !== 'm' || day(4, 0).getMonth() === new Date().getMonth() || (await paper.getByText(`Busy 0 ${tag}`).count())) for (let i = 0; i < 7; i++) await expect(paper.getByText(`Busy ${i} ${tag}`)).toHaveCount(1);
+		// Weeks of the next month alone aren't printed.
+		if (key === 'm') expect(await paper.locator('tbody tr').evaluateAll((l) => l.every((r) => r.querySelector('td:not(.other)')))).toBe(true);
+		if (process.env.SHOTS) await page.pdf({ path: `${process.env.SHOTS}/invite-print-${key}.pdf`, preferCSSPageSize: true });
+		await page.emulateMedia({ media: null });
+		await page.evaluate(() => dispatchEvent(new Event('afterprint')));
+		await expect(paper).toHaveCount(0);
+		await expect(page.locator('.cal-head')).toBeVisible();
+	}
+});

@@ -2,7 +2,7 @@ import { formatAddresses } from './addresses';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
 import { word } from './searchQuery';
-import type { Contact, Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule } from './types';
+import type { Contact, Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule, Proposal } from './types';
 import { dataURL, display, escapeHTML, quoteHeader, signatureBlock, signatureOf, dressed, writeStyle } from './util';
 import { findWhen } from './when';
 import { holdTab, keep, takeOver, unkeep, TAB, type Kept } from './kept';
@@ -911,8 +911,8 @@ export class MailStore {
 	/** Saves a contact; was is their address before, when it changed. It
 	 * throws what's wrong with it. */
 	async savePerson(c: Contact, was = '') {
-		const { email, name, phone, company, notes, groups } = c;
-		await post('/api/contacts/list', { was, email, name, phone, company, notes, groups });
+		const { email, name, phone, company, notes, groups, birthday = '' } = c;
+		await post('/api/contacts/list', { was, email, name, phone, company, notes, groups, birthday });
 		for (const key of [...this.#cards.keys()]) if (key.endsWith(' ' + email.toLowerCase())) this.#cards.delete(key);
 		await this.loadPeople();
 	}
@@ -1194,10 +1194,10 @@ export class MailStore {
 	}
 
 	/** Answers an invitation in my calendar; the organizer hears by mail. */
-	async answerEvent(id: string, status: 'accepted' | 'tentative' | 'declined'): Promise<boolean> {
+	async answerEvent(id: string, status: 'accepted' | 'tentative' | 'declined', other?: Proposal): Promise<boolean> {
 		try {
-			await post('/api/cal/answer', { id, status });
-			this.notify(t(`cal.sent.${status}`));
+			await post('/api/cal/answer', { id, status, other });
+			this.notify(other ? t('cal.proposeSent') : t(`cal.sent.${status}`));
 			return true;
 		} catch (err) {
 			this.#failed(err);
@@ -1274,7 +1274,7 @@ export class MailStore {
 	}
 
 	/** Answers an invitation in a message, or proposes another time. */
-	async respond(id: string, part: string, status: 'accepted' | 'tentative' | 'declined', other?: { start: string; end: string; note: string; when: string }): Promise<boolean> {
+	async respond(id: string, part: string, status: 'accepted' | 'tentative' | 'declined', other?: Proposal): Promise<boolean> {
 		try {
 			await post('/api/cal/respond', { id, part, status, other });
 			this.notify(other ? t('cal.proposeSent') : t(`cal.sent.${status}`));

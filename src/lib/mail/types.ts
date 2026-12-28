@@ -246,6 +246,14 @@ export type Toast = { id: number; msg: string; undo?: () => void; error?: boolea
 
 /** A profile card from keel's company directory (found: false for everyone else). */
 /** Someone in the address book, saved by the user or learned from mail. */
+/** Another time for an event: when says it in words, for the mail. */
+export interface Proposal {
+	start: string;
+	end: string;
+	note: string;
+	when: string;
+}
+
 export interface Contact {
 	email: string;
 	name: string;
@@ -253,6 +261,8 @@ export interface Contact {
 	company: string;
 	notes: string;
 	groups: string[];
+	/** 1990-05-12, or --05-12 without the year. */
+	birthday?: string;
 	saved: boolean;
 	uses: number;
 }

@@ -727,6 +727,41 @@ func TestContacts(t *testing.T) {
 	}
 }
 
+// TestContactBirthdays: birthdays come in and out with files, and an app
+// that doesn't know them doesn't lose them.
+func TestContactBirthdays(t *testing.T) {
+	c := newClient(t)
+	c.PostForm("/signup", url.Values{"name": {"Ada"}, "email": {"ada@petrel.test"}, "password": {"a long enough password"}})
+	importContacts(t, c, "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Mary\r\nEMAIL:mary@science.example\r\nBDAY;X-APPLE-OMIT-YEAR=1604:1604-02-29\r\nEND:VCARD\r\n", 200)
+	importContacts(t, c, "Name,Birthday,E-mail 1 - Value\nCharles,1791-12-26,cb@engine.example\n", 200)
+	born := func() map[string]string {
+		var out struct {
+			Saved []struct{ Email, Birthday string }
+		}
+		api(t, c, "GET", "/api/contacts/list", nil, &out)
+		m := map[string]string{}
+		for _, x := range out.Saved {
+			m[x.Email] = x.Birthday
+		}
+		return m
+	}
+	if b := born(); b["mary@science.example"] != "--02-29" || b["cb@engine.example"] != "1791-12-26" {
+		t.Fatalf("imported: %v", b)
+	}
+	saveContact(t, c, map[string]any{"was": "cb@engine.example", "email": "charles@engine.example", "name": "Charles"})
+	if b := born(); b["charles@engine.example"] != "1791-12-26" {
+		t.Errorf("lost by an app that doesn't know it: %v", b)
+	}
+	vcf := c.Get("/api/contacts/export").Body
+	if !strings.Contains(vcf, "BDAY:1791-12-26\r\n") || !strings.Contains(vcf, "BDAY;X-APPLE-OMIT-YEAR=1604:1604-02-29\r\n") {
+		t.Errorf("export: %s", vcf)
+	}
+	saveContact(t, c, map[string]any{"email": "charles@engine.example", "name": "Charles", "birthday": ""})
+	if b := born(); b["charles@engine.example"] != "" {
+		t.Errorf("not cleared: %v", b)
+	}
+}
+
 // TestContactGroups: groups on contacts, in suggestions, and as vCard CATEGORIES.
 func TestContactGroups(t *testing.T) {
 	c := newClient(t)
