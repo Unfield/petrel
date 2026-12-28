@@ -160,6 +160,7 @@ func (m *MailAccounts) Calendars(ctx context.Context, userID int64) ([]CalendarV
 	if err != nil {
 		return nil, err
 	}
+	looks := m.looks(ctx, userID)
 	out := make([][]CalendarView, len(list))
 	var wg sync.WaitGroup
 	for i, a := range list {
@@ -175,8 +176,10 @@ func (m *MailAccounts) Calendars(ctx context.Context, userID int64) ([]CalendarV
 				meet = m.meetings(s)
 			}
 			for j, c := range cals {
-				out[i] = append(out[i], CalendarView{ID: GlobalID(a.ID, c.ID), Account: a.ID, Email: a.Email, Name: c.Name, Color: calColors[(i*3+j)%len(calColors)],
-					Shared: cal.IsShared(c.ID), Meetings: meet && !cal.IsShared(c.ID)})
+				v := CalendarView{ID: GlobalID(a.ID, c.ID), Account: a.ID, Email: a.Email, Name: c.Name, Color: calColors[(i*3+j)%len(calColors)],
+					Shared: cal.IsShared(c.ID), Meetings: meet && !cal.IsShared(c.ID)}
+				looks[v.ID].on(&v)
+				out[i] = append(out[i], v)
 			}
 		}()
 	}

@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { t } from '@ternkit/tern';
 	import { SvelteSet } from 'svelte/reactivity';
+	import { anchored } from './anchored';
 	import Icon from './Icon.svelte';
 	import { rest } from './warm';
 	import MiniMonth from './MiniMonth.svelte';
 	import { dropTarget } from './drag';
 	import { fmtSize } from './util';
-	import { keywordOf, ROLE_FOLDERS, type MailStore } from './store.svelte';
-	import type { Account, Favorite, SavedSearch } from './types';
+	import { CAL_COLORS, keywordOf, ROLE_FOLDERS, type MailStore } from './store.svelte';
+	import type { Account, CalendarInfo, Favorite, SavedSearch } from './types';
 
 	let { store }: { store: MailStore } = $props();
 
@@ -58,6 +59,30 @@
 		store.saveSearch(name, v);
 	}
 	const focus = (el: HTMLInputElement) => el.focus();
+	/** The sidebar scrolls and would cut its menus off, so they float. */
+	const beside = (el: HTMLElement) => anchored(() => el.parentElement?.querySelector<HTMLElement>('.fmore') ?? undefined, () => (menu = ''))(el);
+
+	// Calendars: a new one goes to a mailbox that has some of its own.
+	const calAccounts = $derived(store.accounts.filter((a) => store.calendars.some((c) => c.account === a.id && !c.shared)));
+	let calInto = $state(0);
+	function newCalendar() {
+		calInto = calAccounts.find((a) => a.id === store.defaultAccount())?.id ?? calAccounts[0].id;
+		startNaming('cal:');
+	}
+	/** Leaving the field saves, but not on the way to the mailbox beside it. */
+	function leaveCalendar(e: FocusEvent) {
+		if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) void nameCalendar();
+	}
+	async function nameCalendar() {
+		const id = naming;
+		const n = name.trim();
+		naming = null;
+		if (!n || !id?.startsWith('cal:')) return;
+		if (id === 'cal:') return store.addCalendar(calInto, n);
+		const c = store.calendars.find((x) => 'cal:' + x.id === id);
+		if (c && c.name !== n) await store.renameCalendar(c, n);
+	}
+	const lastOwn = (c: CalendarInfo) => store.calendars.filter((x) => x.account === c.account && !x.shared).length < 2;
 	const count = (role: string, account: 'all' | number = store.account) => (role === 'inbox' || role === 'junk' ? store.unread(role, account) : role === 'drafts' ? draftCount(account) : 0);
 	function draftCount(account: 'all' | number) {
 		let n = 0;
@@ -148,7 +173,7 @@
 		<div class="pop-wrap fmenu">
 			<button class={['fmore', { open: menu === key }]} onclick={(e) => (e.stopPropagation(), (menu = menu === key ? '' : key))} aria-label={t('m.a.more')} aria-expanded={menu === key}><Icon name="more" size={16} /></button>
 			{#if menu === key}
-				<div class="pop" role="menu">
+				<div class="pop side-pop" popover="manual" role="menu" tabindex="-1" {@attach beside}>
 					{#each items as it (it.label)}
 						<button role="menuitem" onclick={() => ((menu = ''), it.run())}><Icon name={it.icon} size={16} />{it.label}</button>
 					{/each}
@@ -225,6 +250,12 @@
 		<Icon name="calendar" /><span class="label">{t('cal.title')}</span>
 	</button>
 	{#if store.view === 'calendar'}<MiniMonth {store} />{/if}
+	{#if store.view === 'calendar' && store.calendars.length}
+		<div class="nav-section sec-row">
+			<span>{t('cal.manage.section')}</span>
+			{#if calAccounts.length}<button class="sec-add" onclick={newCalendar} title={t('cal.manage.add')} aria-label={t('cal.manage.add')}><Icon name="plus" size={14} /></button>{/if}
+		</div>
+	{/if}
 	{#if store.view === 'calendar' && store.tasks.length}
 		<button class="nav-item cal-item" onclick={() => store.toggleCalendar('tasks')} role="switch" aria-checked={!store.hiddenCalendars.has('tasks')} data-testid="cal-tasks">
 			<span class={['cbox', { off: store.hiddenCalendars.has('tasks') }]} style:--c="var(--accent)"></span><span class="label">{t('m.tk.title')}</span>
@@ -237,23 +268,44 @@
 	{/if}
 	{#if store.view === 'calendar' && store.calendars.length}
 		{#each store.calendars as c (c.id)}
+			{#if naming === 'cal:' + c.id}
+				<form class="naming" onsubmit={(e) => (e.preventDefault(), nameCalendar())}>
+					<span class="cbox" style:--c={c.color}></span><input {@attach focus} bind:value={name} maxlength="100" onblur={nameCalendar} onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), (naming = null))} aria-label={t('cal.manage.name')} />
+				</form>
+			{:else}
 			<div class="folder-row">
 				<button class="nav-item cal-item" title="{c.name} · {c.email}" onclick={() => store.toggleCalendar(c.id)} role="switch" aria-checked={!store.hiddenCalendars.has(c.id)}>
 					<span class={['cbox', { off: store.hiddenCalendars.has(c.id) }]} style:--c={c.color}></span><span class="label">{c.name}<span class="sub">{c.shared ? t('cal.sharedRO') : c.email}</span></span>
 				</button>
-				{#if !c.shared}
 					<div class="pop-wrap fmenu">
 						<button class={['fmore', { open: menu === 'cal:' + c.id }]} onclick={(e) => (e.stopPropagation(), (menu = menu === 'cal:' + c.id ? '' : 'cal:' + c.id))} aria-label={t('m.a.more')} aria-expanded={menu === 'cal:' + c.id}><Icon name="more" size={16} /></button>
 						{#if menu === 'cal:' + c.id}
-							<div class="pop" role="menu">
-								<button role="menuitem" onclick={() => ((menu = ''), (store.ui.share = c.id))}><Icon name="user" size={16} />{t('cal.share.menu')}</button>
-								<button role="menuitem" onclick={() => ((menu = ''), importTo(c.id))}><Icon name="upload" size={16} />{t('cal.import.menu')}</button>
+							<div class="pop side-pop" popover="manual" role="menu" tabindex="-1" {@attach beside}>
+								<div class="cal-colors" role="group" aria-label={t('cal.manage.color')}>
+									{#each CAL_COLORS as color (color)}<button class={{ on: c.color.toLowerCase() === color }} style:--c={color} onclick={() => ((menu = ''), store.colorCalendar(c, color))} aria-label="{t('cal.manage.color')} {color}" aria-pressed={c.color.toLowerCase() === color}></button>{/each}
+								</div>
+								<button role="menuitem" onclick={() => ((menu = ''), store.onlyCalendar(c.id))}><Icon name="calendar" size={16} />{store.calendars.every((x) => store.hiddenCalendars.has(x.id) === (x.id !== c.id)) && store.calendars.length > 1 ? t('cal.manage.every') : t('cal.manage.only')}</button>
+								<button role="menuitem" onclick={() => startNaming('cal:' + c.id, c.name)}><Icon name="edit" size={16} />{t('cal.manage.rename')}</button>
+								{#if !c.shared}
+									<button role="menuitem" onclick={() => ((menu = ''), (store.ui.share = c.id))}><Icon name="user" size={16} />{t('cal.share.menu')}</button>
+									<button role="menuitem" onclick={() => ((menu = ''), importTo(c.id))}><Icon name="upload" size={16} />{t('cal.import.menu')}</button>
+									{#if !lastOwn(c)}
+										<hr />
+										<button role="menuitem" class="danger" onclick={() => ((menu = ''), confirm(t('cal.manage.removeSure', { x: c.name })) && store.deleteCalendar(c))}><Icon name="trash" size={16} />{t('cal.manage.remove')}</button>
+									{/if}
+								{/if}
 							</div>
 						{/if}
 					</div>
-				{/if}
 			</div>
+			{/if}
 		{/each}
+		{#if naming === 'cal:'}
+			<form class="naming new-cal" onsubmit={(e) => (e.preventDefault(), nameCalendar())} onfocusout={leaveCalendar}>
+				<Icon name="calendar" /><input {@attach focus} bind:value={name} maxlength="100" placeholder={t('cal.manage.name')} onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), (naming = null))} aria-label={t('cal.manage.name')} />
+				{#if calAccounts.length > 1}<select bind:value={calInto} aria-label={t('cal.manage.into')}>{#each calAccounts as a (a.id)}<option value={a.id}>{a.email}</option>{/each}</select>{/if}
+			</form>
+		{/if}
 	{/if}
 	{#if custom.length || canFolders}
 		<div class="nav-sep"></div>
@@ -274,7 +326,7 @@
 					<div class="pop-wrap fmenu">
 						<button class={['fmore', { open: menu === b.id }]} onclick={(e) => (e.stopPropagation(), (menu = menu === b.id ? '' : b.id))} aria-label={t('m.a.more')} aria-expanded={menu === b.id}><Icon name="more" size={16} /></button>
 						{#if menu === b.id}
-							<div class="pop" role="menu">
+							<div class="pop side-pop" popover="manual" role="menu" tabindex="-1" {@attach beside}>
 								<button role="menuitem" onclick={() => ((menu = ''), store.toggleFavorite(b.id, store.account))}><Icon name="pin" size={16} />{store.isFavorite(b.id, store.account) ? t('m.fav.remove') : t('m.fav.add')}</button>
 								{#if b.unread}<button role="menuitem" onclick={() => ((menu = ''), store.folderOp('readAll', { folder: b.id }))}><Icon name="mailOpen" size={16} />{t('m.fo.readAll')}</button>{/if}
 								<button role="menuitem" onclick={() => startNaming(b.id, b.name)}><Icon name="edit" size={16} />{t('m.fo.rename')}</button>
@@ -398,6 +450,12 @@
 </nav>
 
 <style>
+	.cal-colors { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 6px 8px 8px; }
+	.pop .cal-colors button { display: grid; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: 50%; background: none; cursor: pointer; justify-self: center; }
+	.cal-colors button::before { content: ''; width: 18px; height: 18px; border-radius: 50%; background: var(--c); }
+	.cal-colors button.on { box-shadow: inset 0 0 0 2px var(--c); }
+	.new-cal { flex-wrap: wrap; }
+	.new-cal select { flex-basis: 100%; min-width: 0; height: 32px; border: 1px solid var(--border); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
 	.foot {
 		margin-top: auto;
 		padding-top: 12px;
@@ -528,10 +586,12 @@
 			visibility: visible;
 		}
 	}
-	.fmenu .pop {
-		inset-inline-start: auto;
-		inset-inline-end: 0;
-		z-index: 30;
+	.fmenu .side-pop {
+		position: fixed;
+		inset: auto;
+		margin: 0;
+		color: inherit;
+		max-height: calc(100dvh - 16px);
 	}
 	.danger {
 		color: var(--danger) !important;

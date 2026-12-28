@@ -102,7 +102,11 @@ type TaskInput struct {
 	Note     string     `json:"note" validate:"max=10000"`
 	Due      *time.Time `json:"due"`
 	Done     bool       `json:"done"`
-	Message  string     `json:"message" validate:"max=500"` // the message it is about
+	// Repeat brings a done task back for its next day; left out, it stays
+	// as it is. Today is the user's own day, as 2027-01-31.
+	Repeat  *string `json:"repeat" validate:"omitempty,oneof=daily|weekdays|weekly|monthly|yearly|custom"`
+	Today   string  `json:"today" validate:"max=10"`
+	Message string  `json:"message" validate:"max=500"` // the message it is about
 }
 
 // SaveTask creates or changes a to-do.
@@ -142,7 +146,8 @@ func (m *MailAccounts) SaveTask(ctx context.Context, userID int64, in TaskInput)
 	if strings.TrimSpace(in.Title) == "" {
 		return "", kit.Error(http.StatusBadRequest, tr(ctx, "e.taskTitle"))
 	}
-	ti := cal.TaskInput{Href: href, Calendar: path, Title: strings.TrimSpace(in.Title), Note: in.Note, Due: in.Due, Done: in.Done}
+	ti := cal.TaskInput{Href: href, Calendar: path, Title: strings.TrimSpace(in.Title), Note: in.Note, Due: in.Due, Done: in.Done, Repeat: in.Repeat}
+	ti.Today, _ = time.Parse(time.DateOnly, in.Today)
 	if in.Message != "" {
 		ti.URL = taskLink(in.Message)
 	}

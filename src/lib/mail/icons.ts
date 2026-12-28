@@ -10,6 +10,7 @@ export const ICONS: Record<string, string> = {
   bolt: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6L13 3z"/>',
   cake: '<path d="M4 20h16M5.5 20v-7.5h13V20M5.5 16c1.1 0 1.1 1 2.2 1s1.1-1 2.15-1 1.1 1 2.15 1 1.1-1 2.15-1 1.1 1 2.15 1 1.1-1 2.2-1M8.5 12.5V9.5M12 12.5V9.5M15.5 12.5V9.5M8.5 6.5V6M12 6.5V6M15.5 6.5V6"/>',
   merge: '<path d="M6 4v3c0 3 6 3.5 6 7v6M18 4v3c0 3-6 3.5-6 7M9 17l3 3 3-3"/>',
+  repeat: '<path d="M17 3l3 3-3 3M4 12V9a3 3 0 0 1 3-3h13M7 21l-3-3 3-3M20 12v3a3 3 0 0 1-3 3H4"/>',
   search: '<circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/>',
   sliders: '<path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/>',
   pencil: '<path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13.5 6.5l4 4"/>',

@@ -268,3 +268,61 @@ test('week numbers where the week begins on Monday', async ({ browser }) => {
 	if (process.env.SHOTS) await german.screenshot({ path: `${process.env.SHOTS}/cal-weeks.png` });
 	await german.context().close();
 });
+
+test('calendars are added, coloured, renamed, shown alone and deleted', async () => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto('/mail?view=calendar');
+	const items = page.locator('.sidebar .cal-item, nav .cal-item, .cal-item');
+	const row = (name: string) => page.locator('.folder-row', { has: page.locator('.cal-item', { hasText: name }) });
+	const pick = async (name: string, what: string) => {
+		await row(name).hover();
+		await row(name).getByRole('button', { name: 'More' }).click();
+		await page.locator('.fmenu .pop').getByRole(what.startsWith('Color') ? 'button' : 'menuitem', { name: what }).click();
+	};
+	await expect(row('Personal')).toBeVisible();
+	const colorOf = (name: string) => row(name).locator('.cbox').getAttribute('style');
+	const before = [await colorOf('Personal'), await colorOf('Team')];
+	await page.getByRole('button', { name: 'New calendar' }).click();
+	await page.getByRole('textbox', { name: 'Calendar name' }).fill('Choir');
+	await page.getByRole('textbox', { name: 'Calendar name' }).press('Enter');
+	await expect(row('Choir')).toBeVisible();
+	// The others keep their colours, and the new one has another.
+	expect([await colorOf('Personal'), await colorOf('Team')]).toEqual(before);
+	expect(before).not.toContain(await colorOf('Choir'));
+	await row('Choir').hover();
+	await row('Choir').getByRole('button', { name: 'More' }).click();
+	await expect(page.locator('.fmenu .pop').getByRole('menuitem', { name: 'Delete' })).toBeInViewport({ ratio: 1 });
+	if (process.env.SHOTS) await page.waitForTimeout(250);
+	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/cal-manage.png` });
+	await page.keyboard.press('Escape');
+	await page.locator('.cal-head h2').click();
+	// An event in it has its colour, also after the page is opened again.
+	const cals = (await (await page.request.get('/api/cal/calendars')).json()) as { id: string; name: string }[];
+	const choir = cals.find((c) => c.name === 'Choir')!;
+	const at = new Date();
+	at.setHours(12, 0, 0, 0);
+	const res = await page.request.post('/api/cal/event', { data: { calendar: choir.id, title: 'Rehearsal', start: at, end: new Date(+at + 3600e3) } });
+	expect(res.ok(), await res.text()).toBe(true);
+	await page.reload();
+	await page.keyboard.press('w');
+	const ev = page.locator('.ev', { hasText: 'Rehearsal' });
+	await expect(ev).toBeVisible();
+	await pick('Choir', 'Color #e03131');
+	await expect(ev).toHaveAttribute('style', /#e03131/);
+	await page.reload();
+	await expect(ev).toHaveAttribute('style', /#e03131/);
+	await pick('Choir', 'Rename');
+	await page.getByRole('textbox', { name: 'Calendar name' }).fill('Band');
+	await page.getByRole('textbox', { name: 'Calendar name' }).press('Enter');
+	await expect(row('Band')).toBeVisible();
+	await expect(row('Choir')).toHaveCount(0);
+	await pick('Personal', 'Show only this one');
+	await expect(ev).toHaveCount(0);
+	await pick('Personal', 'Show all');
+	await expect(ev).toBeVisible();
+	page.once('dialog', (d) => d.accept());
+	await pick('Band', 'Delete');
+	await expect(row('Band')).toHaveCount(0);
+	await expect(ev).toHaveCount(0);
+	await expect(items.first()).toBeVisible();
+});

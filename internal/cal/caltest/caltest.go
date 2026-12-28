@@ -4,8 +4,10 @@ package caltest
 
 import (
 	"context"
+	"encoding/xml"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 
@@ -24,9 +26,13 @@ type Server struct {
 	Password string
 	// Calendars are the names each user's calendars get.
 	Calendars []string
+	// NoRename answers renaming as servers without it do.
+	NoRename bool
 
 	mu    sync.Mutex
 	users map[string]map[string]*ical.Calendar
+	// lists are each user's calendars: Calendars, and what they changed.
+	lists map[string][]caldav.Calendar
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -39,12 +45,56 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Lock()
 	if s.users == nil {
 		s.users = map[string]map[string]*ical.Calendar{}
+		s.lists = map[string][]caldav.Calendar{}
 	}
 	if s.users[user] == nil {
 		s.users[user] = map[string]*ical.Calendar{}
+		for _, name := range s.Calendars {
+			s.lists[user] = append(s.lists[user], calendar(home+strings.ToLower(name)+"/", name))
+		}
 	}
 	s.mu.Unlock()
+	if s.manage(w, r, user) {
+		return
+	}
 	(&caldav.Handler{Backend: &backend{s: s, user: user}, Prefix: "/dav"}).ServeHTTP(w, r)
+}
+
+func calendar(path, name string) caldav.Calendar {
+	return caldav.Calendar{Path: path, Name: name, SupportedComponentSet: []string{ical.CompEvent, ical.CompToDo}}
+}
+
+// manage renames and removes calendars, which go-webdav's handler can't.
+func (s *Server) manage(w http.ResponseWriter, r *http.Request, user string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	at := slices.IndexFunc(s.lists[user], func(c caldav.Calendar) bool { return c.Path == r.URL.Path })
+	switch {
+	case at < 0:
+		return false
+	case r.Method == http.MethodDelete:
+		for p := range s.users[user] {
+			if strings.HasPrefix(p, r.URL.Path) {
+				delete(s.users[user], p)
+			}
+		}
+		s.lists[user] = slices.Delete(s.lists[user], at, at+1)
+		w.WriteHeader(http.StatusNoContent)
+		return true
+	case r.Method == "PROPPATCH" && !s.NoRename:
+		var in struct {
+			Name string `xml:"DAV: set>prop>displayname"`
+		}
+		if err := xml.NewDecoder(r.Body).Decode(&in); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return true
+		}
+		s.lists[user][at].Name = in.Name
+		w.WriteHeader(http.StatusMultiStatus)
+		fmt.Fprintf(w, `<D:multistatus xmlns:D="DAV:"><D:response><D:href>%s</D:href><D:propstat><D:prop><D:displayname/></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>`, r.URL.Path)
+		return true
+	}
+	return false
 }
 
 type backend struct {
@@ -54,16 +104,17 @@ type backend struct {
 
 func (b *backend) CurrentUserPrincipal(context.Context) (string, error) { return principal, nil }
 func (b *backend) CalendarHomeSetPath(context.Context) (string, error)  { return home, nil }
-func (b *backend) CreateCalendar(context.Context, *caldav.Calendar) error {
-	return fmt.Errorf("caltest: calendars can't be added")
+func (b *backend) CreateCalendar(_ context.Context, c *caldav.Calendar) error {
+	b.s.mu.Lock()
+	defer b.s.mu.Unlock()
+	b.s.lists[b.user] = append(b.s.lists[b.user], calendar(c.Path, c.Name))
+	return nil
 }
 
 func (b *backend) ListCalendars(context.Context) ([]caldav.Calendar, error) {
-	out := []caldav.Calendar{}
-	for _, name := range b.s.Calendars {
-		out = append(out, caldav.Calendar{Path: home + strings.ToLower(name) + "/", Name: name, SupportedComponentSet: []string{ical.CompEvent, ical.CompToDo}})
-	}
-	return out, nil
+	b.s.mu.Lock()
+	defer b.s.mu.Unlock()
+	return slices.Clone(b.s.lists[b.user]), nil
 }
 
 func (b *backend) GetCalendar(ctx context.Context, path string) (*caldav.Calendar, error) {

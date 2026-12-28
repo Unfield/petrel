@@ -741,7 +741,18 @@
 			"allDone": "All done",
 			"hint": "Drag an email here to make a task of it.",
 			"checked": "Task done",
-			"deleted": "Task deleted"
+			"deleted": "Task deleted",
+			"rep": {
+				"repeat": "Repeat",
+				"once": "Once",
+				"daily": "Daily",
+				"weekdays": "Monday to Friday",
+				"weekly": "Weekly",
+				"monthly": "Monthly",
+				"yearly": "Yearly",
+				"custom": "Custom repeat",
+				"next": "Done. Next time: {x}"
+			}
 		},
 		"cat": {
 			"label": "Inbox categories",
@@ -1079,7 +1090,11 @@
 		"addressTaken": "{x} already belongs to {name}. Merge the two contacts instead.",
 		"manyAddresses": "A contact can have at most {n} more addresses.",
 		"mergeGone": "These contacts have changed in the meantime. Reload the page and try again.",
-		"mergeNotes": "Together the notes would be too long. Shorten them first."
+		"mergeNotes": "Together the notes would be too long. Shorten them first.",
+		"calName": "Give the calendar a name.",
+		"calNoNew": "This calendar server doesn’t let calendars be added from here.",
+		"calNoDelete": "This calendar can’t be deleted from here.",
+		"calLast": "A mailbox’s last calendar can’t be deleted."
 	},
 	"acc": {
 		"settings": {
@@ -1636,7 +1651,20 @@
 		},
 		"birthdays": "Birthdays",
 		"turns": "{name} turns {n}",
-		"print": "Print"
+		"print": "Print",
+		"manage": {
+			"section": "Calendars",
+			"add": "New calendar",
+			"name": "Calendar name",
+			"rename": "Rename",
+			"color": "Color",
+			"only": "Show only this one",
+			"every": "Show all",
+			"remove": "Delete",
+			"removeSure": "Delete the calendar “{x}” with all its events and tasks? This can’t be undone. Anyone you share it with loses it too.",
+			"removed": "Calendar “{x}” deleted.",
+			"into": "Mailbox"
+		}
 	},
 	"native": {
 		"title": "Signed in. Back to the app…",

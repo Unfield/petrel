@@ -21,7 +21,8 @@ type Task struct {
 	Note     string     `json:"note,omitempty"`
 	Due      *time.Time `json:"due,omitempty"` // a date: midnight UTC
 	Done     bool       `json:"done"`
-	URL      string     `json:"url,omitempty"` // the message it came from
+	Repeat   string     `json:"repeat,omitempty"` // one of TaskRepeats, or custom
+	URL      string     `json:"url,omitempty"`    // the message it came from
 	Created  time.Time  `json:"created"`
 }
 
@@ -59,6 +60,7 @@ func readTask(comp *ical.Component, href, calendar string) Task {
 			t.Due = &d
 		}
 	}
+	t.Repeat = taskRepeat(comp)
 	if p := comp.Props.Get(ical.PropCreated); p != nil {
 		t.Created, _ = p.DateTime(time.UTC)
 	} else if p := comp.Props.Get(ical.PropDateTimeStamp); p != nil {
@@ -75,7 +77,12 @@ type TaskInput struct {
 	Note     string
 	Due      *time.Time // a date; nil: none
 	Done     bool
-	URL      string // "" keeps the link it has
+	// Repeat is one of TaskRepeats, or "" for none; nil or "custom"
+	// leaves the rule as it is.
+	Repeat *string
+	// Today is the user's day, for the next time of a repeating task.
+	Today time.Time
+	URL   string // "" keeps the link it has
 }
 
 // SaveTask creates or changes a to-do, keeping what Petrel doesn't edit.
@@ -106,6 +113,7 @@ func (c *Client) SaveTask(ctx context.Context, in TaskInput) (string, error) {
 		data.Children = append(data.Children, comp)
 		href = strings.TrimSuffix(in.Calendar, "/") + "/" + url.PathEscape(strings.ReplaceAll(uid, "/", "_")) + ".ics"
 	}
+	rule := comp.Props.Get(ical.PropRecurrenceRule)
 	comp.Props.SetDateTime(ical.PropDateTimeStamp, now)
 	comp.Props.SetDateTime(ical.PropLastModified, now)
 	comp.Props.SetText(ical.PropSummary, in.Title)
@@ -116,11 +124,41 @@ func (c *Client) SaveTask(ctx context.Context, in TaskInput) (string, error) {
 		p.Value = in.URL
 		comp.Props.Set(p)
 	}
-	comp.Props.Del(ical.PropDue)
-	if in.Due != nil {
-		comp.Props.SetDate(ical.PropDue, DayOf(*in.Due))
+	was := readTask(comp, href, in.Calendar)
+	switch {
+	case in.Due == nil: // nothing to count from
+		comp.Props.Del(ical.PropRecurrenceRule)
+	case in.Repeat != nil && *in.Repeat != "custom":
+		// Another day of the month is another rule.
+		comp.Props.Del(ical.PropRecurrenceRule)
+		if opt := taskRule(*in.Repeat, *in.Due); opt != nil {
+			if was.Repeat == *in.Repeat && was.Due != nil && in.Due.Equal(*was.Due) {
+				comp.Props.Set(rule)
+			} else {
+				setRule(comp, opt, true)
+			}
+		}
 	}
 	wasDone := comp.Props.Get(ical.PropCompleted) != nil
+	if in.Done && !wasDone && comp.Props.Get(ical.PropRecurrenceRule) != nil {
+		if in.Today.IsZero() {
+			in.Today = now
+		}
+		if next, ok := nextDue(comp, *in.Due, in.Today); ok {
+			in.Due, in.Done = &next, false
+		}
+	}
+	comp.Props.Del(ical.PropDue)
+	if rule != nil { // the start went with it; any other is another app's
+		comp.Props.Del(ical.PropDateTimeStart)
+	}
+	if in.Due != nil {
+		comp.Props.SetDate(ical.PropDue, DayOf(*in.Due))
+		if comp.Props.Get(ical.PropRecurrenceRule) != nil {
+			// A rule counts from a start.
+			comp.Props.SetDate(ical.PropDateTimeStart, DayOf(*in.Due))
+		}
+	}
 	if in.Done {
 		comp.Props.SetText(ical.PropStatus, "COMPLETED")
 		comp.Props.SetText(ical.PropPercentComplete, "100")

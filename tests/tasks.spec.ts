@@ -131,3 +131,28 @@ test('the list keeps its place at every width', async () => {
 		await expect(panel()).toBeHidden();
 	}
 });
+
+test('a repeating task comes back for its next day', async () => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto('/mail');
+	await page.getByTestId('tasks-nav').click();
+	const name = `Water plants ${Math.random().toString(36).slice(2, 6)}`;
+	const field = panel().getByRole('textbox', { name: /^New task/ });
+	await field.fill(name);
+	await field.press('Enter');
+	await task(name).getByRole('button', { name }).click();
+	const saved = page.waitForResponse('**/api/cal/tasks');
+	await panel().getByTestId('task-repeat').selectOption('daily');
+	expect((await saved).ok()).toBe(true);
+	await shot('repeat-open');
+	await page.keyboard.press('Escape');
+	await expect(task(name)).toContainText('Today');
+	await expect(task(name)).toContainText('Daily');
+	await task(name).getByRole('checkbox').click();
+	await expect(page.locator('.toast')).toContainText('Next time');
+	await expect(task(name)).toContainText('Tomorrow');
+	await shot('repeat');
+	await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+	await expect(task(name)).toContainText('Today');
+	await expect(task(name)).toContainText('Daily');
+});

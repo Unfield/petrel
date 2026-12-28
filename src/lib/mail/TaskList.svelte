@@ -23,6 +23,7 @@
 		void store.loadTasks();
 	});
 
+	const REPEATS = ['daily', 'weekdays', 'weekly', 'monthly', 'yearly'] as const;
 	const day = (n: number) => {
 		const d = new Date();
 		return ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));
@@ -101,6 +102,11 @@
 						<button class={['chip', { on: x.due?.slice(0, 10) === d }]} onclick={() => store.saveTask(x, { due: utc(d) })}>{t(label)}</button>
 					{/each}
 					<input type="date" value={x.due?.slice(0, 10) ?? ''} onchange={(e) => store.saveTask(x, { due: utc(e.currentTarget.value) })} aria-label={t('m.tk.due')} />
+					<select value={x.repeat ?? ''} onchange={(e) => store.saveTask(x, { repeat: e.currentTarget.value })} aria-label={t('m.tk.rep.repeat')} data-testid="task-repeat">
+						<option value="">{t('m.tk.rep.once')}</option>
+						{#each REPEATS as r (r)}<option value={r}>{t(`m.tk.rep.${r}`)}</option>{/each}
+						{#if x.repeat === 'custom'}<option value="custom">{t('m.tk.rep.custom')}</option>{/if}
+					</select>
 				</div>
 				<div class="tk-foot">
 					{#if x.message}<button class="tk-link" onclick={() => show(x)}><Icon name="mail" size={14} />{t('m.tk.open')}</button>{/if}
@@ -114,6 +120,7 @@
 				{#if x.due || x.message}
 					<div class="tk-meta">
 						{#if x.due}<span class={['tk-due', { late: !x.done && x.due.slice(0, 10) < day(0) }]}><Icon name="calendar" size={13} />{dueText(x.due)}</span>{/if}
+						{#if x.repeat}<span class="tk-due" title={t('m.tk.rep.repeat')}><Icon name="repeat" size={13} />{t(`m.tk.rep.${x.repeat as (typeof REPEATS)[number]}`)}</span>{/if}
 						{#if x.message}<button class="tk-link" onclick={() => show(x)} title={t('m.tk.open')}><Icon name="mail" size={13} />{t('m.tk.mail')}</button>{/if}
 					</div>
 				{/if}
@@ -191,7 +198,7 @@
 	.tk-sum { font-size: 12.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.tk-note { font: inherit; font-size: 13px; line-height: 1.45; color: var(--text-2); border: 0; background: none; outline: none; resize: none; padding: 0; width: 100%; max-height: 240px; }
 	.tk-days { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
-	.chip, .tk-days input { height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-2); font: inherit; font-size: 12.5px; cursor: pointer; box-sizing: border-box; }
+	.chip, .tk-days input, .tk-days select { height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-2); font: inherit; font-size: 12.5px; cursor: pointer; box-sizing: border-box; }
 	.chip.on { background: var(--accent-soft); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
 	.tk-foot { display: flex; align-items: center; justify-content: flex-end; }
 	.tk-foot .tk-link { margin-inline-end: auto; font-size: 13px; }

@@ -3,7 +3,7 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
 import { word } from './searchQuery';
 import type { Contact, Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule, Proposal } from './types';
-import { dataURL, display, escapeHTML, quoteHeader, signatureBlock, signatureOf, dressed, writeStyle } from './util';
+import { dataURL, display, escapeHTML, quoteHeader, signatureBlock, signatureOf, dressed, locale, writeStyle, ymd } from './util';
 import { findWhen } from './when';
 import { holdTab, keep, takeOver, unkeep, TAB, type Kept } from './kept';
 import type { PushState } from '$lib/push';
@@ -91,6 +91,9 @@ export type Saved = 'saved' | 'here' | 'later';
 /** The message list's orders. */
 export const SORTS = ['newest', 'oldest', 'from', 'subject', 'size'] as const;
 export type Sort = (typeof SORTS)[number];
+
+/** The colours a calendar can have. */
+export const CAL_COLORS = ['#3b6cf6', '#0f9d8f', '#e8590c', '#7c5cff', '#2f9e44', '#e64980', '#1c7ed6', '#f08c00', '#e03131', '#868e96'];
 
 export class MailStore {
 	accounts = $state<Account[]>([]);
@@ -1123,6 +1126,81 @@ export class MailStore {
 		if (this.hiddenCalendars.has(id)) this.hiddenCalendars.delete(id);
 		else this.hiddenCalendars.add(id);
 		localStorage.setItem('petrel-hidden-calendars', JSON.stringify([...this.hiddenCalendars]));
+	}
+
+	/** How a calendar looks here: its colour, and its name where the server
+	 * doesn't take a new one. Nothing left of it is no look at all. */
+	#look(id: string, patch: { name?: string; color?: string } | null) {
+		const { [id]: was, ...rest } = this.prefs.calendars ?? {};
+		const look = patch && Object.fromEntries(Object.entries({ ...was, ...patch }).filter(([, v]) => v));
+		this.setPref('calendars', look && Object.keys(look).length ? { ...rest, [id]: look } : rest);
+		// The server gives events their calendar's colour, so it has to know.
+		return post('/api/mail/prefs', { ...this.otherPrefs, ...this.prefs });
+	}
+
+	/** Fixes the colours calendars have now, before their order changes. */
+	#keepColors(more: Record<string, string> = {}) {
+		const looks = { ...this.prefs.calendars };
+		for (const [id, color] of [...this.calendars.map((c) => [c.id, c.color]), ...Object.entries(more)]) looks[id] = { ...looks[id], color };
+		this.setPref('calendars', looks);
+		return post('/api/mail/prefs', { ...this.otherPrefs, ...this.prefs });
+	}
+
+	async addCalendar(account: number, name: string) {
+		try {
+			// Colours not chosen go by the order of the calendars: the others
+			// keep theirs, and the new one gets one that's free.
+			const used = this.calendars.map((c) => c.color.toLowerCase());
+			const { id } = await post<{ id: string }>('/api/cal/calendars', { account, name });
+			const color = CAL_COLORS.find((c) => !used.includes(c)) ?? CAL_COLORS[0];
+			await this.#keepColors({ [id]: color });
+			await this.loadCalendars();
+		} catch (e) {
+			this.#failed(e);
+		}
+	}
+
+	async renameCalendar(c: CalendarInfo, name: string) {
+		try {
+			const { kept } = await post<{ kept: boolean }>('/api/cal/calendars', { calendar: c.id, name });
+			await this.#keepColors();
+			await this.#look(c.id, { name: kept ? '' : name });
+			await this.loadCalendars();
+		} catch (e) {
+			this.#failed(e);
+		}
+	}
+
+	async colorCalendar(c: CalendarInfo, color: string) {
+		this.calendars = this.calendars.map((x) => (x.id === c.id ? { ...x, color } : x));
+		try {
+			await this.#look(c.id, { color });
+			this.calendarTurn++;
+		} catch (e) {
+			this.#failed(e);
+		}
+	}
+
+	async deleteCalendar(c: CalendarInfo) {
+		try {
+			await post('/api/cal/calendars', { calendar: c.id, remove: true });
+			await this.#keepColors();
+			await this.#look(c.id, null);
+			if (this.hiddenCalendars.has(c.id)) this.toggleCalendar(c.id);
+			await this.loadCalendars();
+			this.calendarTurn++;
+			void this.loadTasks();
+			this.notify(t('cal.manage.removed', { x: c.name }));
+		} catch (e) {
+			this.#failed(e);
+		}
+	}
+
+	/** Shows one calendar and hides the others, or shows them all again. */
+	onlyCalendar(id: string) {
+		const all = [...this.calendars.map((c) => c.id), 'birthdays', 'tasks'];
+		const alone = all.every((x) => this.hiddenCalendars.has(x) === (x !== id));
+		for (const x of all) if (this.hiddenCalendars.has(x) !== (!alone && x !== id)) this.toggleCalendar(x);
 	}
 
 	async loadCalendars() {
@@ -2724,19 +2802,28 @@ export class MailStore {
 		const done = !task.done;
 		if (done && this.taskOpen === task.id) this.taskOpen = '';
 		await this.saveTask(task, { done });
-		if (done) this.notify(t('m.tk.checked'), () => void this.saveTask(this.tasks.find((x) => x.id === task.id) ?? task, { done: false }));
+		const next = done && task.repeat ? this.tasks.find((x) => x.id === task.id && !x.done && x.due) : undefined;
+		if (next) {
+			const day = new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(next.due!));
+			this.notify(t('m.tk.rep.next', { x: day }), () => void this.saveTask(next, { due: task.due }));
+		} else if (done) this.notify(t('m.tk.checked'), () => void this.saveTask(this.tasks.find((x) => x.id === task.id) ?? task, { done: false }));
 	}
 
 	/** Saves wait for each other: a note and then a date, in that order. */
 	#taskSaves: Promise<unknown> = Promise.resolve();
 
-	async saveTask(task: Task, patch: Partial<Pick<Task, 'title' | 'done' | 'due' | 'note'>>) {
+	async saveTask(task: Task, patch: Partial<Pick<Task, 'title' | 'done' | 'due' | 'note' | 'repeat'>>) {
 		const next = { ...task, ...patch };
+		// Repeating counts from a day.
+		if (patch.repeat && !next.due) next.due = ymd(new Date()) + 'T00:00:00Z';
+		if (!next.due) next.repeat = '';
 		this.tasks = this.tasks.map((x) => (x.id === task.id ? next : x));
 		try {
-			const save = this.#taskSaves.then(() => post('/api/cal/tasks', { id: task.id, title: next.title, note: next.note ?? '', due: next.due || null, done: next.done }));
+			const save = this.#taskSaves.then(() => post('/api/cal/tasks', { id: task.id, title: next.title, note: next.note ?? '', due: next.due || null, done: next.done, repeat: next.repeat ?? '', today: ymd(new Date()) }));
 			this.#taskSaves = save.catch(() => {});
 			await save;
+			// Done, it is back for its next day.
+			if (patch.done && next.repeat) await this.loadTasks();
 		} catch (e) {
 			this.#failed(e);
 			await this.loadTasks();
@@ -2805,7 +2892,7 @@ export class MailStore {
 	 * with the rest, so saving here doesn't lose them. */
 	otherPrefs: Record<string, unknown> = {};
 	savePrefs() {
-		const { images: _images, labels: _labels, lastAccount: _account, lastCalendar: _calendar, primary: _primary, favorites: _favorites, recentSearches: _searches, searches: _saved, unsubscribed: _left, apart: _apart, highlights: _highlights, ...look } = this.prefs;
+		const { images: _images, labels: _labels, lastAccount: _account, lastCalendar: _calendar, primary: _primary, favorites: _favorites, recentSearches: _searches, searches: _saved, unsubscribed: _left, apart: _apart, calendars: _calendars, highlights: _highlights, ...look } = this.prefs;
 		document.cookie = `petrel_prefs=${encodeURIComponent(JSON.stringify(look))}; path=/; max-age=31536000; samesite=lax`;
 		clearTimeout(this.#prefsTimer);
 		this.#prefsTimer = setTimeout(() => post('/api/mail/prefs', { ...this.otherPrefs, ...this.prefs }).catch(() => {}), 800);

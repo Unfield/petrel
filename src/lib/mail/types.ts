@@ -71,7 +71,7 @@ export type Message = Summary & {
 };
 
 /** A to-do (VTODO) in one of the user's calendars, as keel keeps them. */
-export type Task = { id: string; calendar: string; account: number; title: string; note?: string; due?: string; done: boolean; url?: string; message?: string; created: string };
+export type Task = { id: string; calendar: string; account: number; title: string; note?: string; due?: string; done: boolean; repeat?: string; url?: string; message?: string; created: string };
 
 /** A row in the list: a conversation, or one message when threads are off. */
 export type Item = { id: string; msgs: Summary[]; latest: Summary };
@@ -101,6 +101,7 @@ export type Prefs = {
 	advance?: 'older' | 'newer' | 'list'; // where the reader goes after a conversation is archived or deleted (default older)
 	recentSearches?: string[]; // the last searches, newest first, shown under an empty search box
 	searches?: SavedSearch[]; // searches kept in the sidebar, in order
+	calendars?: Record<string, { name?: string; color?: string }>; // how calendars look here, by ID
 	apart?: string[]; // contacts looked alike but aren't one person: their addresses, joined
 	unsubscribed?: string[]; // senders left from Manage subscriptions, so the list says so
 	workStart?: number; // working hours, for Share availability: from this hour (default 9)

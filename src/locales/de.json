@@ -741,7 +741,18 @@
 			"allDone": "Alles erledigt",
 			"hint": "Zieh eine E-Mail hierher, um eine Aufgabe daraus zu machen.",
 			"checked": "Aufgabe erledigt",
-			"deleted": "Aufgabe gelöscht"
+			"deleted": "Aufgabe gelöscht",
+			"rep": {
+				"repeat": "Wiederholen",
+				"once": "Einmalig",
+				"daily": "Täglich",
+				"weekdays": "Montag bis Freitag",
+				"weekly": "Wöchentlich",
+				"monthly": "Monatlich",
+				"yearly": "Jährlich",
+				"custom": "Eigene Wiederholung",
+				"next": "Erledigt. Das nächste Mal: {x}"
+			}
 		},
 		"cat": {
 			"label": "Posteingangs-Kategorien",
@@ -1079,7 +1090,11 @@
 		"addressTaken": "{x} gehört schon zu {name}. Führ die beiden Kontakte stattdessen zusammen.",
 		"manyAddresses": "Ein Kontakt kann höchstens {n} weitere Adressen haben.",
 		"mergeGone": "Diese Kontakte haben sich inzwischen geändert. Lade die Seite neu und versuch es noch einmal.",
-		"mergeNotes": "Die Notizen wären zusammen zu lang. Kürz sie zuerst."
+		"mergeNotes": "Die Notizen wären zusammen zu lang. Kürz sie zuerst.",
+		"calName": "Gib dem Kalender einen Namen.",
+		"calNoNew": "Auf diesem Kalenderserver lassen sich von hier keine Kalender anlegen.",
+		"calNoDelete": "Dieser Kalender lässt sich von hier nicht löschen.",
+		"calLast": "Der letzte Kalender eines Postfachs lässt sich nicht löschen."
 	},
 	"acc": {
 		"settings": {
@@ -1955,7 +1970,20 @@
 		},
 		"birthdays": "Geburtstage",
 		"turns": "{name} wird {n}",
-		"print": "Drucken"
+		"print": "Drucken",
+		"manage": {
+			"section": "Kalender",
+			"add": "Neuer Kalender",
+			"name": "Name des Kalenders",
+			"rename": "Umbenennen",
+			"color": "Farbe",
+			"only": "Nur diesen anzeigen",
+			"every": "Alle anzeigen",
+			"remove": "Löschen",
+			"removeSure": "Den Kalender „{x}“ mit allen Terminen und Aufgaben darin löschen? Das lässt sich nicht rückgängig machen. Auch alle, mit denen du ihn teilst, verlieren ihn.",
+			"removed": "Kalender „{x}“ gelöscht.",
+			"into": "Postfach"
+		}
 	},
 	"native": {
 		"title": "Angemeldet. Zurück zur App …",

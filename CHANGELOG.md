@@ -6,8 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-28
+
 ### Added
 
+- Manage your calendars in the sidebar, as in Gmail and Outlook: add, rename and delete them, give each a color, or show only one. Colors are yours alone, also for calendars others share with you. Where a calendar server can't rename, Petrel keeps the name for you.
+- Tasks can repeat: daily, Monday to Friday, weekly, monthly or yearly. Ticked off, they come back for their next day.
 - Contacts can have several email addresses, as in Gmail and Outlook. All of them are suggested while writing, searched for, and kept when contacts are imported or exported.
 - Merge duplicate contacts: Petrel finds those with the same name or phone number, or you select them yourself. Addresses, groups and notes are all kept, and Undo takes them apart again.
 
@@ -15,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Changes to an event always count as newer for its guests. For events some servers or apps had stored, the count started over, and the guests' calendars could ignore the change.
 - A name you gave a contact stays when mail from them carries another one.
+- Menus of folders and calendars at the bottom of the sidebar are no longer cut off.
 
 ## [0.11.0] - 2026-12-28
 
@@ -569,7 +574,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/Unfield/petrel/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/Unfield/petrel/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/Unfield/petrel/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/Unfield/petrel/compare/v0.8.0...v0.9.0
