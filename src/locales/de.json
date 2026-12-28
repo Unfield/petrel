@@ -305,7 +305,15 @@
 			"more": "Weitere Optionen",
 			"popOut": "In eigenem Fenster schreiben",
 			"showQuoted": "Zitierten Text zeigen",
-			"savedHere": "Auf diesem Gerät gesichert"
+			"savedHere": "Auf diesem Gerät gesichert",
+			"pic": {
+				"title": "Bild im Text",
+				"small": "Klein",
+				"medium": "Mittel",
+				"original": "Original",
+				"remove": "Bild entfernen",
+				"alt": "Beschreibung für alle, die es nicht sehen"
+			}
 		},
 		"s": {
 			"title": "Einstellungen",
@@ -574,7 +582,9 @@
 				"subject": "Betreff"
 			},
 			"arrived": "{name} hat gerade geschrieben",
-			"arrivedMany": "{n} neue Nachrichten"
+			"arrivedMany": "{n} neue Nachrichten",
+			"quote": "Zitieren",
+			"quoteHint": "Den markierten Text in der Antwort zitieren"
 		},
 		"fo": {
 			"new": "Neuer Ordner",

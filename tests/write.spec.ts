@@ -191,3 +191,80 @@ test('rare options are in a menu, and show once they are on', async () => {
 	await expect(line('to').locator('input')).toBeInViewport();
 	await shot('many');
 });
+
+test('marked text is quoted on its own, also into an answer begun', async () => {
+	await page.goto('/mail');
+	await page.getByText('Lena Fischer').first().click();
+	const text = page.frameLocator('iframe.mbody').last().locator('body');
+	const words = (await text.innerText()).trim().split(/\n+/).filter((l) => l.trim().length > 20);
+	const quote = page.getByTestId('quote-marked');
+	await expect(quote).toHaveCount(0);
+	await text.getByText(words[0].slice(0, 25)).first().click({ clickCount: 3 });
+	await expect(quote).toBeVisible();
+	await shot('marked');
+	await quote.click();
+	await expect(quote).toHaveCount(0);
+	const parts = body().locator(':scope > div > blockquote');
+	await expect(parts).toHaveCount(1);
+	await expect(parts.first()).toContainText(words[0].slice(0, 25));
+	// Writing goes on below the part, and the whole message stays folded.
+	await expect(body()).toBeFocused();
+	await page.keyboard.type('Yes to this.');
+	await expect(parts.first()).not.toContainText('Yes to this.');
+	await expect(page.getByTestId('unfold')).toBeVisible();
+	const order = async () => {
+		const all = await body().innerText();
+		return [words[0].slice(0, 25), 'Yes to this.', 'And here.'].map((x) => all.indexOf(x));
+	};
+	// A second part goes below what was written.
+	await text.getByText(words[0].slice(0, 25)).first().click({ clickCount: 3 });
+	await quote.click();
+	await expect(parts).toHaveCount(2);
+	await expect(page.locator('.compose')).toHaveCount(1);
+	await page.keyboard.type('And here.');
+	const [a, b, c] = await order();
+	expect(a).toBeGreaterThanOrEqual(0);
+	expect(b).toBeGreaterThan(a);
+	expect(c).toBeGreaterThan(b);
+	await expect(parts.last()).not.toContainText('And here.');
+	await shot('quoted');
+	// Clicking elsewhere takes the button away.
+	await text.getByText(words[0].slice(0, 25)).first().click({ clickCount: 3 });
+	await expect(quote).toBeVisible();
+	await page.locator('.reader-inner h1').click();
+	await expect(quote).toHaveCount(0);
+});
+
+test('a picture in the text gets a size and a description', async () => {
+	await compose();
+	await body().click();
+	await body().evaluate(async (el) => {
+		const c = Object.assign(document.createElement('canvas'), { width: 900, height: 500 });
+		const g = c.getContext('2d')!;
+		g.fillStyle = '#7aa2f7';
+		g.fillRect(0, 0, 900, 500);
+		const blob = await new Promise<Blob>((r) => c.toBlob((b) => r(b!), 'image/png'));
+		const d = new DataTransfer();
+		d.items.add(new File([blob], 'plan.png', { type: 'image/png' }));
+		el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true }));
+	});
+	const img = body().locator('img');
+	await expect(img).toBeVisible();
+	await img.click();
+	const menu = page.getByTestId('picture-menu');
+	await menu.getByRole('button', { name: 'Small' }).click();
+	await expect(img).toHaveAttribute('width', '240');
+	expect((await img.boundingBox())!.width).toBeCloseTo(240, 0);
+	await menu.getByRole('textbox').fill('Floor plan');
+	await expect(img).toHaveAttribute('alt', 'Floor plan');
+	await shot('picture');
+	await menu.getByRole('button', { name: 'Original' }).click();
+	expect(await img.getAttribute('width')).toBeNull();
+	await page.keyboard.press('Escape');
+	await expect(menu).toHaveCount(0);
+	await expect(page.locator('.compose')).toHaveCount(1);
+	await img.click();
+	await menu.getByRole('button', { name: 'Remove picture' }).click();
+	await expect(img).toHaveCount(0);
+	await expect(menu).toHaveCount(0);
+});

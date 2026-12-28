@@ -28,7 +28,7 @@
 	import { MailStore } from './store.svelte';
 	import type { Account, CalEvent, Prefs } from './types';
 	import { locale } from './util';
-	import { accentFg, hue, initials, isMac } from './util';
+	import { accentFill, accentFg, hue, initials, isMac } from './util';
 	import { filePicker } from './filepicker.svelte';
 	import { chooseLocale, shared } from '$lib/shared.svelte';
 	import './mail.css';
@@ -517,6 +517,7 @@
 	dir={store.prefs.rtl ? 'rtl' : 'ltr'}
 	style:--accent={store.prefs.accent}
 	style:--accent-fg={accentFg(store.prefs.accent)}
+	style:--accent-fill={accentFill(store.prefs.accent)}
 	style:--list-w="{store.prefs.listW}px"
 	style:--list-h="{store.prefs.listH}%"
 >

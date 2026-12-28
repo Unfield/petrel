@@ -3,9 +3,10 @@
 	// Content-Security-Policy that loads no remote content until the reader
 	// allows images. Links open in a new tab, outside the sandbox.
 	import { t } from '@ternkit/tern';
-	import { deceptiveLink } from './util';
+	import Icon from './Icon.svelte';
+	import { deceptiveLink, escapeHTML } from './util';
 
-	let { html, plain, images, messageId, dark = false }: { html: string; plain: boolean; images: boolean; messageId: string; dark?: boolean } = $props();
+	let { html, plain, images, messageId, dark = false, onquote }: { html: string; plain: boolean; images: boolean; messageId: string; dark?: boolean; onquote?: (html: string) => void } = $props();
 
 	let frame = $state<HTMLIFrameElement>();
 	let height = $state(60);
@@ -126,6 +127,44 @@
 		set(true);
 	}
 
+	// Marked text can be quoted on its own: a button at its end, once the
+	// marking is done.
+	let mark = $state<{ x: number; y: number } | null>(null);
+	let pressed = false;
+	let wait: ReturnType<typeof setTimeout>;
+	function marked() {
+		clearTimeout(wait);
+		wait = setTimeout(() => {
+			const sel = frame?.contentDocument?.getSelection();
+			if (!onquote || pressed || !sel?.rangeCount || sel.isCollapsed || !sel.toString().trim()) return void (mark = null);
+			const rects = [...sel.getRangeAt(0).getClientRects()].filter((r) => r.width > 0);
+			const r = rects.at(-1);
+			if (r) mark = { x: Math.round(Math.max(0, Math.min(r.right, frame!.clientWidth - 110))), y: Math.round(r.bottom + 6) };
+		}, 150);
+	}
+	const KEEP = /^(A|B|STRONG|I|EM|U|S|BR|P|DIV|UL|OL|LI)$/;
+	/** The marked part, with links, lists and emphasis but not its layout. */
+	function picked(): string {
+		const sel = frame?.contentDocument?.getSelection();
+		if (!sel?.rangeCount) return '';
+		const part = document.createElement('div');
+		part.append(document.importNode(sel.getRangeAt(0).cloneContents(), true));
+		// Tables are layout or columns: their text reads better line by line.
+		if (part.querySelector('table, tr, td')) return escapeHTML(sel.toString().trim()).replace(/\s*\n\s*/g, '<br>');
+		for (const el of part.querySelectorAll('.petrel-dots, .petrel-quote-hidden, img, style, script')) el.remove();
+		for (const el of [...part.querySelectorAll('*')]) {
+			if (!KEEP.test(el.tagName)) el.replaceWith(...el.childNodes);
+			else for (const a of [...el.attributes]) if (!(el.tagName === 'A' && a.name === 'href')) el.removeAttribute(a.name);
+		}
+		return part.innerHTML.trim();
+	}
+	function quote() {
+		const html = picked();
+		frame?.contentDocument?.getSelection()?.removeAllRanges();
+		mark = null;
+		if (html) onquote?.(html);
+	}
+
 	function setup() {
 		const d = frame?.contentDocument;
 		if (!d) return;
@@ -146,6 +185,11 @@
 			const shown = deceptiveLink(a.textContent ?? '', a.href);
 			if (shown && !confirm(t('m.r.linkWarn', { shown, real: new URL(a.href).hostname }))) e.preventDefault();
 		});
+		d.addEventListener('selectionchange', marked);
+		d.addEventListener('pointerdown', () => ((pressed = true), (mark = null)));
+		d.addEventListener('pointerup', () => ((pressed = false), marked()));
+		d.addEventListener('pointercancel', () => ((pressed = false), marked()));
+		d.defaultView?.addEventListener('blur', () => ((pressed = false), (mark = null)));
 		foldQuote(d);
 		measure();
 		new ResizeObserver(measure).observe(d.documentElement);
@@ -164,6 +208,7 @@
 	}
 </script>
 
+<div class="mbody-box">
 <iframe
 	bind:this={frame}
 	class={['mbody', { paper: !plain, dark: !plain && dark }]}
@@ -174,3 +219,18 @@
 	style:height="{height}px"
 	onload={setup}
 ></iframe>
+{#if mark}
+	<button class="btn sm mquote" style:left="{mark.x}px" style:top="{mark.y}px" onmousedown={(e) => e.preventDefault()} onclick={quote} title={t('m.r.quoteHint')} data-testid="quote-marked"><Icon name="reply" size={14} />{t('m.r.quote')}</button>
+{/if}
+</div>
+
+<style>
+	.mbody-box {
+		position: relative;
+	}
+	.mquote {
+		position: absolute;
+		z-index: 3;
+		box-shadow: 0 4px 14px rgb(0 0 0 / 0.18);
+	}
+</style>

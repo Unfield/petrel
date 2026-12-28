@@ -6,11 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-28
+
 ### Added
 
 - When someone writes in the conversation you have open, a button says so and leads there. The message counts as read once it's on screen, not before, and what you're reading or writing stays in place.
 - N and P go to the next and previous message in a conversation, as in Gmail. Keyboard shortcuts (?) lists them.
 - A click on an open message's head folds it.
+- Mark text in a message, and a Quote button puts just that part in your reply. Several parts can be quoted one after another, with your answer under each.
+- Click a picture in a message you're writing to make it small, medium or its original size, describe it for people who can't see it, or remove it.
 
 ### Changed
 
@@ -20,6 +24,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- White text on buttons was hard to read with light accent colors such as orange, green and rose. Those buttons are a shade darker now.
 - The note that you don't often get mail from someone was repeated in each of their messages. It shows once in a conversation.
 - A message with a send time can no longer go out twice when it's sent by hand just as its time comes, or when the server stops in the middle. While it's being sent it can't be put back in Drafts either.
 - After the server starts again, devices aren't reminded of the same event a second time, and hear of mail that came while it was down.
@@ -479,7 +484,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/Unfield/petrel/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Unfield/petrel/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Unfield/petrel/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Unfield/petrel/compare/v0.3.0...v0.4.0

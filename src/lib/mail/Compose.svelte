@@ -10,6 +10,7 @@
 	import { emailsOn, formatAddress, isEmail, parseAddress, splitAddresses } from './addresses';
 	import Icon from './Icon.svelte';
 	import LinkEditor from './LinkEditor.svelte';
+	import PictureMenu from './PictureMenu.svelte';
 	import Recipients from './Recipients.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Compose, OutFile } from './types';
@@ -49,10 +50,21 @@
 		if (store.unsaved.delete(c.key)) changed();
 		const focus = (e: Event) => (e as CustomEvent<number>).detail === c.key && (writeOn(), root?.scrollIntoView({ block: 'nearest' }));
 		addEventListener('petrel:focuscompose', focus);
+		const quote = (e: Event) => {
+			const d = (e as CustomEvent<{ key: number; html: string }>).detail;
+			if (d.key !== c.key) return;
+			writeOn();
+			document.execCommand('insertHTML', false, d.html);
+			writeOn();
+			changed();
+			getSelection()?.anchorNode?.parentElement?.scrollIntoView({ block: 'nearest' });
+		};
+		addEventListener('petrel:quote', quote);
 		if (inline) requestAnimationFrame(() => root?.scrollIntoView({ block: 'nearest' }));
 		if (!min) start();
 		return () => {
 			removeEventListener('petrel:focuscompose', focus);
+			removeEventListener('petrel:quote', quote);
 			// Its text stays for the next place it's shown in, unless it was
 			// closed or sent, or that place has it already.
 			if (store.editors.get(c.key) !== mine) return;
@@ -68,7 +80,7 @@
 	function writeOn() {
 		if (!body) return;
 		body.focus();
-		const stop = body.querySelector('[data-signature], blockquote');
+		const stop = body.querySelector(':scope [data-signature], :scope > blockquote');
 		const walk = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
 		let at: Node | null = null;
 		for (let n = walk.nextNode(); n; n = walk.nextNode()) {
@@ -76,7 +88,11 @@
 			if (n.textContent?.trim()) at = n;
 		}
 		const r = document.createRange();
-		if (at) r.setStart(at, at.textContent!.length);
+		// After a quoted part, not in it.
+		let box = at?.parentElement?.closest('blockquote') as Node | null;
+		while (box && box.parentNode !== body) box = box.parentNode;
+		if (box?.nextSibling && box.nextSibling !== stop) r.setStart(box.nextSibling, 0);
+		else if (at) r.setStart(at, at.textContent!.length);
 		else r.setStart(body, 0);
 		r.collapse(true);
 		getSelection()?.removeAllRanges();
@@ -590,7 +606,9 @@
 		getSelection()?.collapseToEnd();
 		changed();
 	}
+	let picture = $state.raw<HTMLImageElement | null>(null);
 	function bodyClick(e: MouseEvent) {
+		if (e.target instanceof HTMLImageElement && !e.target.closest('blockquote, [data-signature]')) return void (picture = e.target);
 		const a = (e.target as Element).closest?.<HTMLAnchorElement>('a[href]');
 		if (!a || a.closest('.mention, blockquote, [data-signature]')) return;
 		e.preventDefault();
@@ -864,7 +882,7 @@
 	/** The cursor went into the folded quote: show it. */
 	function unfoldAt() {
 		const n = getSelection()?.anchorNode;
-		if (folded && (n instanceof Element ? n : n?.parentElement)?.closest('blockquote')) folded = false;
+		if (folded && (n instanceof Element ? n : n?.parentElement)?.closest('.c-body > blockquote')) folded = false;
 	}
 	function bodyKeys(e: KeyboardEvent) {
 		if (e.key === ' ' && !e.metaKey && !e.ctrlKey && !e.altKey && autoList(e)) return;
@@ -1025,6 +1043,9 @@
 			<Icon name="alert" size={15} /><span>{t('m.c.noSubject')}</span>
 			<button class="btn sm" onclick={sendWithoutSubject}>{t('m.c.noSubjectSend')}</button>
 		</div>
+	{/if}
+	{#if picture}
+		{#key picture}<PictureMenu img={picture} {changed} close={() => (picture = null)} />{/key}
 	{/if}
 	{#if link}
 		{#key link}<LinkEditor at={link.at} text={link.text} url={link.url} existing={!!link.el} apply={applyLink} remove={removeLink} close={() => (link = null)} />{/key}

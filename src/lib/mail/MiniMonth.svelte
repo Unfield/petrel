@@ -52,5 +52,5 @@
 	button:hover { background: var(--surface-3); }
 	.other { color: var(--text-3); }
 	.on { background: var(--accent-soft); color: var(--accent-ink); font-weight: 650; }
-	.today { background: var(--accent); color: var(--accent-fg); font-weight: 650; }
+	.today { background: var(--accent-fill); color: var(--accent-fg); font-weight: 650; }
 </style>

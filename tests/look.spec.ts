@@ -81,11 +81,19 @@ for (const dark of [true, false])
 		await inbox();
 		await rows().filter({ hasText: 'Skyline' }).first().click();
 		await look('mail');
-		for (const accent of ['#e8590c', '#2f9e44', '#e64980', '#facc15', '#475569']) {
-			await page.evaluate((c) => document.querySelector<HTMLElement>('.pm')!.style.setProperty('--accent', c), accent);
-			await page.waitForTimeout(250);
-			bad.push(...(await audit(`${m} mail ${accent}`)).filter((l) => !l.endsWith('"Schreiben"')));
+		// As set by the user: white on a light one gets a darker button.
+		const prefs = await (await page.request.get('/api/mail/prefs')).json();
+		const paint = (accent: string) => page.request.post('/api/mail/prefs', { data: { ...prefs, accent }, headers: { origin: new URL(page.url()).origin } });
+		for (const accent of ['#e8590c', '#2f9e44', '#e64980', '#0f9d8f', '#facc15', '#475569']) {
+			expect((await paint(accent)).ok()).toBe(true);
+			await inbox();
+			expect(await page.evaluate(() => document.querySelector<HTMLElement>('.pm')!.style.getPropertyValue('--accent').trim())).toBe(accent);
+			await rows().filter({ hasText: 'Skyline' }).first().click();
+			await page.waitForTimeout(400);
+			if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/look-${m}-accent-${accent.slice(1)}.png` });
+			bad.push(...(await audit(`${m} mail ${accent}`)));
 		}
+		await paint(prefs.accent ?? '#3b6cf6');
 		await inbox();
 		await page.locator('.compose-btn').click();
 		await look('compose');

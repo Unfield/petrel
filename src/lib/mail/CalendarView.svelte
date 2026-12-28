@@ -940,7 +940,7 @@
 	.mday.other { background: color-mix(in oklab, var(--surface-2) 55%, transparent); }
 	.mday.other .dnum { color: var(--text-3); }
 	.dnum { align-self: flex-start; border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--text-2); width: 24px; height: 24px; border-radius: 50%; cursor: pointer; }
-	.mday.today .dnum, .th.today b { background: var(--accent); color: var(--accent-fg); }
+	.mday.today .dnum, .th.today b { background: var(--accent-fill); color: var(--accent-fg); }
 	.chip-ev { display: block; text-align: start; border: 0; background: none; font: inherit; font-size: 12px; color: var(--text); padding: 1px 6px; border-radius: 5px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-inline-start: 3px solid var(--c); min-width: 0; }
 	.chip-ev.solid { background: color-mix(in oklab, var(--c) 22%, transparent); border-inline-start-color: var(--c); }
 	.chip-ev:hover { background: color-mix(in oklab, var(--c) 16%, transparent); }

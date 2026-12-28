@@ -768,7 +768,7 @@
 								{#if tr}
 									<div class="msg-body tr-text">{tr.text}</div>
 								{:else}
-									<div class="msg-body"><MessageBody html={full.body.html} plain={full.body.plain} images={imagesOn(m)} messageId={m.id} dark={store.dark && !original.has(m.id)} /></div>
+									<div class="msg-body"><MessageBody html={full.body.html} plain={full.body.plain} images={imagesOn(m)} messageId={m.id} dark={store.dark && !original.has(m.id)} onquote={(html) => store.quote(m, html)} /></div>
 								{/if}
 								{#if files.length}
 									{const zip = $derived(files.length > 1 && !full.pgp?.encrypted)}
@@ -866,7 +866,7 @@
 		padding-inline: 14px 16px;
 		border: 0;
 		border-radius: 999px;
-		background: var(--accent);
+		background: var(--accent-fill);
 		color: var(--accent-fg);
 		font-size: 13px;
 		font-weight: 600;

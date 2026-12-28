@@ -1982,6 +1982,19 @@ export class MailStore {
 		}, above);
 	}
 
+	/** Puts a marked part of a message in the answer: the one begun in this
+	 * conversation, or a new one to that message. */
+	quote(m: Summary, part: string) {
+		const ids = new Set(this.conversation()?.msgs.map((x) => x.id) ?? [m.id]);
+		const c = this.composes.findLast((x) => (x.at && ids.has(x.at)) || (x.replyTo && ids.has(x.replyTo)));
+		// In a box of its own: the whole message below folds, this part doesn't.
+		const box = (head = '') => `<div><blockquote>${head}${part}</blockquote></div><div><br></div>`;
+		if (!c) return this.reply(m, 'reply', box());
+		if (c.min) this.updateCompose(c.key, { min: false });
+		const head = c.replyTo === m.id ? '' : escapeHTML(quoteHeader(m.date, display(m.from[0]))) + '<br>';
+		requestAnimationFrame(() => dispatchEvent(new CustomEvent('petrel:quote', { detail: { key: c.key, html: box(head) } })));
+	}
+
 	/** Forwards messages as attachments (.eml), as Outlook and Gmail do:
 	 * the recipient gets them whole, with their own attachments and headers. */
 	forwardAsAttachment(ms: Summary[]) {

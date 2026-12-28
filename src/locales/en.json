@@ -305,7 +305,15 @@
 			"more": "More options",
 			"popOut": "Write in its own window",
 			"showQuoted": "Show quoted text",
-			"savedHere": "Kept on this device"
+			"savedHere": "Kept on this device",
+			"pic": {
+				"title": "Picture in the text",
+				"small": "Small",
+				"medium": "Medium",
+				"original": "Original",
+				"remove": "Remove picture",
+				"alt": "Description for those who can't see it"
+			}
 		},
 		"s": {
 			"title": "Settings",
@@ -574,7 +582,9 @@
 				"subject": "Subject"
 			},
 			"arrived": "{name} just wrote",
-			"arrivedMany": "{n} new messages"
+			"arrivedMany": "{n} new messages",
+			"quote": "Quote",
+			"quoteHint": "Quote the marked text in your reply"
 		},
 		"fo": {
 			"new": "New folder",

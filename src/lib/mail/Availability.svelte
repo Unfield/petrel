@@ -127,7 +127,7 @@
 	.av-times { display: flex; flex-wrap: wrap; gap: 6px; }
 	.av-chip { border: 1px solid var(--border); background: none; color: var(--text); font: inherit; font-size: 13px; border-radius: 999px; padding: 4px 11px; cursor: pointer; font-variant-numeric: tabular-nums; }
 	.av-chip:hover { background: var(--surface-2); }
-	.av-chip.on { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
+	.av-chip.on { background: var(--accent-fill); border-color: var(--accent); color: var(--accent-fg); }
 	.av-empty { padding: 12px 0; color: var(--text-3); font-size: 13px; }
 	.av-foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
 	.av-hint { flex: 1; font-size: 12px; color: var(--text-3); }

@@ -91,6 +91,17 @@ export function accentFg(hex: string): string {
 	return lum > 0.62 ? '#111418' : '#ffffff';
 }
 
+/** The accent under white text: darker where white couldn't be read on it. */
+export function accentFill(hex: string): string {
+	if (accentFg(hex) !== '#ffffff') return hex;
+	const n = parseInt(hex.slice(1), 16);
+	let rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+	const lin = (v: number) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
+	const contrast = () => 1.05 / (0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]) + 0.05);
+	while (contrast() < 4.55) rgb = rgb.map((v) => Math.floor(v * 0.98));
+	return '#' + rgb.map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+
 export const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
 
 export function quoteHeader(date: string, name: string) {
