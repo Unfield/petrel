@@ -2037,7 +2037,8 @@
 			"busy": "Beschäftigt",
 			"free": "Frei",
 			"away": "Abwesend"
-		}
+		},
+		"awayPrivate": "Während des Termins beantwortet dein Postfach Mails automatisch, wenn der Server das kann (keel). Weil der Termin privat ist, bleibt seine Beschreibung außen vor: Es geht ein kurzer Hinweis mit dem Tag deiner Rückkehr raus."
 	},
 	"native": {
 		"title": "Angemeldet. Zurück zur App …",

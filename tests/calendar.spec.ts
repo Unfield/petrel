@@ -463,6 +463,7 @@ test('an event shows as free and private', async () => {
 	const edit = page.getByRole('dialog', { name: 'Edit event' });
 	await expect(edit.getByTestId('ev-show')).toHaveValue('free');
 	await edit.getByTestId('ev-show').selectOption('away');
+	await expect(edit.locator('.ev-note')).toContainText('stays out of it');
 	await edit.getByRole('checkbox', { name: 'Private' }).uncheck();
 	await edit.getByRole('button', { name: 'Save' }).click();
 	await expect(mine.locator('.lock')).toHaveCount(0);

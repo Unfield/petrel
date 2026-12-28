@@ -1013,7 +1013,7 @@
 		</div>
 		{#if editing.repeat === 'custom' && editing.rule && !editing.exception}<RepeatEditor bind:rule={editing.rule} start={startOf(editing)} />{/if}
 		{#if editing.exception}<p class="ev-note">{t('cal.exception')}</p>{/if}
-		{#if editing.away}<p class="ev-note">{t('cal.awayNote')}</p>{/if}
+		{#if editing.away}<p class="ev-note">{t(editing.private ? 'cal.awayPrivate' : 'cal.awayNote')}</p>{/if}
 		<input bind:value={editing.location} placeholder={t('cal.location')} />
 		{#if editing.url}
 			<div class="ev-call">

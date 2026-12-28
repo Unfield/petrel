@@ -1718,7 +1718,8 @@
 			"busy": "Busy",
 			"free": "Free",
 			"away": "Out of office"
-		}
+		},
+		"awayPrivate": "During the event your mailbox answers mail automatically where the server can (keel). As the event is private, its description stays out of it: a short note goes out with the day you’re back."
 	},
 	"native": {
 		"title": "Signed in. Back to the app…",
