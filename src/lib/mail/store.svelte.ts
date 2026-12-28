@@ -134,6 +134,9 @@ export class MailStore {
 	followUps = $state<FollowUp[]>([]);
 	prefs = $state<Prefs>({ ...DEFAULT_PREFS });
 
+	/** This window shows one conversation only, opened on its own. */
+	solo = $state(false);
+
 	#seq = 0;
 	#listToken = 0;
 	/** The address last navigated to, and how the next change reaches history. */
@@ -291,6 +294,7 @@ export class MailStore {
 
 	#listQuery = '';
 	async loadList({ silent = false, more = false, limit = 50 } = {}) {
+		if (this.solo) return;
 		if (!this.accounts.length && this.accountsLoaded) {
 			this.messages = [];
 			return;
@@ -339,7 +343,7 @@ export class MailStore {
 				this.#pendingOpen = null;
 				const it = this.itemFor(id);
 				if (it) this.open(it.id, false);
-				else this.syncURL(); // gone: the address drops it
+				else void this.openAlone([id], true).then((ok) => ok || this.syncURL()); // gone: the address drops it
 			}
 		} catch (e) {
 			if (token === this.#listToken) {
@@ -439,7 +443,8 @@ export class MailStore {
 			// With a main mailbox, a bare /mail opens that one, so All inboxes
 			// says so.
 			if (this.account !== 'all' || this.home() !== 'all') p.set('account', String(this.account));
-			if (this.openId) p.set('open', this.openId);
+			// Its newest message, which can be found again without the list.
+			if (this.openId) p.set('open', this.opened?.latest.id ?? this.openId);
 		}
 		const q = p.toString();
 		return '/mail' + (q ? '?' + q : '');
@@ -447,6 +452,7 @@ export class MailStore {
 
 	/** Brings the address up to date with what's shown. */
 	syncURL() {
+		if (this.solo) return;
 		const href = this.href();
 		if (this.#pendingOpen) return; // the address waits for the list
 		const push = this.#push;
@@ -489,7 +495,7 @@ export class MailStore {
 			if (this.view !== 'mail' || folder !== this.folder || account !== this.account) {
 				this.go(folder, account);
 				this.#pendingOpen = open;
-			} else if (open !== this.openId) {
+			} else if (open !== this.openId && (!open || !this.openId || this.itemFor(open)?.id !== this.openId)) {
 				if (!open) this.close();
 				else if (this.itemFor(open)) this.open(this.itemFor(open)!.id);
 				else this.#pendingOpen = open;
@@ -522,6 +528,31 @@ export class MailStore {
 		if (!q) return;
 		const list = [q, ...(this.prefs.recentSearches ?? []).filter((x) => x !== q)].slice(0, 8);
 		if (list.join('\n') !== (this.prefs.recentSearches ?? []).join('\n')) this.setPref('recentSearches', list);
+	}
+
+	/** Opens messages that aren't in the list, by their IDs: further back
+	 * than it has loaded, or in a window of their own. */
+	async openAlone(ids: string[], quiet = false): Promise<boolean> {
+		const where = this.folder + this.account + this.view;
+		const got = await Promise.allSettled(ids.map((id) => this.fetchMessage(id)));
+		const msgs = got.flatMap((r) => (r.status === 'fulfilled' ? [r.value as Summary] : [])).sort((a, b) => +new Date(a.date) - +new Date(b.date));
+		if (!msgs.length || (quiet && (this.openId || where !== this.folder + this.account + this.view))) return !!this.openId;
+		const latest = msgs[msgs.length - 1];
+		const id = this.prefs.threads ? latest.threadId : latest.id;
+		this.opened = { id, msgs, latest };
+		this.open(id, false);
+		return true;
+	}
+
+	/** Opens a conversation in a window of its own, as Outlook does. */
+	openWindow(id: string) {
+		const it = this.item(id);
+		if (!it || it.latest.mailboxRole === 'drafts') return;
+		const q = new URLSearchParams({ window: '1' });
+		for (const m of it.msgs.slice(-20)) q.append('open', m.id);
+		const w = Math.min(900, screen.availWidth);
+		const h = Math.min(820, screen.availHeight);
+		window.open('/mail?' + q, '_blank', `popup,width=${w},height=${h},left=${Math.round((screen.availWidth - w) / 2)},top=${Math.round((screen.availHeight - h) / 3)}`);
 	}
 
 	open(id: string, push = !this.openId) {
@@ -841,6 +872,7 @@ export class MailStore {
 	/** Closes the open conversation; a close the reader asked for adds a
 	 * history entry, one that follows from another action replaces it. */
 	close(push = true) {
+		if (this.solo) return window.close();
 		if (this.openId) this.#push ||= push;
 		this.openId = null;
 		this.opened = null;
@@ -1071,12 +1103,14 @@ export class MailStore {
 		const gone = new Set(ids);
 		this.messages = this.messages.filter((m) => !gone.has(m.id));
 		this.checked.clear();
-		if (this.openId && itemIds.includes(this.openId)) {
+		// A window of its own closes once the server has done it.
+		const leave = this.solo && !!this.openId && itemIds.includes(this.openId);
+		if (!leave && this.openId && itemIds.includes(this.openId)) {
 			if (next && this.prefs.layout !== 'off') this.open(next, false);
 			else this.close(false);
 		}
 		const done = ids.length ? this.#act(ids, action, mailbox, extra) : Promise.resolve({} as Record<string, string>);
-		done.then(() => this.refreshSoon()).catch((e) => {
+		done.then(() => (leave ? window.close() : this.refreshSoon())).catch((e) => {
 			this.messages = before;
 			this.#failed(e);
 		});

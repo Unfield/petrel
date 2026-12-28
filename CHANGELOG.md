@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The message list loads more as you scroll, without a click, and stays quick when it is long.
 - Dates head the message list, as in Outlook: Today, Yesterday, This week, Last week, then the month; pinned conversations have their own heading.
 - Sort the message list by newest, oldest, sender, subject or size, as in Outlook; each folder keeps its order.
+- Double-click a conversation to open it in a window of its own, as in Outlook (also in the right-click and More menus). Archiving or deleting it there closes the window.
+- On phones, swipe a row of the list to archive (right) or delete (left) it. Settings changes what each way does: archive, delete, read, star or nothing.
 - “Move to…” for selected conversations and in the right-click menu, with a field to find the folder. V opens it, L the labels and B the snooze times, as in Gmail.
 - A new top bar, the same across keel’s apps (Tern’s AppBar): the app switcher with symbols, the name, search, mail settings behind a gear, and the account menu. The account menu holds account settings, mailboxes, keyboard shortcuts, light/dark/system and language, and sign-out; the account pages have the same bar.
 - Right-click on a folder opens its ⋯ menu. In the menus of folders and messages, Delete is red and last, after a line.
@@ -227,6 +229,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - Keyboard shortcuts such as E, #, S or Shift+I act on all selected conversations. They only took the open one.
+- Reloading the page keeps a conversation open that is further back than the first 50.
 - Folders on IMAP servers list mail by its date. They went by when a message came into the folder, so an old message archived today showed up between new ones.
 - The “Has attachment” filter on IMAP finds mail further back: a page could stay short or empty, and the next one repeated messages.
 - A refresh in the background no longer cuts a list you scrolled down back to its first 50 messages.

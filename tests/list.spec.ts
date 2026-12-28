@@ -144,3 +144,37 @@ test('the list can be sorted, and keeps that for the folder', async () => {
 	await sort('Newest first');
 	await expect(rows().first()).toContainText('Status report 0001');
 });
+
+test('a double click opens a conversation in its own window', async () => {
+	await archive();
+	const subject = 'Status report 0004';
+	const popup = page.waitForEvent('popup');
+	await rows().filter({ hasText: subject }).dblclick();
+	const win = await popup;
+	await expect(win.locator('.reader-head')).toBeVisible();
+	await expect(win.locator('h1')).toHaveText(subject);
+	await expect(win).toHaveTitle(new RegExp(subject));
+	await expect(win.locator('.sidebar, .list-pane, .tern-appbar')).toHaveCount(0);
+	if (process.env.SHOTS) await win.screenshot({ path: `${process.env.SHOTS}/window.png` });
+	await win.reload();
+	await expect(win.locator('h1')).toHaveText(subject);
+	const closed = win.waitForEvent('close');
+	await win.keyboard.press('#');
+	await closed;
+	await page.goto('/mail?folder=trash');
+	await expect(rows().filter({ hasText: subject })).toHaveCount(1);
+});
+
+test('a conversation far back opens from its address', async () => {
+	await archive();
+	for (let i = 0; i < 3; i++) {
+		const n = await rows().count();
+		await rows().last().scrollIntoViewIfNeeded();
+		await expect.poll(() => rows().count()).toBeGreaterThan(n);
+	}
+	await rows().last().click();
+	const subject = await page.locator('.reader-inner h1').textContent();
+	await expect(page).toHaveURL(/open=/);
+	await page.reload();
+	await expect(page.locator('.reader-inner h1')).toHaveText(subject!);
+});

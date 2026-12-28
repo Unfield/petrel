@@ -67,6 +67,9 @@
 			"week": "This week",
 			"lastWeek": "Last week"
 		},
+		"solo": {
+			"gone": "This conversation is no longer here."
+		},
 		"order": {
 			"title": "Sort",
 			"newest": "Newest first",
@@ -114,6 +117,7 @@
 			"more": "More",
 			"findFolder": "Find a folder",
 			"noFolder": "No folder found",
+			"window": "Open in its own window",
 			"moveTo": "Move to…",
 			"selectAll": "Select all",
 			"clear": "Clear selection",
@@ -316,6 +320,14 @@
 			"pushInstall": "On iPhone and iPad, add Petrel to the home screen first: Share, then “Add to Home Screen”. Open it from there to turn this on.",
 			"pushNone": "This browser can’t get push notifications here.",
 			"pushFailed": "Couldn’t turn on push notifications: {x}",
+			"swipeRight": "Swipe right",
+			"swipeLeft": "Swipe left",
+			"swipeSub": "On a phone: what swiping a row of the list does.",
+			"swipe_archive": "Archive",
+			"swipe_trash": "Delete",
+			"swipe_read": "Read / unread",
+			"swipe_star": "Star",
+			"swipe_none": "Nothing",
 			"undoSend": "Undo send",
 			"undoSendSub": "Seconds a sent message waits, so you can still stop it.",
 			"advance": "After archiving or deleting",

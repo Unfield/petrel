@@ -5,9 +5,11 @@
 	import LabelMenu from './LabelMenu.svelte';
 	import MoveMenu from './MoveMenu.svelte';
 	import RowMenu from './RowMenu.svelte';
+	import { ICONS } from './icons';
+	import { swipe } from './swipe';
 	import SnoozeMenu from './SnoozeMenu.svelte';
 	import { MailStore, SORTS } from './store.svelte';
-	import type { Item } from './types';
+	import type { Item, SwipeAction } from './types';
 	import { dateGroup, display, first, fmtShort, fmtSize, hue, initials, locale } from './util';
 
 	let { store }: { store: MailStore } = $props();
@@ -50,6 +52,33 @@
 	/** The heading above a conversation: Pinned, Today, Yesterday … */
 	const groupOf = (it: Item) => (store.folder === 'inbox' && !store.search.trim() && store.isPinned(it) ? t('m.g.pinned') : dateGroup(it.latest.date));
 	const groups = $derived(store.sort === 'newest' || store.sort === 'oldest' ? store.items.map(groupOf) : []);
+
+	// Swiping a row on a phone (Settings chooses what each way does).
+	const swipeOf = (dir: 'left' | 'right'): SwipeAction => (dir === 'right' ? (store.prefs.swipeRight ?? 'archive') : (store.prefs.swipeLeft ?? 'trash'));
+	const swiping = swipe({
+		look(id, dir) {
+			const it = store.item(id);
+			const a = swipeOf(dir);
+			if (!it || store.checked.size || a === 'none' || (store.inTrash && (a === 'archive' || a === 'trash')) || (a === 'archive' && store.folder === 'archive')) return null;
+			const unread = it.msgs.some((m) => !m.seen);
+			const [label, color, icon] = {
+				archive: [t('m.a.archive'), '#2f7d4f', 'archive'] as const,
+				trash: [t('m.a.delete'), '#c0392b', 'trash'] as const,
+				read: [unread ? t('m.a.read') : t('m.a.unread'), '#2f6fd6', unread ? 'mailOpen' : 'mail'] as const,
+				star: [it.msgs.some((m) => m.flagged) ? t('m.a.unstar') : t('m.a.star'), '#b7791f', 'star'] as const
+			}[a];
+			return { label, color, leaves: a === 'archive' || a === 'trash', icon: `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${ICONS[icon]}</svg>` };
+		},
+		run(id, dir) {
+			const it = store.item(id);
+			const a = swipeOf(dir);
+			if (!it) return;
+			if (a === 'archive') store.archive([id]);
+			else if (a === 'trash') store.trash([id]);
+			else if (a === 'read') store.setSeen(ids(it), it.msgs.some((m) => !m.seen));
+			else if (a === 'star') store.toggleFlag(id);
+		}
+	});
 
 	/** Loads more as the list's end comes near. */
 	function atEnd(el: HTMLElement) {
@@ -204,7 +233,7 @@
 		{/each}
 	</div>
 	{#each [...new Set(store.errors)] as e (e)}<div class="list-error"><Icon name="alert" size={16} />{e}</div>{/each}
-	<div class="list" class:selecting={n > 0} role="listbox" aria-label={store.folderName()}>
+	<div class="list" class:selecting={n > 0} {@attach swiping} role="listbox" aria-label={store.folderName()}>
 		{#if store.loading && !store.items.length}
 			{#each Array(8) as _, i (i)}
 				<div class="row skeleton"><span class="av"></span><div class="r-main"><i style:width="{40 + ((i * 17) % 30)}%"></i><i style:width="{60 + ((i * 13) % 35)}%"></i></div></div>
@@ -240,6 +269,7 @@
 					ondragstart={(e) => startDrag(e, store, it.id)}
 					onmousedown={(e) => e.shiftKey && e.preventDefault()}
 					onclick={(e) => clicked(e, it.id)}
+					ondblclick={(e) => !(e.target as HTMLElement).closest('button') && store.openWindow(it.id)}
 					oncontextmenu={(e) => {
 						if (e.shiftKey) return; // the browser's own menu
 						e.preventDefault();

@@ -3,7 +3,7 @@
 	import { chooseLocale } from '$lib/shared.svelte';
 	import Icon from './Icon.svelte';
 	import { DEFAULT_PREFS, keywordOf, ROLE_FOLDERS, type MailStore } from './store.svelte';
-	import type { Highlight, Prefs, QuickStep } from './types';
+	import type { Highlight, Prefs, QuickStep, SwipeAction } from './types';
 	import { disablePush, enablePush } from '$lib/push';
 	import { registerMailto } from './mailto';
 	const canHandleMail = typeof navigator !== 'undefined' && typeof navigator.registerProtocolHandler === 'function';
@@ -205,6 +205,18 @@
 			<div class="s-hint">{t('m.s.advanceSub')}</div>
 		</div>
 
+		<div class="s-row" data-testid="swipes">
+			{#each [['swipeRight', 'archive'], ['swipeLeft', 'trash']] as const as [k, def] (k)}
+				<label class="swipe-pick"
+					><span class="s-label">{t(`m.s.${k}`)}</span>
+					<select value={store.prefs[k] ?? def} onchange={(e) => set(k, e.currentTarget.value as SwipeAction)}>
+						{#each ['archive', 'trash', 'read', 'star', 'none'] as const as a (a)}<option value={a}>{t(`m.s.swipe_${a}`)}</option>{/each}
+					</select></label
+				>
+			{/each}
+			<div class="s-hint">{t('m.s.swipeSub')}</div>
+		</div>
+
 		<div class="s-row">
 			<button class="switch-row" onclick={toggleNotify} role="switch" aria-checked={store.prefs.notify}>
 				<div><div class="s-label" style="margin:0">{t('m.s.notify')}</div><div class="s-hint">{t('m.s.notifySub')}</div></div>
@@ -385,4 +397,14 @@
 	.qs-acts { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding-inline-start: 42px; font-size: 13px; color: var(--text-2); }
 	.qs-acts label { display: inline-flex; align-items: center; gap: 6px; }
 	.qs-acts select { font: inherit; padding: 4px 6px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); }
+	.swipe-pick {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 12px;
+		margin-bottom: 8px;
+	}
+	.swipe-pick .s-label {
+		margin: 0;
+	}
 </style>

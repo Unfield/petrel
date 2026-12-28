@@ -74,6 +74,7 @@
 				<button role="menuitem" onclick={run(() => store.reply(item.latest, 'replyAll'))}><Icon name="replyAll" size={16} />{t('m.a.replyAll')}</button>
 				<button role="menuitem" onclick={run(() => store.reply(item.latest, 'forward'))}><Icon name="forward" size={16} />{t('m.a.forward')}</button>
 				<button role="menuitem" onclick={run(() => store.forwardAsAttachment([item.latest]))} data-testid="rm-fwd-att"><Icon name="clip" size={16} />{t('m.a.forwardAtt')}</button>
+				<button role="menuitem" onclick={run(() => store.openWindow(item.id))} data-testid="rm-window"><Icon name="external" size={16} />{t('m.a.window')}</button>
 				<hr />
 			{/if}
 			{#if many}<button role="menuitem" onclick={run(() => store.forwardAsAttachment(items.map((i) => i.latest)))} data-testid="rm-fwd-att"><Icon name="clip" size={16} />{t('m.a.forwardAtt')}</button>{/if}

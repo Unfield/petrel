@@ -67,6 +67,9 @@
 			"week": "Diese Woche",
 			"lastWeek": "Letzte Woche"
 		},
+		"solo": {
+			"gone": "Diese Konversation gibt es nicht mehr."
+		},
 		"order": {
 			"title": "Sortieren",
 			"newest": "Neueste zuerst",
@@ -114,6 +117,7 @@
 			"more": "Mehr",
 			"findFolder": "Ordner suchen",
 			"noFolder": "Kein Ordner gefunden",
+			"window": "In eigenem Fenster öffnen",
 			"moveTo": "Verschieben nach…",
 			"selectAll": "Alle auswählen",
 			"clear": "Auswahl aufheben",
@@ -316,6 +320,14 @@
 			"pushInstall": "Auf iPhone und iPad füge Petrel zuerst zum Home-Bildschirm hinzu: Teilen, dann „Zum Home-Bildschirm“. Öffne es von dort, um das einzuschalten.",
 			"pushNone": "Dieser Browser kann hier keine Push-Benachrichtigungen empfangen.",
 			"pushFailed": "Push-Benachrichtigungen ließen sich nicht einschalten: {x}",
+			"swipeRight": "Nach rechts wischen",
+			"swipeLeft": "Nach links wischen",
+			"swipeSub": "Auf dem Handy: was eine Wischgeste auf einer Zeile der Liste macht.",
+			"swipe_archive": "Archivieren",
+			"swipe_trash": "Löschen",
+			"swipe_read": "Gelesen / ungelesen",
+			"swipe_star": "Markieren",
+			"swipe_none": "Nichts",
 			"undoSend": "Senden rückgängig machen",
 			"undoSendSub": "So viele Sekunden wartet eine gesendete E-Mail, damit du sie noch stoppen kannst.",
 			"advance": "Nach Archivieren oder Löschen",

@@ -65,6 +65,9 @@ type Prefs struct {
 	Highlights []Highlight `json:"highlights,omitempty"`
 	// A second time zone beside the calendar's hours, as Outlook shows (IANA name).
 	Zone2 string `json:"zone2,omitempty"`
+	// What swiping a row does on a phone: archive, trash, read, star or none.
+	SwipeRight string `json:"swipeRight,omitempty"`
+	SwipeLeft  string `json:"swipeLeft,omitempty"`
 }
 
 // Highlight colours messages from a sender, with words in the subject, or
@@ -105,6 +108,8 @@ type Page struct {
 	Apps []app.AppLink `json:"apps"`
 	// Files: the provider's file picker (PETREL_FILES), or nil.
 	Files *app.AppLink `json:"files,omitempty"`
+	// Solo: a window with one conversation (?window=1).
+	Solo bool `json:"solo"`
 }
 
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
@@ -178,5 +183,6 @@ func Load(ctx *kit.Ctx) (Page, error) {
 	if err != nil {
 		return Page{}, err
 	}
-	return Page{User: User{Name: u.Name, Email: u.Email}, Accounts: list, Prefs: readPrefs(ctx, u.ID), Apps: app.Current.Apps, Files: app.Current.Files}, nil
+	return Page{User: User{Name: u.Name, Email: u.Email}, Accounts: list, Prefs: readPrefs(ctx, u.ID), Apps: app.Current.Apps, Files: app.Current.Files,
+		Solo: len(list) > 0 && ctx.Request.URL.Query().Get("window") == "1"}, nil
 }

@@ -105,8 +105,12 @@ export type Prefs = {
 	quickSteps?: QuickStep[]; // the user's one-click actions, as Outlook's Quick Steps
 	nudges?: boolean; // "Received 3 days ago. Reply?" on mail from people still unanswered, as Gmail's nudges (default on)
 	highlights?: Highlight[]; // colours for mail in the list, as Outlook's conditional formatting; the first that matches wins
+	swipeRight?: SwipeAction; // what swiping a row to the right does on a phone (default archive)
+	swipeLeft?: SwipeAction; // and to the left (default trash)
 	zone2?: string; // a second time zone beside the calendar's hours, as Outlook shows (IANA name)
 };
+
+export type SwipeAction = 'archive' | 'trash' | 'read' | 'star' | 'none';
 
 /** A colour for messages in the list: from a sender, with words in the
  * subject, or sent to me directly. Every condition given must hold; a rule

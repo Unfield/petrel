@@ -36,13 +36,16 @@
 		accounts,
 		prefs,
 		apps = [],
-		files = null
+		files = null,
+		solo = false
 	}: {
 		user: { name: string; email: string };
 		accounts: Omit<Account, 'mailboxes'>[];
 		prefs: Prefs;
 		apps?: { name: string; url: string; icon?: string; self?: boolean }[];
 		files?: { name: string; url: string; invoices?: boolean } | null;
+		/** A window with one conversation (?window=1). */
+		solo?: boolean;
 	} = $props();
 
 	// The provider's file picker for Compose and the reader (PETREL_FILES).
@@ -54,6 +57,8 @@
 
 	// svelte-ignore state_referenced_locally
 	const store = new MailStore(prefs, accounts.length);
+	// svelte-ignore state_referenced_locally
+	store.solo = solo;
 	// svelte-ignore state_referenced_locally
 	store.accounts = accounts.map((a) => ({ ...a, mailboxes: [] }));
 
@@ -72,7 +77,7 @@
 		{ label: t('m.a.help'), icon: icon('keyboard'), onselect: () => (store.ui.help = true) }
 	]);
 	// Narrow windows collapse the sidebar, and below 900px show one pane at a time.
-	const layout = $derived(mobile || width < 900 ? 'off' : store.prefs.layout);
+	const layout = $derived(solo || mobile || width < 900 ? 'off' : store.prefs.layout);
 	const rail = $derived(store.prefs.rail || (!mobile && width < 1100));
 	const dark = $derived(store.prefs.mode === 'dark' || (store.prefs.mode === 'system' && systemDark));
 	$effect(() => {
@@ -114,8 +119,11 @@
 					store.compose(m, html);
 				} else if (to) store.compose({ to: to + ', ' });
 			});
-			store.loadList();
-			store.fromURL(new URL(location.href));
+			if (solo) void store.openAlone(q.getAll('open')).then((ok) => ok || (gone = true));
+			else {
+				store.loadList();
+				store.fromURL(new URL(location.href));
+			}
 			// New mail and changes from other devices arrive here.
 			events = new EventSource('/api/mail/events');
 			events.addEventListener('change', async () => {
@@ -159,12 +167,14 @@
 			events?.close();
 		};
 	});
+	/** The window's conversation is no longer there. */
+	let gone = $state(false);
 	let liveTimer: ReturnType<typeof setTimeout>;
 
 	// As Gmail: the inbox's unread count in the tab, and on the icon of
 	// the installed app.
 	const inboxUnread = $derived(hasAccounts ? store.unread('inbox', 'all') : 0);
-	const title = $derived((inboxUnread ? `(${inboxUnread}) ` : '') + (store.view === 'calendar' ? t('cal.title') : store.view === 'files' ? t('m.files.title') : store.folderName()));
+	const title = $derived(solo ? store.opened?.latest.subject || t('m.noSubject') : (inboxUnread ? `(${inboxUnread}) ` : '') + (store.view === 'calendar' ? t('cal.title') : store.view === 'files' ? t('m.files.title') : store.folderName()));
 	$effect(() => {
 		const n = navigator as Navigator & { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
 		if (inboxUnread) n.setAppBadge?.(inboxUnread).catch(() => {});
@@ -448,6 +458,7 @@
 
 <div
 	class="pm app"
+	class:solo
 	class:rail
 	class:drawer-open={store.ui.drawer}
 	class:resizing={!!resizing}
@@ -461,6 +472,7 @@
 	style:--list-w="{store.prefs.listW}px"
 	style:--list-h="{store.prefs.listH}%"
 >
+	{#if !solo}
 	<AppBar
 		apps={switcher}
 		current="petrel"
@@ -524,9 +536,10 @@
 			</div>
 		{/snippet}
 	</AppBar>
+	{/if}
 
 	<div class="shell">
-		<Sidebar {store} />
+		{#if !solo}<Sidebar {store} />{/if}
 		{#if !hasAccounts}
 			<main class="main" data-layout="off">
 				<section class="pane welcome">
@@ -555,7 +568,9 @@
 				<main class="main" data-layout="off"><FilesView {store} /></main>
 			{:else}
 				<main class="main" class:reading={!!store.openId && !!store.item(store.openId)} data-layout={layout} bind:this={main}>
-					<MessageList {store} />
+					{#if solo}
+						{#if gone}<section class="pane list-pane"><div class="empty"><b>{t('m.solo.gone')}</b></div></section>{/if}
+					{:else}<MessageList {store} />{/if}
 					<!-- svelte-ignore a11y_no_static_element_interactions -->
 					<div class="divider" onpointerdown={startResize} ondblclick={() => (store.setPref('listW', 420), store.setPref('listH', 44))}></div>
 					<Reader {store} mobile={layout === 'off'} />
@@ -564,7 +579,7 @@
 		{/if}
 	</div>
 
-	{#if hasAccounts}
+	{#if hasAccounts && !solo}
 		<button class="fab" onclick={() => store.compose()}><Icon name="pencil" /><span>{t('m.compose')}</span></button>
 	{/if}
 
