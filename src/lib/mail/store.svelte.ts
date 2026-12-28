@@ -1532,13 +1532,30 @@ export class MailStore {
 	#moving(itemIds: string[], action: string): Summary[] {
 		const msgs = this.idsOf(itemIds);
 		if (itemIds.length !== 1 || itemIds[0] !== this.openId || !this.prefs.threads) return msgs;
-		const have = new Set(msgs.map((m) => m.id));
-		const boxes = new Set(msgs.map((m) => m.mailboxId));
-		const more = (this.#threads.get(itemIds[0]) ?? []).filter((m) => !have.has(m.id) && (boxes.has(m.mailboxId) || (action === 'archive' && m.mailboxRole === 'inbox')));
-		const all = [...msgs, ...more];
+		const all = [...msgs, ...this.#along(msgs, this.#threads.get(itemIds[0]) ?? [], action)];
 		// Archiving takes it out of the inbox: an answer found in Sent stays there.
 		const rest = action === 'archive' && this.shown ? all.filter((m) => m.mailboxRole !== 'sent') : [];
 		return rest.length ? rest : all;
+	}
+
+	/** Those of a conversation that go where some of its messages go. */
+	#along(msgs: Summary[], thread: Summary[], action: string): Summary[] {
+		const have = new Set(msgs.map((m) => m.id));
+		const boxes = new Set(msgs.map((m) => m.mailboxId));
+		return thread.filter((m) => !have.has(m.id) && (boxes.has(m.mailboxId) || (action === 'archive' && m.mailboxRole === 'inbox')));
+	}
+
+	/** The same for conversations chosen in search results without opening
+	 * them: the server knows what else is in each. */
+	async #unlisted(items: Item[], action: string): Promise<Summary[]> {
+		const lists = await Promise.all(
+			items.map((it) =>
+				api<{ messages: Summary[] }>('/api/mail/thread?id=' + encodeURIComponent(it.latest.id))
+					.then((r) => this.#along(it.msgs, r.messages ?? [], action))
+					.catch(() => []) // at least what was found moves
+			)
+		);
+		return lists.flat();
 	}
 
 	/** Removes items from the view, moves their messages, and offers undo. */
@@ -1552,6 +1569,7 @@ export class MailStore {
 			const own = this.#dropDrafts(ids, action);
 			ids = ids.filter((id) => !own.has(id));
 		}
+		const others = this.shown && this.prefs.threads && action !== 'delete' ? itemIds.filter((id) => id !== this.openId || itemIds.length > 1).map((id) => this.item(id)).filter((i): i is Item => !!i) : [];
 		const next = this.#neighbour(itemIds);
 		const before = this.messages;
 		const from = this.#listQuery;
@@ -1564,7 +1582,15 @@ export class MailStore {
 			if (next && this.prefs.layout !== 'off') this.open(next, false);
 			else this.close(false);
 		}
-		const done = ids.length ? this.#act(ids, action, mailbox, extra) : Promise.resolve({} as Record<string, string>);
+		const go = async (): Promise<Record<string, string>> => {
+			if (others.length) {
+				const more = await this.#unlisted(others, action);
+				msgs.push(...more);
+				ids.push(...more.map((m) => m.id));
+			}
+			return ids.length ? this.#act(ids, action, mailbox, extra) : {};
+		};
+		const done = go();
 		done.then(() => (leave ? window.close() : this.refreshSoon())).catch((e) => {
 			this.#putBack(from, before);
 			this.#failed(e);

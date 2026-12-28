@@ -11,6 +11,8 @@
 	import Icon from './Icon.svelte';
 	import LinkEditor from './LinkEditor.svelte';
 	import PictureMenu from './PictureMenu.svelte';
+	import { cellAt, putCursor, step, tableHTML } from './table';
+	import TableMenu from './TableMenu.svelte';
 	import Recipients from './Recipients.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Compose, OutFile, DraggedPart } from './types';
@@ -451,8 +453,35 @@
 		['important', 'important', 'm.c.important', () => !!c.important, () => update({ important: !c.important })],
 		['receipt', 'checkCheck', 'm.c.receipt', () => !!c.receipt, () => update({ receipt: !c.receipt })],
 		['separately', 'user', 'm.c.separately', () => !!c.separately, () => update({ separately: !c.separately })],
-		['vote', 'list', 'm.vote.add', () => c.vote !== undefined, () => update({ vote: c.vote === undefined ? t('m.vote.yesNo') : undefined })]
+		['vote', 'list', 'm.vote.add', () => c.vote !== undefined, () => update({ vote: c.vote === undefined ? t('m.vote.yesNo') : undefined })],
+		['table', 'table', 'm.c.table.title', () => false, () => (tableOpen = true)]
 	] as const;
+	// ─── Tables ────────────────────────────────────────────
+
+	let tableOpen = $state(false);
+	let cell = $state.raw<HTMLTableCellElement | null>(null); // where the cursor is
+	let tableBtn = $state<HTMLButtonElement>();
+	$effect(() => {
+		const look = () => {
+			const n = getSelection()?.anchorNode;
+			if (n && body?.contains(n)) cell = cellAt(body);
+		};
+		document.addEventListener('selectionchange', look);
+		return () => document.removeEventListener('selectionchange', look);
+	});
+	function insertTable(rows: number, cols: number) {
+		tableOpen = false;
+		if (!body) return;
+		body.focus();
+		const sel = getSelection();
+		if (avRange && body.contains(avRange.startContainer)) (sel?.removeAllRanges(), sel?.addRange(avRange));
+		const had = new Set(body.querySelectorAll('table'));
+		document.execCommand('insertHTML', false, tableHTML(rows, cols));
+		const made = [...body.querySelectorAll('table')].find((x) => !had.has(x));
+		if (made) putCursor(made.rows[0].cells[0]);
+		changed();
+	}
+
 	// Switching the sender switches the signature too, and a different
 	// mailbox means a new draft there.
 	function from(identityId: number) {
@@ -892,7 +921,16 @@
 	}
 	function bodyKeys(e: KeyboardEvent) {
 		if (e.key === ' ' && !e.metaKey && !e.ctrlKey && !e.altKey && autoList(e)) return;
-		if (!mention || !mOptions.length) return;
+		if (!mention || !mOptions.length) {
+			if (e.key !== 'Tab' || e.metaKey || e.ctrlKey || e.altKey) return;
+			// Tab goes through a table's cells, and moves a list's line in or out.
+			const at = cellAt(body);
+			const sel = getSelection()?.anchorNode;
+			const li = (sel instanceof Element ? sel : sel?.parentElement)?.closest('li');
+			if (li && body?.contains(li) && (!at || at.contains(li))) (e.preventDefault(), fmt(e.shiftKey ? 'outdent' : 'indent'));
+			else if (at) (e.preventDefault(), step(at, e.shiftKey), changed());
+			return;
+		}
 		if (e.key === 'ArrowDown') (e.preventDefault(), (mActive = (mActive + 1) % mOptions.length));
 		else if (e.key === 'ArrowUp') (e.preventDefault(), (mActive = (mActive - 1 + mOptions.length) % mOptions.length));
 		else if (e.key === 'Enter' || e.key === 'Tab') (e.preventDefault(), chooseMention(mOptions[mActive]));
@@ -1173,6 +1211,8 @@
 		<span class="av-wrap" style="display:contents" onmousedown={rememberCursor} role="presentation"><Availability {store} insert={insertAvailability} /></span>
 		<button class="tb" onclick={() => fileInput?.click()} title={t('m.c.attach')}><Icon name="clip" size={17} /></button>
 		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => pictureInput?.click()} title={t('m.c.picture')} data-testid="insert-picture"><Icon name="image" size={17} /></button>
+		{#if cell}<button class={['tb', { on: tableOpen }]} bind:this={tableBtn} onmousedown={(e) => e.preventDefault()} onclick={() => (tableOpen = !tableOpen)} title={t('m.c.table.title')} aria-expanded={tableOpen} data-testid="table-edit"><Icon name="table" size={17} /></button>{/if}
+		{#if tableOpen}<TableMenu button={() => tableBtn ?? moreBtn} {cell} insert={insertTable} {changed} close={() => (tableOpen = false)} />{/if}
 		{#if c.important}<button class="tb imp" aria-pressed="true" onclick={() => update({ important: false })} title={t('m.c.importantOn')}><Icon name="important" size={17} /></button>{/if}
 		{#if c.receipt}<button class="tb on" aria-pressed="true" onclick={() => update({ receipt: false })} title={t('m.c.receiptOn')}><Icon name="checkCheck" size={17} /></button>{/if}
 		{#if filePicker.url}
@@ -1183,7 +1223,7 @@
 			<button class={['tb', { on: c.encrypt }]} aria-pressed={!!c.encrypt} onclick={() => update({ encrypt: !c.encrypt })} title={c.encrypt ? t('m.pgp.encryptOn') : t('m.pgp.encrypt')}><Icon name="lock" size={17} /></button>
 			<button class={['tb', { on: c.sign }]} aria-pressed={!!c.sign} onclick={() => update({ sign: !c.sign })} title={c.sign ? t('m.pgp.signOn') : t('m.pgp.sign')}><Icon name="seal" size={17} /></button>
 		{/if}
-		<button class={['tb', { on: moreOpen }]} bind:this={moreBtn} onclick={() => (moreOpen = !moreOpen)} title={t('m.c.more')} aria-label={t('m.c.more')} aria-expanded={moreOpen} data-testid="compose-more"><Icon name="more" size={17} /></button>
+		<button class={['tb', { on: moreOpen }]} bind:this={moreBtn} onmousedown={rememberCursor} onclick={() => (moreOpen = !moreOpen)} title={t('m.c.more')} aria-label={t('m.c.more')} aria-expanded={moreOpen} data-testid="compose-more"><Icon name="more" size={17} /></button>
 		{#if moreOpen}
 			<div class="pop later-pop" popover="manual" role="menu" tabindex="-1" {@attach anchored(() => moreBtn, () => (moreOpen = false), true)}>
 				{#each MORE as [key, icon, label, on, set] (key)}

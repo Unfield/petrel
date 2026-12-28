@@ -319,6 +319,15 @@
 				"original": "Original",
 				"remove": "Remove picture",
 				"alt": "Description for those who can't see it"
+			},
+			"table": {
+				"title": "Table",
+				"size": "{c} × {r}",
+				"addRow": "Insert row below",
+				"addColumn": "Insert column to the right",
+				"removeRow": "Delete row",
+				"removeColumn": "Delete column",
+				"remove": "Delete table"
 			}
 		},
 		"s": {

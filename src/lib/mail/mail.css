@@ -511,7 +511,8 @@ mark.hit { background: color-mix(in oklab, #f5b400 32%, transparent); color: inh
 .toast.show { transform: translate(-50%, 0); opacity: 1; pointer-events: auto; }
 /* In the corner, as in Gmail: in the middle it lay on the Send button. */
 @media (min-width: 900px) {
-  .toast { left: auto; inset-inline-start: 24px; transform: translateY(30px); }
+  /* Above Manage mailboxes, at the foot of the sidebar. */
+  .toast { left: auto; inset-inline-start: 24px; bottom: 68px; transform: translateY(30px); }
   .toast.show { transform: none; }
 }
 .toast button { border: 0; background: none; color: color-mix(in oklab, var(--accent) 50%, var(--surface)); font-weight: 700; height: 36px; padding-inline: 12px; border-radius: 9px; cursor: pointer; }

@@ -165,6 +165,8 @@ test('a note leaves the Send button free', async () => {
 	await page.waitForTimeout(300);
 	const a = (await toast.boundingBox())!, b = (await send.boundingBox())!;
 	expect(a.x + a.width <= b.x || a.y + a.height <= b.y || a.y >= b.y + b.height).toBe(true);
+	const foot = (await page.locator('a[href="/settings/mailboxes"]').first().boundingBox())!;
+	expect(a.y + a.height).toBeLessThanOrEqual(foot.y);
 	await shot('toast');
 });
 

@@ -319,6 +319,15 @@
 				"original": "Original",
 				"remove": "Bild entfernen",
 				"alt": "Beschreibung für alle, die es nicht sehen"
+			},
+			"table": {
+				"title": "Tabelle",
+				"size": "{c} × {r}",
+				"addRow": "Zeile darunter einfügen",
+				"addColumn": "Spalte rechts einfügen",
+				"removeRow": "Zeile löschen",
+				"removeColumn": "Spalte löschen",
+				"remove": "Tabelle löschen"
 			}
 		},
 		"s": {

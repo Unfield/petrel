@@ -333,3 +333,51 @@ test('everything from one person, from the menu of a conversation', async () => 
 	await expect(page).toHaveURL(/q=from/);
 	await expect(page.locator('.list .row:not(.skeleton)').first()).toContainText('Lena Fischer');
 });
+
+test('a table is picked, filled with Tab, and changed', async () => {
+	await compose();
+	await page.keyboard.type('sam.taylor@northwind.test,');
+	await page.locator('.compose:not(.min) input[placeholder="Subject"]').fill('Numbers');
+	await body().click();
+	await page.keyboard.type('Here they are:');
+	await page.getByTestId('compose-more').click();
+	await page.getByTestId('table').click();
+	await page.getByTestId('table-menu').getByRole('menuitem', { name: '3 × 2', exact: true }).hover();
+	await shot('table-size');
+	await page.getByTestId('table-menu').getByRole('menuitem', { name: '3 × 2', exact: true }).click();
+	const cells = body().locator('td');
+	await expect(cells).toHaveCount(6);
+	for (const x of ['Month', 'Sold', 'Left', 'May', '12', '3', 'June']) {
+		await page.keyboard.type(x);
+		if (x !== 'June') await page.keyboard.press('Tab');
+	}
+	// Tab after the last cell began a row.
+	await expect(cells).toHaveText(['Month', 'Sold', 'Left', 'May', '12', '3', 'June', '', '']);
+	await page.getByTestId('table-edit').click();
+	await shot('table-edit');
+	await page.getByRole('menuitem', { name: 'Insert column to the right' }).click();
+	await expect(cells).toHaveCount(12);
+	await page.keyboard.press('Shift+Tab');
+	await page.getByTestId('table-edit').click();
+	await page.getByRole('menuitem', { name: 'Delete column' }).click();
+	await expect(cells).toHaveCount(9);
+	await page.getByTestId('table-edit').click();
+	await page.getByRole('menuitem', { name: 'Delete row' }).click();
+	await expect(cells).toHaveCount(6);
+	const gone = page.waitForRequest((r) => r.url().endsWith('/api/mail/send'), { timeout: 15_000 });
+	await page.locator('.compose:not(.min)').getByRole('button', { name: 'Send', exact: true }).click();
+	expect((await gone).postDataJSON().html).toMatch(/<table[^>]*border-collapse.*Month/s);
+});
+
+test('Tab moves a line of a list in and out', async () => {
+	await compose();
+	await body().click();
+	await page.keyboard.type('- one');
+	await page.keyboard.press('Enter');
+	await page.keyboard.press('Tab');
+	await page.keyboard.type('under one');
+	await expect(body().locator('ul ul')).toContainText('under one');
+	await page.keyboard.press('Shift+Tab');
+	await expect(body().locator('ul ul')).toHaveCount(0);
+	await expect(body()).toBeFocused();
+});

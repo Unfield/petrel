@@ -201,3 +201,18 @@ test('the reply buttons answer everyone, if set so', async () => {
 	await set('Sender');
 	await expect(page.locator('.reply-bar button').first()).toHaveText('Reply');
 });
+
+test('ticked in search results, a conversation is archived whole too', async () => {
+	await page.goto('/mail');
+	const count = await row().locator('.r-count').textContent();
+	await page.goto('/mail?q=' + encodeURIComponent(`"on 3 March" ${tag}`));
+	await expect(rows()).toHaveCount(1);
+	await rows().first().locator('.av-btn').click();
+	const sent = page.waitForRequest((r) => r.url().endsWith('/api/mail/actions') && r.postDataJSON().action === 'archive');
+	await page.keyboard.press('e');
+	expect((await sent).postDataJSON().ids.length).toBeGreaterThan(5);
+	await page.locator('.toast button', { hasText: 'Undo' }).click();
+	await page.waitForTimeout(500);
+	await page.goto('/mail');
+	await expect(row().locator('.r-count')).toHaveText(count!);
+});

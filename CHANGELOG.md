@@ -6,8 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Tables in messages, as in Outlook: More › Table picks the size, Tab goes from cell to cell and begins a new row after the last, and a button in the bar adds and removes rows and columns.
+- Tab moves a list's line in, Shift+Tab out again.
+
 ### Fixed
 
+- Short notes no longer cover Manage mailboxes at the foot of the sidebar.
+- Archiving, deleting or moving conversations ticked in search results takes their messages the search didn't list along too, as it already does for an open one.
 - New mail that came just after opening Petrel, or while its connection to the mail server was down, didn't show until something else changed.
 - A message arriving in the conversation you're reading could make it jump to the end, and count as read unseen.
 - Saving settings no longer drops ones that a newer version of Petrel stored, for example while an update is under way.
