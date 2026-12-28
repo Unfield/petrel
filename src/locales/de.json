@@ -2038,7 +2038,13 @@
 			"free": "Frei",
 			"away": "Abwesend"
 		},
-		"awayPrivate": "Während des Termins beantwortet dein Postfach Mails automatisch, wenn der Server das kann (keel). Weil der Termin privat ist, bleibt seine Beschreibung außen vor: Es geht ein kurzer Hinweis mit dem Tag deiner Rückkehr raus."
+		"awayPrivate": "Während des Termins beantwortet dein Postfach Mails automatisch, wenn der Server das kann (keel). Weil der Termin privat ist, bleibt seine Beschreibung außen vor: Es geht ein kurzer Hinweis mit dem Tag deiner Rückkehr raus.",
+		"ft": {
+			"title": "Passt allen",
+			"none": "In den nächsten Arbeitstagen passt keine Zeit allen.",
+			"find": "Gemeinsame Zeit finden",
+			"unknown": "Nicht bekannt ist, wann frei ist: {x}"
+		}
 	},
 	"native": {
 		"title": "Angemeldet. Zurück zur App …",

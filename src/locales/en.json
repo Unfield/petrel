@@ -1719,7 +1719,13 @@
 			"free": "Free",
 			"away": "Out of office"
 		},
-		"awayPrivate": "During the event your mailbox answers mail automatically where the server can (keel). As the event is private, its description stays out of it: a short note goes out with the day you’re back."
+		"awayPrivate": "During the event your mailbox answers mail automatically where the server can (keel). As the event is private, its description stays out of it: a short note goes out with the day you’re back.",
+		"ft": {
+			"title": "Works for everyone",
+			"none": "No time in the next workdays works for everyone.",
+			"find": "Find a time for everyone",
+			"unknown": "Free times not known for: {x}"
+		}
 	},
 	"native": {
 		"title": "Signed in. Back to the app…",

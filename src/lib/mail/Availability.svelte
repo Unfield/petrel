@@ -27,7 +27,7 @@
 		for (const k of Object.keys(picked)) delete picked[k];
 		try {
 			const now = new Date();
-			events = await store.loadEvents(now, new Date(now.getTime() + 14 * 86400000));
+			events = await store.myEvents(now, new Date(now.getTime() + 14 * 86400000));
 			days = freeTimes(events, now, 5, min, from, to);
 		} catch {
 			failed = true;

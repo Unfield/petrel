@@ -658,7 +658,7 @@
 		store.removeEvent(e, scope);
 	}
 	/** The event the editor is open for. */
-	let edited: CalEvent | null = null;
+	let edited = $state.raw<CalEvent | null>(null);
 	function editPeeked() {
 		if (!peek || readonly(peek.e)) return;
 		edited = peek.e;
@@ -773,7 +773,8 @@
 	const startOf = (ed: Edit) => (ed.allDay ? new Date(`${ed.date}T00:00`) : new Date(`${ed.date}T${ed.start}`));
 	const endOf = (ed: Edit) => (ed.allDay ? addDays(new Date(`${ed.endDate}T00:00`), 1) : new Date(`${ed.endDate}T${ed.end}`));
 
-	const focus = (el: HTMLInputElement) => void requestAnimationFrame(() => el.focus());
+	// At once: a frame later it could take the focus back from another field.
+	const focus = (el: HTMLInputElement) => el.focus();
 	const calOf = (id: string) => store.calendars.find((c) => c.id === id);
 	let now = $state(new Date());
 	const today = $derived(startOfDay(now));
@@ -1049,7 +1050,7 @@
 			{/if}
 		{/if}
 		{#if mayInvite(editing) || editing.attendees.length}
-			<EventPeople {store} calendar={editing.calendar} start={startOf(editing)} end={endOf(editing)} allDay={editing.allDay} bind:attendees={editing.attendees} editable={mayInvite(editing)} />
+			<EventPeople {store} calendar={editing.calendar} start={startOf(editing)} end={endOf(editing)} allDay={editing.allDay} bind:attendees={editing.attendees} editable={mayInvite(editing)} was={editing.id && edited ? { start: new Date(edited.start), end: new Date(edited.end) } : undefined} onpick={(d) => setStart({ date: ymd(d), start: hm(d) })} />
 		{/if}
 		<div class="ev-foot">
 			{#if editing.id}<button class="btn" onclick={() => edited && remove(edited)}><Icon name="trash" size={16} />{t('cal.delete')}</button>{/if}

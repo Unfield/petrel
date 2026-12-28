@@ -2,6 +2,7 @@
 	// Who a meeting is with: attendees and rooms, with their busy times on
 	// the meeting's day. The server sends the invitations when it is saved.
 	import { t, type MessageKey } from '@ternkit/tern';
+	import { dayLabel, freeTimes, rangeLabel, suggestTimes } from './availability';
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Busy, Person, Room } from './types';
@@ -14,8 +15,10 @@
 		end,
 		allDay,
 		attendees = $bindable([]),
-		editable
-	}: { store: MailStore; calendar: string; start: Date; end: Date; allDay: boolean; attendees: Person[]; editable: boolean } = $props();
+		editable,
+		was,
+		onpick
+	}: { store: MailStore; calendar: string; start: Date; end: Date; allDay: boolean; attendees: Person[]; editable: boolean; /** When it is so far, for one that is changed: people are busy with it. */ was?: { start: Date; end: Date }; onpick: (start: Date) => void } = $props();
 
 	const FROM = 7; // the day strip shows 7:00 to 20:00
 	const TO = 20;
@@ -43,8 +46,41 @@
 		const c = calendar;
 		const d = day;
 		if (!list.length) return void (busy = {});
-		const h = setTimeout(async () => (busy = await store.freeBusy(c, list, d, new Date(+d + 864e5))), 250);
+		const h = setTimeout(async () => (busy = others(await store.freeBusy(c, list, d, new Date(+d + 864e5)))), 250);
 		return () => clearTimeout(h);
+	});
+
+	/** Busy times without those of this very meeting. */
+	const others = (all: Record<string, Busy[]>) =>
+		!was ? all : Object.fromEntries(Object.entries(all).map(([e, l]) => [e, l.filter((b) => +new Date(b.start) !== +was!.start || +new Date(b.end) !== +was!.end)]));
+
+	// Times that suit everyone, as in Gmail and Outlook: at once when the
+	// chosen one doesn't, or on request.
+	let asked = $state(false);
+	let times = $state<Date[] | null>(null);
+	const minutes = $derived(Math.round((+end - +start) / 60000));
+	const guests = $derived(attendees.map((a) => a.email).join());
+	const knownGuests = $derived(attendees.filter((a) => known(a.email)));
+	const suggest = $derived(editable && !allDay && minutes > 0 && knownGuests.length > 0 && (asked || knownGuests.some((a) => clash(a.email))));
+	const wanted = $derived(+start);
+	$effect(() => {
+		if (!suggest) return void (times = null);
+		const c = calendar, list = guests.split(',').slice(0, 50), at = new Date(wanted), min = minutes, from = new Date(Math.max(Date.now(), +day));
+		const { workStart = 9, workEnd = 17 } = store.prefs;
+		let stale = false;
+		const h = setTimeout(async () => {
+			const to = new Date(+from + 15 * 864e5);
+			try {
+				const [mine, all] = await Promise.all([store.myEvents(from, to), store.freeBusy(c, list, from, to)]);
+				if (stale) return;
+				const taken = Object.values(others(all)).flat().map((b) => ({ ...b, allDay: false }));
+				const own = mine.filter((e) => !was || +new Date(e.start) !== +was.start || +new Date(e.end) !== +was.end);
+				times = suggestTimes(freeTimes([...own, ...taken], from, 4, min, workStart, workEnd), at, min);
+			} catch {
+				if (!stale) times = [];
+			}
+		}, 300);
+		return () => ((stale = true), clearTimeout(h));
 	});
 
 	function clash(email: string) {
@@ -143,8 +179,8 @@
 			<span></span>
 		</div>
 		{#each attendees as a (a.email)}
-			<div class="row">
-				<div class="name">
+			<div class="guest">
+				<div class="gname">
 					{#if a.kind}<Icon name="calendar" size={14} />{/if}
 					<b title={a.email}>{a.name || a.email}</b>
 					{#if a.status && a.status !== 'NEEDS-ACTION'}<span class="ps {a.status.toLowerCase()}">{t(`cal.ps.${a.status}` as MessageKey)}</span>
@@ -158,6 +194,17 @@
 				{#if editable}<button type="button" class="x" onclick={() => drop(a.email)} title={t('cal.removePerson')} aria-label={t('cal.removePerson')}><Icon name="x" size={14} /></button>{:else}<span></span>{/if}
 			</div>
 		{/each}
+		{#if suggest && times}
+			<div class="times" role="group" aria-label={t('cal.ft.title')} data-testid="ev-times">
+				<span>{times.length ? t('cal.ft.title') : t('cal.ft.none')}</span>
+				{#each times as s (+s)}
+					<button type="button" onclick={() => ((asked = true), onpick(s))}>{dayLabel(s, locale())} · {rangeLabel({ start: s, end: new Date(+s + minutes * 60000) }, locale())}</button>
+				{/each}
+				{#if times.length && knownGuests.length < attendees.length}<p class="note">{t('cal.ft.unknown', { x: attendees.filter((a) => !known(a.email)).map((a) => a.name || a.email).join(', ') })}</p>{/if}
+			</div>
+		{:else if editable && !allDay && knownGuests.length && !suggest}
+			<button type="button" class="find" onclick={() => (asked = true)}><Icon name="clock" size={14} />{t('cal.ft.find')}</button>
+		{/if}
 		{#if editable}<p class="note">{t('cal.inviteNote')}</p>{/if}
 	{/if}
 </div>
@@ -174,11 +221,11 @@
 	.opts button { display: grid; width: 100%; text-align: start; border: 0; background: none; font: inherit; padding: 6px 8px; border-radius: 7px; cursor: pointer; color: var(--text); }
 	.opts button.on { background: var(--surface-2); }
 	.opts span { color: var(--text-3); font-size: 12px; }
-	.strip-head, .row { display: grid; grid-template-columns: minmax(0, 9.5rem) 1fr 24px; gap: 8px; align-items: center; }
+	.strip-head, .guest { display: grid; grid-template-columns: minmax(0, 9.5rem) 1fr 24px; gap: 8px; align-items: center; }
 	.hours { position: relative; height: 14px; }
 	.hours i { position: absolute; transform: translateX(-50%); font-style: normal; font-size: 10.5px; color: var(--text-3); }
-	.name { display: flex; align-items: center; gap: 5px; min-width: 0; color: var(--text-2); }
-	.name b { font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+	.gname { display: flex; align-items: center; gap: 5px; min-width: 0; color: var(--text-2); }
+	.gname b { font-weight: 500; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.ps { font-size: 11.5px; color: var(--text-3); white-space: nowrap; }
 	.ps.clash, .ps.declined { color: var(--danger); }
 	.ps.accepted { color: var(--accent-ink); }
@@ -189,5 +236,11 @@
 	.strip .unknown { inset: 0; background: repeating-linear-gradient(135deg, transparent 0 5px, color-mix(in oklab, var(--text-3) 18%, transparent) 5px 7px); }
 	.x { width: 24px; height: 24px; display: grid; place-items: center; border: 0; background: none; border-radius: 6px; color: var(--text-3); cursor: pointer; }
 	.x:hover { background: var(--surface-2); color: var(--text); }
+	.times { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+	.times > span { flex: 1 0 100%; font-size: 12px; font-weight: 600; color: var(--text-2); }
+	.times button { height: 30px; padding: 0 11px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text); font: inherit; font-size: 12.5px; cursor: pointer; }
+	.times button:hover { border-color: var(--accent); background: var(--accent-soft); color: var(--accent-ink); }
+	.times .note { flex: 1 0 100%; }
+	.find { justify-self: start; display: inline-flex; align-items: center; gap: 6px; border: 0; background: none; padding: 4px 0; font: inherit; font-weight: 600; color: var(--accent-ink); cursor: pointer; }
 	.note { margin: 0; font-size: 12px; color: var(--text-3); }
 </style>

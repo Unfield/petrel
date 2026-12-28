@@ -421,6 +421,9 @@ func (m *MailAccounts) conflicts(ctx context.Context, userID int64, v *InviteVie
 func overlapping(events []EventView, uid string, start, end time.Time, untitled string) []string {
 	var out []string
 	for _, e := range events {
+		if _, path, _ := SplitID(e.Calendar); cal.IsShared(path) {
+			continue // someone else's day
+		}
 		if e.AllDay || e.Show == cal.ShowFree || (uid != "" && e.UID == uid) || !e.Start.Before(end) || !e.End.After(start) {
 			continue
 		}

@@ -34,8 +34,8 @@
 		if (!at || same) return;
 		let on = true;
 		const h = setTimeout(async () => {
-			const list = await store.loadEvents(at.from, at.to).catch(() => null);
-			if (on && list) clash = [...new Set(list.filter((e) => !e.allDay && e.uid !== ev.uid && new Date(e.start) < at.to && new Date(e.end) > at.from).map((e) => e.title || t('cal.untitled')))];
+			const list = await store.myEvents(at.from, at.to).catch(() => null);
+			if (on && list) clash = [...new Set(list.filter((e) => !e.allDay && e.show !== 'free' && e.uid !== ev.uid && new Date(e.start) < at.to && new Date(e.end) > at.from).map((e) => e.title || t('cal.untitled')))];
 		}, 300);
 		return () => ((on = false), clearTimeout(h));
 	});

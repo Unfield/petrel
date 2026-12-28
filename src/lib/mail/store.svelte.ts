@@ -1331,6 +1331,14 @@ export class MailStore {
 		return post<Record<string, Busy[]>>('/api/cal/freebusy', { calendar, emails, from: from.toISOString(), to: to.toISOString() }).catch(() => ({}) as Record<string, Busy[]>);
 	}
 
+	/** What takes up my own time: not what others share with me, nor what I
+	 * declined. */
+	async myEvents(from: Date, to: Date) {
+		if (!this.calendars.length) await this.loadCalendars();
+		const theirs = new Set(this.calendars.filter((c) => c.shared).map((c) => c.id));
+		return (await this.loadEvents(from, to)).filter((e) => !theirs.has(e.calendar) && !e.attendees?.some((a) => a.status === 'DECLINED' && this.isMe(a.email)));
+	}
+
 	async loadEvents(from: Date, to: Date) {
 		const list = await api<CalEvent[]>(`/api/cal/events?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`);
 		return this.#localDays(list);

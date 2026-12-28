@@ -21,6 +21,9 @@ func TestOverlapping(t *testing.T) {
 		ev("inv", "Planung", 10, 11, false), // the invitation itself
 		ev("e", "Mittag", 11, 12, false),    // starts when it ends
 	}
+	free, theirs := ev("f", "Frei", 10, 11, false), ev("g", "Lenas", 10, 11, false)
+	free.Show, theirs.Calendar = cal.ShowFree, "1~/dav/cal/a/calendars/shared-2/"
+	events = append(events, free, theirs) // neither takes my time
 	got := overlapping(events, "inv", at(10), at(11), "Ohne Titel")
 	if !slices.Equal(got, []string{"Kunde", "Ohne Titel"}) {
 		t.Fatalf("got %q", got)

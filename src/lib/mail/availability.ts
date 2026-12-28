@@ -32,6 +32,31 @@ export function freeTimes(events: Busy[], now: Date, days = 5, min = 30, fromHou
 	return out;
 }
 
+/** Times of so many minutes that lie in free stretches: one a day, two on
+ * the first, as near as can be to the time of day asked for. */
+export function suggestTimes(free: Free[][], wanted: Date, min: number, most = 4): Date[] {
+	const q = 15 * 60000, length = min * 60000;
+	const out: Date[] = [];
+	for (const [i, day] of free.entries()) {
+		const d = day[0].start;
+		const at = new Date(d.getFullYear(), d.getMonth(), d.getDate(), wanted.getHours(), wanted.getMinutes()).getTime();
+		const all = day.flatMap((f) => {
+			const list: number[] = [];
+			for (let s = +f.start; s + length <= +f.end; s += q) list.push(s);
+			return list;
+		});
+		const near = all.sort((a, b) => Math.abs(a - at) - Math.abs(b - at) || a - b);
+		const first = near.find((s) => s !== +wanted);
+		if (first === undefined) continue;
+		const picks = [first];
+		// The second one doesn't overlap the first.
+		const second = i ? undefined : near.find((s) => s !== +wanted && Math.abs(s - first) >= Math.max(length, 2 * q));
+		if (second !== undefined) picks.push(second);
+		out.push(...picks.sort((a, b) => a - b).map((s) => new Date(s)));
+	}
+	return out.slice(0, most);
+}
+
 export function dayLabel(d: Date, locale: string): string {
 	return d.toLocaleDateString(locale, { weekday: 'short', day: 'numeric', month: 'short' });
 }

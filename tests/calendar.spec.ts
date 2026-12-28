@@ -215,6 +215,7 @@ test('a repetition of one’s own: every two weeks on two days, so many times', 
 	await press('w');
 	await expect(cols()).toHaveCount(7);
 	await draw(2, 16, 17);
+	await expect(dialog().locator('.ev-title')).toBeFocused();
 	await dialog().locator('.ev-title').fill(t);
 	const rule = dialog().getByTestId('ev-rule');
 	await dialog().locator('select').first().selectOption({ label: 'Custom …' });
@@ -470,4 +471,47 @@ test('an event shows as free and private', async () => {
 	await mine.click();
 	await expect(peek).toContainText('Out of office');
 	await page.getByTestId('peek-delete').click();
+});
+
+test('times that suit everyone are suggested', async () => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	// The dev server doesn't tell when people are free: Mia has Monday
+	// morning taken, and the hour after noon.
+	const at = (h: number, m = 0) => new Date(2027, 5, 7, h, m);
+	await page.route('**/api/cal/freebusy', async (route) => {
+		const { emails } = route.request().postDataJSON() as { emails: string[] };
+		await route.fulfill({ json: emails.includes('mia@northwind.test') ? { 'mia@northwind.test': [[8, 12], [13, 14]].map(([a, b]) => ({ start: at(a).toISOString(), end: at(b).toISOString() })) } : {} });
+	});
+	await page.goto('/mail?view=calendar');
+	await expect(page.locator('.cal-item').first()).toBeVisible();
+	await page.getByRole('button', { name: 'New event' }).first().click();
+	const form = page.getByRole('dialog', { name: 'New event' });
+	await form.locator('.ev-title').fill(`Review ${tag}`);
+	await form.getByLabel('Starts').fill('2027-06-07');
+	await form.getByLabel('Start time').fill('10:00');
+	await form.getByLabel('End time').fill('11:00');
+	const who = form.getByRole('textbox', { name: 'Invite people' });
+	for (const p of ['mia@northwind.test', 'lee@elsewhere.test']) {
+		await who.fill(p);
+		await who.press('Enter');
+	}
+	const times = form.getByTestId('ev-times');
+	await expect(times.getByRole('button').first()).toHaveText(/Jun 7 · 12:00/);
+	await expect(times.getByRole('button').nth(1)).toHaveText(/Jun 7 · 0?2:00/);
+	await expect(times.getByRole('button').nth(2)).toHaveText(/Jun 8 · 10:00/);
+	await expect(times).toContainText('lee@elsewhere.test');
+	const row = form.locator('.guest').first();
+	expect((await row.boundingBox())!.height).toBeLessThan(32);
+	expect((await row.locator('b').boundingBox())!.width).toBeGreaterThan(60);
+	await shot('times');
+	await times.getByRole('button').first().click();
+	await expect(form.getByLabel('Start time')).toHaveValue('12:00');
+	await expect(form.getByLabel('End time')).toHaveValue('13:00');
+	await expect(form.locator('.ps.clash')).toHaveCount(0);
+	await page.setViewportSize({ width: 390, height: 844 });
+	await shot('times-phone');
+	await page.keyboard.press('Escape');
+	await page.getByTestId('ask').getByRole('button', { name: 'Discard' }).click();
+	await page.unroute('**/api/cal/freebusy');
+	await page.setViewportSize({ width: 1440, height: 860 });
 });

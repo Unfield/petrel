@@ -10,6 +10,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Events can show you as busy, free or out of office, as in Gmail and Outlook. Free ones don't block a time when others look for one, when you share your availability, or as a conflict on an invitation. New all-day events start out as free.
 - Private events: a lock marks them, and people you share the calendar with see only their time in Petrel, not what they are, and can't change them there.
+- Times that work for everyone, as in Gmail and Outlook: when a guest or a room is busy at the time you chose, the event suggests others in your working hours, and one click takes one. “Find a time for everyone” shows them any time. It needs a server that tells when people are free, such as keel.
+
+### Fixed
+
+- Calendars others share with you, and invitations you declined, no longer count as your own time when you share your availability. What's in shared calendars no longer shows as a conflict on an invitation either.
+- Typing quickly into a new event's other fields could end up in its title.
+- The guests of an event stand in tidy rows again, with their names. They were cut down to a letter or two.
+- When you change a meeting, its guests no longer show as busy because of that same meeting.
 
 ## [0.14.0] - 2026-12-28
 
