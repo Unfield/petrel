@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-28
+
+### Added
+
+- Tasks can have steps, as in Outlook and Google Tasks: open a task, type a step and press Enter for the next. The list says how many are done, and a repeating task starts over with all its steps. Other calendar apps that know subtasks show them too.
+
 ### Changed
 
 - In the calendar an event of several days is one bar across them, as in Gmail and Outlook, instead of a chip on each day. Drag it at any of its days to move it.
@@ -608,7 +614,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.13.1...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/Unfield/petrel/compare/v0.13.1...v0.14.0
 [0.13.1]: https://github.com/Unfield/petrel/compare/v0.13.0...v0.13.1
 [0.13.0]: https://github.com/Unfield/petrel/compare/v0.12.0...v0.13.0
 [0.12.0]: https://github.com/Unfield/petrel/compare/v0.11.0...v0.12.0

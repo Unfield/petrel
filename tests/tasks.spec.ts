@@ -156,3 +156,51 @@ test('a repeating task comes back for its next day', async () => {
 	await expect(task(name)).toContainText('Today');
 	await expect(task(name)).toContainText('Daily');
 });
+
+test('a task has steps, and starts over with them', async () => {
+	await page.setViewportSize({ width: 1440, height: 860 });
+	await page.goto('/mail');
+	if (!(await panel().isVisible())) await page.getByTestId('tasks-nav').click();
+	const t = `Move house ${tag}`;
+	const field = panel().getByRole('textbox', { name: /^New task/ });
+	await field.fill(`${t} today`);
+	await field.press('Enter');
+	await task(t).getByRole('button', { name: t }).click();
+	const open = panel().locator('li.active');
+	const more = open.getByRole('textbox', { name: 'Add step' });
+	for (const s of ['Boxes', 'Van', 'Keys']) {
+		await more.fill(s);
+		await more.press('Enter');
+		await page.waitForTimeout(1100); // the order goes by the second
+	}
+	const steps = open.locator('.step:not(.add)');
+	const names = () => steps.locator('input').evaluateAll((l) => l.map((x) => (x as HTMLInputElement).value));
+	await expect.poll(names).toEqual(['Boxes', 'Van', 'Keys']);
+	await expect(more).toBeFocused();
+	await steps.nth(0).getByRole('checkbox').click();
+	await expect(steps.nth(0)).toHaveClass(/done/);
+	await steps.nth(1).hover();
+	await steps.nth(1).getByRole('button', { name: 'Delete step' }).click();
+	await expect.poll(names).toEqual(['Boxes', 'Keys']);
+	await shot('steps');
+	await page.keyboard.press('Escape');
+	await expect(task(t)).toContainText('1 of 2');
+	await expect(panel().locator('li', { hasText: /^Keys/ })).toHaveCount(0);
+	await page.reload();
+	await expect(task(t)).toContainText('1 of 2');
+	// Repeating, it comes back with every step open.
+	await task(t).getByRole('button', { name: t }).click();
+	await open.getByTestId('task-repeat').selectOption('daily');
+	await page.keyboard.press('Escape');
+	await task(t).getByRole('checkbox').click();
+	await expect(group('Tomorrow').locator('li', { hasText: t })).toContainText('0 of 2');
+	await shot('steps-again');
+	// Deleted with its steps.
+	await task(t).getByRole('button', { name: t }).click();
+	await open.getByRole('button', { name: 'Delete task' }).click();
+	await expect(task(t)).toHaveCount(0);
+	await page.reload();
+	await expect(field).toBeVisible();
+	const left = async () => ((await (await page.request.get('/api/cal/tasks')).json()) as { title: string }[]).filter((x) => [t, 'Boxes', 'Van', 'Keys'].includes(x.title));
+	await expect.poll(async () => (await left()).length).toBe(0);
+});

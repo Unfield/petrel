@@ -17,6 +17,7 @@ type Task struct {
 	Href     string     `json:"href"`
 	Calendar string     `json:"calendar"`
 	UID      string     `json:"uid"`
+	Parent   string     `json:"parent,omitempty"` // the UID of the task it is a step of
 	Title    string     `json:"title"`
 	Note     string     `json:"note,omitempty"`
 	Due      *time.Time `json:"due,omitempty"` // a date: midnight UTC
@@ -61,6 +62,12 @@ func readTask(comp *ical.Component, href, calendar string) Task {
 		}
 	}
 	t.Repeat = taskRepeat(comp)
+	for _, p := range comp.Props[ical.PropRelatedTo] {
+		if rel := p.Params.Get(ical.ParamRelationshipType); rel == "" || strings.EqualFold(rel, "PARENT") {
+			t.Parent, _ = p.Text()
+			break
+		}
+	}
 	if p := comp.Props.Get(ical.PropCreated); p != nil {
 		t.Created, _ = p.DateTime(time.UTC)
 	} else if p := comp.Props.Get(ical.PropDateTimeStamp); p != nil {
@@ -73,6 +80,7 @@ func readTask(comp *ical.Component, href, calendar string) Task {
 type TaskInput struct {
 	Href     string // "" for a new one
 	Calendar string
+	Parent   string // for a new one: the UID of the task it is a step of
 	Title    string
 	Note     string
 	Due      *time.Time // a date; nil: none
@@ -110,6 +118,9 @@ func (c *Client) SaveTask(ctx context.Context, in TaskInput) (string, error) {
 		uid := newUID()
 		comp.Props.SetText(ical.PropUID, uid)
 		comp.Props.SetDateTime(ical.PropCreated, now)
+		if in.Parent != "" {
+			comp.Props.SetText(ical.PropRelatedTo, in.Parent)
+		}
 		data.Children = append(data.Children, comp)
 		href = strings.TrimSuffix(in.Calendar, "/") + "/" + url.PathEscape(strings.ReplaceAll(uid, "/", "_")) + ".ics"
 	}

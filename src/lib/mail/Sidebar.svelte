@@ -251,7 +251,7 @@
 		</button>
 	{/if}
 	{#if store.tasks.length || store.canTask}
-		{const open = $derived(store.tasks.filter((x) => !x.done && !store.isRemoved(x)).length)}
+		{const open = $derived(store.tasks.filter((x) => !x.done && !store.stepOf(x) && !store.isRemoved(x)).length)}
 		<button class={['nav-item', { active: store.ui.tasks }]} aria-pressed={store.ui.tasks} title={t('m.tk.title')} onclick={() => ((store.ui.tasks = !store.ui.tasks), (store.ui.drawer = false))} data-testid="tasks-nav">
 			<Icon name="checkSquare" /><span class="label">{t('m.tk.title')}</span>{#if open}<span class="count">{open}</span>{/if}
 		</button>

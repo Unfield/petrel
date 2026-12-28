@@ -760,7 +760,13 @@
 				"yearly": "Jährlich",
 				"custom": "Eigene Wiederholung",
 				"next": "Erledigt. Das nächste Mal: {x}"
-			}
+			},
+			"steps": "Schritte",
+			"step": "Schritt",
+			"stepAdd": "Schritt hinzufügen",
+			"stepDelete": "Schritt löschen",
+			"stepDeleted": "Schritt gelöscht",
+			"stepsDone": "{n} von {all}"
 		},
 		"cat": {
 			"label": "Posteingangs-Kategorien",

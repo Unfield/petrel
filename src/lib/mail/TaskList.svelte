@@ -28,7 +28,7 @@
 		const d = new Date();
 		return ymd(new Date(d.getFullYear(), d.getMonth(), d.getDate() + n));
 	};
-	const list = $derived(store.tasks.filter((x) => !store.isRemoved(x)));
+	const list = $derived(store.tasks.filter((x) => !store.isRemoved(x) && !store.stepOf(x)));
 	const done = $derived(list.filter((x) => x.done));
 	const groups = $derived.by(() => {
 		const today = day(0), tomorrow = day(1), week = day(7);
@@ -66,6 +66,14 @@
 		plain = false;
 		if (!(await store.newTask(name, due)) && !title) title = v;
 	}
+	let step = $state('');
+	/** Enter adds a step and waits for the next one. */
+	async function addStep(x: Task) {
+		const v = step.trim();
+		if (!v) return;
+		step = '';
+		if (!(await store.addStep(x, v)) && !step) step = v;
+	}
 	/** Opens a task to its note and dates; what had the focus is saved. */
 	const toggle = (x: Task) => (store.taskOpen = store.taskOpen === x.id ? '' : x.id);
 	const grow = (el: HTMLTextAreaElement) => {
@@ -97,6 +105,20 @@
 			{#if active}
 				<input class="tk-title" value={x.title} aria-label={t('m.tk.title')} maxlength="500" onchange={(e) => e.currentTarget.value.trim() && store.saveTask(x, { title: e.currentTarget.value.trim() })} onkeydown={(e) => e.key === 'Enter' && (e.currentTarget.blur(), toggle(x))} {@attach reveal} />
 				<textarea class="tk-note" rows="1" maxlength="10000" placeholder={t('m.tk.note')} aria-label={t('m.tk.note')} value={x.note ?? ''} onchange={(e) => store.saveTask(x, { note: e.currentTarget.value.trim() })} {@attach grow}></textarea>
+				<ul class="steps" aria-label={t('m.tk.steps')}>
+					{#each store.steps(x) as s (s.id)}
+						{const fresh = $derived(s.id.startsWith('new:'))}
+						<li class={['step', { done: s.done }]}>
+							<button class="tk-check" role="checkbox" aria-checked={s.done} aria-label={t('m.tk.done')} disabled={fresh} onclick={() => store.saveTask(s, { done: !s.done })}><Icon name={s.done ? 'checkSquare' : 'square'} size={16} /></button>
+							<input class="tk-title" value={s.title} readonly={fresh} aria-label={t('m.tk.step')} maxlength="500" onchange={(e) => (e.currentTarget.value.trim() ? store.saveTask(s, { title: e.currentTarget.value.trim() }) : (e.currentTarget.value = s.title))} onkeydown={(e) => e.key === 'Enter' && e.currentTarget.blur()} />
+							{#if !fresh}<button class="tk-x" onclick={() => store.removeEvent(s, '', t('m.tk.stepDeleted'))} title={t('m.tk.stepDelete')} aria-label={t('m.tk.stepDelete')}><Icon name="x" size={14} /></button>{/if}
+						</li>
+					{/each}
+					<li class="step add">
+						<Icon name="plus" size={16} />
+						<input class="tk-title" bind:value={step} placeholder={t('m.tk.stepAdd')} aria-label={t('m.tk.stepAdd')} maxlength="500" enterkeyhint="next" onkeydown={(e) => e.key === 'Enter' && !e.isComposing && (e.preventDefault(), addStep(x))} onblur={() => addStep(x)} />
+					</li>
+				</ul>
 				<div class="tk-days">
 					{#each [[day(0), 'm.tk.today'], [day(1), 'm.tk.tomorrow'], [nextWeek(), 'm.tk.nextWeek']] as const as [d, label] (label)}
 						<button class={['chip', { on: x.due?.slice(0, 10) === d }]} onclick={() => store.saveTask(x, { due: utc(d) })}>{t(label)}</button>
@@ -117,10 +139,12 @@
 					<span class="tk-title">{x.title}</span>
 					{#if x.note}<span class="tk-sum">{x.note}</span>{/if}
 				</button>
-				{#if x.due || x.message}
+				{const steps = $derived(store.steps(x))}
+				{#if x.due || x.message || steps.length}
 					<div class="tk-meta">
 						{#if x.due}<span class={['tk-due', { late: !x.done && x.due.slice(0, 10) < day(0) }]}><Icon name="calendar" size={13} />{dueText(x.due)}</span>{/if}
 						{#if x.repeat}<span class="tk-due" title={t('m.tk.rep.repeat')}><Icon name="repeat" size={13} />{t(`m.tk.rep.${x.repeat as (typeof REPEATS)[number]}`)}</span>{/if}
+						{#if steps.length}<span class="tk-due" title={t('m.tk.steps')}><Icon name="checkSquare" size={13} />{t('m.tk.stepsDone', { n: steps.filter((s) => s.done).length, all: steps.length })}</span>{/if}
 						{#if x.message}<button class="tk-link" onclick={() => show(x)} title={t('m.tk.open')}><Icon name="mail" size={13} />{t('m.tk.mail')}</button>{/if}
 					</div>
 				{/if}
@@ -194,9 +218,19 @@
 	.tk-open { border: 0; background: none; padding: 0; font: inherit; color: var(--text); text-align: start; cursor: pointer; display: grid; gap: 1px; min-width: 0; }
 	.tk-title { font: inherit; font-size: 14px; font-weight: 550; line-height: 1.4; overflow-wrap: anywhere; }
 	input.tk-title { border: 0; background: none; outline: none; padding: 0; color: var(--text); min-width: 0; width: 100%; }
-	.done .tk-title { text-decoration: line-through; color: var(--text-3); font-weight: 450; }
+	.done > .tk-main > .tk-title, .done > .tk-main > .tk-open .tk-title, .step.done .tk-title { text-decoration: line-through; color: var(--text-3); font-weight: 450; }
 	.tk-sum { font-size: 12.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.tk-note { font: inherit; font-size: 13px; line-height: 1.45; color: var(--text-2); border: 0; background: none; outline: none; resize: none; padding: 0; width: 100%; max-height: 240px; }
+	.steps { margin: 2px 0; }
+	.step { align-items: center; gap: 8px; padding: 4px 0; border-radius: 0; }
+	.step:hover { background: none; }
+	.step .tk-title { font-size: 13.5px; font-weight: 450; }
+	.step.add { color: var(--text-3); }
+	.step .tk-check { margin: 0; }
+	.tk-x { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border: 0; border-radius: 6px; background: none; color: var(--text-3); cursor: pointer; opacity: 0; }
+	.step:hover .tk-x, .step:focus-within .tk-x { opacity: 1; }
+	.tk-x:hover { background: var(--surface-3); color: var(--text); }
+	@media (hover: none) { .tk-x { opacity: 1; } }
 	.tk-days { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 	.chip, .tk-days input, .tk-days select { height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-2); font: inherit; font-size: 12.5px; cursor: pointer; box-sizing: border-box; }
 	.chip.on { background: var(--accent-soft); color: var(--accent-ink); border-color: transparent; font-weight: 600; }

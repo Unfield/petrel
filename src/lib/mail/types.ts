@@ -71,7 +71,7 @@ export type Message = Summary & {
 };
 
 /** A to-do (VTODO) in one of the user's calendars, as keel keeps them. */
-export type Task = { id: string; calendar: string; account: number; title: string; note?: string; due?: string; done: boolean; repeat?: string; url?: string; message?: string; created: string };
+export type Task = { id: string; uid: string; /** The task it is a step of, by UID. */ parent?: string; calendar: string; account: number; title: string; note?: string; due?: string; done: boolean; repeat?: string; url?: string; message?: string; created: string };
 
 /** A row in the list: a conversation, or one message when threads are off. */
 export type Item = { id: string; msgs: Summary[]; latest: Summary };

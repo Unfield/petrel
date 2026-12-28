@@ -760,7 +760,13 @@
 				"yearly": "Yearly",
 				"custom": "Custom repeat",
 				"next": "Done. Next time: {x}"
-			}
+			},
+			"steps": "Steps",
+			"step": "Step",
+			"stepAdd": "Add step",
+			"stepDelete": "Delete step",
+			"stepDeleted": "Step deleted",
+			"stepsDone": "{n} of {all}"
 		},
 		"cat": {
 			"label": "Inbox categories",

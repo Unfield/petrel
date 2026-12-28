@@ -121,6 +121,23 @@ func TestTasks(t *testing.T) {
 	if list, _ = c.Tasks(ctx, home); list[0].Done {
 		t.Fatal("still done")
 	}
+	// A step names its task, also once it is changed.
+	step, err := c.SaveTask(ctx, TaskInput{Calendar: home, Parent: got.UID, Title: "Zug buchen"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.SaveTask(ctx, TaskInput{Href: step, Calendar: home, Title: "Zug gebucht", Done: true}); err != nil {
+		t.Fatal(err)
+	}
+	list, _ = c.Tasks(ctx, home)
+	for _, x := range list {
+		if want := map[string]string{step: got.UID}[x.Href]; x.Parent != want {
+			t.Fatalf("parent of %q is %q, want %q", x.Title, x.Parent, want)
+		}
+	}
+	if err := c.Delete(ctx, step); err != nil {
+		t.Fatal(err)
+	}
 	if err := c.Delete(ctx, href); err != nil {
 		t.Fatal(err)
 	}

@@ -817,7 +817,7 @@ export class MailStore {
 	/** The open calendar's keyboard shortcuts. */
 	calKeys: ((e: KeyboardEvent) => void) | null = null;
 	/** Events on their way out, which Undo still brings back. */
-	removing = $state<{ id: string; occurrence?: string; scope: SeriesScope; done?: boolean }[]>([]);
+	removing = $state<{ id: string; occurrence?: string; scope: SeriesScope; done?: boolean; steps?: string[] }[]>([]);
 	/** Calendars the user switched off, kept on this device. */
 	hiddenCalendars = new SvelteSet<string>(typeof localStorage === 'undefined' ? [] : JSON.parse(localStorage.getItem('petrel-hidden-calendars') || '[]'));
 
@@ -1374,15 +1374,18 @@ export class MailStore {
 
 	/** Deletes an event, or some of a series, once Undo has had its time:
 	 * invitations are only called off then. */
-	removeEvent(e: { id: string; occurrence?: string }, scope: SeriesScope = '', said = t('cal.deleted')) {
-		const r = { id: e.id, occurrence: e.occurrence, scope };
+	removeEvent(e: { id: string; occurrence?: string }, scope: SeriesScope = '', said = t('cal.deleted'), steps: string[] = []) {
+		const r = { id: e.id, occurrence: e.occurrence, scope, steps };
 		this.removing.push(r);
 		const same = (x: { id: string; occurrence?: string; scope: string }) => x.id === r.id && x.occurrence === r.occurrence && x.scope === r.scope;
 		const forget = () => (this.removing = this.removing.filter((x) => !same(x)));
 		this.#later(
 			said,
 			async () => {
+				// All at once: the page may be closing. A step gone already is fine.
+				const rest = Promise.allSettled(steps.map((id) => post('/api/cal/delete', { id }, true)));
 				await post('/api/cal/delete', { id: r.id, occurrence: r.occurrence, scope }, true);
+				await rest;
 				const mine = this.removing.find(same);
 				if (mine) mine.done = true;
 			},
@@ -1392,7 +1395,7 @@ export class MailStore {
 
 	/** Whether an event is one of those being deleted. */
 	isRemoved(e: { id: string; occurrence?: string }) {
-		return this.removing.some((r) => r.id === e.id && (!r.scope || !e.occurrence || !r.occurrence || +new Date(e.occurrence) === +new Date(r.occurrence) || (r.scope === 'following' && +new Date(e.occurrence) > +new Date(r.occurrence))));
+		return this.removing.some((r) => r.steps?.includes(e.id) || r.id === e.id && (!r.scope || !e.occurrence || !r.occurrence || +new Date(e.occurrence) === +new Date(r.occurrence) || (r.scope === 'following' && +new Date(e.occurrence) > +new Date(r.occurrence))));
 	}
 
 
@@ -2825,6 +2828,35 @@ export class MailStore {
 		}
 	}
 
+	/** Tasks by calendar and UID, which is how a step names its task. */
+	#taskAt = $derived(new Map(this.tasks.map((x) => [x.calendar + ' ' + x.uid, x])));
+	/** The task this is a step of. One level, as Google and Outlook have:
+	 * deeper ones, from other apps, stand on their own. */
+	stepOf(x: Task): Task | undefined {
+		const up = x.parent ? this.#taskAt.get(x.calendar + ' ' + x.parent) : undefined;
+		return up && !(up.parent && this.#taskAt.has(up.calendar + ' ' + up.parent)) ? up : undefined;
+	}
+	/** A task's steps, in the order they were added. */
+	steps(task: Task): Task[] {
+		return this.tasks.filter((x) => x.parent === task.uid && this.stepOf(x) === task && !this.isRemoved(x)).sort((a, b) => a.created.localeCompare(b.created) || a.id.localeCompare(b.id));
+	}
+	/** Adds a step to a task, shown at once. */
+	async addStep(task: Task, title: string): Promise<boolean> {
+		const id = 'new:' + crypto.randomUUID();
+		this.tasks = [...this.tasks, { id, uid: id, parent: task.uid, calendar: task.calendar, account: task.account, title, done: false, created: new Date().toISOString() }];
+		try {
+			const save = this.#taskSaves.then(() => post('/api/cal/tasks', { calendar: task.calendar, parent: task.uid, title }));
+			this.#taskSaves = save.catch(() => {});
+			await save;
+			await this.loadTasks();
+			return true;
+		} catch (e) {
+			this.tasks = this.tasks.filter((x) => x.id !== id);
+			this.#failed(e);
+			return false;
+		}
+	}
+
 	/** The task that is open in the list, to its note and dates. */
 	taskOpen = $state('');
 
@@ -2877,7 +2909,13 @@ export class MailStore {
 		const next = done && task.repeat ? this.tasks.find((x) => x.id === task.id && !x.done && x.due) : undefined;
 		if (next) {
 			const day = new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(next.due!));
-			this.notify(t('m.tk.rep.next', { x: day }), () => void this.saveTask(next, { due: task.due }));
+			// Its steps are there to be done again.
+			const again = this.steps(next).filter((x) => x.done);
+			for (const x of again) void this.saveTask(x, { done: false });
+			this.notify(t('m.tk.rep.next', { x: day }), () => {
+				void this.saveTask(next, { due: task.due });
+				for (const x of again) void this.saveTask({ ...x, done: false }, { done: true });
+			});
 		} else if (done) this.notify(t('m.tk.checked'), () => void this.saveTask(this.tasks.find((x) => x.id === task.id) ?? task, { done: false }));
 	}
 
@@ -2904,7 +2942,7 @@ export class MailStore {
 
 	deleteTask(task: Task) {
 		this.taskOpen = '';
-		this.removeEvent(task, '', t('m.tk.deleted'));
+		this.removeEvent(task, '', t('m.tk.deleted'), this.steps(task).map((x) => x.id));
 	}
 
 
