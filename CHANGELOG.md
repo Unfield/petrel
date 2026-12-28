@@ -426,11 +426,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Signatures keep their simple inline styles (colours, fonts, spacing, borders) and table layout, so a signature with a logo beside the text arrives as designed. Pasting HTML into the signature field, including HTML source copied as text, keeps it as it is. Scripts, event handlers, `javascript:` links and `url()` in styles are still removed.
 - An empty folder's "All done" message was squeezed into 30 pixels, with its icon and text on top of each other, and the Empty trash and Empty spam buttons grew into large circles.
 - With messages selected, the last actions in the selection bar (Snooze, clear selection) were cut off in a narrow list.
-- Menus: - Snooze options wrapped onto two lines and overlapped each other. - Long entries, such as blocking a long address, spilled out of their row. - Opening Move, Labels or Snooze left the More menu open underneath.
+- Menus:
+  - Snooze options wrapped onto two lines and overlapped each other.
+  - Long entries, such as blocking a long address, spilled out of their row.
+  - Opening Move, Labels or Snooze left the More menu open underneath.
 - The calendar's view switcher and its "+n more" links picked up styles from the mail list.
 - Tooltips wait half a second before they show, instead of a quarter second.
 - The To field in Compose showed a focus box that the other fields don't have.
-- Spacing on the settings pages: - **Settings:** the resend-confirmation button sits beside the unconfirmed address, not pressed against the field under it. - **Encryption:** "Import private key" sits beside "Create key". - **Contacts:** the toolbar buttons have the same height.
+- Spacing on the settings pages:
+  - **Settings:** the resend-confirmation button sits beside the unconfirmed address, not pressed against the field under it.
+  - **Encryption:** "Import private key" sits beside "Create key".
+  - **Contacts:** the toolbar buttons have the same height.
 
 ## [0.1.0] - 2026-11-17
 
@@ -438,17 +444,34 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 
 ### Added
 
-- **Mail:** - IMAP with IDLE push, JMAP with EventSource push, POP3 with flags kept by Petrel, SMTP submission - Gmail and Outlook through OAuth - setup finds a mailbox's servers from its address
+- **Mail:**
+  - IMAP with IDLE push, JMAP with EventSource push, POP3 with flags kept by Petrel, SMTP submission
+  - Gmail and Outlook through OAuth
+  - setup finds a mailbox's servers from its address
 - **Reading:** a unified inbox, conversations, search with filters, and sanitized HTML with remote images blocked until you allow them.
-- **Writing:** - rich text, attachments, address suggestions, and drafts saved to the server as you type - undo send - addresses to send as, each with its own signature and Reply-To
-- **Organizing:** - archive, delete, spam, move, star, labels and snooze - make, rename and delete folders; empty Trash and Spam; mark a folder as read - unsubscribe (one click where the list allows it) and block senders - print, show the original, download as .eml
+- **Writing:**
+  - rich text, attachments, address suggestions, and drafts saved to the server as you type
+  - undo send
+  - addresses to send as, each with its own signature and Reply-To
+- **Organizing:**
+  - archive, delete, spam, move, star, labels and snooze
+  - make, rename and delete folders; empty Trash and Spam; mark a folder as read
+  - unsubscribe (one click where the list allows it) and block senders
+  - print, show the original, download as .eml
 - **Filters and vacation replies,** run by the mail server as Sieve: ManageSieve for IMAP, JMAP Sieve and VacationResponse for JMAP.
 - **OpenPGP:** encrypt, sign, decrypt and verify, with keys from Web Key Directories, Autocrypt and attachments. Private keys are unlocked on the server; the README says what that means.
 - **Calendar:** your provider's CalDAV calendars, with day, week, month and list views. Answer invitations from mail, and Petrel replies to the organizer.
 - **Contacts:** an address book with vCard import and export.
-- **The rest:** - desktop notifications for new mail - the storage used and the quota, for each mailbox - themes, accent colors, densities and layouts - a right-to-left layout
+- **The rest:**
+  - desktop notifications for new mail
+  - the storage used and the quota, for each mailbox
+  - themes, accent colors, densities and layouts
+  - a right-to-left layout
 - **Sign-in:** Petrel accounts with passwords, passkeys, two-step codes and GitHub or Google, or direct mode, where people sign in with the mailbox itself (`PETREL_AUTH_MODE=direct`).
-- **Running it in public:** - mailbox passwords are encrypted at rest - no connections to private addresses or non-mail ports - failed sign-ins, connection tests and settings lookups are rate-limited
+- **Running it in public:**
+  - mailbox passwords are encrypted at rest
+  - no connections to private addresses or non-mail ports
+  - failed sign-ins, connection tests and settings lookups are rate-limited
 - **Teams,** off unless `PETREL_TEAMS=true`.
 
 ### Known limitations
