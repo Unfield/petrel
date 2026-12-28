@@ -2703,11 +2703,14 @@ export class MailStore {
 	#prefsTimer: ReturnType<typeof setTimeout> | undefined;
 	/** Keeps preferences in a cookie (for the first paint) and on the server
 	 * (to follow the user to other browsers). */
+	/** Saved settings a newer Petrel knows and this one doesn't: sent back
+	 * with the rest, so saving here doesn't lose them. */
+	otherPrefs: Record<string, unknown> = {};
 	savePrefs() {
 		const { images: _images, labels: _labels, lastAccount: _account, lastCalendar: _calendar, primary: _primary, favorites: _favorites, recentSearches: _searches, searches: _saved, unsubscribed: _left, highlights: _highlights, ...look } = this.prefs;
 		document.cookie = `petrel_prefs=${encodeURIComponent(JSON.stringify(look))}; path=/; max-age=31536000; samesite=lax`;
 		clearTimeout(this.#prefsTimer);
-		this.#prefsTimer = setTimeout(() => post('/api/mail/prefs', this.prefs).catch(() => {}), 800);
+		this.#prefsTimer = setTimeout(() => post('/api/mail/prefs', { ...this.otherPrefs, ...this.prefs }).catch(() => {}), 800);
 	}
 
 	/** People and contact groups (with members, and no email of their own) matching q. */

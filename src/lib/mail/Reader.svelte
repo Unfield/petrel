@@ -267,15 +267,22 @@
 		scroller?.scrollTo(0, 0);
 		menuFor = '';
 		startAt = 0;
+		newestAt = '';
 		toStart();
 	});
 	$effect(() => {
 		// Its messages from other folders came: stay at the start, unless
 		// something was scrolled to by then.
 		void it?.msgs.length;
+		// One that just came in doesn't move what's being read.
+		const last = untrack(() => it?.msgs.at(-1));
+		const came = !!newestAt && !!last && last.id !== newestAt && !last.seen && !untrack(() => isMe(last.from[0]?.email));
+		newestAt = last?.id ?? '';
+		if (came) return;
 		if (scroller && Math.abs(scroller.scrollTop - startAt) < 2) toStart();
 	});
 	let startAt = 0;
+	let newestAt = '';
 	function toStart() {
 		requestAnimationFrame(() => {
 			if (!scroller) return;

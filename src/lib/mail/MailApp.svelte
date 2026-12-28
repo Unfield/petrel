@@ -37,6 +37,7 @@
 		user,
 		accounts,
 		prefs,
+		otherPrefs = {},
 		apps = [],
 		files = null,
 		solo = false
@@ -44,6 +45,7 @@
 		user: { name: string; email: string };
 		accounts: Omit<Account, 'mailboxes'>[];
 		prefs: Prefs;
+		otherPrefs?: Record<string, unknown>;
 		apps?: { name: string; url: string; icon?: string; self?: boolean }[];
 		files?: { name: string; url: string; invoices?: boolean } | null;
 		/** A window with one conversation (?window=1). */
@@ -61,6 +63,8 @@
 	const store = new MailStore(prefs, accounts.length);
 	// svelte-ignore state_referenced_locally
 	store.solo = solo;
+	// svelte-ignore state_referenced_locally
+	store.otherPrefs = otherPrefs;
 	// svelte-ignore state_referenced_locally
 	store.accounts = accounts.map((a) => ({ ...a, mailboxes: [] }));
 
@@ -163,7 +167,8 @@
 			};
 			reopen = () => events?.readyState !== EventSource.OPEN && listen();
 			const change = async () => {
-				const before = store.unread('inbox', 'all');
+				// Not counted yet, just after opening: nothing to compare with.
+				const before = store.accounts.some((a) => a.mailboxes.length) ? store.unread('inbox', 'all') : Infinity;
 				clearTimeout(liveTimer);
 				liveTimer = setTimeout(async () => {
 					await store.loadAccounts();

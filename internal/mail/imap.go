@@ -935,6 +935,9 @@ func (p *imapProvider) idle(ctx context.Context, cl *imapclient.Client, notify c
 		if err != nil {
 			return
 		}
+		// Listening now: what came before it did is told here, and what
+		// comes from here on by the server.
+		changed()
 		select {
 		case <-ctx.Done():
 			_ = idle.Close()
@@ -950,7 +953,6 @@ func (p *imapProvider) idle(ctx context.Context, cl *imapclient.Client, notify c
 			if idle.Close() != nil || idle.Wait() != nil {
 				return
 			}
-			changed()
 		}
 	}
 }

@@ -341,7 +341,8 @@ func (m *MailAccounts) watch(ctx context.Context, userID, id int64) {
 	for {
 		if p, _, err := m.Provider(ctx, userID, id); err == nil {
 			if state, err := p.State(ctx); err == nil {
-				if last != "" && state != last {
+				// The first time too: something may have come since the page loaded.
+				if state != last {
 					publish()
 				}
 				last = state

@@ -124,3 +124,15 @@ test('filters and searches replace the list only once they have an answer', asyn
 	await expect(report('0001')).toBeVisible({ timeout: 600 });
 	await slow(0);
 });
+
+test('opening says nothing of new mail when none came', async () => {
+	// The counts come late: until then there is nothing to compare with.
+	await page.route('**/api/mail/accounts', async (r) => (await new Promise((d) => setTimeout(d, 700)), r.continue().catch(() => {})));
+	await page.goto('about:blank'); // no page listens for a moment, so Petrel starts to anew
+	await page.waitForTimeout(500);
+	await page.goto('/mail');
+	await expect(page.locator('.list .row:not(.skeleton)').first()).toBeVisible();
+	const told = await page.locator('.toast', { hasText: 'New mail' }).waitFor({ timeout: 3000 }).then(() => true, () => false);
+	expect(told).toBe(false);
+	await page.unroute('**/api/mail/accounts');
+});

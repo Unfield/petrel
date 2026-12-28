@@ -1074,6 +1074,8 @@ func (p *jmapProvider) Watch(ctx context.Context, changed func()) error {
 		res, err := stream.Do(req)
 		if err == nil && res.StatusCode == http.StatusOK {
 			backoff = 5 * time.Second
+			// What came until now, before this connection listened.
+			changed()
 			sc := bufio.NewScanner(res.Body)
 			sc.Buffer(make([]byte, 64<<10), 1<<20)
 			// Events end with a blank line; their fields come in any order.

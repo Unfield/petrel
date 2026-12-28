@@ -245,3 +245,29 @@ func TestPrivateAddressesBlocked(t *testing.T) {
 		t.Fatal("connected to a loopback address without AllowPrivate")
 	}
 }
+
+// What came before it listened, or while it was cut off, is told too:
+// otherwise an open page would never hear of it.
+func TestWatchTellsWhatItMissed(t *testing.T) {
+	s, c, u := testServer(t)
+	p, err := Open(s, c, Options{AllowPrivate: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	told := make(chan struct{}, 10)
+	go func() { _ = p.(Watcher).Watch(ctx, func() { told <- struct{}{} }) }()
+	wait := func(what string) {
+		t.Helper()
+		select {
+		case <-told:
+		case <-time.After(5 * time.Second):
+			t.Fatalf("not told of %s", what)
+		}
+	}
+	wait("what came before it listened")
+	appendRaw(t, u, "INBOX", "From: Bob <bob@example.test>\nSubject: New\nMessage-ID: <9@example.test>\n\nHi\n")
+	wait("a new message")
+}

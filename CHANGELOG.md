@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- New mail that came just after opening Petrel, or while its connection to the mail server was down, didn't show until something else changed.
+- A message arriving in the conversation you're reading could make it jump to the end, and count as read unseen.
+- Saving settings no longer drops ones that a newer version of Petrel stored, for example while an update is under way.
+
 ## [0.8.0] - 2026-12-28
 
 ### Added

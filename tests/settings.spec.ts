@@ -90,6 +90,20 @@ test('reset leaves what the user made, and can be undone', async () => {
 	await page.keyboard.press('Escape');
 });
 
+test('settings of a newer version survive a change here', async () => {
+	const saved = async () => (await page.request.get('/api/mail/prefs')).json();
+	const res = await page.request.post('/api/mail/prefs', { data: { ...(await saved()), writeFont: 'serif', fromTomorrow: { a: 1 } }, headers: { origin: new URL(page.url()).origin } });
+	expect(res.ok()).toBe(true);
+	await page.goto('/mail');
+	await open();
+	await dialog().getByRole('button', { name: 'Writing', exact: true }).click();
+	// One this version knows can still be cleared.
+	await dialog().getByTestId('text-style').locator('select').first().selectOption('');
+	await expect.poll(async () => (await saved()).writeFont).toBeUndefined();
+	expect((await saved()).fromTomorrow).toEqual({ a: 1 });
+	await page.keyboard.press('Escape');
+});
+
 test('from the command palette, and on a phone', async () => {
 	await page.keyboard.press('ControlOrMeta+k');
 	await page.keyboard.type('Settings: Cal');

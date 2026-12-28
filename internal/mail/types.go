@@ -330,7 +330,8 @@ type Provider interface {
 
 // Watcher is a Provider that can wait for changes itself (IMAP IDLE).
 type Watcher interface {
-	// Watch calls changed whenever the inbox changes, until ctx is done.
+	// Watch calls changed whenever the inbox changes, and each time it
+	// starts to listen (something may have come before), until ctx is done.
 	Watch(ctx context.Context, changed func()) error
 }
 
