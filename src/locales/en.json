@@ -328,7 +328,10 @@
 				"removeRow": "Delete row",
 				"removeColumn": "Delete column",
 				"remove": "Delete table"
-			}
+			},
+			"meant": "Did you mean {x}?",
+			"forget": "Don’t suggest again (Shift+Delete)",
+			"forgetX": "Don’t suggest {x} again"
 		},
 		"s": {
 			"title": "Settings",

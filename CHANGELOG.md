@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- A mistyped mail provider in a recipient's address, such as gmial.com, is noticed: “Did you mean mia@gmail.com?” puts it right with one click.
+- An address suggested while writing can be taken out of the suggestions, as in Outlook, with the × beside it or Shift+Delete. Contacts in your address book stay.
+
 ### Changed
 
 - Text pasted into a message from Word, Google Docs or a web page looks like the rest of it: bold, links, lists, headings, tables and pictures stay, foreign fonts, sizes, colours and backgrounds don't. Lists from Word become real lists, and what you copied from the message itself keeps its look.

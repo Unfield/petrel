@@ -140,24 +140,39 @@ func (m *MailAccounts) Remember(ctx context.Context, userID int64, list []mail.A
 		_, _ = m.db.ExecContext(ctx, `INSERT INTO contacts (user_id, email, name, uses, last_used) VALUES (?, ?, ?, ?, ?)
 			ON CONFLICT (user_id, email) DO UPDATE SET uses = uses + excluded.uses,
 			name = CASE WHEN excluded.name != '' THEN excluded.name ELSE name END,
-			last_used = CASE WHEN excluded.uses > 0 THEN excluded.last_used ELSE last_used END`,
+			last_used = CASE WHEN excluded.uses > 0 THEN excluded.last_used ELSE last_used END,
+			hidden = CASE WHEN excluded.uses >= 3 THEN 0 ELSE hidden END`,
 			userID, email, a.Name, weight, now)
 	}
 }
 
+// Known is someone suggested while writing.
+type Known struct {
+	mail.Address
+	Saved bool // in the address book, not only learned from messages
+}
+
+// ForgetAddress takes someone out of the suggestions, unless they are in
+// the address book. Writing to them again brings them back; a message from
+// them doesn't.
+func (m *MailAccounts) ForgetAddress(ctx context.Context, userID int64, email string) error {
+	_, err := m.db.ExecContext(ctx, `UPDATE contacts SET hidden = 1, uses = 0 WHERE user_id = ? AND email = ? AND saved = 0`, userID, strings.ToLower(strings.TrimSpace(email)))
+	return err
+}
+
 // Suggest finds contacts matching what was typed, the most used first.
-func (m *MailAccounts) Suggest(ctx context.Context, userID int64, q string, limit int) ([]mail.Address, error) {
+func (m *MailAccounts) Suggest(ctx context.Context, userID int64, q string, limit int) ([]Known, error) {
 	like := "%" + strings.NewReplacer("%", "", "_", "").Replace(strings.ToLower(strings.TrimSpace(q))) + "%"
-	rows, err := m.db.QueryContext(ctx, `SELECT email, name FROM contacts WHERE user_id = ? AND (email LIKE ? OR lower(name) LIKE ?)
+	rows, err := m.db.QueryContext(ctx, `SELECT email, name, saved FROM contacts WHERE user_id = ? AND (hidden = 0 OR saved = 1) AND (email LIKE ? OR lower(name) LIKE ?)
 		ORDER BY uses DESC, last_used DESC LIMIT ?`, userID, like, like, limit)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
-	out := []mail.Address{}
+	out := []Known{}
 	for rows.Next() {
-		var a mail.Address
-		if err := rows.Scan(&a.Email, &a.Name); err == nil {
+		var a Known
+		if err := rows.Scan(&a.Email, &a.Name, &a.Saved); err == nil {
 			out = append(out, a)
 		}
 	}

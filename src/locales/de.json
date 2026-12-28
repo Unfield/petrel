@@ -328,7 +328,10 @@
 				"removeRow": "Zeile löschen",
 				"removeColumn": "Spalte löschen",
 				"remove": "Tabelle löschen"
-			}
+			},
+			"meant": "Meintest du {x}?",
+			"forget": "Nicht mehr vorschlagen (Umschalt+Entf)",
+			"forgetX": "{x} nicht mehr vorschlagen"
 		},
 		"s": {
 			"title": "Einstellungen",

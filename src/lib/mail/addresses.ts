@@ -48,3 +48,31 @@ export const isEmail = (s: string) => /^[^\s@,;<>()"]+@[^\s@,;<>()"]+\.[^\s@,;<>
 
 /** The addresses on a line, in lower case. */
 export const emailsOn = (line: string) => splitAddresses(line).map((x) => parseAddress(x).email.toLowerCase());
+
+// Where most private mail goes, and names close to these that are real.
+const BIG = ['gmail.com', 'googlemail.com', 'outlook.com', 'outlook.de', 'hotmail.com', 'hotmail.de', 'yahoo.com', 'yahoo.de', 'icloud.com', 'protonmail.com', 't-online.de', 'freenet.de', 'posteo.de', 'mailbox.org'];
+const REAL = /^(mail|email|ymail|cloud|gmail|googlemail|outlook|hotmail|yahoo|icloud|protonmail|t-online|freenet|posteo|mailbox)$/;
+const ENDS = /^(con|cmo|ocm|vom|cim|cm|om|co|comm|coom|xom)$/;
+
+/** One letter wrong, missing, too many, or two swapped. */
+function near(a: string, b: string): boolean {
+	if (a === b || Math.abs(a.length - b.length) > 1) return false;
+	let i = 0;
+	while (i < a.length && a[i] === b[i]) i++;
+	let j = 0;
+	while (j < Math.min(a.length, b.length) - i && a[a.length - 1 - j] === b[b.length - 1 - j]) j++;
+	const x = a.slice(i, a.length - j), y = b.slice(i, b.length - j);
+	return (x.length <= 1 && y.length <= 1) || (x.length === 2 && x === [...y].reverse().join(''));
+}
+
+/** The address probably meant when the provider's name is mistyped, as in
+ * mia@gmial.com. */
+export function meant(email: string): string | undefined {
+	const at = email.lastIndexOf('@');
+	const [name, ...rest] = email.slice(at + 1).toLowerCase().split('.');
+	if (at < 1 || rest.length !== 1) return;
+	const big = REAL.test(name)
+		? ENDS.test(rest[0]) && BIG.find((b) => b === name + '.com')
+		: BIG.find((b) => near(name, b.split('.')[0]) && (b.split('.')[1] === rest[0] || (b.endsWith('.com') && ENDS.test(rest[0]))));
+	return big ? email.slice(0, at + 1) + big : undefined;
+}

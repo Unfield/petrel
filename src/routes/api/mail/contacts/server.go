@@ -22,6 +22,8 @@ type Suggestion struct {
 	Name    string         `json:"name"`
 	Email   string         `json:"email"`
 	Members []mail.Address `json:"members,omitempty"`
+	// Learned is someone known only from messages: they can be forgotten.
+	Learned bool `json:"learned,omitempty"`
 }
 
 // Add is someone to save to the address book from a message.
@@ -56,7 +58,7 @@ func GET(ctx *kit.Ctx, in In) ([]Suggestion, error) {
 	have := map[string]bool{}
 	for _, p := range people {
 		have[strings.ToLower(p.Email)] = true
-		out = append(out, Suggestion{Name: p.Name, Email: p.Email})
+		out = append(out, Suggestion{Name: p.Name, Email: p.Email, Learned: !p.Saved})
 	}
 	// Then colleagues and contacts from the accounts' address books (keel's
 	// team directory), as Outlook suggests from the global address list.

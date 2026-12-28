@@ -2741,7 +2741,12 @@ export class MailStore {
 	}
 
 	/** People and contact groups (with members, and no email of their own) matching q. */
-	async suggest(q: string): Promise<{ name?: string; email: string; members?: { name?: string; email: string }[] }[]> {
+	/** Never suggests an address again that was only learned from messages. */
+	forget(email: string) {
+		return post('/api/mail/contacts/forget', { email }).catch((e) => this.notify(t('m.t.error', { x: (e as Error).message }), undefined, true));
+	}
+
+	async suggest(q: string): Promise<{ name?: string; email: string; learned?: boolean; members?: { name?: string; email: string }[] }[]> {
 		try {
 			return await api('/api/mail/contacts?q=' + encodeURIComponent(q));
 		} catch {

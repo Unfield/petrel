@@ -441,3 +441,32 @@ test('what was copied from the message keeps its colour', async () => {
 	await expect(body()).toContainText('Blue');
 	expect(await body().innerHTML()).not.toMatch(/span style="color/);
 });
+
+test('a mistyped provider is noticed and put right', async () => {
+	await compose();
+	await page.keyboard.type('mia@gmial.com, tom@mail.com, eva@outlook.dk, ben@web.de, jo@gmail.con,');
+	const hints = page.locator('.compose:not(.min)').getByTestId('meant');
+	await expect(hints).toHaveText(['Did you mean mia@gmail.com?', 'Did you mean jo@gmail.com?']);
+	await shot('meant');
+	await hints.first().click();
+	await expect(hints).toHaveCount(1);
+	await expect(chips('to').first()).toHaveText('mia@gmail.com');
+	await expect(chips('to')).toHaveCount(5);
+});
+
+test('a suggestion can be taken out for good', async () => {
+	await compose();
+	await page.keyboard.type('lena');
+	const options = page.locator('.compose:not(.min) .ac-list [role=option]');
+	await expect(options.first()).toBeVisible();
+	const n = await options.count();
+	await page.locator('.compose:not(.min) .ac-list .opt').first().hover();
+	await shot('forget');
+	const told = page.waitForResponse((r) => r.url().endsWith('/contacts/forget'));
+	await page.keyboard.press('Shift+Delete');
+	expect((await told).ok()).toBe(true);
+	await expect(options).toHaveCount(n - 1);
+	await page.keyboard.press('Backspace');
+	await page.waitForTimeout(400);
+	await expect(options.filter({ hasText: 'Lena Fischer' })).toHaveCount(n - 1);
+});

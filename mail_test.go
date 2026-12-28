@@ -24,6 +24,7 @@ import (
 	"github.com/emersion/go-smtp"
 
 	"petrel/internal/app"
+	"petrel/internal/mail"
 )
 
 // mailServer runs IMAP and SMTP in memory for ada@example.test.
@@ -195,10 +196,43 @@ func TestMailEndToEnd(t *testing.T) {
 	}
 
 	// Contacts learned from sending and reading.
-	var people []map[string]string
+	type person struct {
+		Email   string
+		Learned bool
+	}
+	var people []person
 	api(t, c, "GET", "/api/mail/contacts?q=ad", nil, &people)
-	if len(people) == 0 || people[0]["email"] != "ada@example.test" {
+	if len(people) == 0 || people[0].Email != "ada@example.test" || !people[0].Learned {
 		t.Errorf("contacts: %+v", people)
+	}
+	// A learned address can be forgotten, one in the address book can't.
+	forget := func(email string) []person {
+		var left []person
+		api(t, c, "POST", "/api/mail/contacts/forget", map[string]string{"email": email}, nil)
+		api(t, c, "GET", "/api/mail/contacts?q="+email, nil, &left)
+		return left
+	}
+	api(t, c, "POST", "/api/mail/contacts", map[string]string{"email": "kept@example.test"}, nil)
+	if left := forget("kept@example.test"); len(left) != 1 || left[0].Learned {
+		t.Errorf("a saved contact was forgotten: %+v", left)
+	}
+	if left := forget("Ada@example.test"); len(left) != 0 {
+		t.Errorf("still suggested: %+v", left)
+	}
+	// Nor after a message from them, only after writing to them.
+	ctx, user := context.Background(), int64(0)
+	if err := app.Current.DB.QueryRow(`SELECT user_id FROM contacts WHERE email = 'ada@example.test'`).Scan(&user); err != nil {
+		t.Fatal(err)
+	}
+	for _, weight := range []int{0, 1} {
+		app.Current.Mail.Remember(ctx, user, []mail.Address{{Email: "ada@example.test"}}, weight)
+		if left, _ := app.Current.Mail.Suggest(ctx, user, "ada@example.test", 8); len(left) != 0 {
+			t.Errorf("suggested after weight %d: %+v", weight, left)
+		}
+	}
+	app.Current.Mail.Remember(ctx, user, []mail.Address{{Email: "ada@example.test"}}, 3)
+	if left, _ := app.Current.Mail.Suggest(ctx, user, "ada@example.test", 8); len(left) != 1 {
+		t.Errorf("not suggested after writing: %+v", left)
 	}
 
 	// Labels.

@@ -4,11 +4,11 @@
 	// its end, so nothing typed is ever left out.
 	import { t } from '@ternkit/tern';
 	import { tick } from 'svelte';
-	import { emailsOn, formatAddress, isEmail, parseAddress, splitAddresses } from './addresses';
+	import { emailsOn, formatAddress, isEmail, meant, parseAddress, splitAddresses } from './addresses';
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
 
-	type Option = { name?: string; email: string; members?: { name?: string; email: string }[] };
+	type Option = { name?: string; email: string; learned?: boolean; members?: { name?: string; email: string }[] };
 	let {
 		store,
 		id,
@@ -94,12 +94,27 @@
 		input?.focus();
 	}
 
+	/** Learned from a message, perhaps mistyped: not suggested again. */
+	function forget(o: Option) {
+		options = options.filter((x) => x !== o);
+		active = Math.max(0, Math.min(active, options.length - 1));
+		void store.forget(o.email);
+		input?.focus();
+	}
+	/** The provider's name was mistyped: takes the right one. */
+	function fix(i: number, email: string) {
+		input?.focus();
+		const { name } = parseAddress(chips[i]);
+		set(chips.map((c, n) => (n === i ? formatAddress({ name, email }) : c)), typing);
+	}
+
 	function keys(e: KeyboardEvent) {
 		if (e.isComposing) return;
 		const plain = !e.metaKey && !e.ctrlKey && !e.altKey;
 		if (options.length && plain) {
 			if (e.key === 'ArrowDown') return (e.preventDefault(), void (active = (active + 1) % options.length));
 			if (e.key === 'ArrowUp') return (e.preventDefault(), void (active = (active - 1 + options.length) % options.length));
+			if (e.key === 'Delete' && e.shiftKey && options[active]?.learned) return (e.preventDefault(), forget(options[active]));
 			if (e.key === 'Escape') return (e.stopPropagation(), void (options = []));
 			// A whole address typed out is meant as it is.
 			if ((e.key === 'Enter' || (e.key === 'Tab' && !e.shiftKey)) && !isEmail(typing.trim())) return (e.preventDefault(), choose(options[active]));
@@ -183,6 +198,7 @@
 	{#each shown as c, i (c)}
 		{const a = $derived(parseAddress(c))}
 		{const bad = $derived(!isEmail(a.email))}
+		{const right = $derived(meant(a.email))}
 		<span
 			class={['rcpt', { bad }]}
 			role="button"
@@ -196,6 +212,7 @@
 			{#if bad}<Icon name="alert" size={13} />{/if}<span class="who">{a.name || a.email}</span>
 			<button tabindex="-1" onclick={(e) => (e.stopPropagation(), remove(i, false), input?.focus())} aria-label={t('m.c.removeRecipient', { x: a.name || a.email })}><Icon name="x" size={12} /></button>
 		</span>
+		{#if right}<button class="meant" onmousedown={(e) => e.preventDefault()} onclick={() => fix(i, right)} data-testid="meant"><Icon name="alert" size={13} />{t('m.c.meant', { x: right })}</button>{/if}
 	{/each}
 	{#if shown.length < chips.length}
 		<button class="rest" onmousedown={(e) => (e.preventDefault(), input?.focus())} onclick={() => input?.focus()} title={chips.slice(shown.length).map((x) => parseAddress(x).name || parseAddress(x).email).join(', ')}>{t('m.c.moreRecipients', { n: chips.length - shown.length })}</button>
@@ -218,6 +235,7 @@
 	{#if options.length}
 		<div class="ac-list" role="listbox">
 			{#each options as o, i (o.members ? 'g:' + o.name : o.email)}
+				<div class={['opt', { on: i === active }]} role="presentation">
 				<button class={{ on: i === active, group: o.members }} role="option" aria-selected={i === active} tabindex="-1" onpointermove={() => (active = i)} onmousedown={(e) => (e.preventDefault(), choose(o))}>
 					{#if o.members}
 						<Icon name="user" size={15} /><b>{o.name}</b><span>{t('m.c.groupOf', { n: o.members.length })}</span>
@@ -225,6 +243,8 @@
 						<b>{o.name || o.email}</b>{#if o.name}<span>{o.email}</span>{/if}
 					{/if}
 				</button>
+				{#if o.learned}<button class="forget" tabindex="-1" title={t('m.c.forget')} aria-label={t('m.c.forgetX', { x: o.email })} onmousedown={(e) => (e.preventDefault(), forget(o))}><Icon name="x" size={14} /></button>{/if}
+				</div>
 			{/each}
 		</div>
 	{/if}
@@ -301,6 +321,49 @@
 	.rcpt button:hover {
 		background: color-mix(in oklab, var(--text) 12%, transparent);
 		color: var(--text);
+	}
+	.meant {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		min-height: 28px;
+		padding-inline: 8px;
+		border: 0;
+		border-radius: 8px;
+		background: color-mix(in oklab, #d97706 14%, transparent);
+		color: var(--text);
+		font: inherit;
+		font-size: 13px;
+		text-align: start;
+		cursor: pointer;
+	}
+	.meant:hover {
+		background: color-mix(in oklab, #d97706 24%, transparent);
+	}
+	.opt {
+		display: flex;
+		align-items: center;
+		border-radius: 8px;
+	}
+	.opt.on {
+		background: var(--accent-soft);
+	}
+	.opt > button {
+		min-width: 0;
+		overflow-wrap: anywhere;
+	}
+	.opt .forget {
+		width: 32px;
+		height: 32px;
+		flex: none;
+		margin-inline-end: 4px;
+		padding: 0;
+		place-items: center;
+		color: var(--text-3);
+	}
+	.opt .forget:hover {
+		color: var(--text);
+		background: color-mix(in oklab, var(--text) 10%, transparent);
 	}
 	.rest {
 		height: 28px;
