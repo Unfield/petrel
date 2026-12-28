@@ -165,7 +165,9 @@
 			"pin": "Oben anheften",
 			"unpin": "Lösen",
 			"pinnedHint": "Oben im Posteingang angeheftet",
-			"forwardAtt": "Als Anhang weiterleiten"
+			"forwardAtt": "Als Anhang weiterleiten",
+			"editAsNew": "Als neue Nachricht bearbeiten",
+			"mailFrom": "E-Mails von {x} finden"
 		},
 		"dnd": {
 			"starred": "{n, plural, one {Markiert} other {# markiert}}",
@@ -1891,7 +1893,8 @@
 		"added": "{x} zu Kontakten hinzugefügt",
 		"copied": "Adresse kopiert",
 		"chat": "Im Chat schreiben",
-		"external": "Nicht in deiner Firma"
+		"external": "Nicht in deiner Firma",
+		"from": "E-Mails finden"
 	},
 	"rcpt": {
 		"subject": "Gelesen: {subject}",

@@ -17,7 +17,8 @@
 	import PersonCard from './PersonCard.svelte';
 	import SnoozeMenu from './SnoozeMenu.svelte';
 	import type { MailStore } from './store.svelte';
-	import type { Attachment, Summary } from './types';
+	import type { Attachment, Summary, DraggedPart } from './types';
+	import { PART_TYPE } from './types';
 	import { display, escapeHTML, fmtLong, fmtShort, fmtSize, hue, initials, locale } from './util';
 
 	// Messages shown with their own light colors in dark mode.
@@ -432,6 +433,16 @@
 		return store.shownImages.has(m.id) || store.prefs.images.includes(from);
 	}
 
+	/** An attachment dragged out: to the desktop it's saved (in Chrome and
+	 * Edge), onto a message being written it's attached. */
+	function dragPart(e: DragEvent, message: string, a: Attachment) {
+		if (!e.dataTransfer) return;
+		const type = a.type || 'application/octet-stream';
+		const part: DraggedPart = { message, part: a.id, name: a.name, size: a.size, type };
+		e.dataTransfer.effectAllowed = 'copy';
+		e.dataTransfer.setData(PART_TYPE, JSON.stringify(part));
+		e.dataTransfer.setData('DownloadURL', `${type.split(';')[0]}:${a.name.replace(/[:/\\]/g, '_')}:${new URL(a.url + '&download=1', location.href)}`);
+	}
 	/** The ways to answer a message, the usual one first. */
 	const ways = (m: Summary): ('reply' | 'replyAll')[] => (m.to.length + m.cc.length < 2 ? ['reply'] : store.prefs.replyAll ? ['replyAll', 'reply'] : ['reply', 'replyAll']);
 	const reply = (m: Summary, mode: 'reply' | 'replyAll' | 'forward') => store.reply(m, mode);
@@ -641,6 +652,7 @@
 											{#if m.to.length + m.cc.length > 1}<button role="menuitem" onclick={() => ((menuFor = ''), reply(m, 'replyAll'))}><Icon name="replyAll" size={16} />{t('m.a.replyAll')}</button>{/if}
 											<button role="menuitem" onclick={() => ((menuFor = ''), reply(m, 'forward'))}><Icon name="forward" size={16} />{t('m.a.forward')}</button>
 											<button role="menuitem" onclick={() => ((menuFor = ''), store.forwardAsAttachment([m]))}><Icon name="clip" size={16} />{t('m.a.forwardAtt')}</button>
+											{#if m.mailboxRole === 'sent' || isMe(m.from[0]?.email)}<button role="menuitem" onclick={() => ((menuFor = ''), store.editAsNew(m))} data-testid="edit-as-new"><Icon name="pencil" size={16} />{t('m.a.editAsNew')}</button>{/if}
 											<hr />
 											{#if it.msgs.slice(i).some((x) => x.mailboxRole !== 'sent')}<button role="menuitem" onclick={() => unreadFrom(i)} data-testid="unread-from"><Icon name="mail" size={16} />{it.msgs.length > 1 ? t('m.r.unreadFrom') : t('m.a.unread')}</button>{/if}
 											{#if it.msgs.length > 1 && m.mailboxRole !== 'trash'}<button role="menuitem" onclick={() => ((menuFor = ''), store.trashMessage(m))} data-testid="trash-message"><Icon name="trash" size={16} />{t('m.r.trashMessage')}</button>{/if}
@@ -794,7 +806,7 @@
 									<div class="atts">
 										{#each files as a (a.id)}
 											{const ext = $derived(a.name.split('.').pop()?.toUpperCase() ?? '')}
-											<a class="att" href={a.url + '&download=1'} download={a.name} title={PICTURE.test(a.type) || TAB.test(a.type) || a.type === 'message/rfc822' ? a.name : `${t('m.a.download')} ${a.name}`} onclick={(e) => show(a, files, e)} data-att={a.id}>
+											<a class="att" href={a.url + '&download=1'} download={a.name} title={PICTURE.test(a.type) || TAB.test(a.type) || a.type === 'message/rfc822' ? a.name : `${t('m.a.download')} ${a.name}`} onclick={(e) => show(a, files, e)} ondragstart={(e) => dragPart(e, m.id, a)} data-att={a.id}>
 												<span class={['att-ic', { img: a.type.startsWith('image/'), doc: !a.type.startsWith('image/') && a.type !== 'application/pdf' }]}>{ext.slice(0, 4)}</span>
 												<span style="min-width:0"><div class="att-name">{a.name}</div><div class="att-size">{fmtSize(a.size)}</div></span>
 											</a>

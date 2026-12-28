@@ -1,7 +1,8 @@
 import { formatAddresses } from './addresses';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
-import type { Contact, Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection } from './types';
+import { word } from './searchQuery';
+import type { Contact, Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart } from './types';
 import { dataURL, display, escapeHTML, quoteHeader, signatureBlock, dressed, writeStyle } from './util';
 import { findWhen } from './when';
 import { holdTab, keep, takeOver, unkeep, TAB, type Kept } from './kept';
@@ -1929,7 +1930,7 @@ export class MailStore {
 
 	/** above: text of the user's own to start with, such as a mailto:
 	 * link's body, which goes above the signature. */
-	compose(c: Partial<Compose> = {}, above = '') {
+	compose(c: Partial<Compose> = {}, above = '', signed = false) {
 		let accountId = c.accountId ?? this.defaultAccount();
 		// A shared mailbox I may only read: answer from my own.
 		const acc = this.accountById(accountId);
@@ -1938,7 +1939,7 @@ export class MailStore {
 		let html = c.html ?? '';
 		// A new message, reply or forward starts with the sender's signature,
 		// above any quoted text; a reopened draft has it already.
-		if (!c.draftId && id?.signature) html = '<br>' + signatureBlock(id.signature) + html;
+		if (!c.draftId && !signed && id?.signature) html = '<br>' + signatureBlock(id.signature) + html;
 		html = above + html;
 		this.composes = [
 			...this.composes.map((x) => ({ ...x, min: true, max: false })),
@@ -2347,6 +2348,38 @@ export class MailStore {
 		this.#saved.delete(c.key);
 		if (id) await this.#act([id], 'delete').catch(() => {});
 		this.refreshSoon(800);
+	}
+
+	/** A message sent before as a new one, to change and send again: what
+	 * Outlook calls Resend. It carries its own signature already. */
+	async editAsNew(m: Pick<Summary, 'id' | 'accountId'>) {
+		await this.load(m.id);
+		const full = this.full.get(m.id);
+		if (!full) return;
+		const shown = (a: Attachment) => a.inline && a.cid && full.body.html.includes('cid:' + a.cid);
+		const html = await this.#withImages(m.id, full.body.html, full.attachments);
+		this.compose(
+			{
+				accountId: m.accountId, to: formatAddresses(full.to), cc: formatAddresses(full.cc), bcc: formatAddresses(full.bcc), showCc: full.cc.length + full.bcc.length > 0,
+				subject: full.subject, html: full.body.plain ? html.replace(/^<div class="petrel-plain">|<\/div>$/g, '') : html, important: !!full.important,
+				identityId: this.accountById(m.accountId)?.identities?.find((i) => i.email === full.from[0]?.email.toLowerCase())?.id,
+				attachments: full.attachments.filter((a) => !shown(a)).map((a) => ({ key: ++this.#seq, name: a.name, size: a.size, type: a.type, message: m.id, part: a.id }))
+			},
+			'',
+			true
+		);
+	}
+
+	/** Everything a person sent me, in the mailbox shown. */
+	mailFrom(email: string) {
+		this.go('inbox', this.account, 'from:' + word(email));
+	}
+
+	/** Attaches a file of another message, dragged over from it. */
+	attachPart(key: number, f: DraggedPart) {
+		const c = this.composes.find((x) => x.key === key);
+		if (!c || c.attachments.some((a) => a.message === f.message && a.part === f.part)) return;
+		this.updateCompose(key, { attachments: [...c.attachments, { key: ++this.#seq, name: f.name, size: f.size, type: f.type, message: f.message, part: f.part }] });
 	}
 
 	/** Opens a saved draft in the compose window. */

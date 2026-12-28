@@ -6,12 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-28
+
 ### Added
 
 - A conversation opened from a search shows all its messages, with the ones found open and the words you searched for marked.
 - A search that finds nothing offers to clear the filters, look in all folders, or look in Trash or Spam.
 - A setting for whether the reply buttons answer the sender or everyone, as in Gmail.
 - A setting for the font and size new messages are written in.
+- Edit as new message in the menu of a message you sent: its text, recipients and attachments in a new message, to change and send again, as Outlook's Resend.
+- Find everything someone sent you: right-click a conversation, or use the card shown on a name.
+- Drag an attachment from a message onto the desktop to save it (Chrome and Edge), or onto a message you're writing to attach it.
 
 ### Changed
 
@@ -501,7 +506,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/Unfield/petrel/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/Unfield/petrel/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Unfield/petrel/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Unfield/petrel/compare/v0.4.0...v0.5.0

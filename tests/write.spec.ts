@@ -290,3 +290,46 @@ test('a message goes out in the font set', async () => {
 	const html = (await sent).postDataJSON().html as string;
 	expect(html).toMatch(/^<div style="[^"]*Georgia[^"]*font-size: ?18px[^"]*">.*Hello there/s);
 });
+
+test('a sent message goes into a new one, and its file onto another', async () => {
+	await compose();
+	await page.keyboard.type('anna@firma.de,');
+	const subject = 'Again ' + randomUUID().slice(0, 4);
+	await page.locator('.compose:not(.min) input[placeholder="Subject"]').fill(subject);
+	await body().click();
+	await page.keyboard.type('Please find it here');
+	await page.locator('.compose:not(.min) input[type=file]').first().setInputFiles({ name: 'plan.txt', mimeType: 'text/plain', buffer: Buffer.from('the plan') });
+	await expect(page.locator('.compose:not(.min) .c-file .c-progress')).toHaveCount(0);
+	const gone = page.waitForResponse((r) => r.url().endsWith('/api/mail/send'), { timeout: 15_000 });
+	await page.locator('.compose:not(.min)').getByRole('button', { name: 'Send', exact: true }).click();
+	expect((await gone).ok()).toBe(true);
+	await page.goto('/mail?folder=sent');
+	await page.locator('.row', { hasText: subject }).first().click();
+	await page.getByTestId('message-menu').last().click();
+	await shot('as-new-menu');
+	await page.getByTestId('edit-as-new').click();
+	await expect(chips('to')).toHaveText(['anna@firma.de']);
+	await expect(body()).toContainText('Please find it here');
+	await expect(page.locator('.compose:not(.min) .c-file')).toContainText('plan.txt');
+	await expect(page.locator('.compose:not(.min) input[placeholder="Subject"]')).toHaveValue(subject);
+	await shot('as-new');
+	// Its file, dragged onto a message that has none.
+	await page.locator('.compose:not(.min) .c-file button').click();
+	await expect(page.locator('.compose:not(.min) .c-file')).toHaveCount(0);
+	const data = await page.evaluateHandle(() => new DataTransfer());
+	await page.locator('[data-att]').first().dispatchEvent('dragstart', { dataTransfer: data });
+	expect(await data.evaluate((d) => d.getData('DownloadURL'))).toMatch(/^text\/plain:plan\.txt:http.*attachment/);
+	await body().dispatchEvent('drop', { dataTransfer: data });
+	await expect(page.locator('.compose:not(.min) .c-file')).toContainText('plan.txt');
+	const saved = page.waitForResponse((r) => r.url().endsWith('/api/mail/draft'));
+	expect((await saved).ok()).toBe(true);
+});
+
+test('everything from one person, from the menu of a conversation', async () => {
+	await page.goto('/mail');
+	await page.locator('.row', { hasText: 'Lena Fischer' }).first().click({ button: 'right' });
+	await shot('from-menu');
+	await page.getByTestId('rm-from').click();
+	await expect(page).toHaveURL(/q=from/);
+	await expect(page.locator('.list .row:not(.skeleton)').first()).toContainText('Lena Fischer');
+});

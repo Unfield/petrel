@@ -149,6 +149,11 @@ export type Label = { name: string; color: string };
  * another message (forwarding, or reopening a draft). */
 export type OutFile = { key: number; name: string; size: number; type: string; upload?: string; message?: string; part?: string; progress?: number; error?: string };
 
+/** An attachment dragged from a message, onto the desktop or a message
+ * being written. */
+export type DraggedPart = { message: string; part: string; name: string; size: number; type: string };
+export const PART_TYPE = 'application/x-petrel-attachment';
+
 /** Text kept to insert while writing. */
 export type Template = { id: number; name: string; subject: string; html: string };
 

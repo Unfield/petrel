@@ -13,7 +13,8 @@
 	import PictureMenu from './PictureMenu.svelte';
 	import Recipients from './Recipients.svelte';
 	import type { MailStore } from './store.svelte';
-	import type { Compose, OutFile } from './types';
+	import type { Compose, OutFile, DraggedPart } from './types';
+	import { PART_TYPE } from './types';
 	import { FONTS as FONT_CSS, writeStyle, escapeHTML, fmtSize, isMac, isPicture, pictureURL, signatureBlock } from './util';
 
 	let { store, c, inline = false }: { store: MailStore; c: Compose; inline?: boolean } = $props();
@@ -797,11 +798,16 @@
 	}
 
 	/** Files dropped on the window: pictures on the text go in it. */
-	const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+	const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.some((x) => x === 'Files' || x === PART_TYPE);
 	function dropped(e: DragEvent) {
 		dragging = false;
 		if (!hasFiles(e)) return; // text moved within the message
 		e.preventDefault();
+		const part = e.dataTransfer?.getData(PART_TYPE);
+		if (part) {
+			store.attachPart(c.key, JSON.parse(part) as DraggedPart);
+			return changed();
+		}
 		const files = [...(e.dataTransfer?.files ?? [])];
 		const onText = !!body && e.target instanceof Node && body.contains(e.target);
 		if (!onText) return attach(files);

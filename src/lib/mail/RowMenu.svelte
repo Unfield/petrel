@@ -8,6 +8,7 @@
 	import SnoozeMenu from './SnoozeMenu.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Item } from './types';
+	import { display } from './util';
 
 	let { store, item, x, y, close }: { store: MailStore; item: Item; x: number; y: number; close: () => void } = $props();
 
@@ -19,6 +20,8 @@
 	const muted = $derived(items.some((i) => store.isMuted(i)));
 	const pinned = $derived(items.some((i) => store.isPinned(i)));
 	const inInbox = $derived(items.some((i) => i.msgs.some((m) => m.mailboxRole === 'inbox')));
+	/** The last one in it who isn't me. */
+	const who = $derived([...item.msgs].reverse().map((m) => m.from[0]).find((a) => a?.email && !store.isMe(a.email)));
 	const draft = $derived(item.latest.mailboxRole === 'drafts');
 	let sub = $state<'' | 'move' | 'label' | 'snooze'>('');
 	let el = $state<HTMLDivElement>();
@@ -75,6 +78,7 @@
 				<button role="menuitem" onclick={run(() => store.reply(item.latest, 'forward'))}><Icon name="forward" size={16} />{t('m.a.forward')}</button>
 				<button role="menuitem" onclick={run(() => store.forwardAsAttachment([item.latest]))} data-testid="rm-fwd-att"><Icon name="clip" size={16} />{t('m.a.forwardAtt')}</button>
 				<button role="menuitem" onclick={run(() => store.openWindow(item.id))} data-testid="rm-window"><Icon name="external" size={16} />{t('m.a.window')}</button>
+				{#if who}<button role="menuitem" onclick={run(() => store.mailFrom(who.email))} data-testid="rm-from"><Icon name="search" size={16} /><span class="ell">{t('m.a.mailFrom', { x: display(who) })}</span></button>{/if}
 				<hr />
 			{/if}
 			{#if many}<button role="menuitem" onclick={run(() => store.forwardAsAttachment(items.map((i) => i.latest)))} data-testid="rm-fwd-att"><Icon name="clip" size={16} />{t('m.a.forwardAtt')}</button>{/if}
@@ -103,6 +107,7 @@
 	.row-menu { position: fixed; z-index: 60; }
 	.row-menu :global(.pop) { position: static; max-height: calc(100vh - 16px); }
 	hr { border: 0; border-top: 1px solid var(--border); margin: 5px 4px; }
+	.ell { max-width: 240px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.sub { margin-inline-start: auto; color: var(--text-3); }
 	.danger, .danger:hover { color: var(--danger); }
 </style>

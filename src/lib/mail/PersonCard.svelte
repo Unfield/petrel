@@ -66,6 +66,7 @@
 		{/if}
 		<div class="pc-actions">
 			<button class="btn" onclick={() => store.compose({ accountId, to: email })}><Icon name="pencil" size={16} />{t('card.mail')}</button>
+			<button class="btn" onclick={() => store.mailFrom(email)} data-testid="card-from"><Icon name="search" size={16} />{t('card.from')}</button>
 			<button class="btn" onclick={copy}><Icon name="copy" size={16} />{t('card.copy')}</button>
 			{#if card?.saved}
 				<button class="btn" onclick={() => store.showContacts(email.toLowerCase())} data-testid="card-contact"><Icon name="user" size={16} />{t('card.inContacts')}</button>
