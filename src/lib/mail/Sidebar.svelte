@@ -130,7 +130,7 @@
 
 	{#snippet more(key: string, items: MenuItem[])}
 		<div class="pop-wrap fmenu">
-			<button class="fmore" class:open={menu === key} onclick={(e) => (e.stopPropagation(), (menu = menu === key ? '' : key))} aria-label={t('m.a.more')} aria-expanded={menu === key}><Icon name="more" size={16} /></button>
+			<button class={['fmore', { open: menu === key }]} onclick={(e) => (e.stopPropagation(), (menu = menu === key ? '' : key))} aria-label={t('m.a.more')} aria-expanded={menu === key}><Icon name="more" size={16} /></button>
 			{#if menu === key}
 				<div class="pop" role="menu">
 					{#each items as it (it.label)}
@@ -145,11 +145,10 @@
 		<div class="nav-section">{t('m.fav.title')}</div>
 		<div role="list" aria-label={t('m.fav.list')}>
 			{#each favs as v (v.key)}
-				{@const at = indexOf(v)}
-				{@const last = (store.prefs.favorites?.length ?? 0) - 1}
+				{const at = $derived(indexOf(v))}
+				{const last = $derived((store.prefs.favorites?.length ?? 0) - 1)}
 				<div
-					class="folder-row fav"
-					class:drop-at={dragging && dropAt === at}
+					class={['folder-row fav', { 'drop-at': dragging && dropAt === at }]}
 					role="listitem"
 					draggable="true"
 					ondragstart={(e) => ((dragging = { f: v.f, a: v.a }), e.dataTransfer?.setData('text/plain', v.key))}
@@ -157,7 +156,7 @@
 					ondrop={(e) => drop(e, at)}
 					ondragend={() => ((dragging = null), (dropAt = -1))}
 				>
-					<button use:dropTarget={{ store, target: v.f }} class="nav-item" class:active={store.view === 'mail' && store.folder === v.f && store.account === v.a} class:has-unread={v.n > 0} title={v.sub ? `${v.name} · ${v.sub}` : v.name} onclick={() => store.go(v.f, v.a)}>
+					<button {@attach dropTarget({ store, target: v.f })} class={['nav-item', { active: store.view === 'mail' && store.folder === v.f && store.account === v.a, 'has-unread': v.n > 0 }]} title={v.sub ? `${v.name} · ${v.sub}` : v.name} onclick={() => store.go(v.f, v.a)}>
 						{#if v.color}<span class="ldot" style:background={v.color} style:margin-inline="4px"></span>{:else}<Icon name={v.icon} />{/if}
 						<span class="label">{v.name}{#if v.sub}<span class="sub">{v.sub}</span>{/if}</span>{#if v.n}<span class="count">{v.n}</span>{/if}
 					</button>
@@ -173,9 +172,9 @@
 	{/if}
 
 	{#each roles as f (f.id)}
-		{@const n = count(f.id)}
+		{const n = $derived(count(f.id))}
 		<div class="folder-row">
-			<button use:dropTarget={{ store, target: f.id }} class="nav-item" class:active={store.view === 'mail' && store.folder === f.id} class:has-unread={n > 0} title={t(`m.${f.id}`)} onclick={() => store.go(f.id)}>
+			<button {@attach dropTarget({ store, target: f.id })} class={['nav-item', { active: store.view === 'mail' && store.folder === f.id, 'has-unread': n > 0 }]} title={t(`m.${f.id}`)} onclick={() => store.go(f.id)}>
 				<Icon name={f.icon} /><span class="label">{t(`m.${f.id}`)}</span>{#if n}<span class="count">{n}</span>{/if}
 			</button>
 			{@render more('role:' + f.id, [favItem(f.id, store.account)])}
@@ -183,38 +182,38 @@
 	{/each}
 
 	{#if store.followUps.length}
-		{@const due = store.followUps.filter((f) => f.due).length}
-		<button class="nav-item" class:has-unread={due > 0} title={t('m.fu.title')} onclick={() => ((store.ui.followUps = true), (store.ui.drawer = false))}>
+		{const due = $derived(store.followUps.filter((f) => f.due).length)}
+		<button class={['nav-item', { 'has-unread': due > 0 }]} title={t('m.fu.title')} onclick={() => ((store.ui.followUps = true), (store.ui.drawer = false))}>
 			<Icon name="bell" /><span class="label">{t('m.fu.title')}</span>{#if due}<span class="count">{due}</span>{/if}
 		</button>
 	{/if}
 	{#if store.tasks.length || store.canTask}
-		{@const open = store.tasks.filter((x) => !x.done).length}
+		{const open = $derived(store.tasks.filter((x) => !x.done).length)}
 		<button class="nav-item" title={t('m.tk.title')} onclick={() => ((store.ui.tasks = true), (store.ui.drawer = false))} data-testid="tasks-nav">
 			<Icon name="checkSquare" /><span class="label">{t('m.tk.title')}</span>{#if open}<span class="count">{open}</span>{/if}
 		</button>
 	{/if}
 	{#if store.scheduled.length}
-		<button class="nav-item" class:has-unread={store.scheduled.some((x) => x.error)} title={t('m.sl.title')} onclick={() => (store.ui.scheduled = true, (store.ui.drawer = false))}>
+		<button class={['nav-item', { 'has-unread': store.scheduled.some((x) => x.error) }]} title={t('m.sl.title')} onclick={() => (store.ui.scheduled = true, (store.ui.drawer = false))}>
 			<Icon name="clock" /><span class="label">{t('m.sl.title')}</span><span class="count">{store.scheduled.length}</span>
 		</button>
 	{/if}
 
-	<button class="nav-item" class:active={store.view === 'files'} title={t('m.files.title')} onclick={() => store.showFiles()} data-testid="nav-files">
+	<button class={['nav-item', { active: store.view === 'files' }]} title={t('m.files.title')} onclick={() => store.showFiles()} data-testid="nav-files">
 		<Icon name="clip" /><span class="label">{t('m.files.title')}</span>
 	</button>
-	<button class="nav-item" class:active={store.view === 'calendar'} title={t('cal.title')} onclick={() => store.showCalendar()}>
+	<button class={['nav-item', { active: store.view === 'calendar' }]} title={t('cal.title')} onclick={() => store.showCalendar()}>
 		<Icon name="calendar" /><span class="label">{t('cal.title')}</span>
 	</button>
 	{#if store.view === 'calendar' && store.calendars.length}
 		{#each store.calendars as c (c.id)}
 			<div class="folder-row">
 				<button class="nav-item cal-item" title="{c.name} · {c.email}" onclick={() => store.toggleCalendar(c.id)} role="switch" aria-checked={!store.hiddenCalendars.has(c.id)}>
-					<span class="cbox" style:--c={c.color} class:off={store.hiddenCalendars.has(c.id)}></span><span class="label">{c.name}<span class="sub">{c.shared ? t('cal.sharedRO') : c.email}</span></span>
+					<span class={['cbox', { off: store.hiddenCalendars.has(c.id) }]} style:--c={c.color}></span><span class="label">{c.name}<span class="sub">{c.shared ? t('cal.sharedRO') : c.email}</span></span>
 				</button>
 				{#if !c.shared}
 					<div class="pop-wrap fmenu">
-						<button class="fmore" class:open={menu === 'cal:' + c.id} onclick={(e) => (e.stopPropagation(), (menu = menu === 'cal:' + c.id ? '' : 'cal:' + c.id))} aria-label={t('m.a.more')} aria-expanded={menu === 'cal:' + c.id}><Icon name="more" size={16} /></button>
+						<button class={['fmore', { open: menu === 'cal:' + c.id }]} onclick={(e) => (e.stopPropagation(), (menu = menu === 'cal:' + c.id ? '' : 'cal:' + c.id))} aria-label={t('m.a.more')} aria-expanded={menu === 'cal:' + c.id}><Icon name="more" size={16} /></button>
 						{#if menu === 'cal:' + c.id}
 							<div class="pop" role="menu">
 								<button role="menuitem" onclick={() => ((menu = ''), (store.ui.share = c.id))}><Icon name="user" size={16} />{t('cal.share.menu')}</button>
@@ -234,15 +233,15 @@
 		{#each custom as b (b.id)}
 			{#if naming === b.id}
 				<form class="naming" onsubmit={(e) => (e.preventDefault(), finishNaming())}>
-					<Icon name="folder" /><input use:focus bind:value={name} onblur={finishNaming} onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), (naming = null))} aria-label={t('m.fo.name')} />
+					<Icon name="folder" /><input {@attach focus} bind:value={name} onblur={finishNaming} onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), (naming = null))} aria-label={t('m.fo.name')} />
 				</form>
 			{:else}
 				<div class="folder-row">
-					<button use:dropTarget={{ store, target: b.id }} class="nav-item" class:active={store.folder === b.id} class:has-unread={b.unread > 0} title={b.name} onclick={() => store.go(b.id)}>
+					<button {@attach dropTarget({ store, target: b.id })} class={['nav-item', { active: store.folder === b.id, 'has-unread': b.unread > 0 }]} title={b.name} onclick={() => store.go(b.id)}>
 						<Icon name="folder" /><span class="label">{b.name}</span>{#if b.unread}<span class="count">{b.unread}</span>{/if}
 					</button>
 					<div class="pop-wrap fmenu">
-						<button class="fmore" class:open={menu === b.id} onclick={(e) => (e.stopPropagation(), (menu = menu === b.id ? '' : b.id))} aria-label={t('m.a.more')} aria-expanded={menu === b.id}><Icon name="more" size={16} /></button>
+						<button class={['fmore', { open: menu === b.id }]} onclick={(e) => (e.stopPropagation(), (menu = menu === b.id ? '' : b.id))} aria-label={t('m.a.more')} aria-expanded={menu === b.id}><Icon name="more" size={16} /></button>
 						{#if menu === b.id}
 							<div class="pop" role="menu">
 								<button role="menuitem" onclick={() => ((menu = ''), store.toggleFavorite(b.id, store.account))}><Icon name="pin" size={16} />{store.isFavorite(b.id, store.account) ? t('m.fav.remove') : t('m.fav.add')}</button>
@@ -258,7 +257,7 @@
 		{/each}
 		{#if naming === ''}
 			<form class="naming" onsubmit={(e) => (e.preventDefault(), finishNaming())}>
-				<Icon name="folder" /><input use:focus bind:value={name} placeholder={t('m.fo.name')} onblur={finishNaming} onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), (naming = null))} aria-label={t('m.fo.name')} />
+				<Icon name="folder" /><input {@attach focus} bind:value={name} placeholder={t('m.fo.name')} onblur={finishNaming} onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), (naming = null))} aria-label={t('m.fo.name')} />
 			</form>
 		{/if}
 	{/if}
@@ -267,9 +266,9 @@
 		<div class="nav-sep"></div>
 		<div class="nav-section">{t('m.labels')}</div>
 		{#each store.prefs.labels as l (l.name)}
-			{@const id = 'label:' + keywordOf(l.name)}
+			{const id = $derived('label:' + keywordOf(l.name))}
 			<div class="folder-row">
-				<button use:dropTarget={{ store, target: id }} class="nav-item" class:active={store.folder === id} title={l.name} onclick={() => store.go(id)}>
+				<button {@attach dropTarget({ store, target: id })} class={['nav-item', { active: store.folder === id }]} title={l.name} onclick={() => store.go(id)}>
 					<span class="ldot" style:background={l.color} style:margin-inline="4px"></span><span class="label">{l.name}</span>
 				</button>
 				{@render more('label:' + id, [favItem(id, store.account)])}
@@ -281,26 +280,24 @@
 		<div class="nav-sep"></div>
 		<div class="nav-section">{t('m.accounts')}</div>
 		{#if store.accounts.length > 1}
-			{@const n = store.unread('inbox', 'all')}
+			{const n = $derived(store.unread('inbox', 'all'))}
 			<div class="folder-row">
-				<button class="nav-item" class:active={store.account === 'all'} class:has-unread={n > 0} title={t('m.allInboxes')} onclick={() => store.go('inbox', 'all')}>
+				<button class={['nav-item', { active: store.account === 'all', 'has-unread': n > 0 }]} title={t('m.allInboxes')} onclick={() => store.go('inbox', 'all')}>
 					<Icon name="layers" /><span class="label">{t('m.allInboxes')}</span>{#if n}<span class="count">{n}</span>{/if}
 				</button>
 				{@render more('acc:all', [favItem('inbox', 'all')])}
 			</div>
 		{/if}
 		{#each ordered as a (a.id)}
-			{@const n = store.unread('inbox', a.id)}
-			{@const open = opened.has(a.id) && !a.error}
-			{@const main = a.id === store.prefs.primary}
+			{const n = $derived(store.unread('inbox', a.id))}
+			{const open = $derived(opened.has(a.id) && !a.error)}
+			{const main = $derived(a.id === store.prefs.primary)}
 			<div class="folder-row">
 				{#if !a.error}
-					<button class="twisty" class:open onclick={() => toggleOpen(a.id)} title={open ? t('m.hideFolders') : t('m.showFolders')} aria-label={open ? t('m.hideFolders') : t('m.showFolders')} aria-expanded={open}><Icon name="down" size={14} /></button>
+					<button class={['twisty', { open }]} onclick={() => toggleOpen(a.id)} title={open ? t('m.hideFolders') : t('m.showFolders')} aria-label={open ? t('m.hideFolders') : t('m.showFolders')} aria-expanded={open}><Icon name="down" size={14} /></button>
 				{/if}
 				<button
-					class="nav-item acct"
-					class:active={store.account === a.id && !open}
-					class:has-unread={n > 0}
+					class={['nav-item acct', { active: store.account === a.id && !open, 'has-unread': n > 0 }]}
 					title={a.error ?? a.email}
 					onclick={() => store.go('inbox', a.id)}
 				>
@@ -317,7 +314,7 @@
 				<div class="kids">
 					{#each foldersOf(a) as k (k.id)}
 						<div class="folder-row">
-							<button use:dropTarget={{ store, target: k.id }} class="nav-item kid" class:active={store.view === 'mail' && store.folder === k.id && store.account === a.id} class:has-unread={k.n > 0} title="{k.name} · {a.email}" onclick={() => store.go(k.id, a.id)}>
+							<button {@attach dropTarget({ store, target: k.id })} class={['nav-item kid', { active: store.view === 'mail' && store.folder === k.id && store.account === a.id, 'has-unread': k.n > 0 }]} title="{k.name} · {a.email}" onclick={() => store.go(k.id, a.id)}>
 								<Icon name={k.icon} size={16} /><span class="label">{k.name}</span>{#if k.n}<span class="count">{k.n}</span>{/if}
 							</button>
 							{@render more(`kid:${a.id}:${k.id}`, [favItem(k.id, a.id)])}
@@ -330,9 +327,9 @@
 
 	<div class="foot">
 		{#each quotas as a (a.id)}
-			{@const q = a.quota!}
+			{const q = $derived(a.quota!)}
 			<div class="storage" title={a.email}>
-				{#if q.limit}<div class="meter" role="meter" aria-valuenow={pct(q)} aria-valuemin={0} aria-valuemax={100} aria-label={t('m.storageOf', { email: a.email })}><i class:full={pct(q) >= 90} style:width="{pct(q)}%"></i></div>{/if}
+				{#if q.limit}<div class="meter" role="meter" aria-valuenow={pct(q)} aria-valuemin={0} aria-valuemax={100} aria-label={t('m.storageOf', { email: a.email })}><i class={{ full: pct(q) >= 90 }} style:width="{pct(q)}%"></i></div>{/if}
 				{q.limit ? t('m.storage', { used: fmtSize(q.used), total: fmtSize(q.limit) }) : t('m.storageUsed', { used: fmtSize(q.used) })}{#if !acc && store.accounts.length > 1}<span class="sub">{a.email}</span>{/if}
 				<!-- As Gmail's Manage storage: the biggest messages, in all folders. -->
 				<button class="free" onclick={() => ((store.search = 'larger:5M'), store.go('all', a.id))} data-testid="large-mail">{t('m.largeMail')}</button>

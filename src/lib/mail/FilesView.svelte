@@ -138,7 +138,7 @@
 	</div>
 	<div class="chips">
 		{#each KINDS as k (k)}
-			<button class="chip" class:on={kind === k} onclick={() => (kind = k)} data-testid="files-kind-{k}">{t(`m.files.k_${k}` as MessageKey)}</button>
+			<button class={['chip', { on: kind === k }]} onclick={() => (kind = k)} data-testid="files-kind-{k}">{t(`m.files.k_${k}` as MessageKey)}</button>
 		{/each}
 	</div>
 	{#if failed}<div class="list-error"><Icon name="alert" size={16} />{failed}</div>{/if}

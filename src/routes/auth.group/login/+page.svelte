@@ -29,13 +29,13 @@
 		class="direct"
 		method="POST"
 		action="?/mailbox"
-		use:enhance={() => {
+		{@attach enhance(() => {
 			busy = true;
 			return async ({ update }) => {
 				await update({ reset: false });
 				busy = false;
 			};
-		}}
+		})}
 	>
 		<h1>{t('acc.login.directTitle')}</h1>
 		<p>{t('acc.login.directBody')}</p>

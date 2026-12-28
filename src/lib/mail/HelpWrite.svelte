@@ -64,7 +64,7 @@
 </script>
 
 {#if available}
-	<button class="tb" bind:this={btn} class:on={open} onmousedown={(e) => e.preventDefault()} onclick={() => (open = !open)} title={t('m.hw.title')} aria-label={t('m.hw.title')} aria-expanded={open} data-testid="help-write"><Icon name="sparkles" size={17} /></button>
+	<button class={['tb', { on: open }]} bind:this={btn} onmousedown={(e) => e.preventDefault()} onclick={() => (open = !open)} title={t('m.hw.title')} aria-label={t('m.hw.title')} aria-expanded={open} data-testid="help-write"><Icon name="sparkles" size={17} /></button>
 	{#if open}
 		<div class="pop hw-pop" bind:this={pop} popover="manual" role="dialog" aria-label={t('m.hw.title')} tabindex="-1" data-testid="help-write-pop">
 			<div class="pop-title">{t('m.hw.title')}</div>

@@ -330,7 +330,7 @@
 				<button class="tb wide" onclick={() => store.step(-1)} disabled={idx <= 0} title="{t('m.a.prev')} (K)"><Icon name="up" /></button>
 				<button class="tb wide" onclick={() => store.step(1)} disabled={idx >= store.items.length - 1} title="{t('m.a.next')} (J)"><Icon name="down" /></button>
 			{/if}
-			<button class="tb" class:on={flagged} onclick={() => store.toggleFlag(it.id)} title="{flagged ? t('m.a.unstar') : t('m.a.star')} (S)"><Icon name="star" filled={flagged} /></button>
+			<button class={['tb', { on: flagged }]} onclick={() => store.toggleFlag(it.id)} title="{flagged ? t('m.a.unstar') : t('m.a.star')} (S)"><Icon name="star" filled={flagged} /></button>
 			{#if last}
 				<div class="pop-wrap">
 					<button class="tb" onclick={() => ((moreOpen = !moreOpen), (moveOpen = labelOpen = snoozeOpen = false))} title={t('m.a.more')} aria-expanded={moreOpen}><Icon name="more" /></button>
@@ -373,7 +373,7 @@
 								<button role="menuitem" onclick={() => ((moreOpen = false), store.mute(items))}><Icon name="bellOff" size={16} />{t('m.a.mute')} <kbd>M</kbd></button>
 							{/if}
 							{#if last.from[0] && !isMe(last.from[0].email)}
-								{@const who = last.from[0].name || last.from[0].email}
+								{const who = $derived(last.from[0].name || last.from[0].email)}
 								<button role="menuitem" onclick={() => ((moreOpen = false), store.sweep(last.from[0].email, 'archive'))} data-testid="sweep-archive"><Icon name="archive" size={16} />{t('m.r.sweepArchive', { x: who })}</button>
 								<button role="menuitem" onclick={() => ((moreOpen = false), store.sweep(last.from[0].email, 'trash'))}><Icon name="trash" size={16} />{t('m.r.sweepTrash', { x: who })}</button>
 								<a role="menuitem" href="/settings/mailboxes/{last.accountId}?filter={encodeURIComponent(last.from[0].email)}" onclick={() => (moreOpen = false)}><Icon name="filter" size={16} />{t('m.r.filterLike')}</a>
@@ -400,8 +400,8 @@
 				</div>
 
 				{#each it.msgs as m, i (m.id)}
-					{@const s = m.from[0] ?? { email: '?' }}
-					{@const full = store.full.get(m.id)}
+					{const s = $derived(m.from[0] ?? { email: '?' })}
+					{const full = $derived(store.full.get(m.id))}
 					{#if hideMiddle && i > 0 && i < it.msgs.length - 1}
 						{#if i === 1}
 							<div class="earlier"><button onclick={() => store.expanded.add(it.id + ':all')}>{t('m.earlier', { n: it.msgs.length - 2 })}</button></div>
@@ -443,7 +443,7 @@
 									<button class="tb" onclick={() => reply(m, 'reply')} title={t('m.a.reply')}><Icon name="reply" /></button>
 									<button class="tb" onclick={() => reply(m, 'forward')} title={t('m.a.forward')}><Icon name="forward" /></button>
 									{#if store.dark && full && !full.body.plain}
-										{@const orig = original.has(m.id)}
+										{const orig = $derived(original.has(m.id))}
 										<button class="tb" onclick={() => (orig ? original.delete(m.id) : original.add(m.id))} title={orig ? t('m.r.darkBody') : t('m.r.lightBody')} aria-pressed={orig} data-testid="body-light"><Icon name={orig ? 'moon' : 'sun'} /></button>
 									{/if}
 									{#if !full?.reaction && !isMe(s.email)}
@@ -462,7 +462,7 @@
 								</div>
 							</header>
 							{#if full}
-								{@const files = full.attachments.filter((a) => (!a.inline || !a.cid) && !(full.invite && a.type.startsWith('text/calendar')))}
+								{const files = $derived(full.attachments.filter((a) => (!a.inline || !a.cid) && !(full.invite && a.type.startsWith('text/calendar'))))}
 								{#if full.spoofed}
 									<div class="img-banner spoofed" role="alert" data-testid="spoofed">
 										<Icon name="alert" size={16} />
@@ -473,7 +473,7 @@
 								{#if full.caution?.kind === 'first'}
 									<div class="first-contact" data-testid="first-contact"><Icon name="user" size={14} />{t('m.r.cFirst', { email: s.email })}</div>
 								{:else if full.caution}
-									{@const c = full.caution}
+									{const c = $derived(full.caution)}
 									<div class="img-banner spoofed" role="alert" data-testid="caution">
 										<Icon name="alert" size={16} />
 										<span style="flex:1;min-width:180px"><strong>{t('m.r.cTitle')}</strong> {t(c.kind === 'impersonation' ? 'm.r.cImpersonation' : c.kind === 'nameEmail' ? 'm.r.cNameEmail' : 'm.r.cLookalike', { email: s.email, known: c.known ?? '', domain: s.email.split('@').pop() ?? '' })}</span>
@@ -491,18 +491,18 @@
 										</div>
 									</div>
 								{:else if full.vote?.length}
-									{@const mine = store.votes.get(full.id)}
+									{const mine = $derived(store.votes.get(full.id))}
 									<div class="img-banner poll" data-testid="vote">
 										<Icon name="list" size={16} />
 										<span style="flex:1;min-width:160px">{mine ? t('m.vote.sent', { x: mine }) : t('m.vote.ask')}</span>
 										{#each full.vote as c (c)}
-											<button class="btn" class:primary={mine === c} onclick={() => store.vote(full, c)}>{c}</button>
+											<button class={['btn', { primary: mine === c }]} onclick={() => store.vote(full, c)}>{c}</button>
 										{/each}
 									</div>
 								{/if}
 								{#if full.pgp}
-									{@const g = full.pgp}
-									<div class="pgp" class:bad={g.signature?.status === 'bad' || g.error}>
+									{const g = $derived(full.pgp)}
+									<div class={['pgp', { bad: g.signature?.status === 'bad' || g.error }]}>
 										{#if g.encrypted}<Icon name="lock" size={15} /><span>{g.decrypted ? t('m.pgp.decrypted') : g.locked ? t('m.pgp.locked') : g.error}</span>{/if}
 										{#if g.signature}
 											<Icon name={g.signature.status === 'good' ? 'seal' : 'alert'} size={15} />
@@ -529,13 +529,13 @@
 									</div>
 								{/if}
 								{#if full.invite}
-									{@const inv = full.invite}
-									{@const ev = inv.event}
+									{const inv = $derived(full.invite)}
+									{const ev = $derived(inv.event)}
 									<div class="invite">
 										<div class="inv-date"><b>{new Date(ev.start).getDate()}</b><span>{new Intl.DateTimeFormat(locale(), { month: 'short' }).format(new Date(ev.start))}</span></div>
 										<div class="inv-main">
 											<div class="inv-kind">{inv.method === 'CANCEL' ? t('cal.cancelled') : t('cal.invite')}</div>
-											<b class:struck={inv.method === 'CANCEL'}>{ev.title}</b>
+											<b class={{ struck: inv.method === 'CANCEL' }}>{ev.title}</b>
 											<span>{ev.allDay ? new Intl.DateTimeFormat(locale(), { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(ev.start)) : `${new Intl.DateTimeFormat(locale(), { dateStyle: 'full', timeStyle: 'short' }).format(new Date(ev.start))} – ${new Intl.DateTimeFormat(locale(), { timeStyle: 'short' }).format(new Date(ev.end))}`}</span>
 											{#if ev.location}<span>{ev.location}</span>{/if}
 											{#if ev.organizer}<span>{t('cal.organizer')}: {ev.organizer.name || ev.organizer.email}</span>{/if}
@@ -549,14 +549,14 @@
 											{#if inv.method === 'REQUEST'}
 												<div class="inv-actions">
 													{#each [['accepted', 'cal.accept', 'ACCEPTED'], ['tentative', 'cal.maybe', 'TENTATIVE'], ['declined', 'cal.decline', 'DECLINED']] as const as [s, label, code] (s)}
-														<button class="btn sm" class:primary={inv.status === code} onclick={() => store.respond(m.id, inv.part, s)}>{t(label)}</button>
+														<button class={['btn sm', { primary: inv.status === code }]} onclick={() => store.respond(m.id, inv.part, s)}>{t(label)}</button>
 													{/each}
 												</div>
 											{/if}
 										</div>
 									</div>
 								{/if}
-								{@const sum = summaries.get(m.id)}
+								{const sum = $derived(summaries.get(m.id))}
 								{#if sum}
 									<div class="sum-card" data-testid="summary">
 										<div class="sum-head"><Icon name="sparkles" size={16} /><b>{t('m.sum.title')}</b><button class="icon-btn sm" onclick={() => summaries.delete(m.id)} aria-label={t('m.sum.close')}><Icon name="x" size={14} /></button></div>
@@ -565,7 +565,7 @@
 										{:else}<div class="sum-muted">{t('m.sum.working')}</div>{/if}
 									</div>
 								{/if}
-								{@const tr = translated.get(m.id)}
+								{const tr = $derived(translated.get(m.id))}
 								{#if translatingId === m.id}
 									<div class="tr-bar" data-testid="translating"><Icon name="globe" size={16} />{t('m.tr.working')}</div>
 								{:else if tr}
@@ -577,7 +577,7 @@
 									<div class="msg-body"><MessageBody html={full.body.html} plain={full.body.plain} images={imagesOn(m)} messageId={m.id} dark={store.dark && !original.has(m.id)} /></div>
 								{/if}
 								{#if files.length}
-									{@const zip = files.length > 1 && !full.pgp?.encrypted}
+									{const zip = $derived(files.length > 1 && !full.pgp?.encrypted)}
 									{#if filePicker.url || zip}
 										<div class="atts-save">
 											{#if zip}
@@ -590,9 +590,9 @@
 									{/if}
 									<div class="atts">
 										{#each files as a (a.id)}
-											{@const ext = a.name.split('.').pop()?.toUpperCase() ?? ''}
+											{const ext = $derived(a.name.split('.').pop()?.toUpperCase() ?? '')}
 											<a class="att" href={a.url + '&download=1'} download={a.name} title={PICTURE.test(a.type) || TAB.test(a.type) || a.type === 'message/rfc822' ? a.name : `${t('m.a.download')} ${a.name}`} onclick={(e) => show(a, files, e)} data-att={a.id}>
-												<span class="att-ic" class:img={a.type.startsWith('image/')} class:doc={!a.type.startsWith('image/') && a.type !== 'application/pdf'}>{ext.slice(0, 4)}</span>
+												<span class={['att-ic', { img: a.type.startsWith('image/'), doc: !a.type.startsWith('image/') && a.type !== 'application/pdf' }]}>{ext.slice(0, 4)}</span>
 												<span style="min-width:0"><div class="att-name">{a.name}</div><div class="att-size">{fmtSize(a.size)}</div></span>
 											</a>
 											{#if filePicker.url && OFFICE.test(a.name)}
@@ -620,7 +620,7 @@
 				{/each}
 
 				{#if last}
-					{@const a = answer ?? last}
+					{const a = $derived(answer ?? last)}
 					{#if smart.get(a.id)?.length}
 						<div class="smart-replies" data-testid="smart-replies">
 							{#each smart.get(a.id) ?? [] as s (s)}

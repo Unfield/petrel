@@ -33,8 +33,8 @@
 		<p class="fu-lead">{t('m.fu.lead')}</p>
 		<ul class="fu-list">
 			{#each store.followUps as f (f.id)}
-				{@const acc = store.accounts.length > 1 ? store.accountById(f.accountId) : undefined}
-				<li class:due={f.due}>
+				{const acc = $derived(store.accounts.length > 1 ? store.accountById(f.accountId) : undefined)}
+				<li class={{ due: f.due }}>
 					<div class="fu-main">
 						<span class="fu-state"><Icon name={f.due ? 'bell' : 'clock'} size={14} />{f.due ? t('m.fu.noReply', { when: ago(f.sentAt) }) : t('m.fu.waiting', { when: store.when(new Date(f.dueAt)) })}</span>
 						<span class="fu-subject">{f.subject || t('m.noSubject')}</span>

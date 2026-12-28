@@ -37,14 +37,14 @@
 </script>
 
 {#snippet row(x: Task)}
-	<li class:done={x.done}>
+	<li class={{ done: x.done }}>
 		<button class="tk-check" role="checkbox" aria-checked={x.done} aria-label={t('m.tk.done')} onclick={() => store.saveTask(x, { done: !x.done })}>
 			<Icon name={x.done ? 'checkSquare' : 'square'} size={20} />
 		</button>
 		<div class="tk-main">
 			<input class="tk-title" value={x.title} aria-label={t('m.tk.title')} onchange={(e) => e.currentTarget.value.trim() && store.saveTask(x, { title: e.currentTarget.value.trim() })} />
 			<div class="tk-meta">
-				<label class="tk-due" class:late={overdue(x)}>
+				<label class={['tk-due', { late: overdue(x) }]}>
 					<Icon name="calendar" size={13} />
 					<span>{x.due ? (overdue(x) ? t('m.tk.overdue') + ' · ' : '') + dueText(x.due) : t('m.tk.due')}</span>
 					<input type="date" value={x.due?.slice(0, 10) ?? ''} onchange={(e) => store.saveTask(x, { due: e.currentTarget.value ? e.currentTarget.value + 'T00:00:00Z' : undefined })} aria-label={t('m.tk.due')} />

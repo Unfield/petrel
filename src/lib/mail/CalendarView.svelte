@@ -435,7 +435,7 @@
 		</label>
 		<div class="views" role="radiogroup" aria-label={t('cal.view')}>
 			{#each ['day', 'week', 'month', 'agenda'] as const as v (v)}
-				<button class:on={view === v} role="radio" aria-checked={view === v} onclick={() => (view = v)}>{t(`cal.${v}` as MessageKey)}</button>
+				<button class={{ on: view === v }} role="radio" aria-checked={view === v} onclick={() => (view = v)}>{t(`cal.${v}` as MessageKey)}</button>
 			{/each}
 		</div>
 		<button class="btn primary sm" onclick={() => create(new Date(Math.max(+cursor, +today) + 10 * 3600e3))}><Icon name="plus" size={16} />{t('cal.new')}</button>
@@ -450,8 +450,8 @@
 				<div class="cal-empty"><Icon name="search" size={28} /><b>{t('cal.noResults')}</b></div>
 			{:else}
 				{#each results as e (e.id + e.start)}
-					{@const d = new Date(e.start)}
-					<div class="aday" class:today={sameDay(d, today)} class:past={+new Date(e.end) < Date.now()}>
+					{const d = $derived(new Date(e.start))}
+					<div class={['aday', { today: sameDay(d, today), past: +new Date(e.end) < Date.now() }]}>
 						<div class="adate"><b>{d.getDate()}</b><span>{fmt({ weekday: 'short', month: 'short', ...(d.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}) }, d)}</span></div>
 						<div class="alist">
 							<button class="aev" style:--c={e.color} onclick={() => openFound(e)}>
@@ -470,12 +470,12 @@
 		<div class="month">
 			{#each days.slice(0, 7) as d (+d)}<div class="dow">{fmt({ weekday: 'short' }, d)}</div>{/each}
 			{#each days as d (+d)}
-				{@const list = on(d)}
+				{const list = $derived(on(d))}
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-				<div class="mday" class:other={d.getMonth() !== cursor.getMonth()} class:today={sameDay(d, today)} ondblclick={() => create(new Date(+d + 9 * 3600e3))}>
+				<div class={['mday', { other: d.getMonth() !== cursor.getMonth(), today: sameDay(d, today) }]} ondblclick={() => create(new Date(+d + 9 * 3600e3))}>
 					<button class="dnum" onclick={() => ((cursor = d), (view = 'day'))}>{d.getDate()}</button>
 					{#each list.slice(0, 3) as e (e.id + e.start)}
-						<button class="chip-ev" class:solid={e.allDay} style:--c={e.color} onclick={() => open(e)} title={e.title}>
+						<button class={['chip-ev', { solid: e.allDay }]} style:--c={e.color} onclick={() => open(e)} title={e.title}>
 							{#if !e.allDay}<i>{time(new Date(e.start))}</i>{/if}{e.title}
 						</button>
 					{/each}
@@ -486,9 +486,9 @@
 	{:else if view === 'agenda'}
 		<div class="agenda">
 			{#each days as d (+d)}
-				{@const list = on(d)}
+				{const list = $derived(on(d))}
 				{#if list.length}
-					<div class="aday" class:today={sameDay(d, today)}>
+					<div class={['aday', { today: sameDay(d, today) }]}>
 						<div class="adate"><b>{d.getDate()}</b><span>{fmt({ weekday: 'short', month: 'short' }, d)}</span></div>
 						<div class="alist">
 							{#each list as e (e.id + e.start)}
@@ -507,10 +507,10 @@
 			{#if !shown.length && !loading}<div class="cal-empty"><b>{t('cal.nothing')}</b></div>{/if}
 		</div>
 	{:else}
-		<div class="tgrid-head" class:zones={zone2} style:--n={days.length}>
+		<div class={['tgrid-head', { zones: zone2 }]} style:--n={days.length}>
 			<div class="gutter">{#if zone2}<span class="zn" title={zone2.replaceAll('_', ' ')}>{zoneName}</span><span class="zn">{hereName}</span>{/if}</div>
 			{#each days as d (+d)}
-				<button class="th" class:today={sameDay(d, today)} onclick={() => ((cursor = d), (view = 'day'))}><span>{fmt({ weekday: 'short' }, d)}</span><b>{d.getDate()}</b></button>
+				<button class={['th', { today: sameDay(d, today) }]} onclick={() => ((cursor = d), (view = 'day'))}><span>{fmt({ weekday: 'short' }, d)}</span><b>{d.getDate()}</b></button>
 			{/each}
 			<div class="gutter allday-label">{t('cal.allDay')}</div>
 			{#each days as d (+d)}
@@ -520,21 +520,19 @@
 				</div>
 			{/each}
 		</div>
-		<div class="tgrid" class:zones={zone2} bind:this={grid} style:--n={days.length} style:--hour="{HOUR}px">
+		<div class={['tgrid', { zones: zone2 }]} bind:this={grid} style:--n={days.length} style:--hour="{HOUR}px">
 			<div class="gutter" data-testid="cal-gutter">
 				{#each hours as h (h)}<div class="hl">{#if zone2}<span class="z2">{h ? zoneLabel(h) : ''}</span>{/if}<span>{h ? hourLabel(h) : ''}</span></div>{/each}
 			</div>
 			{#each days as d (+d)}
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-				<div class="col" class:today={sameDay(d, today)} onclick={(e) => { if (e.target === e.currentTarget) { const y = e.offsetY; create(new Date(+d + Math.floor(y / (HOUR / 2)) * 1800e3)); } }}>
+				<div class={['col', { today: sameDay(d, today) }]} onclick={(e) => { if (e.target === e.currentTarget) { const y = e.offsetY; create(new Date(+d + Math.floor(y / (HOUR / 2)) * 1800e3)); } }}>
 					{#each layoutDay(d) as p (p.e.id + p.e.start)}
-						{@const key = p.e.id + p.e.start}
-						{@const g = drag?.key === key ? drag : null}
-						{@const movable = mayMove(p.e)}
+						{const key = $derived(p.e.id + p.e.start)}
+						{const g = $derived(drag?.key === key ? drag : null)}
+						{const movable = $derived(mayMove(p.e))}
 						<button
-							class="ev"
-							class:movable
-							class:dragging={!!g}
+							class={['ev', { movable, dragging: !!g }]}
 							style:--c={p.e.color}
 							style:top="{p.top + (g?.dy ?? 0)}px"
 							style:height="{Math.max(QUARTER, p.height + (g?.dh ?? 0))}px"
@@ -559,7 +557,7 @@
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 	<div class="ev-scrim" onclick={() => (editing = null)}></div>
 	<div class="ev-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-label={editing.id ? t('cal.edit') : t('cal.new')} onkeydown={(e) => e.key === 'Escape' && (editing = null)}>
-		<input class="ev-title" bind:value={editing.title} placeholder={t('cal.titlePlaceholder')} use:focus onkeydown={(e) => e.key === 'Enter' && save()} />
+		<input class="ev-title" bind:value={editing.title} placeholder={t('cal.titlePlaceholder')} {@attach focus} onkeydown={(e) => e.key === 'Enter' && save()} />
 		<div class="ev-row">
 			<label class="check"><input type="checkbox" bind:checked={editing.allDay} />{t('cal.allDay')}</label>
 			<label class="check"><input type="checkbox" bind:checked={editing.away} />{t('cal.away')}</label>
@@ -601,12 +599,12 @@
 		</select>
 		{#if editing.organizer && !mayInvite(editing)}
 			<div class="people"><div><b>{t('cal.organizer')}</b> {editing.organizer.name || editing.organizer.email}</div></div>
-			{@const me = myAttendee(editing)}
+			{const me = $derived(myAttendee(editing))}
 			{#if me && editing.id}
 				<div class="ev-answer" data-testid="ev-answer">
 					<span>{t('cal.going')}</span>
 					{#each [['accepted', 'cal.accept', 'ACCEPTED'], ['tentative', 'cal.maybe', 'TENTATIVE'], ['declined', 'cal.decline', 'DECLINED']] as const as [s, label, code] (s)}
-						<button class="btn sm" class:primary={me.status === code} disabled={answering} onclick={() => answer(s)}>{t(label)}</button>
+						<button class={['btn sm', { primary: me.status === code }]} disabled={answering} onclick={() => answer(s)}>{t(label)}</button>
 					{/each}
 				</div>
 			{/if}

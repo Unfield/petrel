@@ -31,7 +31,7 @@
 		{:else}
 			<ul class="sl-list">
 				{#each store.scheduled as s (s.id)}
-					{@const acc = store.accounts.length > 1 ? store.accountById(s.accountId) : undefined}
+					{const acc = $derived(store.accounts.length > 1 ? store.accountById(s.accountId) : undefined)}
 					<li>
 						<div class="sl-main">
 							<span class="sl-when"><Icon name="clock" size={14} />{store.when(new Date(s.sendAt))}</span>

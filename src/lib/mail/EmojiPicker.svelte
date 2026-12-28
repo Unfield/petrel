@@ -71,7 +71,7 @@
 	});
 </script>
 
-<button class="tb" bind:this={btn} class:on={open} onmousedown={(e) => e.preventDefault()} onclick={toggle} title={t('m.emoji.title')} aria-label={t('m.emoji.title')} aria-expanded={open} data-testid="emoji"><Icon name="smile" size={17} /></button>
+<button class={['tb', { on: open }]} bind:this={btn} onmousedown={(e) => e.preventDefault()} onclick={toggle} title={t('m.emoji.title')} aria-label={t('m.emoji.title')} aria-expanded={open} data-testid="emoji"><Icon name="smile" size={17} /></button>
 {#if open}
 	<div class="pop emoji-pop" bind:this={pop} popover="manual" role="dialog" aria-label={t('m.emoji.title')} tabindex="-1" data-testid="emoji-pop">
 		{#if recent.length}

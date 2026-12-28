@@ -457,12 +457,7 @@
 <svelte:window onkeydown={keydown} onclick={clicked} bind:innerWidth={width} />
 
 <div
-	class="pm app"
-	class:solo
-	class:rail
-	class:drawer-open={store.ui.drawer}
-	class:resizing={!!resizing}
-	class:rows={resizing === 'rows'}
+	class={['pm app', { solo, rail, 'drawer-open': store.ui.drawer, resizing: !!resizing, rows: resizing === 'rows' }]}
 	data-mode={store.prefs.mode}
 	data-preset={store.prefs.preset}
 	data-density={store.prefs.density}
@@ -567,7 +562,7 @@
 			{:else if store.view === 'files'}
 				<main class="main" data-layout="off"><FilesView {store} /></main>
 			{:else}
-				<main class="main" class:reading={!!store.openId && !!store.item(store.openId)} data-layout={layout} bind:this={main}>
+				<main class={['main', { reading: !!store.openId && !!store.item(store.openId) }]} data-layout={layout} bind:this={main}>
 					{#if solo}
 						{#if gone}<section class="pane list-pane"><div class="empty"><b>{t('m.solo.gone')}</b></div></section>{/if}
 					{:else}<MessageList {store} />{/if}
@@ -584,7 +579,7 @@
 	{/if}
 
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-	<div class="scrim" class:show={store.ui.settings || store.ui.drawer} onclick={() => ((store.ui.settings = false), (store.ui.drawer = false))}></div>
+	<div class={['scrim', { show: store.ui.settings || store.ui.drawer }]} onclick={() => ((store.ui.settings = false), (store.ui.drawer = false))}></div>
 	<Settings {store} {dark} />
 	{#if store.ui.palette}<Palette {store} />{/if}
 	{#if store.ui.help}<Help {store} />{/if}
@@ -598,7 +593,7 @@
 		{#each store.composes as c (c.key)}<Compose {store} {c} />{/each}
 	</div>
 
-	<div class="toast" class:show={!!store.toast} class:error={store.toast?.error} role="status" aria-live="polite">
+	<div class={['toast', { show: !!store.toast, error: store.toast?.error }]} role="status" aria-live="polite">
 		{#if store.toast}
 			<span class="tmsg">{store.toast.msg}</span>
 			{#if store.toast.undo}

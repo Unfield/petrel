@@ -84,12 +84,12 @@
 						<a class="who" href="/settings/mailboxes/{a.id}"><b>{a.displayName || a.email}</b>{#if a.displayName}<span>{a.email}</span>{/if}</a>
 						{#if a.shared}<Badge>{t('acc.sh.badge')}</Badge><span class="owner">{t('acc.sh.from', { owner: a.shared.owner })}</span>{:else}<Badge>{a.protocol.toUpperCase()}</Badge>{/if}
 						{#if a.shared}
-							<form method="POST" action="?/remove" use:enhance>
+							<form method="POST" action="?/remove" {@attach enhance}>
 								<input type="hidden" name="id" value={a.id} />
 								<Button type="submit" variant="ghost" size="sm">{t('acc.sh.leave')}</Button>
 							</form>
 						{:else if !data.direct}
-							<form method="POST" action="?/remove" use:enhance>
+							<form method="POST" action="?/remove" {@attach enhance}>
 								<input type="hidden" name="id" value={a.id} />
 								<Button type="submit" variant="ghost" size="sm">{t('acc.mb.disconnect')}</Button>
 							</form>
@@ -127,7 +127,7 @@
 				class="grid"
 				method="POST"
 				action="?/connect"
-				use:enhance={() => {
+				{@attach enhance(() => {
 					submitting = true;
 					return async ({ update, result }) => {
 						await update({ reset: false });
@@ -137,7 +137,7 @@
 							email = '';
 						}
 					};
-				}}
+				})}
 			>
 				{#if source}<Alert tone={source === 'guess' ? 'warning' : 'info'}>{t(`acc.mb.src.${source}` as MessageKey)}</Alert>{/if}
 				{#if f?.message && !f.done}<Alert tone="danger" live>{f.message}</Alert>{/if}

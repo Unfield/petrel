@@ -118,7 +118,7 @@
 					<ul class="opts" role="listbox">
 						{#each options as o, i (o.members ? 'g:' + o.name : o.email)}
 							<li role="option" aria-selected={i === active}>
-								<button type="button" class:on={i === active} onmousedown={(e) => (e.preventDefault(), pick(o))}>
+								<button type="button" class={{ on: i === active }} onmousedown={(e) => (e.preventDefault(), pick(o))}>
 									<b>{o.name || o.email}</b>{#if o.members}<span>{t('m.c.groupOf', { n: o.members.length })}</span>{:else if o.name}<span>{o.email}</span>{/if}
 								</button>
 							</li>
@@ -148,7 +148,7 @@
 					{#if a.kind}<Icon name="calendar" size={14} />{/if}
 					<b title={a.email}>{a.name || a.email}</b>
 					{#if a.status && a.status !== 'NEEDS-ACTION'}<span class="ps {a.status.toLowerCase()}">{t(`cal.ps.${a.status}` as MessageKey)}</span>
-					{:else if known(a.email)}<span class="ps" class:clash={clash(a.email)}>{clash(a.email) ? t('cal.busy') : t('cal.free')}</span>{/if}
+					{:else if known(a.email)}<span class={['ps', { clash: clash(a.email) }]}>{clash(a.email) ? t('cal.busy') : t('cal.free')}</span>{/if}
 				</div>
 				<div class="strip" title={known(a.email) ? '' : t('cal.noBusy')}>
 					{#if !allDay}<span class="mine" style={span(start, end)}></span>{/if}

@@ -50,7 +50,7 @@
 	<div class="pop-title">{t('m.a.moveTo')}</div>
 	<input class="newlabel" {@attach (el) => void focus(el)} bind:value={q} oninput={() => (at = 0)} onkeydown={key} placeholder={t('m.a.findFolder')} aria-label={t('m.a.findFolder')} autocomplete="off" spellcheck="false" />
 	{#each found as f, i (f.id)}
-		<button class="lbl" class:at={i === pick} role="menuitem" onclick={() => go(f)}><Icon name={f.icon} size={16} />{f.name}</button>
+		<button class={['lbl', { at: i === pick }]} role="menuitem" onclick={() => go(f)}><Icon name={f.icon} size={16} />{f.name}</button>
 	{:else}
 		<div class="none">{t('m.a.noFolder')}</div>
 	{/each}

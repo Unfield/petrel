@@ -25,10 +25,10 @@
 <div class="pop" role="menu">
 	<div class="pop-title">{t('m.a.label')}</div>
 	{#each store.prefs.labels as l (l.name)}
-		{@const k = keywordOf(l.name)}
-		{@const on = has(k)}
+		{const k = $derived(keywordOf(l.name))}
+		{const on = $derived(has(k))}
 		<button class="lbl" role="menuitemcheckbox" aria-checked={on} onclick={() => store.label(items, k, !on)}>
-			<span class="box" class:on style:--c={l.color}>{#if on}<Icon name="check" size={12} />{/if}</span>{l.name}
+			<span class={['box', { on }]} style:--c={l.color}>{#if on}<Icon name="check" size={12} />{/if}</span>{l.name}
 		</button>
 	{/each}
 	<form onsubmit={create}><input class="newlabel" bind:value={name} placeholder={t('m.a.newLabel')} /></form>

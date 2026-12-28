@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-28
+
 ### Added
 
 - Select a range in the message list, as in Gmail and Outlook: Shift-click, Shift with the arrow keys, or Ctrl/⌘-click to add single conversations. With all of them selected, one click selects the whole folder or search (up to 2,000 messages), and archiving, deleting or moving them can be undone.
@@ -226,6 +228,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Sign-in with keel: one sign-in with a keel account connects every mailbox it owns, and you switch between them without signing in again. Mailboxes added or removed in keel follow within 15 minutes. Petrel keeps no mailbox password, only the keel sign-in, encrypted, once per user. With `PETREL_KEEL_ONLY=true`, keel is the only way to sign in. See the README.
 - `PETREL_EXTRA_PORTS` allows more ports on public addresses, for servers outside the usual ports, such as a calendar server on 8443.
 
+### Changed
+
+- Tern 1.65 and Svelte 5.63. Building Petrel takes far less memory.
+
 ### Fixed
 
 - Keyboard shortcuts such as E, #, S or Shift+I act on all selected conversations. They only took the open one.
@@ -337,5 +343,6 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/Unfield/petrel/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Unfield/petrel/releases/tag/v0.1.0

@@ -121,7 +121,7 @@
 	});
 </script>
 
-<div bind:this={tip} class="tip" class:open role="tooltip" popover="manual">{text}</div>
+<div bind:this={tip} class={['tip', { open }]} role="tooltip" popover="manual">{text}</div>
 
 <style>
 	.tip {

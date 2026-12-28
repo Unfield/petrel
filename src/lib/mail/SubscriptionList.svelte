@@ -50,7 +50,7 @@
 		{:else}
 			<ul class="sub-list">
 				{#each subs as s (s.email)}
-					{@const gone = left.has(s.email.toLowerCase())}
+					{const gone = $derived(left.has(s.email.toLowerCase()))}
 					<li>
 						<span class="av">{(s.name || s.email).slice(0, 1).toUpperCase()}</span>
 						<div class="sub-main">

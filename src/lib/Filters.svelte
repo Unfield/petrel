@@ -117,13 +117,13 @@
 	bind:this={form}
 	method="POST"
 	action="?/filters"
-	use:enhance={() => {
+	{@attach enhance(() => {
 		busy = true;
 		return async ({ update }) => {
 			await update({ reset: false });
 			busy = false;
 		};
-	}}
+	})}
 >
 	<input type="hidden" name="rules" value={json} />
 </form>
@@ -135,11 +135,10 @@
 {#if list.length}
 	<ol class="rules">
 		{#each list as r, i (r.id || i)}
-			<li class:off={!r.enabled}>
+			<li class={{ off: !r.enabled }}>
 				<button
 					type="button"
-					class="switch"
-					class:on={r.enabled}
+					class={['switch', { on: r.enabled }]}
 					role="switch"
 					aria-checked={r.enabled}
 					aria-label={t('acc.f.enabled', { name: r.name })}

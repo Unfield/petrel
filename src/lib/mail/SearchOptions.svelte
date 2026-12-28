@@ -33,7 +33,7 @@
 <svelte:window onpointerdown={outside} onkeydown={(e) => open && e.key === 'Escape' && (open = false)} />
 
 <div class="so" bind:this={wrap}>
-	<button type="button" class="icon-btn sm" class:on={open} onclick={toggle} title={t('m.so.title')} aria-label={t('m.so.title')} aria-expanded={open} data-testid="search-options"><Icon name="filter" /></button>
+	<button type="button" class={['icon-btn sm', { on: open }]} onclick={toggle} title={t('m.so.title')} aria-label={t('m.so.title')} aria-expanded={open} data-testid="search-options"><Icon name="filter" /></button>
 	{#if open}
 		<form class="pop so-pop" onsubmit={submit} data-testid="search-options-panel">
 			<label><span>{t('m.so.from')}</span><input bind:this={first} bind:value={f.from} autocomplete="off" /></label>

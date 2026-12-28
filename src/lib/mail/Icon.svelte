@@ -5,9 +5,7 @@
 </script>
 
 <svg
-	class="ic"
-	class:flip={FLIP.has(name)}
-	class:filled
+	class={['ic', { flip: FLIP.has(name), filled }]}
 	width={size}
 	height={size}
 	viewBox="0 0 24 24"

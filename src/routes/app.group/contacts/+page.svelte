@@ -39,7 +39,7 @@
 	</div>
 	<div class="tools">
 		<Button variant="secondary" href="/api/contacts/export" download="contacts.vcf">{t('acc.c.export')}</Button>
-		<form bind:this={importForm} method="POST" action="?/import" enctype="multipart/form-data" use:enhance>
+		<form bind:this={importForm} method="POST" action="?/import" enctype="multipart/form-data" {@attach enhance}>
 			<label class="file">
 				{t('acc.c.import')}
 				<input type="file" name="file" accept=".vcf,text/vcard,text/x-vcard" onchange={() => importForm?.requestSubmit()} />
@@ -58,11 +58,11 @@
 			class="grid"
 			method="POST"
 			action="?/save"
-			use:enhance={() =>
+			{@attach enhance(() =>
 				async ({ update, result }) => {
 					await update({ reset: false });
 					if (result.type === 'success') editing = null;
-				}}
+				})}
 		>
 			<input type="hidden" name="was" value={editing.saved ? editing.email : ''} />
 			<div class="two">
@@ -87,8 +87,8 @@
 
 <div class="bar">
 	<div class="tabs" role="tablist">
-		<button role="tab" aria-selected={tab === 'saved'} class:on={tab === 'saved'} onclick={() => (tab = 'saved')}>{t('acc.c.saved')} <span>{data.saved.length}</span></button>
-		<button role="tab" aria-selected={tab === 'learned'} class:on={tab === 'learned'} onclick={() => (tab = 'learned')}>{t('acc.c.learned')} <span>{data.learned.length}</span></button>
+		<button role="tab" aria-selected={tab === 'saved'} class={{ on: tab === 'saved' }} onclick={() => (tab = 'saved')}>{t('acc.c.saved')} <span>{data.saved.length}</span></button>
+		<button role="tab" aria-selected={tab === 'learned'} class={{ on: tab === 'learned' }} onclick={() => (tab = 'learned')}>{t('acc.c.learned')} <span>{data.learned.length}</span></button>
 	</div>
 	<input class="search" type="search" value={q} oninput={(e) => search(e.currentTarget.value)} placeholder={t('acc.c.search')} aria-label={t('acc.c.search')} />
 </div>
@@ -96,7 +96,7 @@
 {#if tab === 'saved' && groups.length}
 	<div class="groups" aria-label={t('acc.c.groups')}>
 		{#each groups as g (g.name)}
-			<span class="group" class:on={q.toLowerCase() === g.name.toLowerCase()}>
+			<span class={['group', { on: q.toLowerCase() === g.name.toLowerCase() }]}>
 				<button onclick={() => search(q.toLowerCase() === g.name.toLowerCase() ? '' : g.name)}>{g.name} <span>{g.members.length}</span></button>
 				<a href={writeTo(g.members)} title={t('acc.c.writeGroup', { x: g.name })} aria-label={t('acc.c.writeGroup', { x: g.name })}><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2" /><path d="m3 7 9 6 9-6" /></svg></a>
 			</span>
@@ -117,7 +117,7 @@
 				<div class="acts">
 					<Button size="sm" variant="ghost" href="/mail?to={encodeURIComponent(c.name ? `${c.name} <${c.email}>` : c.email)}">{t('acc.c.write')}</Button>
 					<Button size="sm" variant="ghost" onclick={() => (editing = { ...c })}>{c.saved ? t('acc.f.edit') : t('acc.c.keep')}</Button>
-					<form method="POST" action="?/remove" use:enhance>
+					<form method="POST" action="?/remove" {@attach enhance}>
 						<input type="hidden" name="email" value={c.email} />
 						<Button type="submit" size="sm" variant="ghost">{t('acc.box.remove')}</Button>
 					</form>

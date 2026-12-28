@@ -170,7 +170,7 @@
 				<button class="btn sm empty-btn" onclick={() => confirm(t('m.fo.emptyConfirm')) && store.folderHere('empty')}>{store.folder === 'junk' ? t('m.fo.emptyJunk') : t('m.fo.emptyTrash')}</button>
 			{/if}
 			<div class="pop-wrap">
-				<button class="tb" class:on={store.sort !== 'newest'} onclick={() => (bulkMenu = bulkMenu === 'sort' ? '' : 'sort')} title={t('m.order.title')} aria-expanded={bulkMenu === 'sort'} data-testid="sort"><Icon name="sort" /></button>
+				<button class={['tb', { on: store.sort !== 'newest' }]} onclick={() => (bulkMenu = bulkMenu === 'sort' ? '' : 'sort')} title={t('m.order.title')} aria-expanded={bulkMenu === 'sort'} data-testid="sort"><Icon name="sort" /></button>
 				{#if bulkMenu === 'sort'}
 					<div class="pop end" role="menu">
 						<div class="pop-title">{t('m.order.title')}</div>
@@ -180,7 +180,7 @@
 					</div>
 				{/if}
 			</div>
-			<button class="tb" class:spin={spinning || store.loading} onclick={refresh} title={t('m.a.refresh')}><Icon name="refresh" /></button>
+			<button class={['tb', { spin: spinning || store.loading }]} onclick={refresh} title={t('m.a.refresh')}><Icon name="refresh" /></button>
 		</div>
 	{/if}
 	{#if allChecked && store.hasMore && store.messages.length < MailStore.SELECT_MAX}
@@ -195,8 +195,7 @@
 		<div class="cat-tabs" role="tablist" aria-label={t('m.cat.label')}>
 			{#each [['primary', 'inbox'], ['newsletters', 'tag'], ['notifications', 'bell']] as const as [c, icon] (c)}
 				<button
-					class="cat-tab"
-					class:on={store.tab === c}
+					class={['cat-tab', { on: store.tab === c }]}
 					role="tab"
 					aria-selected={store.tab === c}
 					data-testid="tab-{c}"
@@ -215,14 +214,13 @@
 			<button class="chip" onclick={() => (store.ui.subscriptions = true)} data-testid="manage-subs"><Icon name="ban" size={14} />{t('m.sub.title')}</button>
 		{/if}
 		{#if store.search.trim() && !['trash', 'junk', 'drafts', 'scheduled'].includes(store.folder)}
-			<button class="chip" class:on={store.searchHere} onclick={() => ((store.searchHere = !store.searchHere), store.loadList())} title={store.searchHere ? t('m.f.hereOn') : t('m.f.hereOff')}
+			<button class={['chip', { on: store.searchHere }]} onclick={() => ((store.searchHere = !store.searchHere), store.loadList())} title={store.searchHere ? t('m.f.hereOn') : t('m.f.hereOff')}
 				>{#if store.searchHere}<Icon name="check" size={14} />{/if}{t('m.f.here', { f: store.folderName() })}</button
 			>
 		{/if}
 		{#each ['unread', 'tome', 'att', 'starred', 'week'] as f (f)}
 			<button
-				class="chip"
-				class:on={store.filters.has(f)}
+				class={['chip', { on: store.filters.has(f) }]}
 				onclick={() => {
 					if (store.filters.has(f)) store.filters.delete(f);
 					else store.filters.add(f);
@@ -233,7 +231,7 @@
 		{/each}
 	</div>
 	{#each [...new Set(store.errors)] as e (e)}<div class="list-error"><Icon name="alert" size={16} />{e}</div>{/each}
-	<div class="list" class:selecting={n > 0} {@attach swiping} role="listbox" aria-label={store.folderName()}>
+	<div class={['list', { selecting: n > 0 }]} {@attach swiping} role="listbox" aria-label={store.folderName()}>
 		{#if store.loading && !store.items.length}
 			{#each Array(8) as _, i (i)}
 				<div class="row skeleton"><span class="av"></span><div class="r-main"><i style:width="{40 + ((i * 17) % 30)}%"></i><i style:width="{60 + ((i * 13) % 35)}%"></i></div></div>
@@ -247,19 +245,14 @@
 		{:else}
 			{#each store.items as it, i (it.id)}
 				{#if groups[i] !== groups[i - 1]}<div class="l-group" role="presentation">{groups[i]}</div>{/if}
-				{@const unread = it.msgs.some((m) => !m.seen)}
-				{@const flagged = it.msgs.some((m) => m.flagged)}
-				{@const p = who(it)}
-				{@const account = store.accountById(it.latest.accountId)}
-				{@const tint = store.highlight(it)}
-				{@const where = store.search.trim() && store.searchEverywhere && it.latest.mailboxRole !== 'inbox' ? store.boxName(it.latest.mailboxId) : ''}
+				{const unread = $derived(it.msgs.some((m) => !m.seen))}
+				{const flagged = $derived(it.msgs.some((m) => m.flagged))}
+				{const p = $derived(who(it))}
+				{const account = $derived(store.accountById(it.latest.accountId))}
+				{const tint = $derived(store.highlight(it))}
+				{const where = $derived(store.search.trim() && store.searchEverywhere && it.latest.mailboxRole !== 'inbox' ? store.boxName(it.latest.mailboxId) : '')}
 				<div
-					class="row"
-					class:unread
-					class:open={store.openId === it.id}
-					class:cursor={store.cursorId === it.id && store.openId !== it.id}
-					class:checked={store.checked.has(it.id)}
-					class:tinted={!!tint}
+					class={['row', { unread, open: store.openId === it.id, cursor: store.cursorId === it.id && store.openId !== it.id, checked: store.checked.has(it.id), tinted: !!tint }]}
 					style:--tint={tint}
 					data-id={it.id}
 					role="option"
@@ -294,7 +287,7 @@
 							{#if it.msgs.some((m) => m.hasAttachment)}<Icon name="clip" size={14} />{/if}
 							{#if store.account === 'all' && store.accounts.length > 1 && account}<span class="acc-dot" style:background={account.color} title={account.email}></span>{/if}
 							{#if store.sort === 'size' && it.latest.size}<span>{fmtSize(it.latest.size)}</span>{/if}<time datetime={it.latest.date}>{fmtShort(it.latest.date)}</time>
-							<button class="r-star" class:on={flagged} onclick={(e) => (e.stopPropagation(), store.toggleFlag(it.id))} title={flagged ? t('m.a.unstar') : t('m.a.star')}>
+							<button class={['r-star', { on: flagged }]} onclick={(e) => (e.stopPropagation(), store.toggleFlag(it.id))} title={flagged ? t('m.a.unstar') : t('m.a.star')}>
 								<Icon name="star" size={16} filled={flagged} />
 							</button>
 						</div>

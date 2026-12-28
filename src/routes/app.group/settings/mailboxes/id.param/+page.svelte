@@ -41,13 +41,13 @@
 		class="grid"
 		method="POST"
 		action="?/identity"
-		use:enhance={() => {
+		{@attach enhance(() => {
 			editing = i.id;
 			return async ({ update, result }) => {
 				await update({ reset: false });
 				if (result.type === 'success' && i.id === 0) adding = false;
 			};
-		}}
+		})}
 	>
 		<input type="hidden" name="id" value={i.id} />
 		<label>{t('acc.box.name')}<input name="name" value={i.name} autocomplete="off" placeholder={t('acc.box.namePlaceholder')} /></label>
@@ -77,7 +77,7 @@
 		<Card title={t('acc.sh.sharedTitle')} level={2}>
 			<p class="muted intro">{t('acc.sh.sharedLead', { owner: shared.owner })}</p>
 			<p class="may"><Badge>{sendLabel(shared.send)}</Badge> <span class="hint">{shared.send === 'as' ? t('acc.sh.asHint') : shared.send === 'behalf' ? t('acc.sh.behalfHint') : t('acc.sh.noneHint')}</span></p>
-			<form method="POST" action="?/unshare" use:enhance>
+			<form method="POST" action="?/unshare" {@attach enhance}>
 				<Button type="submit" size="sm" variant="secondary">{t('acc.sh.leave')}</Button>
 			</form>
 		</Card>
@@ -87,7 +87,7 @@
 			<div class="head">
 				<h2>{i.name || i.email}</h2>
 				{#if i.default}<Badge>{t('acc.box.default')}</Badge>{:else}
-					<form method="POST" action="?/remove" use:enhance={() => (editing = i.id, undefined)}>
+					<form method="POST" action="?/remove" {@attach enhance(() => (editing = i.id, undefined))}>
 						<input type="hidden" name="id" value={i.id} />
 						<Button type="submit" size="sm" variant="ghost">{t('acc.box.remove')}</Button>
 					</form>
@@ -105,12 +105,12 @@
 				{#each data.shares as sh (sh.email)}
 					<li>
 						<div class="who"><b>{sh.name || sh.email}</b>{#if sh.name}<span>{sh.email}</span>{:else}<span>{t('acc.sh.pending')}</span>{/if}</div>
-						<form method="POST" action="?/share" use:enhance={() => async ({ update }) => update({ reset: false })}>
+						<form method="POST" action="?/share" {@attach enhance(() => async ({ update }) => update({ reset: false }))}>
 							<input type="hidden" name="email" value={sh.email} />
 							{@render sendSelect(sh.send)}
 							<Button type="submit" size="sm" variant="secondary">{t('acc.settings.save')}</Button>
 						</form>
-						<form method="POST" action="?/unshare" use:enhance>
+						<form method="POST" action="?/unshare" {@attach enhance}>
 							<input type="hidden" name="email" value={sh.email} />
 							<Button type="submit" size="sm" variant="ghost">{t('acc.sh.remove')}</Button>
 						</form>
@@ -124,10 +124,10 @@
 			class="addshare"
 			method="POST"
 			action="?/share"
-			use:enhance={() => {
+			{@attach enhance(() => {
 				editing = -3;
 				return async ({ update }) => update();
-			}}
+			})}
 		>
 			<label>{t('acc.sh.email')}<input name="email" type="email" required spellcheck="false" placeholder={t('acc.sh.emailPlaceholder')} /></label>
 			<label>{t('acc.sh.may')}{@render sendSelect('none')}</label>
@@ -148,10 +148,10 @@
 				class="grid"
 				method="POST"
 				action="?/vacation"
-				use:enhance={() => {
+				{@attach enhance(() => {
 					editing = -2;
 					return async ({ update }) => update({ reset: false });
-				}}
+				})}
 			>
 				<label class="check"><input type="checkbox" name="enabled" value="true" bind:checked={vacationOn} />{t('acc.v.on')}</label>
 				<div class="dates">

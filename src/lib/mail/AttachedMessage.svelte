@@ -58,9 +58,9 @@
 			{#if v.attachments.length}
 				<div class="atts am-atts">
 					{#each v.attachments as a (a.id)}
-						{@const ext = a.name.split('.').pop()?.toUpperCase() ?? ''}
+						{const ext = $derived(a.name.split('.').pop()?.toUpperCase() ?? '')}
 						<a class="att" href={a.url + '&download=1'} download={a.name} title={`${t('m.a.download')} ${a.name}`}>
-							<span class="att-ic" class:img={a.type.startsWith('image/')} class:doc={!a.type.startsWith('image/') && a.type !== 'application/pdf'}>{ext.slice(0, 4)}</span>
+							<span class={['att-ic', { img: a.type.startsWith('image/'), doc: !a.type.startsWith('image/') && a.type !== 'application/pdf' }]}>{ext.slice(0, 4)}</span>
 							<span style="min-width:0"><div class="att-name">{a.name}</div><div class="att-size">{fmtSize(a.size)}</div></span>
 						</a>
 					{/each}

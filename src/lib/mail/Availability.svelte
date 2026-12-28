@@ -82,14 +82,14 @@
 	});
 </script>
 
-<button class="tb" bind:this={btn} class:on={open} onmousedown={(e) => e.preventDefault()} onclick={toggle} title={t('m.av.title')} aria-label={t('m.av.title')} aria-expanded={open} data-testid="availability"><Icon name="calendar" size={17} /></button>
+<button class={['tb', { on: open }]} bind:this={btn} onmousedown={(e) => e.preventDefault()} onclick={toggle} title={t('m.av.title')} aria-label={t('m.av.title')} aria-expanded={open} data-testid="availability"><Icon name="calendar" size={17} /></button>
 {#if open}
 	<div class="pop av-pop" bind:this={pop} popover="manual" role="dialog" aria-label={t('m.av.title')} tabindex="-1" data-testid="availability-pop">
 		<div class="av-head">
 			<span class="pop-title">{t('m.av.title')}</span>
 			<div class="av-len" role="group" aria-label={t('m.av.length')}>
 				{#each [30, 60] as m (m)}
-					<button class:on={min === m} aria-pressed={min === m} onclick={() => setMin(m)}>{t('m.av.min', { n: m })}</button>
+					<button class={{ on: min === m }} aria-pressed={min === m} onclick={() => setMin(m)}>{t('m.av.min', { n: m })}</button>
 				{/each}
 			</div>
 		</div>
@@ -104,7 +104,7 @@
 				<div class="av-day">{dayLabel(d[0].start, locale())}</div>
 				<div class="av-times">
 					{#each d as f (key(f))}
-						<button class="av-chip" class:on={picked[key(f)]} aria-pressed={!!picked[key(f)]} onclick={() => (picked[key(f)] = !picked[key(f)])}>{rangeLabel(f, locale())}</button>
+						<button class={['av-chip', { on: picked[key(f)] }]} aria-pressed={!!picked[key(f)]} onclick={() => (picked[key(f)] = !picked[key(f)])}>{rangeLabel(f, locale())}</button>
 					{/each}
 				</div>
 			{/each}

@@ -67,7 +67,7 @@
 			{#each commands as c, i (c.label + c.g)}
 				{#if i === 0 || commands[i - 1].g !== c.g}<div class="p-group">{c.g}</div>{/if}
 				<!-- svelte-ignore a11y_click_events_have_key_events -->
-				<div class="p-item" class:on={i === index} role="option" aria-selected={i === index} tabindex="-1" onclick={() => run(i)} onmousemove={() => (index = i)}>
+				<div class={['p-item', { on: i === index }]} role="option" aria-selected={i === index} tabindex="-1" onclick={() => run(i)} onmousemove={() => (index = i)}>
 					<Icon name={c.icon} /><span>{c.label}</span>{#if c.kbd}<span class="kbd">{c.kbd}</span>{/if}
 				</div>
 			{:else}

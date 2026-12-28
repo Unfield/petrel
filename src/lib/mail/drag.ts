@@ -30,7 +30,7 @@ export function startDrag(e: DragEvent, store: MailStore, id: string) {
 }
 
 /** A sidebar item that takes dropped messages. */
-export function dropTarget(node: HTMLElement, opts: { store: MailStore; target: string }) {
+export const dropTarget = (opts: { store: MailStore; target: string }) => (node: HTMLElement) => {
 	let depth = 0;
 	const ours = (e: DragEvent) => !!e.dataTransfer?.types.includes(DRAG_TYPE) && canDrop(opts.target);
 	const over = (e: DragEvent) => {
@@ -64,15 +64,10 @@ export function dropTarget(node: HTMLElement, opts: { store: MailStore; target: 
 	node.addEventListener('dragenter', enter);
 	node.addEventListener('dragleave', leave);
 	node.addEventListener('drop', drop);
-	return {
-		update(o: typeof opts) {
-			opts = o;
-		},
-		destroy() {
-			node.removeEventListener('dragover', over);
-			node.removeEventListener('dragenter', enter);
-			node.removeEventListener('dragleave', leave);
-			node.removeEventListener('drop', drop);
-		}
+	return () => {
+		node.removeEventListener('dragover', over);
+		node.removeEventListener('dragenter', enter);
+		node.removeEventListener('dragleave', leave);
+		node.removeEventListener('drop', drop);
 	};
-}
+};

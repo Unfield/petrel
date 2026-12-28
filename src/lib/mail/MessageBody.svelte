@@ -140,9 +140,7 @@
 
 <iframe
 	bind:this={frame}
-	class="mbody"
-	class:paper={!plain}
-	class:dark={!plain && dark}
+	class={['mbody', { paper: !plain, dark: !plain && dark }]}
 	title="Message"
 	srcdoc={doc}
 	sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"

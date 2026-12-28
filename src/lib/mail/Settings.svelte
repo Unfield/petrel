@@ -96,12 +96,12 @@
 {#snippet seg(k: 'mode' | 'density', opts: [string, string, string?][])}
 	<div class="seg" role="radiogroup">
 		{#each opts as [v, label, icon] (v)}
-			<button class:on={store.prefs[k] === v} role="radio" aria-checked={store.prefs[k] === v} onclick={() => set(k, v as never)}>{#if icon}<Icon name={icon} size={16} />{/if}{label}</button>
+			<button class={{ on: store.prefs[k] === v }} role="radio" aria-checked={store.prefs[k] === v} onclick={() => set(k, v as never)}>{#if icon}<Icon name={icon} size={16} />{/if}{label}</button>
 		{/each}
 	</div>
 {/snippet}
 
-<aside class="drawer" class:open={store.ui.settings} aria-label={t('m.s.title')} aria-hidden={!store.ui.settings}>
+<aside class={['drawer', { open: store.ui.settings }]} aria-label={t('m.s.title')} aria-hidden={!store.ui.settings}>
 	<div class="s-head"><h2>{t('m.s.title')}</h2><button class="icon-btn" onclick={() => (store.ui.settings = false)} aria-label="Close"><Icon name="x" /></button></div>
 	<div class="s-body">
 		<h3>{t('m.s.appearance')}</h3>
@@ -110,8 +110,8 @@
 			<div class="s-label">{t('m.s.theme')}</div>
 			<div class="cards">
 				{#each Object.entries(PRESETS) as [id, p] (id)}
-					{@const [bg, s, b, tx] = dark ? p.dark : p.light}
-					<button class="card" class:on={store.prefs.preset === id} onclick={() => set('preset', id as Prefs['preset'])}>
+					{const [bg, s, b, tx] = $derived(dark ? p.dark : p.light)}
+					<button class={['card', { on: store.prefs.preset === id }]} onclick={() => set('preset', id as Prefs['preset'])}>
 						<div class="tp" style:background={bg}>
 							<i style:background={s} style:border="1px solid {b}"></i>
 							<i class="pnl" style:background={s} style:border="1px solid {b}"
@@ -131,9 +131,9 @@
 			<div class="s-label">{t('m.s.accent')}</div>
 			<div class="swatches">
 				{#each ACCENTS as [n, c] (c)}
-					<button class="sw" class:on={store.prefs.accent.toLowerCase() === c} style:--c={c} title={n} onclick={() => set('accent', c)}>{#if store.prefs.accent.toLowerCase() === c}<Icon name="check" size={15} />{/if}</button>
+					<button class={['sw', { on: store.prefs.accent.toLowerCase() === c }]} style:--c={c} title={n} onclick={() => set('accent', c)}>{#if store.prefs.accent.toLowerCase() === c}<Icon name="check" size={15} />{/if}</button>
 				{/each}
-				<label class="sw custom" class:on={custom} style:--c={custom ? store.prefs.accent : '#888'} title={t('m.s.custom')}>
+				<label class={['sw custom', { on: custom }]} style:--c={custom ? store.prefs.accent : '#888'} title={t('m.s.custom')}>
 					<input type="color" value={store.prefs.accent} oninput={(e) => (store.prefs = { ...store.prefs, accent: e.currentTarget.value })} onchange={() => store.savePrefs()} />
 				</label>
 			</div>
@@ -144,7 +144,7 @@
 			<div class="s-label">{t('m.s.pane')}</div>
 			<div class="cards three">
 				{#each ['right', 'below', 'off'] as const as v (v)}
-					<button class="card" class:on={store.prefs.layout === v} onclick={() => set('layout', v)}>
+					<button class={['card', { on: store.prefs.layout === v }]} onclick={() => set('layout', v)}>
 						<div class="lp {v}"><i></i><i></i>{#if v !== 'off'}<i class="r"></i>{/if}</div>
 						<div class="cap">{t(`m.s.${v}`)}</div>
 					</button>
@@ -155,13 +155,13 @@
 		<div class="s-row">
 			<button class="switch-row" onclick={() => set('threads', !store.prefs.threads)} role="switch" aria-checked={store.prefs.threads}>
 				<div><div class="s-label" style="margin:0">{t('m.s.threads')}</div><div class="s-hint">{t('m.s.threadsSub')}</div></div>
-				<span class="switch" class:on={store.prefs.threads}></span>
+				<span class={['switch', { on: store.prefs.threads }]}></span>
 			</button>
 		</div>
 		<div class="s-row">
 			<button class="switch-row" onclick={() => set('tabs', store.prefs.tabs === false)} role="switch" aria-checked={store.prefs.tabs !== false} data-testid="tabs-switch">
 				<div><div class="s-label" style="margin:0">{t('m.s.tabs')}</div><div class="s-hint">{t('m.s.tabsSub')}</div></div>
-				<span class="switch" class:on={store.prefs.tabs !== false}></span>
+				<span class={['switch', { on: store.prefs.tabs !== false }]}></span>
 			</button>
 		</div>
 
@@ -169,7 +169,7 @@
 			<div class="s-label">{t('m.s.undoSend')}</div>
 			<div class="seg" role="radiogroup" aria-label={t('m.s.undoSend')} data-testid="undo-send">
 				{#each [5, 10, 20, 30] as v (v)}
-					<button class:on={(store.prefs.undoSend ?? 5) === v} role="radio" aria-checked={(store.prefs.undoSend ?? 5) === v} onclick={() => set('undoSend', v)}>{t('m.s.seconds', { n: v })}</button>
+					<button class={{ on: (store.prefs.undoSend ?? 5) === v }} role="radio" aria-checked={(store.prefs.undoSend ?? 5) === v} onclick={() => set('undoSend', v)}>{t('m.s.seconds', { n: v })}</button>
 				{/each}
 			</div>
 			<div class="s-hint">{t('m.s.undoSendSub')}</div>
@@ -179,7 +179,7 @@
 			<div class="s-label">{t('m.s.markRead')}</div>
 			<div class="seg" role="radiogroup" aria-label={t('m.s.markRead')} data-testid="mark-read">
 				{#each [0, 5, -1] as v (v)}
-					<button class:on={(store.prefs.markRead ?? 0) === v} role="radio" aria-checked={(store.prefs.markRead ?? 0) === v} onclick={() => set('markRead', v)}>{v === 0 ? t('m.s.markRead_now') : v < 0 ? t('m.s.markRead_never') : t('m.s.markRead_after', { n: v })}</button>
+					<button class={{ on: (store.prefs.markRead ?? 0) === v }} role="radio" aria-checked={(store.prefs.markRead ?? 0) === v} onclick={() => set('markRead', v)}>{v === 0 ? t('m.s.markRead_now') : v < 0 ? t('m.s.markRead_never') : t('m.s.markRead_after', { n: v })}</button>
 				{/each}
 			</div>
 			<div class="s-hint">{t('m.s.markReadSub')}</div>
@@ -189,7 +189,7 @@
 			<div class="s-label">{t('m.s.nudges')}</div>
 			<div class="seg" role="radiogroup" aria-label={t('m.s.nudges')} data-testid="nudges">
 				{#each [true, false] as v (v)}
-					<button class:on={(store.prefs.nudges ?? true) === v} role="radio" aria-checked={(store.prefs.nudges ?? true) === v} onclick={() => set('nudges', v)}>{v ? t('m.s.on') : t('m.s.off')}</button>
+					<button class={{ on: (store.prefs.nudges ?? true) === v }} role="radio" aria-checked={(store.prefs.nudges ?? true) === v} onclick={() => set('nudges', v)}>{v ? t('m.s.on') : t('m.s.off')}</button>
 				{/each}
 			</div>
 			<div class="s-hint">{t('m.s.nudgesSub')}</div>
@@ -199,7 +199,7 @@
 			<div class="s-label">{t('m.s.advance')}</div>
 			<div class="seg" role="radiogroup" aria-label={t('m.s.advance')} data-testid="advance">
 				{#each ['older', 'newer', 'list'] as const as v (v)}
-					<button class:on={(store.prefs.advance ?? 'older') === v} role="radio" aria-checked={(store.prefs.advance ?? 'older') === v} onclick={() => set('advance', v)}>{t(`m.s.advance_${v}`)}</button>
+					<button class={{ on: (store.prefs.advance ?? 'older') === v }} role="radio" aria-checked={(store.prefs.advance ?? 'older') === v} onclick={() => set('advance', v)}>{t(`m.s.advance_${v}`)}</button>
 				{/each}
 			</div>
 			<div class="s-hint">{t('m.s.advanceSub')}</div>
@@ -220,7 +220,7 @@
 		<div class="s-row">
 			<button class="switch-row" onclick={toggleNotify} role="switch" aria-checked={store.prefs.notify}>
 				<div><div class="s-label" style="margin:0">{t('m.s.notify')}</div><div class="s-hint">{t('m.s.notifySub')}</div></div>
-				<span class="switch" class:on={store.prefs.notify}></span>
+				<span class={['switch', { on: store.prefs.notify }]}></span>
 			</button>
 		</div>
 
@@ -233,7 +233,7 @@
 				disabled={pushBusy || (store.push !== 'on' && store.push !== 'off')}
 			>
 				<div><div class="s-label" style="margin:0">{t('m.s.push')}</div><div class="s-hint">{pushHint}</div></div>
-				<span class="switch" class:on={store.push === 'on'}></span>
+				<span class={['switch', { on: store.push === 'on' }]}></span>
 			</button>
 		</div>
 
@@ -277,7 +277,7 @@
 		<div class="s-row" data-testid="hl-settings">
 			<div class="s-hint" style="margin:0 0 10px">{t('m.hl.sub')}</div>
 			{#each store.prefs.highlights ?? [] as r, i (i)}
-				{@const put = (patch: Partial<Highlight>) => set('highlights', (store.prefs.highlights ?? []).map((x, j) => (j === i ? { ...x, ...patch } : x)))}
+				{const put = $derived((patch: Partial<Highlight>) => set('highlights', (store.prefs.highlights ?? []).map((x, j) => (j === i ? { ...x, ...patch } : x))))}
 				<div class="hl-rule">
 					<input type="color" value={r.color} onchange={(e) => put({ color: e.currentTarget.value })} aria-label={t('m.hl.color')} />
 					<input type="text" value={r.from ?? ''} placeholder={t('m.hl.from')} aria-label={t('m.hl.from')} onchange={(e) => put({ from: e.currentTarget.value.trim() || undefined })} />
@@ -323,14 +323,14 @@
 		<div class="s-row">
 			<div class="seg" role="radiogroup">
 				{#each i18n.locales as l (l)}
-					<button class:on={i18n.locale === l} role="radio" aria-checked={i18n.locale === l} onclick={() => chooseLocale(l)}>{LANGS[l] ?? l}</button>
+					<button class={{ on: i18n.locale === l }} role="radio" aria-checked={i18n.locale === l} onclick={() => chooseLocale(l)}>{LANGS[l] ?? l}</button>
 				{/each}
 			</div>
 		</div>
 		<div class="s-row">
 			<button class="switch-row" onclick={() => set('rtl', !store.prefs.rtl)} role="switch" aria-checked={store.prefs.rtl}>
 				<div><div class="s-label" style="margin:0">{t('m.s.rtl')}</div><div class="s-hint">{t('m.s.rtlSub')}</div></div>
-				<span class="switch" class:on={store.prefs.rtl}></span>
+				<span class={['switch', { on: store.prefs.rtl }]}></span>
 			</button>
 		</div>
 		{#if canHandleMail}
@@ -392,7 +392,7 @@
 	.work-hours select { height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 	.qs-step { margin-bottom: 12px; }
 	.io-pick, .io-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
-	.io-pick select { height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; max-width: 100%; }
+	.io-pick select, .swipe-pick select { height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; max-width: 100%; }
 	.qs-key { width: 34px; flex: none; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }
 	.qs-acts { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; padding-inline-start: 42px; font-size: 13px; color: var(--text-2); }
 	.qs-acts label { display: inline-flex; align-items: center; gap: 6px; }

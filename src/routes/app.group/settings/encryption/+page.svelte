@@ -34,7 +34,7 @@
 							<span>{t('acc.pgp.created', { date: date(k.key.created) })}{k.key.expires ? ' · ' + t('acc.pgp.expires', { date: date(k.key.expires) }) : ''}</span>
 						</div>
 						<Button size="sm" variant="ghost" href="/api/pgp/public?id={k.id}" download="{k.email}.asc">{t('acc.pgp.downloadPublic')}</Button>
-						<form method="POST" action="?/delete" use:enhance={({ cancel }) => { if (!confirm(t('acc.pgp.deleteConfirm'))) cancel(); }}>
+						<form method="POST" action="?/delete" {@attach enhance(({ cancel }) => { if (!confirm(t('acc.pgp.deleteConfirm'))) cancel(); })}>
 							<input type="hidden" name="id" value={k.id} />
 							<Button type="submit" size="sm" variant="ghost">{t('acc.box.remove')}</Button>
 						</form>
@@ -44,7 +44,7 @@
 			<div class="row">
 				{#if data.unlocked}
 					<Badge tone="success">{t('acc.pgp.unlocked')}</Badge>
-					<form method="POST" action="?/lock" use:enhance><Button type="submit" size="sm" variant="secondary">{t('acc.pgp.lock')}</Button></form>
+					<form method="POST" action="?/lock" {@attach enhance}><Button type="submit" size="sm" variant="secondary">{t('acc.pgp.lock')}</Button></form>
 				{:else}
 					<span class="muted">{t('acc.pgp.lockedHint')}</span>
 				{/if}
@@ -55,7 +55,7 @@
 
 		{#if free.length}
 			<h3>{t('acc.pgp.generate')}</h3>
-			<form class="grid" method="POST" action="?/generate" use:enhance={() => async ({ update }) => update({ reset: true })}>
+			<form class="grid" method="POST" action="?/generate" {@attach enhance(() => async ({ update }) => update({ reset: true }))}>
 				<div class="two">
 					<label>{t('acc.box.email')}
 						<select name="email">{#each free as a (a.id)}<option value={a.email}>{a.email}</option>{/each}</select>
@@ -77,7 +77,7 @@
 
 		{#if showImport}
 			<h3>{t('acc.pgp.importOwn')}</h3>
-			<form class="grid" method="POST" action="?/import" use:enhance>
+			<form class="grid" method="POST" action="?/import" {@attach enhance}>
 				<label>{t('acc.pgp.privateKey')}<textarea name="key" rows="6" spellcheck="false" placeholder="-----BEGIN PGP PRIVATE KEY BLOCK-----" required></textarea></label>
 				{#if which === 'import' && f?.errors?.key}<span class="err">{f.errors.key}</span>{/if}
 				<div class="two">
@@ -104,7 +104,7 @@
 							<code>{fp(k.key.fingerprint)}</code>
 							<span>{t(`acc.pgp.source.${k.source}` as never)}</span>
 						</div>
-						<form method="POST" action="?/forget" use:enhance>
+						<form method="POST" action="?/forget" {@attach enhance}>
 							<input type="hidden" name="email" value={k.email} />
 							<Button type="submit" size="sm" variant="ghost">{t('acc.box.remove')}</Button>
 						</form>
@@ -113,12 +113,12 @@
 			</ul>
 		{/if}
 		<div class="two top">
-			<form class="grid" method="POST" action="?/lookup" use:enhance>
+			<form class="grid" method="POST" action="?/lookup" {@attach enhance}>
 				<label>{t('acc.pgp.lookup')}<input name="email" type="email" placeholder="name@example.com" required spellcheck="false" /></label>
 				{#if which === 'lookup' && f?.errors?.email}<span class="err">{f.errors.email}</span>{/if}
 				<div class="row"><Button type="submit" size="sm" variant="secondary">{t('acc.pgp.lookupButton')}</Button></div>
 			</form>
-			<form class="grid" method="POST" action="?/public" use:enhance>
+			<form class="grid" method="POST" action="?/public" {@attach enhance}>
 				<label>{t('acc.pgp.paste')}<textarea name="key" rows="3" spellcheck="false" placeholder="-----BEGIN PGP PUBLIC KEY BLOCK-----" required></textarea></label>
 				{#if which === 'public' && f?.errors?.key}<span class="err">{f.errors.key}</span>{/if}
 				<div class="row"><Button type="submit" size="sm" variant="secondary">{t('acc.pgp.addButton')}</Button></div>

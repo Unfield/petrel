@@ -761,7 +761,7 @@
 			{#if field === f && options.length}
 				<div class="ac-list" role="listbox">
 					{#each options as o, i (o.members ? 'g:' + o.name : o.email)}
-						<button class:on={i === active} class:group={o.members} role="option" aria-selected={i === active} onpointerenter={() => (active = i)} onmousedown={(e) => (e.preventDefault(), choose(o))}>
+						<button class={{ on: i === active, group: o.members }} role="option" aria-selected={i === active} onpointerenter={() => (active = i)} onmousedown={(e) => (e.preventDefault(), choose(o))}>
 							{#if o.members}
 								<Icon name="user" size={15} /><b>{o.name}</b><span>{t('m.c.groupOf', { n: o.members.length })}</span>
 							{:else}
@@ -779,10 +779,7 @@
 <div
 	role="dialog"
 	tabindex="-1"
-	class="compose"
-	class:min={c.min}
-	class:max={c.max}
-	class:shake
+	class={['compose', { min: c.min, max: c.max, shake }]}
 	onkeydown={keydown}
 	ondragover={(e) => (e.preventDefault(), (dragging = true))}
 	ondragleave={(e) => e.currentTarget === e.target && (dragging = false)}
@@ -822,7 +819,7 @@
 		</div>
 	{/if}
 	{#if c.separately}
-		<div class="pgp-line sep-line" class:warn={!!(c.cc + c.bcc).trim() || c.encrypt || c.sign} data-testid="separately-line">
+		<div class={['pgp-line sep-line', { warn: !!(c.cc + c.bcc).trim() || c.encrypt || c.sign }]} data-testid="separately-line">
 			<Icon name="user" size={15} />
 			<span>{(c.cc + c.bcc).trim() ? t('m.c.sepCc') : c.encrypt || c.sign ? t('m.c.sepPgp') : t('m.c.sepOn')}</span>
 			<span class="sep-fields" onmousedown={rememberCursor} role="presentation">
@@ -844,7 +841,7 @@
 	{#if mention && mOptions.length}
 		<div class="ac-list mention-list" role="listbox" style:left="{mention.x}px" style:top="{mention.y + 6}px" data-testid="mentions">
 			{#each mOptions as o, i (o.email)}
-				<button class:on={i === mActive} role="option" aria-selected={i === mActive} onpointermove={() => (mActive = i)} onmousedown={(e) => (e.preventDefault(), chooseMention(o))}>
+				<button class={{ on: i === mActive }} role="option" aria-selected={i === mActive} onpointermove={() => (mActive = i)} onmousedown={(e) => (e.preventDefault(), chooseMention(o))}>
 					<b>{o.name || o.email}</b>{#if o.name}<span>{o.email}</span>{/if}
 				</button>
 			{/each}
@@ -853,8 +850,8 @@
 	{#if c.attachments.length}
 		<div class="c-files">
 			{#each c.attachments as a (a.key)}
-				<div class="c-file" class:error={!!a.error} title={a.error ?? a.name}>
-					<span class="att-ic" class:img={a.type.startsWith('image/')} class:doc={!a.type.startsWith('image/') && a.type !== 'application/pdf'}>{ext(a.name)}</span>
+				<div class={['c-file', { error: !!a.error }]} title={a.error ?? a.name}>
+					<span class={['att-ic', { img: a.type.startsWith('image/'), doc: !a.type.startsWith('image/') && a.type !== 'application/pdf' }]}>{ext(a.name)}</span>
 					<span class="c-file-meta"><b>{a.name}</b><span>{a.error ?? (a.progress !== undefined ? `${Math.round(a.progress * 100)} %` : (a.type === 'message/rfc822' && !a.size ? t('m.fwdAtt.kind') : fmtSize(a.size)))}</span></span>
 					{#if a.progress !== undefined}<i class="c-progress" style:width="{a.progress * 100}%"></i>{/if}
 					<button class="tb" onclick={() => removeFile(a.key)} aria-label={t('m.s.remove')}><Icon name="x" size={14} /></button>
@@ -871,7 +868,7 @@
 		</div>
 	{/if}
 	{#if c.encrypt || needPass}
-		<div class="pgp-line" class:warn={c.encrypt && missing.length}>
+		<div class={['pgp-line', { warn: c.encrypt && missing.length }]}>
 			{#if needPass}
 				<Icon name="seal" size={15} /><span>{t('m.pgp.unlockToSign')}</span>
 				<input type="password" bind:value={pass} placeholder={t('m.pgp.passphrase')} onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), unlock())} aria-label={t('m.pgp.passphrase')} />
@@ -905,7 +902,7 @@
 				<div class="pop-title">{t('m.fu.remind')}</div>
 				<div class="fu-days" role="radiogroup" aria-label={t('m.fu.remind')}>
 					{#each [0, 1, 3, 7] as d (d)}
-						<button role="radio" aria-checked={(c.followUp ?? 0) === d} class:on={(c.followUp ?? 0) === d} onclick={() => update({ followUp: d })}>{d ? t('m.fu.days', { n: d }) : t('m.fu.off')}</button>
+						<button role="radio" aria-checked={(c.followUp ?? 0) === d} class={{ on: (c.followUp ?? 0) === d }} onclick={() => update({ followUp: d })}>{d ? t('m.fu.days', { n: d }) : t('m.fu.off')}</button>
 					{/each}
 				</div>
 			</div>
@@ -917,7 +914,7 @@
 		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => fmt('italic')} title={t('m.c.italic')}><Icon name="italic" size={17} /></button>
 		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => fmt('createLink')} title={t('m.c.link')}><Icon name="link" size={17} /></button>
 		<div class="pop-wrap">
-			<button class="tb" bind:this={fmtBtn} class:on={fmtOpen} onmousedown={(e) => e.preventDefault()} onclick={() => (fmtOpen = !fmtOpen)} title={t('m.c.format')} aria-expanded={fmtOpen}><Icon name="textFormat" size={17} /></button>
+			<button class={['tb', { on: fmtOpen }]} bind:this={fmtBtn} onmousedown={(e) => e.preventDefault()} onclick={() => (fmtOpen = !fmtOpen)} title={t('m.c.format')} aria-expanded={fmtOpen}><Icon name="textFormat" size={17} /></button>
 			{#if fmtOpen}
 				<div class="pop fmt" bind:this={fmtPop} popover="manual" role="menu" tabindex="-1" onmousedown={(e) => e.preventDefault()}>
 					<div class="pop-title">{t('m.c.font')}</div>
@@ -956,9 +953,9 @@
 			{/if}
 		</div>
 		{#if identity?.signature}
-			<button class="tb" class:on={hasSig} aria-pressed={hasSig} onmousedown={(e) => e.preventDefault()} onclick={toggleSignature} title={hasSig ? t('m.c.sigRemove') : t('m.c.sigAdd')}><Icon name="signature" size={17} /></button>
+			<button class={['tb', { on: hasSig }]} aria-pressed={hasSig} onmousedown={(e) => e.preventDefault()} onclick={toggleSignature} title={hasSig ? t('m.c.sigRemove') : t('m.c.sigAdd')}><Icon name="signature" size={17} /></button>
 		{/if}
-		<button class="tb" bind:this={tplBtn} class:on={tplOpen} onmousedown={(e) => e.preventDefault()} onclick={openTemplates} title={t('m.tpl.title')} aria-label={t('m.tpl.title')} aria-expanded={tplOpen}><Icon name="file" size={17} /></button>
+		<button class={['tb', { on: tplOpen }]} bind:this={tplBtn} onmousedown={(e) => e.preventDefault()} onclick={openTemplates} title={t('m.tpl.title')} aria-label={t('m.tpl.title')} aria-expanded={tplOpen}><Icon name="file" size={17} /></button>
 		{#if tplOpen}
 			<div class="pop tpl-pop" bind:this={tplPop} popover="manual" role="menu" tabindex="-1">
 				<div class="pop-title">{t('m.tpl.insert')}</div>
@@ -987,17 +984,17 @@
 		<span class="av-wrap" style="display:contents" onmousedown={rememberCursor} role="presentation"><Availability {store} insert={insertAvailability} /></span>
 		<button class="tb" onclick={() => fileInput?.click()} title={t('m.c.attach')}><Icon name="clip" size={17} /></button>
 		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => pictureInput?.click()} title={t('m.c.picture')} data-testid="insert-picture"><Icon name="image" size={17} /></button>
-		<button class="tb" class:imp={c.important} aria-pressed={!!c.important} onclick={() => update({ important: !c.important })} title={c.important ? t('m.c.importantOn') : t('m.c.important')} data-testid="important"><Icon name="important" size={17} /></button>
-		<button class="tb" class:on={c.vote !== undefined} aria-pressed={c.vote !== undefined} onclick={() => update({ vote: c.vote === undefined ? t('m.vote.yesNo') : undefined })} title={c.vote === undefined ? t('m.vote.add') : t('m.vote.remove')} data-testid="vote"><Icon name="list" size={17} /></button>
-		<button class="tb" class:on={c.separately} aria-pressed={!!c.separately} onclick={() => update({ separately: !c.separately })} title={c.separately ? t('m.c.separatelyOn') : t('m.c.separately')} data-testid="separately"><Icon name="user" size={17} /></button>
-		<button class="tb" class:on={c.receipt} aria-pressed={!!c.receipt} onclick={() => update({ receipt: !c.receipt })} title={c.receipt ? t('m.c.receiptOn') : t('m.c.receipt')} data-testid="receipt"><Icon name="checkCheck" size={17} /></button>
+		<button class={['tb', { imp: c.important }]} aria-pressed={!!c.important} onclick={() => update({ important: !c.important })} title={c.important ? t('m.c.importantOn') : t('m.c.important')} data-testid="important"><Icon name="important" size={17} /></button>
+		<button class={['tb', { on: c.vote !== undefined }]} aria-pressed={c.vote !== undefined} onclick={() => update({ vote: c.vote === undefined ? t('m.vote.yesNo') : undefined })} title={c.vote === undefined ? t('m.vote.add') : t('m.vote.remove')} data-testid="vote"><Icon name="list" size={17} /></button>
+		<button class={['tb', { on: c.separately }]} aria-pressed={!!c.separately} onclick={() => update({ separately: !c.separately })} title={c.separately ? t('m.c.separatelyOn') : t('m.c.separately')} data-testid="separately"><Icon name="user" size={17} /></button>
+		<button class={['tb', { on: c.receipt }]} aria-pressed={!!c.receipt} onclick={() => update({ receipt: !c.receipt })} title={c.receipt ? t('m.c.receiptOn') : t('m.c.receipt')} data-testid="receipt"><Icon name="checkCheck" size={17} /></button>
 		{#if filePicker.url}
 			<button class="tb" onclick={fromPicker} title={t('m.c.attachFrom', { x: filePicker.name })} data-testid="attach-from-picker"><Icon name="folder" size={17} /></button>
 		{/if}
 		{#if store.pgp.keys.length}
 			<span class="tb-sep"></span>
-			<button class="tb" class:on={c.encrypt} aria-pressed={!!c.encrypt} onclick={() => update({ encrypt: !c.encrypt })} title={c.encrypt ? t('m.pgp.encryptOn') : t('m.pgp.encrypt')}><Icon name="lock" size={17} /></button>
-			<button class="tb" class:on={c.sign} aria-pressed={!!c.sign} onclick={() => update({ sign: !c.sign })} title={c.sign ? t('m.pgp.signOn') : t('m.pgp.sign')}><Icon name="seal" size={17} /></button>
+			<button class={['tb', { on: c.encrypt }]} aria-pressed={!!c.encrypt} onclick={() => update({ encrypt: !c.encrypt })} title={c.encrypt ? t('m.pgp.encryptOn') : t('m.pgp.encrypt')}><Icon name="lock" size={17} /></button>
+			<button class={['tb', { on: c.sign }]} aria-pressed={!!c.sign} onclick={() => update({ sign: !c.sign })} title={c.sign ? t('m.pgp.signOn') : t('m.pgp.sign')}><Icon name="seal" size={17} /></button>
 		{/if}
 		<input type="file" multiple hidden bind:this={fileInput} onchange={(e) => (attach(e.currentTarget.files), (e.currentTarget.value = ''))} />
 		<input type="file" multiple hidden accept="image/png,image/jpeg,image/gif,image/webp" bind:this={pictureInput} onchange={(e) => (insertPictures([...(e.currentTarget.files ?? [])]), (e.currentTarget.value = ''))} />
