@@ -911,10 +911,34 @@ export class MailStore {
 	/** Saves a contact; was is their address before, when it changed. It
 	 * throws what's wrong with it. */
 	async savePerson(c: Contact, was = '') {
-		const { email, name, phone, company, notes, groups, birthday = '' } = c;
-		await post('/api/contacts/list', { was, email, name, phone, company, notes, groups, birthday });
-		for (const key of [...this.#cards.keys()]) if (key.endsWith(' ' + email.toLowerCase())) this.#cards.delete(key);
+		const { email, name, phone, company, notes, groups, others = [], birthday = '' } = c;
+		await post('/api/contacts/list', { was, email, name, phone, company, notes, groups, others, birthday });
+		for (const key of [...this.#cards.keys()]) if ([email, ...others].some((e) => key.endsWith(' ' + e.toLowerCase()))) this.#cards.delete(key);
 		await this.loadPeople();
+	}
+
+	/** Makes one contact of several, the first one's address staying the
+	 * main one. Undo puts each back as it was. */
+	async mergePeople(list: Contact[]) {
+		const before = $state.snapshot(list) as Contact[];
+		try {
+			await post('/api/contacts/merge', { emails: before.map((c) => c.email) });
+			this.#cards.clear();
+			await this.loadPeople();
+			this.notify(t('acc.c.merged', { n: before.length }), async () => {
+				try {
+					// The first gives the others' addresses back.
+					for (const c of before) await this.savePerson(c);
+				} catch (err) {
+					this.#failed(err);
+					void this.loadPeople();
+				}
+			});
+			return true;
+		} catch (err) {
+			this.#failed(err);
+			return false;
+		}
 	}
 
 	removePeople(emails: string[], said: string) {
@@ -968,9 +992,9 @@ export class MailStore {
 	}
 
 	/** The latest mail from and to someone, in every folder. */
-	async mailWith(email: string): Promise<Summary[]> {
+	async mailWith(emails: string[]): Promise<Summary[]> {
 		const ask = (q: string) => api<{ messages: Summary[] }>('/api/mail/messages?' + new URLSearchParams({ mailbox: 'all', account: 'all', limit: '8', q }));
-		const found = (await Promise.all([ask(`from:${email}`), ask(`to:${email}`)])).flatMap((r) => r.messages);
+		const found = (await Promise.all(emails.slice(0, 4).flatMap((e) => [ask(`from:${e}`), ask(`to:${e}`)]))).flatMap((r) => r.messages);
 		const byId = new Map(found.filter((m) => m.mailboxRole !== 'trash' && m.mailboxRole !== 'junk').map((m) => [m.id, m]));
 		return [...byId.values()].sort((a, b) => +new Date(b.date) - +new Date(a.date)).slice(0, 8);
 	}
@@ -2781,7 +2805,7 @@ export class MailStore {
 	 * with the rest, so saving here doesn't lose them. */
 	otherPrefs: Record<string, unknown> = {};
 	savePrefs() {
-		const { images: _images, labels: _labels, lastAccount: _account, lastCalendar: _calendar, primary: _primary, favorites: _favorites, recentSearches: _searches, searches: _saved, unsubscribed: _left, highlights: _highlights, ...look } = this.prefs;
+		const { images: _images, labels: _labels, lastAccount: _account, lastCalendar: _calendar, primary: _primary, favorites: _favorites, recentSearches: _searches, searches: _saved, unsubscribed: _left, apart: _apart, highlights: _highlights, ...look } = this.prefs;
 		document.cookie = `petrel_prefs=${encodeURIComponent(JSON.stringify(look))}; path=/; max-age=31536000; samesite=lax`;
 		clearTimeout(this.#prefsTimer);
 		this.#prefsTimer = setTimeout(() => post('/api/mail/prefs', { ...this.otherPrefs, ...this.prefs }).catch(() => {}), 800);

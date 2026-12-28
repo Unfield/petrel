@@ -1075,7 +1075,11 @@
 		"calImportFile": "In dieser Datei sind keine Termine, die Petrel lesen kann.",
 		"calImportBig": "Die Datei ist zu groß. Bis 10 MB sind möglich.",
 		"calNotProposal": "Das ist kein Vorschlag zu einem deiner Termine.",
-		"birthday": "Diesen Geburtstag gibt es nicht. Prüf Tag und Monat."
+		"birthday": "Diesen Geburtstag gibt es nicht. Prüf Tag und Monat.",
+		"addressTaken": "{x} gehört schon zu {name}. Führ die beiden Kontakte stattdessen zusammen.",
+		"manyAddresses": "Ein Kontakt kann höchstens {n} weitere Adressen haben.",
+		"mergeGone": "Diese Kontakte haben sich inzwischen geändert. Lade die Seite neu und versuch es noch einmal.",
+		"mergeNotes": "Die Notizen wären zusammen zu lang. Kürz sie zuerst."
 	},
 	"acc": {
 		"settings": {
@@ -1374,7 +1378,18 @@
 			"birthday": "Geburtstag",
 			"day": "Tag",
 			"month": "Monat",
-			"year": "Jahr (optional)"
+			"year": "Jahr (optional)",
+			"addMail": "Weitere Adresse",
+			"otherMail": "Weitere E-Mail-Adresse",
+			"dropMail": "Adresse entfernen",
+			"makeMain": "Als Hauptadresse verwenden",
+			"merge": "Zusammenführen",
+			"merged": "{n} Kontakte zusammengeführt.",
+			"apart": "Nicht dieselbe Person",
+			"dupes": "Doppelte Kontakte",
+			"dupesNone": "Keine doppelten Kontakte.",
+			"dupesHint": "Diese Kontakte haben denselben Namen oder dieselbe Telefonnummer. Beim Zusammenführen bleiben alle Adressen, Gruppen und Notizen erhalten.",
+			"writeAt": "An {x} schreiben"
 		},
 		"pgp": {
 			"title": "Verschlüsselung",

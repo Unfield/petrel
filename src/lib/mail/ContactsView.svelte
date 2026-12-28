@@ -5,6 +5,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { birthdayText, readBirthday, writeBirthday } from './birthday';
+	import { apartPairs, byWeight, duplicates } from './duplicates';
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Contact, ProfileCard, Summary } from './types';
@@ -69,7 +70,7 @@
 		return () => clearTimeout(timer);
 	});
 	const matches = (c: Contact) => {
-		const text = `${c.name} ${c.email} ${c.company} ${c.phone} ${(c.groups ?? []).join(' ')}`.toLowerCase();
+		const text = `${c.name} ${c.email} ${c.company} ${c.phone} ${(c.groups ?? []).join(' ')} ${(c.others ?? []).join(' ')}`.toLowerCase();
 		return q.toLowerCase().split(/\s+/).every((w) => text.includes(w));
 	};
 	const listed = $derived.by(() => {
@@ -103,6 +104,40 @@
 	// ─── The person ────────────────────────────────────────
 
 	const person = $derived(store.person ? (everyone.find((c) => c.email === store.person) ?? order.find((c) => c.email === store.person) ?? (store.peopleLoaded && !store.leaving.has(store.person) ? blank(store.person) : undefined)) : undefined);
+	// A further address leads to whom it belongs.
+	$effect(() => {
+		const at = store.person;
+		const c = at && everyone.find((x) => x.others?.includes(at));
+		if (c) store.openPerson(c.email, false);
+	});
+	const addresses = $derived(person ? [person.email, ...(person.others ?? [])] : []);
+	const addressKey = $derived(addresses.join(' '));
+
+	// ─── Duplicates ────────────────────────────────────────
+
+	const alike = $derived(duplicates(everyone, store.prefs.apart ?? []));
+	let sorting = $state(false);
+	let merging = $state(false);
+	function sort() {
+		menu = '';
+		if (!leave()) return;
+		store.openPerson('');
+		sorting = true;
+	}
+	async function merge(list: Contact[], open = false) {
+		if (merging) return;
+		merging = true;
+		if (await store.mergePeople(list)) {
+			picked.clear();
+			if (open) store.openPerson(list[0].email);
+		}
+		merging = false;
+	}
+	const keepApart = (list: Contact[]) => store.setPref('apart', [...new Set([...(store.prefs.apart ?? []), ...apartPairs(list)])].slice(-1000));
+	$effect(() => {
+		if (store.person) sorting = false;
+	});
+
 	let mail = $state<{ of: string; list: Summary[] } | null>(null);
 	let card = $state<ProfileCard | null>(null);
 	$effect(() => {
@@ -110,7 +145,8 @@
 		const account = store.accounts[0]?.id;
 		mail = card = null;
 		if (!email || !account) return;
-		store.mailWith(email).then(
+		void addressKey;
+		store.mailWith(untrack(() => (addresses[0] === email ? addresses : [email]))).then(
 			(l) => email === store.person && (mail = { of: email, list: l }),
 			() => email === store.person && (mail = { of: email, list: [] })
 		);
@@ -150,7 +186,8 @@
 		return true;
 	}
 	function edit(c: Contact) {
-		editing = { ...$state.snapshot(c), groups: [...(c.groups ?? [])] };
+		sorting = false;
+		editing = { ...$state.snapshot(c), groups: [...(c.groups ?? [])], others: [...(c.others ?? [])] };
 		const b = readBirthday(c.birthday);
 		born = { day: b ? String(b.day) : '', month: b ? String(b.month) : '', year: b?.year ? String(b.year) : '' };
 		was = c.email;
@@ -169,6 +206,13 @@
 		if (editing && g && !has(editing, g)) editing.groups.push(g);
 		addingGroup = '';
 	}
+	/** The further address becomes the one the contact goes by. */
+	function makeMain(i: number) {
+		if (!editing?.others) return;
+		const old = editing.email;
+		editing.email = editing.others[i];
+		editing.others[i] = old;
+	}
 	async function save(e: SubmitEvent) {
 		e.preventDefault();
 		if (!editing || saving) return;
@@ -177,6 +221,7 @@
 		wrong = '';
 		try {
 			const c = $state.snapshot(editing);
+			c.others = c.others?.map((x) => x.trim()).filter(Boolean);
 			const email = c.email.trim().toLowerCase();
 			await store.savePerson(c, was);
 			editing = null;
@@ -248,7 +293,7 @@
 	// Beside each other where there's room, else one at a time.
 	let width = $state(1000);
 	const wide = $derived(width >= 720);
-	const detail = $derived(!!editing || !!person);
+	const detail = $derived(!!editing || !!person || sorting);
 
 	function step(by: number) {
 		if (!order.length || !leave()) return;
@@ -277,6 +322,7 @@
 			else if (editing) leave();
 			else if (picked.size) picked.clear();
 			else if (store.person) store.openPerson('');
+			else if (sorting) sorting = false;
 			else return false;
 			return true;
 		}
@@ -312,6 +358,7 @@
 						</div>
 					{/if}
 				</div>
+				{#if chosen.length > 1 && chosen.length <= 20 && chosen.every((c) => c.saved)}<button class="tb" disabled={merging} onclick={() => merge(byWeight(chosen), wide)} title={t('acc.c.merge')} aria-label={t('acc.c.merge')}><Icon name="merge" /></button>{/if}
 				<button class="tb" onclick={() => remove(chosen)} title={t('acc.c.remove')} aria-label={t('acc.c.remove')}><Icon name="trash" /></button>
 			{:else}
 				<div class="lh-title">
@@ -324,6 +371,7 @@
 					<button class="tb" onclick={(e) => (e.stopPropagation(), (menu = menu === 'more' ? '' : 'more'))} title={t('acc.c.more')} aria-label={t('acc.c.more')} aria-expanded={menu === 'more'}><Icon name="more" /></button>
 					{#if menu === 'more'}
 						<div class="pop end" role="menu">
+							<button role="menuitem" onclick={sort} data-testid="contacts-duplicates"><Icon name="merge" size={16} />{t('acc.c.dupes')}{#if alike.length} <span class="n">{alike.length}</span>{/if}</button>
 							<button role="menuitem" onclick={() => ((menu = ''), file?.click())}><Icon name="upload" size={16} />{t('acc.c.import')}</button>
 							<a role="menuitem" href="/api/contacts/export" download="contacts.vcf" onclick={() => (menu = '')}><Icon name="download" size={16} />{t('acc.c.export')}</a>
 						</div>
@@ -409,6 +457,14 @@
 				<h2>{was ? t('acc.c.editTitle') : t('acc.c.add')}</h2>
 				<label>{t('acc.c.name')}<input {@attach focus} bind:value={editing.name} autocomplete="off" maxlength="200" /></label>
 				<label>{t('acc.c.mail')}<input type="email" bind:value={editing.email} required spellcheck="false" autocomplete="off" aria-invalid={!!wrong && !wrongDay} /></label>
+				{#each editing.others ?? [] as _, i (i)}
+					<div class="more-mail">
+						<input type="email" bind:value={editing.others![i]} aria-label={t('acc.c.otherMail')} spellcheck="false" autocomplete="off" maxlength="254" />
+						<button type="button" class="tb" disabled={!editing.others![i].trim()} onclick={() => makeMain(i)} title={t('acc.c.makeMain')} aria-label={t('acc.c.makeMain')}><Icon name="star" size={16} /></button>
+						<button type="button" class="tb" onclick={() => editing?.others?.splice(i, 1)} title={t('acc.c.dropMail')} aria-label={t('acc.c.dropMail')}><Icon name="x" size={16} /></button>
+					</div>
+				{/each}
+				{#if (editing.others?.length ?? 0) < 20}<button type="button" class="link add-mail" onclick={() => editing && (editing.others = [...(editing.others ?? []), ''])}><Icon name="plus" size={14} />{t('acc.c.addMail')}</button>{/if}
 				{#if wrong && !wrongDay}<p class="wrong" role="alert">{wrong}</p>{/if}
 				<div class="two">
 					<label>{t('acc.c.phone')}<input type="tel" bind:value={editing.phone} autocomplete="off" maxlength="50" /></label>
@@ -465,7 +521,7 @@
 					{#if phones[0]}<a class="btn" href="tel:{phones[0].replace(/[^+\d]/g, '')}"><Icon name="phone" size={16} />{t('acc.c.call')}</a>{/if}
 				</div>
 				<ul class="facts">
-					<li><Icon name="mail" size={16} /><span>{person.email}</span><button class="tb" title={t('card.copy')} aria-label={t('card.copy')} onclick={() => void navigator.clipboard?.writeText(person.email).then(() => store.notify(t('card.copied')))}><Icon name="copy" size={15} /></button></li>
+					{#each addresses as a (a)}<li><Icon name="mail" size={16} /><span>{a}</span>{#if addresses.length > 1}<button class="tb" disabled={!store.accounts.length} title={t('acc.c.writeAt', { x: a })} aria-label={t('acc.c.writeAt', { x: a })} onclick={() => write([{ ...person, email: a }])}><Icon name="pencil" size={15} /></button>{/if}<button class="tb" title={t('card.copy')} aria-label={t('card.copy')} onclick={() => void navigator.clipboard?.writeText(a).then(() => store.notify(t('card.copied')))}><Icon name="copy" size={15} /></button></li>{/each}
 					{#each phones as p (p)}<li><Icon name="phone" size={16} /><a href="tel:{p.replace(/[^+\d]/g, '')}">{p}</a></li>{/each}
 					{#if card?.found && card.office}<li><Icon name="pin" size={16} /><span>{card.office}</span></li>{/if}
 					{#if person.birthday}<li><Icon name="cake" size={16} /><span>{birthdayText(person.birthday)}</span></li>{/if}
@@ -487,6 +543,25 @@
 						</ul>
 					{/if}
 				{/if}
+			</div>
+		{:else if sorting}
+			<div class="person-head">
+				<button class="tb" onclick={() => (sorting = false)} title={t('acc.c.back')} aria-label={t('acc.c.back')}><Icon name={wide ? 'x' : 'back'} /></button>
+				<h2 class="dupes-title">{t('acc.c.dupes')}</h2>
+			</div>
+			<div class="person-body" data-testid="duplicates">
+				{#if alike.length}<p class="quiet">{t('acc.c.dupesHint')}</p>{/if}
+				{#each alike as g (g.map((c) => c.email).join(' '))}
+					<div class="dupe">
+						{#each g as c (c.email)}
+							<button class="dupe-one" onclick={() => store.openPerson(c.email)}>{@render avatar(c)}<span class="m-text"><b>{nameOf(c)}</b><small>{[c.email, ...(c.others ?? []), c.phone, c.company].filter(Boolean).join(' · ')}</small></span></button>
+						{/each}
+						<div class="acts">
+							<button class="btn primary sm" disabled={merging || g.length > 20} onclick={() => merge(g)}>{t('acc.c.merge')}</button>
+							<button class="btn sm" onclick={() => keepApart(g)}>{t('acc.c.apart')}</button>
+						</div>
+					</div>
+				{:else}<div class="empty"><div class="big"><Icon name="check" size={28} /></div><b>{t('acc.c.dupesNone')}</b></div>{/each}
 			</div>
 		{:else}
 			<div class="empty"><div class="big"><Icon name="contacts" size={28} /></div><b>{t('acc.c.pickOne')}</b></div>
@@ -554,6 +629,13 @@
 	.form fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
 	.form input, .form textarea, .group-bar input { font: inherit; font-weight: 400; min-height: 40px; padding: 0 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); min-width: 0; }
 	.form input:focus-visible, .form textarea:focus-visible, .group-bar input:focus-visible { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+	.more-mail { display: flex; align-items: center; gap: 4px; margin-top: -8px; }
+	.more-mail input { flex: 1; }
+	.add-mail { justify-self: start; display: inline-flex; align-items: center; gap: 6px; margin-top: -10px; }
+	h2.dupes-title { font-size: 16px; }
+	.dupe { margin-top: 16px; padding: 8px 14px 14px; border: 1px solid var(--border); border-radius: 12px; }
+	.dupe-one { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 0; border: 0; background: none; color: var(--text-3); font: inherit; text-align: start; cursor: pointer; }
+	.dupe .acts { margin-top: 8px; }
 	.born { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr) minmax(0, 1.4fr); gap: 8px; }
 	.form .born select { font: inherit; font-weight: 400; height: 40px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--border); background: var(--surface); color: var(--text); min-width: 0; }
 	.form textarea { padding-block: 10px; resize: vertical; }

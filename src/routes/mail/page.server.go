@@ -59,7 +59,9 @@ type Prefs struct {
 	Searches []SavedSearch `json:"searches,omitempty"`
 	// The inbox in tabs (on unless turned off), and the newsletters left
 	// from Manage subscriptions.
-	Tabs         *bool    `json:"tabs,omitempty"`
+	Tabs *bool `json:"tabs,omitempty"`
+	// Apart are contacts that looked like one person and aren't.
+	Apart        []string `json:"apart,omitempty"`
 	Unsubscribed []string `json:"unsubscribed,omitempty"`
 	// Working hours, for Share availability.
 	WorkStart *int `json:"workStart,omitempty"`

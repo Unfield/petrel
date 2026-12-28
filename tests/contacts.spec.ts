@@ -235,3 +235,63 @@ test('birthdays stand in the calendar', async () => {
 	await cake.first().click();
 	await expect(card()).toContainText(`Bea ${tag}`);
 });
+
+test('several addresses for one person', async () => {
+	await page.goto('/mail?view=contacts');
+	await page.getByTestId('contact-add').click();
+	await field('Name').fill(`Noor ${tag}`);
+	await field('Email address').fill(`noor-${tag}@work.example`);
+	await card().getByRole('button', { name: 'Add another address' }).click();
+	await field('Another email address').fill('mia.chen@northwind.test');
+	await save();
+	await expect(card().getByRole('alert')).toContainText('already belongs to Mia Chen');
+	await field('Another email address').fill(`Noor-${tag}@home.example`);
+	await shot('addresses-form');
+	await save();
+	await expect(card().locator('.facts')).toContainText(`noor-${tag}@home.example`);
+	await expect(people().locator('li', { hasText: `Noor ${tag}` })).toHaveCount(1);
+	await shot('addresses');
+	// Each leads to them, and each is written to.
+	await page.goto(`/mail?view=contacts&person=noor-${tag}@home.example`);
+	await expect(card().getByRole('heading', { name: `Noor ${tag}` })).toBeVisible();
+	await expect(page).toHaveURL(new RegExp(`person=noor-${tag}(@|%40)work`));
+	await card().getByRole('button', { name: `Write to noor-${tag}@home.example` }).click();
+	await expect(page.locator('.compose')).toContainText(`Noor ${tag}`);
+	await page.locator('.compose').getByRole('button', { name: /discard/i }).click();
+	await page.getByTestId('contacts-search').fill(`noor-${tag}@home`);
+	await expect(people().locator('li')).toHaveCount(1);
+	await page.getByTestId('contacts-search').fill('');
+	// The other one becomes the main one.
+	await card().getByRole('button', { name: 'Edit' }).click();
+	await card().getByRole('button', { name: 'Use as main address' }).click();
+	await save();
+	await expect(page).toHaveURL(new RegExp(`person=noor-${tag}(@|%40)home`));
+	await expect(card().locator('.facts li').nth(1)).toContainText(`noor-${tag}@work.example`);
+});
+
+test('duplicates are merged, kept apart, and come back', async () => {
+	const file = page.getByTestId('contacts-file');
+	await file.setInputFiles({ name: 'c.csv', mimeType: 'text/csv', buffer: Buffer.from(`Name,E-mail 1 - Value,Phone 1 - Value,Notes,Labels\nEmil ${tag},emil-${tag}@a.example,+49 30 1234567,Likes tea,Tea\n"${tag}, Emil",emil-${tag}@b.example,0170 999,,Jazz\n`) });
+	await expect(page.locator('.toast')).toContainText('Imported 2');
+	await page.getByRole('button', { name: 'More', exact: true }).last().click();
+	await page.getByTestId('contacts-duplicates').click();
+	const pair = page.getByTestId('duplicates').locator('.dupe', { hasText: `emil-${tag}@a.example` });
+	await expect(pair).toContainText(`emil-${tag}@b.example`);
+	await shot('duplicates');
+	await pair.getByRole('button', { name: 'Merge' }).click();
+	await expect(pair).toHaveCount(0);
+	const mine = people().locator('li', { hasText: `emil-${tag}@` });
+	await expect(mine).toHaveCount(1);
+	await mine.locator('.who-main').click();
+	for (const x of [`emil-${tag}@a.example`, `emil-${tag}@b.example`, '+49 30 1234567', '0170 999', 'Likes tea', 'Tea', 'Jazz']) await expect(card()).toContainText(x);
+	await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+	await expect(mine).toHaveCount(2);
+	await page.getByRole('button', { name: 'More', exact: true }).last().click();
+	await page.getByTestId('contacts-duplicates').click();
+	await pair.getByRole('button', { name: 'Not the same person' }).click();
+	await expect(pair).toHaveCount(0);
+	// By hand it still goes.
+	for (const i of [0, 1]) await mine.nth(i).getByRole('checkbox').click();
+	await page.getByRole('button', { name: 'Merge', exact: true }).click();
+	await expect(mine).toHaveCount(1);
+});

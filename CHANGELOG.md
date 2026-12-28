@@ -6,9 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Contacts can have several email addresses, as in Gmail and Outlook. All of them are suggested while writing, searched for, and kept when contacts are imported or exported.
+- Merge duplicate contacts: Petrel finds those with the same name or phone number, or you select them yourself. Addresses, groups and notes are all kept, and Undo takes them apart again.
+
 ### Fixed
 
 - Changes to an event always count as newer for its guests. For events some servers or apps had stored, the count started over, and the guests' calendars could ignore the change.
+- A name you gave a contact stays when mail from them carries another one.
 
 ## [0.11.0] - 2026-12-28
 

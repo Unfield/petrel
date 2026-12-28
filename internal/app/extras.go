@@ -139,7 +139,7 @@ func (m *MailAccounts) Remember(ctx context.Context, userID int64, list []mail.A
 		}
 		_, _ = m.db.ExecContext(ctx, `INSERT INTO contacts (user_id, email, name, uses, last_used) VALUES (?, ?, ?, ?, ?)
 			ON CONFLICT (user_id, email) DO UPDATE SET uses = uses + excluded.uses,
-			name = CASE WHEN excluded.name != '' THEN excluded.name ELSE name END,
+			name = CASE WHEN excluded.name != '' AND (saved = 0 OR name = '') THEN excluded.name ELSE name END,
 			last_used = CASE WHEN excluded.uses > 0 THEN excluded.last_used ELSE last_used END,
 			hidden = CASE WHEN excluded.uses >= 3 THEN 0 ELSE hidden END`,
 			userID, email, a.Name, weight, now)

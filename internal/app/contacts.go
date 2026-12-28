@@ -10,12 +10,9 @@ import (
 	"errors"
 	"fmt"
 	"io"
-	"net/http"
-	"net/mail"
 	"slices"
 	"sort"
 	"strings"
-	"time"
 	"unicode/utf8"
 
 	"github.com/Unfield/Tern/kit"
@@ -33,6 +30,9 @@ type Contact struct {
 	Company string   `json:"company"`
 	Notes   string   `json:"notes"`
 	Groups  []string `json:"groups"`
+	// Others are their further addresses. Saving nil keeps the ones there
+	// are, as with Birthday.
+	Others []string `json:"others,omitempty"`
 	// Birthday is 1990-05-12, or --05-12 without the year. Saving nil keeps
 	// the one there is: older apps don't know it.
 	Birthday *string `json:"birthday,omitempty"`
@@ -137,8 +137,8 @@ func (m *MailAccounts) Contacts(ctx context.Context, userID int64, saved bool, q
 		order = "CASE WHEN name = '' THEN email ELSE lower(name) END"
 	}
 	rows, err := m.db.QueryContext(ctx, `SELECT email, name, phone, company, notes, groups, birthday, saved, uses FROM contacts
-		WHERE user_id = ? AND saved = ? AND (email LIKE ? OR lower(name) LIKE ? OR lower(company) LIKE ? OR lower(groups) LIKE ? OR phone LIKE ?)
-		ORDER BY `+order+` LIMIT ?`, userID, saved, like, like, like, like, like, limit)
+		WHERE user_id = ? AND saved = ? AND main = '' AND (email IN (SELECT main FROM contacts WHERE user_id = ? AND main != '' AND email LIKE ?) OR email LIKE ? OR lower(name) LIKE ? OR lower(company) LIKE ? OR lower(groups) LIKE ? OR phone LIKE ?)
+		ORDER BY `+order+` LIMIT ?`, userID, saved, userID, like, like, like, like, like, like, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -156,7 +156,14 @@ func (m *MailAccounts) Contacts(ctx context.Context, userID int64, saved bool, q
 		c.Groups = splitGroups(gs)
 		out = append(out, c)
 	}
-	return out, rows.Err()
+	if err := rows.Err(); err != nil || !saved {
+		return out, err
+	}
+	others, err := m.otherAddresses(ctx, userID)
+	for i := range out {
+		out[i].Others = others[out[i].Email]
+	}
+	return out, err
 }
 
 func clip(s string, n int) string {
@@ -165,36 +172,6 @@ func clip(s string, n int) string {
 		s = strings.ToValidUTF8(s[:n], "")
 	}
 	return s
-}
-
-// SaveContact saves a contact to the address book. Was is its old address
-// when the address changes.
-func (m *MailAccounts) SaveContact(ctx context.Context, userID int64, c Contact, was string) error {
-	c.Email = strings.ToLower(strings.TrimSpace(c.Email))
-	if a, err := mail.ParseAddress(c.Email); err != nil || a.Address != c.Email {
-		return kit.Error(http.StatusBadRequest, tr(ctx, "e.identityEmail"))
-	}
-	c.Name, c.Phone, c.Company, c.Notes = clip(c.Name, 200), clip(c.Phone, 50), clip(c.Company, 200), clip(c.Notes, 4000)
-	c.Groups = CleanGroups(c.Groups)
-	was = strings.ToLower(strings.TrimSpace(was))
-	born := ""
-	if c.Birthday == nil {
-		err := m.db.QueryRowContext(ctx, `SELECT birthday FROM contacts WHERE user_id = ? AND email = ?`, userID, cmp.Or(was, c.Email)).Scan(&born)
-		if err != nil && !errors.Is(err, sql.ErrNoRows) {
-			return err
-		}
-	} else if born = Birthday(*c.Birthday); born == "" && strings.TrimSpace(*c.Birthday) != "" {
-		return kit.Error(http.StatusBadRequest, tr(ctx, "e.birthday"))
-	}
-	if was != "" && was != c.Email {
-		if _, err := m.db.ExecContext(ctx, `DELETE FROM contacts WHERE user_id = ? AND email = ?`, userID, was); err != nil {
-			return err
-		}
-	}
-	_, err := m.db.ExecContext(ctx, `INSERT INTO contacts (user_id, email, name, phone, company, notes, groups, birthday, saved, uses, last_used) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?)
-		ON CONFLICT (user_id, email) DO UPDATE SET name = excluded.name, phone = excluded.phone, company = excluded.company, notes = excluded.notes, groups = excluded.groups, birthday = excluded.birthday, saved = 1`,
-		userID, c.Email, c.Name, c.Phone, c.Company, c.Notes, joinGroups(c.Groups), born, time.Now().UnixMilli())
-	return err
 }
 
 // IsSaved tells whether an address is in the user's address book.
@@ -211,12 +188,6 @@ func (m *MailAccounts) AddContact(ctx context.Context, userID int64, c Contact) 
 		return nil
 	}
 	return m.SaveContact(ctx, userID, c, "")
-}
-
-// DeleteContact removes someone from the address book and suggestions.
-func (m *MailAccounts) DeleteContact(ctx context.Context, userID int64, email string) error {
-	_, err := m.db.ExecContext(ctx, `DELETE FROM contacts WHERE user_id = ? AND email = ?`, userID, strings.ToLower(strings.TrimSpace(email)))
-	return err
 }
 
 // vcf escapes a vCard value.
@@ -236,6 +207,9 @@ func (m *MailAccounts) ExportContacts(ctx context.Context, userID int64, w io.Wr
 			fn = c.Email
 		}
 		fmt.Fprintf(w, "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:%s\r\nN:%s;;;;\r\nEMAIL;TYPE=INTERNET:%s\r\n", vcf(fn), vcf(fn), vcf(c.Email))
+		for _, o := range c.Others {
+			fmt.Fprintf(w, "EMAIL;TYPE=INTERNET:%s\r\n", vcf(o))
+		}
 		if c.Phone != "" {
 			fmt.Fprintf(w, "TEL:%s\r\n", vcf(c.Phone))
 		}
@@ -293,19 +267,44 @@ func (m *MailAccounts) ImportContacts(ctx context.Context, userID int64, r io.Re
 	if err != nil {
 		return 0, err
 	}
+	// Who has which address already, by any of theirs.
 	have := make(map[string]Contact, len(saved))
+	owner := make(map[string]string, len(saved))
 	for _, c := range saved {
 		have[c.Email] = c
+		for _, a := range append([]string{c.Email}, c.Others...) {
+			owner[a] = c.Email
+		}
 	}
 	done := map[string]bool{}
 	for _, c := range list {
-		c.Email = strings.ToLower(strings.TrimSpace(c.Email))
+		all := cleanAddresses(append([]string{c.Email}, c.Others...))
+		if len(all) == 0 {
+			continue
+		}
+		c.Email = all[0]
+		for _, a := range all {
+			if owner[a] != "" {
+				c.Email = owner[a]
+				break
+			}
+		}
+		// An address of yet someone else stays theirs.
+		c.Others = append([]string{}, have[c.Email].Others...)
+		for _, a := range all {
+			if a != c.Email && (owner[a] == "" || owner[a] == c.Email) && !slices.Contains(c.Others, a) && len(c.Others) < maxOthers {
+				c.Others = append(c.Others, a)
+			}
+		}
 		if old, ok := have[c.Email]; ok {
 			c.Name, c.Phone, c.Company, c.Notes = cmp.Or(c.Name, old.Name), cmp.Or(c.Phone, old.Phone), cmp.Or(c.Company, old.Company), cmp.Or(c.Notes, old.Notes)
 			c.Groups = append(append([]string{}, old.Groups...), c.Groups...)
 		}
 		if m.SaveContact(ctx, userID, c, "") == nil {
 			have[c.Email], done[c.Email] = c, true
+			for _, a := range append([]string{c.Email}, c.Others...) {
+				owner[a] = c.Email
+			}
 		}
 	}
 	return len(done), nil
@@ -366,6 +365,8 @@ func readVCards(data []byte) ([]Contact, error) {
 		case "EMAIL":
 			if c != nil && c.Email == "" {
 				c.Email = value
+			} else if c != nil {
+				c.Others = append(c.Others, value)
 			}
 		case "TEL":
 			if c != nil && c.Phone == "" {
@@ -397,6 +398,8 @@ func readVCards(data []byte) ([]Contact, error) {
 // Gmail's (old and new), Outlook's in English and German. Earlier ones win.
 var csvColumns = map[string][]string{
 	"email":    {"e-mail 1 - value", "e-mail address", "e-mail-adresse", "email address", "email", "e-mail"},
+	"email2":   {"e-mail 2 - value", "e-mail 2 address", "e-mail 2: adresse", "e-mail-adresse 2"},
+	"email3":   {"e-mail 3 - value", "e-mail 3 address", "e-mail 3: adresse", "e-mail-adresse 3"},
 	"name":     {"name", "display name", "anzeigename", "file as"},
 	"first":    {"first name", "given name", "vorname"},
 	"middle":   {"middle name", "additional name", "weitere vornamen"},
@@ -457,7 +460,7 @@ func readContactsCSV(data []byte) ([]Contact, error) {
 				if i, ok := at[h]; ok && i < len(row) {
 					// Gmail puts several values in one cell with " ::: ".
 					if v := strings.TrimSpace(row[i]); v != "" {
-						if field != "groups" {
+						if field != "groups" && !strings.HasPrefix(field, "email") {
 							v, _, _ = strings.Cut(v, " ::: ")
 						}
 						return v
@@ -466,7 +469,18 @@ func readContactsCSV(data []byte) ([]Contact, error) {
 			}
 			return ""
 		}
-		c := Contact{Email: get("email"), Phone: get("phone"), Company: get("company"), Notes: get("notes")}
+		c := Contact{Phone: get("phone"), Company: get("company"), Notes: get("notes")}
+		var addresses []string
+		for _, f := range []string{"email", "email2", "email3"} {
+			for _, a := range strings.Split(get(f), " ::: ") {
+				if a = strings.TrimSpace(a); a != "" {
+					addresses = append(addresses, a)
+				}
+			}
+		}
+		if len(addresses) > 0 {
+			c.Email, c.Others = addresses[0], addresses[1:]
+		}
 		if b := Birthday(get("birthday")); b != "" {
 			c.Birthday = &b
 		}
@@ -499,7 +513,7 @@ func (m *MailAccounts) ChangeContacts(ctx context.Context, userID int64, in Cont
 		for _, e := range in.Emails {
 			e = strings.ToLower(strings.TrimSpace(e))
 			if in.Remove {
-				if _, err := tx.ExecContext(ctx, `DELETE FROM contacts WHERE user_id = ? AND email = ?`, userID, e); err != nil {
+				if _, err := tx.ExecContext(ctx, `DELETE FROM contacts WHERE user_id = ? AND (email = ? OR main = ?)`, userID, e, e); err != nil {
 					return err
 				}
 				continue

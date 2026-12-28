@@ -762,6 +762,80 @@ func TestContactBirthdays(t *testing.T) {
 	}
 }
 
+// TestContactAddresses: one person with several addresses, merged from two
+// contacts and taken apart again.
+func TestContactAddresses(t *testing.T) {
+	c := newClient(t)
+	c.PostForm("/signup", url.Values{"name": {"Ada"}, "email": {"ada@petrel.test"}, "password": {"a long enough password"}})
+	type person struct {
+		Email, Name, Phone, Notes, Birthday string
+		Groups, Others                      []string
+	}
+	saved := func(q string) map[string]person {
+		var out struct{ Saved []person }
+		api(t, c, "GET", "/api/contacts/list?q="+q, nil, &out)
+		m := map[string]person{}
+		for _, p := range out.Saved {
+			m[p.Email] = p
+		}
+		return m
+	}
+	saveContact(t, c, map[string]any{"name": "Grace Hopper", "email": "grace@navy.example", "phone": "1", "groups": []string{"Navy"}, "others": []string{"Grace@Home.example", "grace@navy.example"}})
+	if p := saved(""); len(p) != 1 || strings.Join(p["grace@navy.example"].Others, " ") != "grace@home.example" {
+		t.Fatalf("saved: %+v", p)
+	}
+	if p := saved("home"); len(p) != 1 {
+		t.Errorf("not found by the other address: %+v", p)
+	}
+	var sugg []struct{ Name, Email string }
+	api(t, c, "GET", "/api/mail/contacts?q=grace", nil, &sugg)
+	if len(sugg) != 2 || sugg[0].Name != "Grace Hopper" || sugg[1].Name != "Grace Hopper" {
+		t.Errorf("suggested: %+v", sugg)
+	}
+	// An app that doesn't know of them leaves them, also when the address changes.
+	saveContact(t, c, map[string]any{"was": "grace@navy.example", "name": "Grace", "email": "g@navy.example", "phone": "1", "groups": []string{"Navy"}})
+	if p := saved(""); len(p) != 1 || strings.Join(p["g@navy.example"].Others, " ") != "grace@home.example" {
+		t.Errorf("after an older app: %+v", p)
+	}
+	// A file with one of them brings the person, not a second one.
+	importContacts(t, c, "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Grace Hopper\r\nEMAIL:grace@home.example\r\nEMAIL:grace@yale.example\r\nEND:VCARD\r\n", 200)
+	if p := saved(""); len(p) != 1 || strings.Join(p["g@navy.example"].Others, " ") != "grace@home.example grace@yale.example" || p["g@navy.example"].Phone != "1" {
+		t.Errorf("after the import: %+v", p)
+	}
+	if vcf := c.Get("/api/contacts/export").Body; strings.Count(vcf, "EMAIL") != 3 || strings.Count(vcf, "BEGIN:VCARD") != 1 {
+		t.Errorf("export: %s", vcf)
+	}
+
+	saveContact(t, c, map[string]any{"name": "Grace Murray", "email": "murray@vassar.example", "phone": "2", "birthday": "1906-12-09", "notes": "Maths", "groups": []string{"Teachers"}})
+	taken := map[string]any{"name": "Grace", "email": "g@navy.example", "others": []string{"murray@vassar.example"}}
+	if r := api(t, c, "POST", "/api/contacts/list", taken, nil); r != 400 {
+		t.Errorf("someone else's address was taken: %d", r)
+	}
+	if r := api(t, c, "POST", "/api/contacts/list", map[string]any{"name": "Thief", "email": "grace@home.example"}, nil); r != 400 {
+		t.Errorf("a further address became a contact of its own: %d", r)
+	}
+	api(t, c, "POST", "/api/contacts/merge", map[string]any{"emails": []string{"g@navy.example", "murray@vassar.example"}}, nil)
+	p := saved("")["g@navy.example"]
+	if len(saved("")) != 1 || p.Name != "Grace Hopper" || p.Phone != "1" || p.Birthday != "1906-12-09" || strings.Join(p.Groups, " ") != "Navy Teachers" || len(p.Others) != 3 || p.Notes != "Grace Murray\n2\nMaths" {
+		t.Errorf("merged: %+v", p)
+	}
+	if r := api(t, c, "POST", "/api/contacts/merge", map[string]any{"emails": []string{"g@navy.example", "murray@vassar.example"}}, nil); r != 409 {
+		t.Errorf("merged twice: %d", r)
+	}
+	saveContact(t, c, map[string]any{"name": "Grace", "email": "g@navy.example", "others": []string{}})
+	if p := saved(""); len(p) != 1 || len(p["g@navy.example"].Others) != 0 {
+		t.Errorf("taken apart: %+v", p)
+	}
+	saveContact(t, c, map[string]any{"name": "Grace Murray", "email": "murray@vassar.example"})
+	saveContact(t, c, map[string]any{"name": "Grace", "email": "g@navy.example", "others": []string{"x@navy.example"}})
+	api(t, c, "POST", "/api/contacts/change", map[string]any{"emails": []string{"g@navy.example"}, "remove": true}, nil)
+	sugg = nil
+	api(t, c, "GET", "/api/mail/contacts?q=navy", nil, &sugg)
+	if p := saved(""); len(p) != 1 || len(sugg) != 0 {
+		t.Errorf("removed with all addresses: %+v %+v", p, sugg)
+	}
+}
+
 // TestContactGroups: groups on contacts, in suggestions, and as vCard CATEGORIES.
 func TestContactGroups(t *testing.T) {
 	c := newClient(t)

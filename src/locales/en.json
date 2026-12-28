@@ -1075,7 +1075,11 @@
 		"calImportFile": "This file has no events Petrel can read.",
 		"calImportBig": "The file is too large. Up to 10 MB work.",
 		"calNotProposal": "This isn’t a proposal for one of your events.",
-		"birthday": "There’s no such birthday. Check the day and month."
+		"birthday": "There’s no such birthday. Check the day and month.",
+		"addressTaken": "{x} already belongs to {name}. Merge the two contacts instead.",
+		"manyAddresses": "A contact can have at most {n} more addresses.",
+		"mergeGone": "These contacts have changed in the meantime. Reload the page and try again.",
+		"mergeNotes": "Together the notes would be too long. Shorten them first."
 	},
 	"acc": {
 		"settings": {
@@ -1374,7 +1378,18 @@
 			"birthday": "Birthday",
 			"day": "Day",
 			"month": "Month",
-			"year": "Year (optional)"
+			"year": "Year (optional)",
+			"addMail": "Add another address",
+			"otherMail": "Another email address",
+			"dropMail": "Remove address",
+			"makeMain": "Use as main address",
+			"merge": "Merge",
+			"merged": "{n} contacts merged.",
+			"apart": "Not the same person",
+			"dupes": "Duplicate contacts",
+			"dupesNone": "No duplicate contacts.",
+			"dupesHint": "These contacts have the same name or phone number. Merging keeps all their addresses, groups and notes.",
+			"writeAt": "Write to {x}"
 		},
 		"pgp": {
 			"title": "Encryption",

@@ -101,6 +101,7 @@ export type Prefs = {
 	advance?: 'older' | 'newer' | 'list'; // where the reader goes after a conversation is archived or deleted (default older)
 	recentSearches?: string[]; // the last searches, newest first, shown under an empty search box
 	searches?: SavedSearch[]; // searches kept in the sidebar, in order
+	apart?: string[]; // contacts looked alike but aren't one person: their addresses, joined
 	unsubscribed?: string[]; // senders left from Manage subscriptions, so the list says so
 	workStart?: number; // working hours, for Share availability: from this hour (default 9)
 	workEnd?: number; // to this hour (default 17)
@@ -261,6 +262,8 @@ export interface Contact {
 	company: string;
 	notes: string;
 	groups: string[];
+	/** Further addresses. */
+	others?: string[];
 	/** 1990-05-12, or --05-12 without the year. */
 	birthday?: string;
 	saved: boolean;
