@@ -316,6 +316,14 @@
 .mh-who { min-width: 0; }
 .mh-who b { font-weight: 650; }
 .mh-email { color: var(--text-3); font-size: 12.5px; }
+.mh-to { display: flex; align-items: center; gap: 3px; max-width: 100%; padding: 1px 4px; margin-inline-start: -4px; border: 0; border-radius: 6px; background: none; font: inherit; cursor: pointer; }
+.mh-to span { overflow: hidden; text-overflow: ellipsis; }
+.msg-head .mh-to { color: var(--text-3); }
+.msg-head .mh-to:hover { background: var(--surface-3); color: var(--text-2); }
+.mh-details { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 0 20px 14px 68px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); font-size: 13px; }
+.mh-details dt { color: var(--text-3); }
+.mh-details dd { margin: 0; overflow-wrap: anywhere; user-select: text; }
+.pop.msg-menu { position: fixed; inset: auto; margin: 0; color: inherit; max-height: calc(100dvh - 16px); overflow-y: auto; }
 .mh-to, .mh-snip { color: var(--text-3); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mh-side { display: flex; align-items: center; gap: 2px; color: var(--text-3); font-size: 12.5px; white-space: nowrap; min-width: 0; }
 .mh-side time { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
@@ -714,3 +722,16 @@ button.lchip:hover { filter: brightness(1.08); }
   .c-foot { flex-wrap: nowrap; }
   .c-foot > .tb, .c-foot > .pop-wrap > .tb { flex: 0 1 36px; min-width: 28px; }
 }
+
+/* An answer written under its conversation. */
+.compose.inline { width: auto; height: auto; max-height: none; margin-top: 14px; border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 2px 12px rgb(0 0 0/.06); overflow: visible; animation: none; }
+.compose.inline:focus-within { border-color: color-mix(in oklab, var(--accent) 45%, var(--border)); }
+.compose.inline .c-head { padding: 4px 6px 4px 16px; border-radius: 13px 13px 0 0; background: none; }
+.compose.inline .c-title { display: flex; align-items: center; gap: 8px; color: var(--text-2); }
+.compose.inline .c-body { flex: none; min-height: 150px; overflow: visible; }
+.compose.inline .c-foot { position: sticky; bottom: 0; z-index: 2; background: var(--surface); border-radius: 0 0 13px 13px; }
+/* Folded, not gone: the text sent takes the quote along. */
+.c-body.folded > blockquote { height: 0; margin: 0; padding: 0; border: 0; overflow: hidden; }
+.c-unfold { align-self: flex-start; display: grid; place-items: center; width: 34px; height: 16px; margin: 0 16px 12px; padding: 0; border: 0; border-radius: 999px; background: var(--surface-3); color: var(--text-2); cursor: pointer; }
+.c-unfold:hover { color: var(--text); background: var(--border); }
+.mention-list[popover] { inset: auto; margin: 0; }

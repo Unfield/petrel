@@ -151,6 +151,9 @@ export type Compose = {
 	subject: string;
 	html: string;
 	replyTo?: string;
+	/** The message this answers or forwards, while it's written under it. */
+	at?: string;
+	mode?: 'reply' | 'replyAll' | 'forward';
 	draftId?: string;
 	identityId?: number;
 	encrypt?: boolean; // OpenPGP

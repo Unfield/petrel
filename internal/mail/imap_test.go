@@ -187,6 +187,18 @@ func TestIMAP(t *testing.T) {
 	if page, _ := p.Query(ctx, Query{MailboxID: roles[RoleSent]}); page.Total != 1 || page.Messages[0].Subject != "Note to self" {
 		t.Errorf("sent copy: %+v", page)
 	}
+	// The conversation, from the inbox, Archive and Sent; one copy of each.
+	conv, err := p.(Threader).Thread(ctx, newest.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	subjects := []string{}
+	for _, s := range conv {
+		subjects = append(subjects, s.Subject)
+	}
+	if strings.Join(subjects, "|") != "Hello|Re: Hello|Note to self" {
+		t.Errorf("thread: %q", subjects)
+	}
 	inbox, _ := p.Query(ctx, Query{MailboxID: roles[RoleInbox], Search: "self"})
 	if inbox.Total != 1 || inbox.Messages[0].Preview != "Hello me" {
 		t.Fatalf("delivered: %+v", inbox)

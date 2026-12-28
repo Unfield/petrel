@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Answers are written right under the conversation, as in Gmail and Outlook, with the quoted text folded away. Leave the conversation and the answer waits at the bottom of the window; come back and it's in its place. A button moves it to a window of its own.
+- A conversation shows its messages from every folder, so what you answered is there too, not only in Sent.
+- Conversations open at the first unread message, or the newest. What was unread stays open while you read.
+- Every message has a menu of its own: answer, forward, mark unread from here, delete only this message, print, original.
+- A click on "to me" shows From, To, Cc, date and subject in full.
 - Recipients are shown as chips, as in Gmail and Outlook: by name, with the address on hover. Enter, comma or Tab makes one, a pasted list makes one for each address, Backspace takes the last one away, Enter or a double click makes it text again, and chips can be dragged between To, Cc and Bcc. An address that can't be right is marked at once, and nothing is sent to it.
 - Links in a message have a proper editor for their text and address (⌘K or Ctrl+K). Clicking a link changes, opens or removes it; an address pasted over selected words links them.
 - "- " or "1. " at the start of a line begins a list; ⌘/Ctrl+Shift+7, 8 and X make numbered lists, bullets and strikethrough.

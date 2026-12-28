@@ -127,15 +127,21 @@ func msgIDs(h gomail.Header, key string) []string {
 	return ids
 }
 
+// threadRoot is the Message-ID of a conversation's first message.
+func threadRoot(messageID, inReplyTo string, references []string) string {
+	if len(references) > 0 {
+		return references[0]
+	}
+	if inReplyTo != "" {
+		return inReplyTo
+	}
+	return messageID
+}
+
 // threadOf picks a thread key from the headers: the conversation's first
 // message, as References lists it. Replies in one conversation share it.
 func threadOf(messageID, inReplyTo string, references []string) string {
-	root := messageID
-	if len(references) > 0 {
-		root = references[0]
-	} else if inReplyTo != "" {
-		root = inReplyTo
-	}
+	root := threadRoot(messageID, inReplyTo, references)
 	root = strings.Trim(strings.ToLower(root), "<> ")
 	if root == "" {
 		return ""
@@ -192,7 +198,7 @@ func build(m Outgoing, hostname string) ([]byte, string, error) {
 	}
 	id, _ := h.MessageID()
 	if m.InReplyTo != "" {
-		h.SetMsgIDList("In-Reply-To", []string{m.InReplyTo})
+		h.SetMsgIDList("In-Reply-To", []string{strings.Trim(m.InReplyTo, "<>")})
 	}
 	if len(m.References) > 0 {
 		h.SetMsgIDList("References", m.References)

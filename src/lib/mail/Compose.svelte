@@ -4,6 +4,7 @@
 	import { filePicker, openPicker } from './filepicker.svelte';
 	import Availability from './Availability.svelte';
 	import HelpWrite from './HelpWrite.svelte';
+	import { anchored } from './anchored';
 	import EmojiPicker from './EmojiPicker.svelte';
 	import { plainText } from './translate';
 	import { emailsOn, formatAddress, isEmail, parseAddress, splitAddresses } from './addresses';
@@ -14,7 +15,13 @@
 	import type { Compose, OutFile } from './types';
 	import { escapeHTML, fmtSize, isMac, isPicture, pictureURL, signatureBlock } from './util';
 
-	let { store, c }: { store: MailStore; c: Compose } = $props();
+	let { store, c, inline = false }: { store: MailStore; c: Compose; inline?: boolean } = $props();
+	// A begun answer whose conversation isn't open waits as a minimized window.
+	const min = $derived(!inline && (c.min || (!!c.at && store.inline)));
+	let root = $state<HTMLDivElement>();
+	// The quoted message is folded away until asked for, as in Gmail.
+	// svelte-ignore state_referenced_locally
+	let folded = $state(!!c.replyTo && /<blockquote/i.test(c.html));
 
 	let body = $state<HTMLDivElement>();
 	let toLine = $state<Recipients>();
@@ -35,17 +42,46 @@
 	const text = () => body?.innerText.trim() ?? '';
 
 	onMount(() => {
-		if (body) body.innerHTML = c.html;
-		if (!c.to) toLine?.focus();
-		else if (body) {
-			body.focus();
-			const r = document.createRange();
-			r.setStart(body, 0);
-			r.collapse(true);
-			getSelection()?.removeAllRanges();
-			getSelection()?.addRange(r);
-		}
+		const el = body!;
+		el.innerHTML = store.editors.get(c.key)?.() ?? c.html;
+		const mine = () => el.innerHTML;
+		store.editors.set(c.key, mine);
+		if (store.unsaved.delete(c.key)) changed();
+		const focus = (e: Event) => (e as CustomEvent<number>).detail === c.key && (writeOn(), root?.scrollIntoView({ block: 'nearest' }));
+		addEventListener('petrel:focuscompose', focus);
+		if (inline) requestAnimationFrame(() => root?.scrollIntoView({ block: 'nearest' }));
+		if (!min) start();
+		return () => {
+			removeEventListener('petrel:focuscompose', focus);
+			// Its text stays for the next place it's shown in, unless it was
+			// closed or sent, or that place has it already.
+			if (store.editors.get(c.key) !== mine) return;
+			const last = mine();
+			store.editors.set(c.key, () => last);
+		};
 	});
+	function start() {
+		if (!c.to) toLine?.focus();
+		else writeOn();
+	}
+	/** Puts the cursor after what I wrote so far, above signature and quote. */
+	function writeOn() {
+		if (!body) return;
+		body.focus();
+		const stop = body.querySelector('[data-signature], blockquote');
+		const walk = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+		let at: Node | null = null;
+		for (let n = walk.nextNode(); n; n = walk.nextNode()) {
+			if (stop && (stop.contains(n) || stop.compareDocumentPosition(n) & Node.DOCUMENT_POSITION_FOLLOWING)) break;
+			if (n.textContent?.trim()) at = n;
+		}
+		const r = document.createRange();
+		if (at) r.setStart(at, at.textContent!.length);
+		else r.setStart(body, 0);
+		r.collapse(true);
+		getSelection()?.removeAllRanges();
+		getSelection()?.addRange(r);
+	}
 	onDestroy(() => {
 		clearTimeout(editTimer);
 		clearTimeout(saveTimer);
@@ -55,6 +91,7 @@
 	// Drafts a few seconds after typing stops.
 	function changed() {
 		dirty = true;
+		store.unsaved.add(c.key);
 		hasSig = !!body?.querySelector('[data-signature]');
 		clearTimeout(editTimer);
 		editTimer = setTimeout(() => update({ html: html() }), 400);
@@ -68,6 +105,7 @@
 		if (c.attachments.some((a) => a.progress !== undefined)) return void (saveTimer = setTimeout(save, 2000));
 		saving = true;
 		dirty = false;
+		store.unsaved.delete(c.key);
 		const latest = store.composes.find((x) => x.key === c.key);
 		if (latest && (await store.saveDraft(latest, html(), text()))) savedAt = new Date();
 		saving = false;
@@ -374,23 +412,6 @@
 		['separately', 'user', 'm.c.separately', () => !!c.separately, () => update({ separately: !c.separately })],
 		['vote', 'list', 'm.vote.add', () => c.vote !== undefined, () => update({ vote: c.vote === undefined ? t('m.vote.yesNo') : undefined })]
 	] as const;
-	const aboveMore = (pop: HTMLElement) => {
-		pop.showPopover?.();
-		const place = () => {
-			const b = moreBtn!.getBoundingClientRect();
-			pop.style.left = `${Math.round(Math.max(8, Math.min(b.left, innerWidth - pop.offsetWidth - 8)))}px`;
-			pop.style.top = `${Math.round(Math.max(8, b.top - pop.offsetHeight - 8))}px`;
-		};
-		place();
-		const away = (e: MouseEvent) => !pop.contains(e.target as Node) && !moreBtn?.contains(e.target as Node) && (moreOpen = false);
-		addEventListener('resize', place);
-		addEventListener('mousedown', away, true);
-		return () => {
-			removeEventListener('resize', place);
-			removeEventListener('mousedown', away, true);
-		};
-	};
-
 	// Switching the sender switches the signature too, and a different
 	// mailbox means a new draft there.
 	function from(identityId: number) {
@@ -809,6 +830,11 @@
 		changed();
 	}
 
+	/** The cursor went into the folded quote: show it. */
+	function unfoldAt() {
+		const n = getSelection()?.anchorNode;
+		if (folded && (n instanceof Element ? n : n?.parentElement)?.closest('blockquote')) folded = false;
+	}
 	function bodyKeys(e: KeyboardEvent) {
 		if (e.key === ' ' && !e.metaKey && !e.ctrlKey && !e.altKey && autoList(e)) return;
 		if (!mention || !mOptions.length) return;
@@ -861,7 +887,9 @@
 <div
 	role="dialog"
 	tabindex="-1"
-	class={['compose', { min: c.min, max: c.max, shake }]}
+	bind:this={root}
+	class={['compose', { min, max: c.max && !inline, shake, inline }]}
+	data-testid={inline ? 'inline-reply' : undefined}
 	onkeydown={keydown}
 	ondragover={(e) => hasFiles(e) && (e.preventDefault(), (dragging = true))}
 	ondragleave={(e) => e.currentTarget === e.target && (dragging = false)}
@@ -869,12 +897,17 @@
 	aria-label={c.subject || t('m.c.new')}
 >
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-	<header class="c-head" onclick={() => c.min && update({ min: false })}>
-		<span class="c-title">{c.subject || t('m.c.new')}</span>{#if savedAt}<span class="c-saved">{t('m.c.saved')}</span>{/if}
-		<button class="tb" onclick={(e) => (e.stopPropagation(), update({ min: !c.min, max: false }))} title={t('m.c.min')}><Icon name="minus" /></button>
-		<button class="tb" onclick={(e) => (e.stopPropagation(), update({ max: !c.max, min: false }))} title={t('m.c.max')}><Icon name="expand" size={16} /></button>
+	<header class="c-head" onclick={() => min && update({ min: false, at: undefined })}>
+		<span class="c-title">{#if inline}<Icon name={c.mode ?? 'reply'} size={15} />{t(`m.a.${c.mode ?? 'reply'}`)}{:else}{c.subject || t('m.c.new')}{/if}</span>{#if savedAt}<span class="c-saved">{t('m.c.saved')}</span>{/if}
+		{#if inline}
+			<button class="tb" onclick={() => update({ at: undefined, min: false })} title={t('m.c.popOut')} data-testid="pop-out"><Icon name="external" size={16} /></button>
+		{:else}
+			<button class="tb" onclick={(e) => (e.stopPropagation(), update({ min: !min, max: false, at: undefined }))} title={t('m.c.min')}><Icon name="minus" /></button>
+			<button class="tb" onclick={(e) => (e.stopPropagation(), update({ max: !c.max, min: false, at: undefined }))} title={t('m.c.max')}><Icon name="expand" size={16} /></button>
+		{/if}
 		<button class="tb" onclick={(e) => (e.stopPropagation(), close())} title={t('m.c.close')}><Icon name="x" /></button>
 	</header>
+	{#if !inline || store.identities.length > 1}
 	<div class="c-field">
 		<label for="from{c.key}">{t('m.c.from')}</label>
 		<select id="from{c.key}" class="from" value={c.identityId ?? 0} onchange={(e) => from(+e.currentTarget.value)}>
@@ -885,6 +918,7 @@
 			{/each}
 		</select>
 	</div>
+	{/if}
 	{@render address('to', t('m.c.to'))}
 	{#if c.showCc}
 		{@render address('cc', t('m.c.cc'))}
@@ -911,7 +945,8 @@
 			</span>
 		</div>
 	{/if}
-	<div class="c-field">
+	<!-- An answer keeps the conversation's subject; its own window can change it. -->
+	{#if !inline || !c.subject.trim()}<div class="c-field">
 		<input
 			bind:this={subjectInput}
 			placeholder={t('m.c.subject')}
@@ -920,10 +955,13 @@
 			oninput={(e) => (update({ subject: e.currentTarget.value }), changed())}
 			onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), body?.focus())}
 		/>
-	</div>
-	<div class="c-body" contenteditable="true" bind:this={body} data-placeholder={t('m.c.body')} oninput={() => (changed(), mentionCheck())} onkeydown={bodyKeys} onclick={bodyClick} onblur={() => setTimeout(() => ((mention = null), (mOptions = [])), 150)} onpaste={paste} role="textbox" aria-multiline="true" tabindex="0"></div>
+	</div>{/if}
+	<div class={['c-body', { folded }]} contenteditable="true" bind:this={body} data-placeholder={t('m.c.body')} oninput={() => (changed(), mentionCheck())} onkeydown={bodyKeys} onkeyup={unfoldAt} onclick={bodyClick} onblur={() => setTimeout(() => ((mention = null), (mOptions = [])), 150)} onpaste={paste} role="textbox" aria-multiline="true" tabindex="0"></div>
+	{#if folded}
+		<button class="c-unfold" onclick={() => ((folded = false), body?.focus())} title={t('m.c.showQuoted')} aria-label={t('m.c.showQuoted')} data-testid="unfold"><Icon name="more" size={16} /></button>
+	{/if}
 	{#if mention && mOptions.length}
-		<div class="ac-list mention-list" role="listbox" style:left="{mention.x}px" style:top="{mention.y + 6}px" data-testid="mentions">
+		<div class="ac-list mention-list" popover="manual" {@attach (el: HTMLElement) => el.showPopover?.()} role="listbox" style:left="{mention.x}px" style:top="{mention.y + 6}px" data-testid="mentions">
 			{#each mOptions as o, i (o.email)}
 				<button class={{ on: i === mActive }} role="option" aria-selected={i === mActive} onpointermove={() => (mActive = i)} onmousedown={(e) => (e.preventDefault(), chooseMention(o))}>
 					<b>{o.name || o.email}</b>{#if o.name}<span>{o.email}</span>{/if}
@@ -1089,7 +1127,7 @@
 		{/if}
 		<button class={['tb', { on: moreOpen }]} bind:this={moreBtn} onclick={() => (moreOpen = !moreOpen)} title={t('m.c.more')} aria-label={t('m.c.more')} aria-expanded={moreOpen} data-testid="compose-more"><Icon name="more" size={17} /></button>
 		{#if moreOpen}
-			<div class="pop later-pop" popover="manual" role="menu" tabindex="-1" {@attach aboveMore}>
+			<div class="pop later-pop" popover="manual" role="menu" tabindex="-1" {@attach anchored(() => moreBtn, () => (moreOpen = false), true)}>
 				{#each MORE as [key, icon, label, on, set] (key)}
 					<button role="menuitemcheckbox" class="lbl" aria-checked={on()} onclick={() => ((moreOpen = false), set())} data-testid={key}><Icon name={icon} size={16} /><span class="grow">{t(label)}</span>{#if on()}<Icon name="check" size={15} />{/if}</button>
 				{/each}

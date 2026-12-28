@@ -3,6 +3,8 @@
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { canSuggest, canSummarize, canTranslate, plainText, suggestReplies, summarizeHtml, translateHtml } from './translate';
 	import { filePicker, openPicker } from './filepicker.svelte';
+	import { anchored } from './anchored';
+	import Compose from './Compose.svelte';
 	import Icon from './Icon.svelte';
 	import Lightbox from './Lightbox.svelte';
 	import AttachedMessage from './AttachedMessage.svelte';
@@ -82,9 +84,25 @@
 
 	let { store, mobile }: { store: MailStore; mobile: boolean } = $props();
 
-	const it = $derived(store.item(store.openId));
+	let menuFor = $state(''); // the message whose menu is open
+	const menuBtns: Record<string, HTMLElement | null> = {};
+	const details = new SvelteSet<string>(); // messages whose From, To and date are shown in full
+	const people = (l?: { name?: string; email: string }[]) => (l ?? []).map((a) => (a.name ? `${a.name} <${a.email}>` : a.email)).join(', ');
+	/** Unread again from this message on: to go on reading there later. */
+	function unreadFrom(i: number) {
+		menuFor = '';
+		if (!it) return;
+		const ids = it.msgs.slice(i).filter((m) => m.mailboxRole !== 'sent').map((m) => m.id);
+		for (const id of ids) store.expanded.delete(id);
+		store.setSeen(ids, false);
+		store.close();
+	}
+
+	const it = $derived(store.conversation());
+	// What the bar acts on: the conversation's messages in the folder shown.
+	const own = $derived(store.item(store.openId));
 	const idx = $derived(it ? store.items.findIndex((i) => i.id === it.id) : -1);
-	const flagged = $derived(!!it?.msgs.some((m) => m.flagged));
+	const flagged = $derived(!!own?.msgs.some((m) => m.flagged));
 	const account = $derived(it ? store.accountById(it.latest.accountId) : undefined);
 	const role = $derived(it?.latest.mailboxRole ?? '');
 	const offList = $derived(store.prefs.layout === 'off' || mobile);
@@ -240,14 +258,43 @@
 	let scroller = $state<HTMLElement>();
 
 	$effect(() => {
-		// A new conversation starts at the top.
+		// A new conversation starts at its first unread or newest message, as
+		// in Gmail; one message, or the first, at the top.
 		void store.openId;
 		scroller?.scrollTo(0, 0);
+		menuFor = '';
+		startAt = 0;
+		toStart();
+	});
+	$effect(() => {
+		// Its messages from other folders came: stay at the start, unless
+		// something was scrolled to by then.
+		void it?.msgs.length;
+		if (scroller && Math.abs(scroller.scrollTop - startAt) < 2) toStart();
+	});
+	let startAt = 0;
+	function toStart() {
+		requestAnimationFrame(() => {
+			if (!scroller) return;
+			const all = [...scroller.querySelectorAll<HTMLElement>('.msg')];
+			const at = all.findIndex((x) => !x.classList.contains('collapsed'));
+			if (at > 0) scroller.scrollTop += all[at].getBoundingClientRect().top - scroller.getBoundingClientRect().top - 12;
+			startAt = scroller.scrollTop;
+		});
+	}
+	$effect(() => {
+		void store.openId;
 		moveOpen = labelOpen = snoozeOpen = moreOpen = false;
 	});
 
 	const isOpen = (m: Summary, i: number, n: number) => i === n - 1 || !m.seen || store.expanded.has(m.id);
-	const hideMiddle = $derived(!!it && it.msgs.length >= 4 && !store.expanded.has(it.id + ':all'));
+	/** Read messages between the first and the next open one fold into one line. */
+	const hidden = $derived.by(() => {
+		if (!it || it.msgs.length < 4 || store.expanded.has(it.id + ':all')) return 0;
+		const n = it.msgs.findIndex((m, i) => i > 0 && isOpen(m, i, it.msgs.length)) - 1;
+		return n > 1 ? n : 0;
+	});
+	const inlined = $derived(store.inlineReply(it));
 	const isMe = (email?: string) => store.accounts.some((a) => a.email === email?.toLowerCase());
 
 	function expand(m: Summary) {
@@ -294,7 +341,7 @@
 				<button class="tb" onclick={() => store.archive(items)} title="{t('m.a.archive')} (E)"><Icon name="archive" /></button>
 			{/if}
 			<button class="tb" onclick={() => store.trash(items)} title="{store.inTrash ? t('m.a.deleteForever') : t('m.a.delete')} (#)"><Icon name="trash" /></button>
-			<button class="tb" onclick={() => (store.setSeen(it.msgs.map((m) => m.id), false), offList && store.close())} title={t('m.a.unread')}><Icon name="mail" /></button>
+			<button class="tb" onclick={() => (store.setSeen((own ?? it).msgs.map((m) => m.id), false), offList && store.close())} title={t('m.a.unread')}><Icon name="mail" /></button>
 			<button class="tb wide" onclick={() => store.junk(items)} title={role === 'junk' ? t('m.a.notJunk') : t('m.a.junk')}><Icon name="spam" /></button>
 			<div class="pop-wrap">
 				<button class="tb" onclick={() => ((moveOpen = !moveOpen), (labelOpen = snoozeOpen = moreOpen = false))} title="{t('m.a.moveTo')} (V)" aria-expanded={moveOpen}><Icon name="folder" /></button>
@@ -402,9 +449,9 @@
 				{#each it.msgs as m, i (m.id)}
 					{const s = $derived(m.from[0] ?? { email: '?' })}
 					{const full = $derived(store.full.get(m.id))}
-					{#if hideMiddle && i > 0 && i < it.msgs.length - 1}
+					{#if i > 0 && i <= hidden}
 						{#if i === 1}
-							<div class="earlier"><button onclick={() => store.expanded.add(it.id + ':all')}>{t('m.earlier', { n: it.msgs.length - 2 })}</button></div>
+							<div class="earlier"><button onclick={() => store.expanded.add(it.id + ':all')}>{t('m.earlier', { n: hidden })}</button></div>
 						{/if}
 					{:else if full?.reaction}
 						<div class="reaction-row" data-testid="reaction">
@@ -436,7 +483,7 @@
 										{#if (full ?? m).important}<span class="imp-chip" title={t('m.r.importantSub')}><Icon name="important" size={12} />{t('m.r.important')}</span>{/if}
 										{#if full?.unsubscribe}<button class="unsub" onclick={() => store.unsubscribe(m.id)}>{t('m.r.unsubscribe')}</button>{/if}
 									</div>
-									<div class="mh-to">{t('m.toLine', { x: [...m.to, ...m.cc].map((a) => (isMe(a.email) ? t('m.me') : display(a))).join(', ') || '—' })}</div>
+									<button class="mh-to" onclick={() => (details.has(m.id) ? details.delete(m.id) : details.add(m.id))} aria-expanded={details.has(m.id)} title={t('m.r.details')} data-testid="details"><span>{t('m.toLine', { x: [...m.to, ...m.cc].map((a) => (isMe(a.email) ? t('m.me') : display(a))).join(', ') || '—' })}</span><Icon name={details.has(m.id) ? 'up' : 'down'} size={13} /></button>
 								</div>
 								<div class="mh-side">
 									<time datetime={m.date} title={new Date(m.date).toLocaleString()}>{fmtLong(m.date)}</time>
@@ -456,11 +503,35 @@
 											{/if}
 										</div>
 									{/if}
+									<button class="tb" bind:this={menuBtns[m.id]} onclick={() => (menuFor = menuFor === m.id ? '' : m.id)} title={t('m.r.messageMenu')} aria-expanded={menuFor === m.id} data-testid="message-menu"><Icon name="more" /></button>
+									{#if menuFor === m.id}
+										{const id = $derived(encodeURIComponent(m.id))}
+										<div class="pop msg-menu" popover="manual" role="menu" tabindex="-1" {@attach anchored(() => menuBtns[m.id], () => (menuFor = ''))}>
+											<button role="menuitem" onclick={() => ((menuFor = ''), reply(m, 'reply'))}><Icon name="reply" size={16} />{t('m.a.reply')}</button>
+											{#if m.to.length + m.cc.length > 1}<button role="menuitem" onclick={() => ((menuFor = ''), reply(m, 'replyAll'))}><Icon name="replyAll" size={16} />{t('m.a.replyAll')}</button>{/if}
+											<button role="menuitem" onclick={() => ((menuFor = ''), reply(m, 'forward'))}><Icon name="forward" size={16} />{t('m.a.forward')}</button>
+											<button role="menuitem" onclick={() => ((menuFor = ''), store.forwardAsAttachment([m]))}><Icon name="clip" size={16} />{t('m.a.forwardAtt')}</button>
+											<hr />
+											{#if it.msgs.slice(i).some((x) => x.mailboxRole !== 'sent')}<button role="menuitem" onclick={() => unreadFrom(i)} data-testid="unread-from"><Icon name="mail" size={16} />{it.msgs.length > 1 ? t('m.r.unreadFrom') : t('m.a.unread')}</button>{/if}
+											{#if it.msgs.length > 1 && m.mailboxRole !== 'trash'}<button role="menuitem" onclick={() => ((menuFor = ''), store.trashMessage(m))} data-testid="trash-message"><Icon name="trash" size={16} />{t('m.r.trashMessage')}</button>{/if}
+											<hr />
+											<a role="menuitem" href="/mail/print?id={id}{imagesOn(m) ? '&images=1' : ''}" target="_blank" rel="noopener" onclick={() => (menuFor = '')}><Icon name="printer" size={16} />{t('m.r.print')}</a>
+											<a role="menuitem" href="/original?id={id}" target="_blank" rel="noopener" onclick={() => (menuFor = '')}><Icon name="code" size={16} />{t('m.r.source')}</a>
+											<a role="menuitem" href="/api/mail/raw?id={id}&download=1" download="message.eml" onclick={() => (menuFor = '')}><Icon name="download" size={16} />{t('m.r.download')}</a>
+										</div>
+									{/if}
 									{#if it.msgs.length > 1 && i !== it.msgs.length - 1}
 										<button class="tb" onclick={() => store.expanded.delete(m.id)} title={t('m.a.collapse')}><Icon name="up" /></button>
 									{/if}
 								</div>
 							</header>
+							{#if details.has(m.id)}
+								<dl class="mh-details">
+									{#each [['from', people(m.from)], ['replyTo', full && people(full.replyTo) !== people(m.from) ? people(full.replyTo) : ''], ['to', people(m.to)], ['cc', people(m.cc)], ['bcc', people(full?.bcc)], ['date', new Intl.DateTimeFormat(locale(), { dateStyle: 'full', timeStyle: 'medium' }).format(new Date(m.date))], ['subject', m.subject]] as const as [k, v] (k)}
+										{#if v}<dt>{t(`m.r.d.${k}`)}</dt><dd>{v}</dd>{/if}
+									{/each}
+								</dl>
+							{/if}
 							{#if full}
 								{const files = $derived(full.attachments.filter((a) => (!a.inline || !a.cid) && !(full.invite && a.type.startsWith('text/calendar'))))}
 								{#if full.spoofed}
@@ -628,11 +699,11 @@
 							{/each}
 						</div>
 					{/if}
-					<div class="reply-bar">
+					{#if inlined}{#key inlined.key}<Compose {store} c={inlined} inline />{/key}{:else}<div class="reply-bar">
 						<button class="btn" onclick={() => reply(a, 'reply')}><Icon name="reply" size={16} />{t('m.a.reply')}</button>
 						{#if a.to.length + a.cc.length > 1}<button class="btn" onclick={() => reply(a, 'replyAll')}><Icon name="replyAll" size={16} />{t('m.a.replyAll')}</button>{/if}
 						<button class="btn" onclick={() => reply(a, 'forward')}><Icon name="forward" size={16} />{t('m.a.forward')}</button>
-					</div>
+					</div>{/if}
 				{/if}
 			</div>
 		</div>

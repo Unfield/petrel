@@ -339,6 +339,9 @@ export class MailStore {
 			}
 			this.total = res.total;
 			this.errors = res.errors;
+			// An answer just sent joins the conversation it belongs to.
+			const reading = !more && silent ? this.item(this.openId) : null;
+			if (reading) void this.#loadThread(reading);
 			if (!more && this.#pendingOpen) {
 				const id = this.#pendingOpen;
 				this.#pendingOpen = null;
@@ -515,6 +518,37 @@ export class MailStore {
 		return this.items.find((i) => i.id === id) ?? (this.opened?.id === id ? this.opened : null);
 	}
 
+	/** Conversations as they are across folders, by their ID. */
+	#threads = new SvelteMap<string, Summary[]>();
+
+	/** A conversation to read: with its messages from other folders, above
+	 * all my answers in Sent. What acts on it (archive, delete) goes by
+	 * item(), the messages of the folder shown. */
+	conversation(id: string | null = this.openId): Item | null {
+		const it = this.item(id);
+		if (!it || !this.prefs.threads) return it;
+		const have = new Set(it.msgs.map((m) => m.id));
+		const more = (this.#threads.get(it.id) ?? []).filter((m) => !have.has(m.id) && m.mailboxId !== it.latest.mailboxId);
+		if (!more.length) return it;
+		const msgs = [...it.msgs, ...more].sort((a, b) => +new Date(a.date) - +new Date(b.date));
+		return { id: it.id, msgs, latest: it.latest };
+	}
+
+	async #loadThread(it: Item) {
+		if (!this.prefs.threads) return;
+		try {
+			const res = await api<{ messages: Summary[] }>('/api/mail/thread?id=' + encodeURIComponent(it.latest.id));
+			if (this.openId !== it.id) return;
+			// What's being read stays open when something newer joins it.
+			this.expanded.add(it.latest.id);
+			this.#threads.set(it.id, res.messages ?? []);
+			const last = this.conversation(it.id)?.msgs.at(-1);
+			if (last) void this.load(last.id);
+		} catch {
+			/* the folder's own messages are shown */
+		}
+	}
+
 	/** The conversation with this ID, or with a message of this ID: a
 	 * notification of new mail names the message. */
 	itemFor(id: string): Item | null {
@@ -569,8 +603,14 @@ export class MailStore {
 		this.openId = this.cursorId = id;
 		this.opened = it;
 		const unseen = it.msgs.filter((m) => !m.seen);
+		// What was unread stays open while it's read.
+		if (it.msgs.length > 1) for (const m of unseen) this.expanded.add(m.id);
 		// The newest message, and unread ones, open expanded: load them.
 		for (const m of it.msgs) if (m === it.latest || !m.seen || this.expanded.has(m.id)) this.load(m.id);
+		// The rest of the conversation comes once the message itself is here.
+		void this.load(it.latest.id).then(() => {
+			if (this.openId === id) void this.#loadThread(it);
+		});
 		// Read at once, after a few seconds of reading (if it's still open), or never, as set.
 		clearTimeout(this.#readTimer);
 		const wait = this.prefs.markRead ?? 0;
@@ -1176,7 +1216,7 @@ export class MailStore {
 
 	/** Every message of the open conversation shown in full, as Gmail's Expand all (;). */
 	expandAll() {
-		const it = this.opened;
+		const it = this.conversation();
 		if (!it) return;
 		this.expanded.add(it.id + ':all');
 		for (const m of it.msgs) {
@@ -1187,7 +1227,7 @@ export class MailStore {
 
 	/** Back to the newest one open, as Gmail's Collapse all (:). */
 	collapseAll() {
-		const it = this.opened;
+		const it = this.conversation();
 		if (!it) return;
 		this.expanded.delete(it.id + ':all');
 		for (const m of it.msgs) this.expanded.delete(m.id);
@@ -1297,6 +1337,37 @@ export class MailStore {
 		if (this.inTrash) this.move(ids, 'delete', 'm.t.deleted');
 		else this.move(ids, 'trash', 'm.t.trashed');
 	}
+	/** Moves one message of a conversation to the trash, not all of it. */
+	trashMessage(m: Summary) {
+		const conv = this.conversation();
+		const own = this.item(this.openId);
+		if (!conv || !own || conv.msgs.length < 2 || (own.msgs.length === 1 && own.msgs[0].id === m.id)) return this.trash([own?.id ?? m.id]);
+		const before = this.messages;
+		const thread = this.#threads.get(own.id);
+		if (thread) this.#threads.set(own.id, thread.filter((x) => x.id !== m.id));
+		if (own.msgs.some((x) => x.id === m.id)) {
+			const msgs = own.msgs.filter((x) => x.id !== m.id);
+			this.messages = this.messages.filter((x) => x.id !== m.id);
+			this.opened = this.item(own.id) ?? { ...own, msgs, latest: msgs[msgs.length - 1] };
+			if (this.opened.msgs.length === own.msgs.length) this.opened = { ...own, msgs, latest: msgs[msgs.length - 1] };
+		}
+		const last = this.conversation()?.msgs.at(-1);
+		if (last) void this.load(last.id);
+		const done = this.#act([m.id], 'trash');
+		const back = () => {
+			this.messages = before;
+			this.opened = own;
+			if (thread) this.#threads.set(own.id, thread);
+		};
+		done.then(() => this.refreshSoon()).catch((e) => (back(), this.#failed(e)));
+		this.notify(t('m.t.trashedMessage'), async () => {
+			const moved = await done.catch(() => ({}) as Record<string, string>);
+			back();
+			await this.#act([moved[m.id] ?? m.id], 'move', m.mailboxId).catch((e) => this.#failed(e));
+			this.refreshSoon(400);
+		});
+	}
+
 	/** My votes, by message, as sent from here. */
 	votes = new SvelteMap<string, string>();
 
@@ -1477,6 +1548,15 @@ export class MailStore {
 	/** Opens a reply, reply-all or forward of a message, quoting it. */
 	/** `above` is HTML put first in the reply, above the signature: a Smart Reply. */
 	async reply(m: Summary, mode: 'reply' | 'replyAll' | 'forward', above = '') {
+		// Begun already: go on with that one.
+		const begun = above ? undefined : this.composes.find((c) => c.at === m.id && c.mode === mode);
+		if (begun) {
+			if (begun.min) this.updateCompose(begun.key, { min: false });
+			dispatchEvent(new CustomEvent('petrel:focuscompose', { detail: begun.key }));
+			return;
+		}
+		// Written under the conversation while that is open.
+		const at = this.inline && this.conversation()?.msgs.some((x) => x.id === m.id) ? m.id : undefined;
 		await this.load(m.id);
 		const full = this.full.get(m.id);
 		const body = full ? await this.#withImages(m.id, full.body.html, full.attachments) : escapeHTML(m.preview);
@@ -1485,7 +1565,7 @@ export class MailStore {
 		if (mode === 'forward') {
 			const head = `${t('m.forwarded')}<br>${escapeHTML(t('m.c.from'))}: ${escapeHTML(display(from))} &lt;${escapeHTML(from?.email ?? '')}&gt;<br>${escapeHTML(t('m.c.subject'))}: ${escapeHTML(m.subject)}`;
 			const attachments = (full?.attachments ?? []).filter((a) => !a.inline || !a.cid).map((a) => ({ key: ++this.#seq, name: a.name, size: a.size, type: a.type, message: m.id, part: a.id }));
-			this.compose({ accountId: m.accountId, subject: 'Fwd: ' + subj, html: `<br><br><div>${head}<br><br>${body}</div>`, attachments });
+			this.compose({ at, mode, accountId: m.accountId, subject: 'Fwd: ' + subj, html: `<br><br><div>${head}<br><br>${body}</div>`, attachments });
 			return;
 		}
 		const replyTo = full?.replyTo?.length ? full.replyTo : m.from;
@@ -1494,6 +1574,8 @@ export class MailStore {
 		const seen = new Set(to.map((a) => a.email.toLowerCase()));
 		const cc = mode === 'replyAll' ? [...m.to, ...m.cc].filter((a) => !this.isMe(a.email) && !seen.has(a.email.toLowerCase()) && seen.add(a.email.toLowerCase())) : [];
 		this.compose({
+			at,
+			mode,
 			accountId: m.accountId,
 			to: formatAddresses(to),
 			cc: formatAddresses(cc),
@@ -1541,13 +1623,31 @@ export class MailStore {
 	}
 
 	/** The message replies go to: the conversation's newest that isn't a reaction or read receipt. */
-	replyTarget(it = this.item(this.openId)): Summary | undefined {
+	replyTarget(it: Item | null = this.conversation()): Summary | undefined {
 		const msgs = it?.msgs ?? [];
 		// Not an emoji reaction: what it reacts to is what's being answered.
 		return msgs.findLast((m) => !this.full.get(m.id)?.reaction && !this.full.get(m.id)?.readReceipt) ?? msgs[msgs.length - 1];
 	}
 
+	/** What a window's text is, asked of its editor: a message moves between
+	 * the conversation and a window of its own without losing a letter. */
+	editors = new Map<number, () => string>();
+	/** Windows that went before their last changes were saved as a draft. */
+	unsaved = new Set<number>();
+
+	/** The answer written under a conversation, as in Gmail and Outlook. Its
+	 * others, and those of conversations not open, are windows. */
+	inlineReply(it: Item | null | undefined): Compose | undefined {
+		if (!it || !this.inline) return undefined;
+		const ids = new Set(it.msgs.map((m) => m.id));
+		return this.composes.findLast((c) => c.at && ids.has(c.at));
+	}
+	/** Phones write on the whole screen. */
+	inline = $state(true);
+
 	closeCompose(key: number) {
+		this.editors.delete(key);
+		this.unsaved.delete(key);
 		this.composes = this.composes.filter((c) => c.key !== key);
 	}
 
@@ -1640,7 +1740,8 @@ export class MailStore {
 
 	/** Opens a saved draft in the compose window. */
 	async editDraft(m: Pick<Summary, 'id' | 'accountId'>) {
-		if (this.composes.some((c) => c.draftId === m.id)) return;
+		const open = this.composes.find((c) => c.draftId === m.id || this.#idsOf(c.key).has(m.id));
+		if (open) return this.updateCompose(open.key, { min: false, at: undefined });
 		await this.load(m.id);
 		const full = this.full.get(m.id);
 		if (!full) return;

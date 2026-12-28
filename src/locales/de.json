@@ -188,7 +188,8 @@
 			"sweptNone": "Nichts von diesem Absender im Posteingang",
 			"pinned": "Oben im Posteingang angeheftet",
 			"unpinned": "Gelöst",
-			"sentSeparately": "Einzeln an {n} Empfänger gesendet"
+			"sentSeparately": "Einzeln an {n} Empfänger gesendet",
+			"trashedMessage": "Nachricht in den Papierkorb verschoben"
 		},
 		"undo": "Rückgängig",
 		"empty": {
@@ -288,7 +289,9 @@
 			"linkOpen": "Öffnen",
 			"linkRemove": "Entfernen",
 			"linkApply": "Übernehmen",
-			"more": "Weitere Optionen"
+			"more": "Weitere Optionen",
+			"popOut": "In eigenem Fenster schreiben",
+			"showQuoted": "Zitierten Text zeigen"
 		},
 		"s": {
 			"title": "Einstellungen",
@@ -505,7 +508,20 @@
 			"linkWarn": "Vorsicht: Der Link zeigt „{shown}“ an, führt aber zu „{real}“. Trotzdem öffnen?",
 			"fileInvoice": "Als Rechnung ablegen",
 			"fileInvoiceHint": "Legt diesen Anhang bei deinen Rechnungen in {x} ab.",
-			"invoiceFiled": "Als Rechnung in {x} abgelegt."
+			"invoiceFiled": "Als Rechnung in {x} abgelegt.",
+			"details": "Details anzeigen",
+			"messageMenu": "Mehr zu dieser Nachricht",
+			"unreadFrom": "Ab hier als ungelesen",
+			"trashMessage": "Diese Nachricht löschen",
+			"d": {
+				"from": "Von",
+				"replyTo": "Antwort an",
+				"to": "An",
+				"cc": "Cc",
+				"bcc": "Bcc",
+				"date": "Datum",
+				"subject": "Betreff"
+			}
 		},
 		"fo": {
 			"new": "Neuer Ordner",

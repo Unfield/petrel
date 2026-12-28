@@ -77,6 +77,11 @@
 		{ label: t('m.a.help'), icon: icon('keyboard'), onselect: () => (store.ui.help = true) }
 	]);
 	// Narrow windows collapse the sidebar, and below 900px show one pane at a time.
+	// The answer under the open conversation; the others are windows.
+	const inlined = $derived(store.inlineReply(store.conversation()));
+	$effect(() => {
+		store.inline = !mobile;
+	});
 	const layout = $derived(solo || mobile || width < 900 ? 'off' : store.prefs.layout);
 	const rail = $derived(store.prefs.rail || (!mobile && width < 1100));
 	const dark = $derived(store.prefs.mode === 'dark' || (store.prefs.mode === 'system' && systemDark));
@@ -590,7 +595,7 @@
 	{#if store.ui.subscriptions}<SubscriptionList {store} />{/if}
 
 	<div class="composes">
-		{#each store.composes as c (c.key)}<Compose {store} {c} />{/each}
+		{#each store.composes.filter((c) => c !== inlined) as c (c.key)}<Compose {store} {c} />{/each}
 	</div>
 
 	<div class={['toast', { show: !!store.toast, error: store.toast?.error }]} role="status" aria-live="polite">
