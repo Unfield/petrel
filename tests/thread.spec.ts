@@ -232,3 +232,26 @@ test('words found only in the quoted part open it', async () => {
 		await expect(dots).toHaveAttribute('aria-expanded', open);
 	}
 });
+
+test('the tabs show where unread mail is', async () => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await page.goto('/mail');
+	const tab = page.getByTestId('tab-notifications');
+	const count = async () => +((await tab.locator('.tab-n').textContent({ timeout: 100 }).catch(() => '')) || 0);
+	await expect(page.getByTestId('tab-primary')).toBeVisible();
+	const before = await count();
+	const subject = `Verify your address ${Math.random().toString(36).slice(2, 8)}`;
+	await deliver({ From: 'Google <noreply@google.test>', To: 'sam@petrel.test', Subject: subject, 'Message-ID': `<${Math.random()}@google.test>`, Date: new Date().toUTCString(), 'MIME-Version': '1.0', 'Content-Type': 'text/plain; charset=utf-8' }, 'Your code is 400738.');
+	await page.reload();
+	await expect.poll(count, { timeout: 10000 }).toBeGreaterThan(before);
+	const unread = await count();
+	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/tabs-unread.png` });
+	await page.setViewportSize({ width: 390, height: 800 });
+	const box = (await tab.boundingBox())!;
+	expect(box.x + box.width).toBeLessThanOrEqual(391);
+	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/tabs-unread-phone.png` });
+	await page.setViewportSize({ width: 1440, height: 900 });
+	await tab.click();
+	await page.locator('.list .row', { hasText: subject }).click();
+	await expect.poll(count, { timeout: 8000 }).toBeLessThan(unread);
+});

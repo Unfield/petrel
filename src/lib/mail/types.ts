@@ -240,7 +240,7 @@ export type SeriesScope = '' | 'this' | 'following';
  * for an answer, COUNTER for another time proposed, or PUBLISH or nothing. */
 export type Invite = { method: string; part: string; status?: string; event: CalEvent; checked?: boolean; conflicts?: string[] };
 
-export type CalendarInfo = { id: string; account: number; email: string; name: string; color: string; shared?: boolean; meetings?: boolean };
+export type CalendarInfo = { id: string; account: number; email: string; name: string; color: string; shared?: boolean; meetings?: boolean; kept?: boolean };
 
 export type CalendarShare = { email: string; name?: string; write: boolean };
 

@@ -54,14 +54,26 @@ func TestManage(t *testing.T) {
 	if n := names(); n != "Band;Personal;" {
 		t.Errorf("renamed: %s", n)
 	}
+	// A server without colours says so inside its answer.
+	if err := c.ColorCalendar(ctx, path, "#e03131"); !errors.Is(err, cal.ErrNotOffered) {
+		t.Errorf("a server without colours: %v", err)
+	}
 	if err := c.DeleteCalendar(ctx, path); err != nil {
 		t.Fatal(err)
 	}
 	if n := names(); n != "Personal;" {
 		t.Errorf("deleted: %s", n)
 	}
-	c = managed(t, &caltest.Server{Password: "x", Calendars: []string{"Personal"}, NoRename: true})
+	c = managed(t, &caltest.Server{Password: "x", Calendars: []string{"Personal", "Team"}, Colors: true})
 	list, _ := c.Calendars(ctx)
+	if err := c.ColorCalendar(ctx, list[0].ID, "#E03131"); err != nil {
+		t.Fatal(err)
+	}
+	if list, err := c.Calendars(ctx); err != nil || list[0].Color != "#e03131" || list[1].Color != "" {
+		t.Errorf("coloured: %+v %v", list, err)
+	}
+	c = managed(t, &caltest.Server{Password: "x", Calendars: []string{"Personal"}, NoRename: true})
+	list, _ = c.Calendars(ctx)
 	if err := c.RenameCalendar(ctx, list[0].ID, "Mine"); !errors.Is(err, cal.ErrNotOffered) {
 		t.Errorf("a server that can't rename: %v", err)
 	}

@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- The inbox's tabs show how many unread messages each has, so new mail in Newsletters or Notifications is found at once.
+- Drag the corners of a picture in a message you're writing to resize it, as in Gmail and Outlook.
+
+### Changed
+
+- The colors of your own calendars are kept on the calendar server where it can, as keel's will: Apple Calendar and other apps show the same ones, and Petrel shows colors chosen there.
+
 ## [0.12.0] - 2026-12-28
 
 ### Added

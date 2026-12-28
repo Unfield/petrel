@@ -106,6 +106,22 @@ export class MailStore {
 	get tabbed() {
 		return this.folder === 'inbox' && this.prefs.tabs !== false && !this.search.trim();
 	}
+	/** Unread messages in each tab, so new mail shows where it is. */
+	tabUnread = $state<Partial<Record<Category, number>>>({});
+	#tabsOf: 'all' | number | null = null;
+	#tabsToken = 0;
+	async loadTabs() {
+		const token = ++this.#tabsToken;
+		const account = this.account;
+		if (this.#tabsOf !== account) this.tabUnread = {}; // another mailbox's
+		this.#tabsOf = account;
+		try {
+			const counts = await api<Partial<Record<Category, number>>>(`/api/mail/tabs?account=${account}`);
+			if (token === this.#tabsToken) this.tabUnread = { ...this.tabUnread, ...counts };
+		} catch {
+			// Keeps the last counts.
+		}
+	}
 	messages = $state<Summary[]>([]);
 	total = $state(0);
 	loading = $state(false);
@@ -426,6 +442,7 @@ export class MailStore {
 		if (more && this.loadingMore) return;
 		// More of the same list doesn't cancel a refresh on its way.
 		const token = more ? this.#listToken : ++this.#listToken;
+		if (!more && this.tabbed) void this.loadTabs();
 		const query = this.query();
 		let back = false;
 		if (!more && query !== this.#listQuery) {
@@ -1141,7 +1158,7 @@ export class MailStore {
 	/** Fixes the colours calendars have now, before their order changes. */
 	#keepColors(more: Record<string, string> = {}) {
 		const looks = { ...this.prefs.calendars };
-		for (const [id, color] of [...this.calendars.map((c) => [c.id, c.color]), ...Object.entries(more)]) looks[id] = { ...looks[id], color };
+		for (const [id, color] of [...this.calendars.filter((c) => !c.kept).map((c) => [c.id, c.color]), ...Object.entries(more)]) looks[id] = { ...looks[id], color };
 		this.setPref('calendars', looks);
 		return post('/api/mail/prefs', { ...this.otherPrefs, ...this.prefs });
 	}
@@ -1151,9 +1168,9 @@ export class MailStore {
 			// Colours not chosen go by the order of the calendars: the others
 			// keep theirs, and the new one gets one that's free.
 			const used = this.calendars.map((c) => c.color.toLowerCase());
-			const { id } = await post<{ id: string }>('/api/cal/calendars', { account, name });
 			const color = CAL_COLORS.find((c) => !used.includes(c)) ?? CAL_COLORS[0];
-			await this.#keepColors({ [id]: color });
+			const { id, kept } = await post<{ id: string; kept: boolean }>('/api/cal/calendars', { account, name, color });
+			await this.#keepColors(kept ? {} : { [id]: color });
 			await this.loadCalendars();
 		} catch (e) {
 			this.#failed(e);
@@ -1174,7 +1191,10 @@ export class MailStore {
 	async colorCalendar(c: CalendarInfo, color: string) {
 		this.calendars = this.calendars.map((x) => (x.id === c.id ? { ...x, color } : x));
 		try {
-			await this.#look(c.id, { color });
+			// On the server other apps see it too; else it is Petrel's.
+			const { kept } = await post<{ kept: boolean }>('/api/cal/calendars', { calendar: c.id, color });
+			await this.#look(c.id, { color: kept ? '' : color });
+			await this.loadCalendars();
 			this.calendarTurn++;
 		} catch (e) {
 			this.#failed(e);
@@ -1519,6 +1539,13 @@ export class MailStore {
 				return n ? { ...b, unread: Math.max(0, b.unread + (seen ? -n : n)) } : b;
 			})
 		}));
+		const counts = { ...this.tabUnread };
+		for (const m of changed) {
+			const c = (m.category || 'primary') as Category;
+			if (m.mailboxRole === 'inbox' && counts[c] !== undefined) counts[c] = Math.max(0, counts[c] + (seen ? -1 : 1));
+		}
+		this.#tabsToken++; // counts on their way are from before
+		this.tabUnread = counts;
 		this.#act(ids, seen ? 'read' : 'unread')
 			.then(() => refresh && this.refreshSoon(4000))
 			.catch((e) => this.#failed(e));

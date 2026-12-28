@@ -311,6 +311,9 @@ test('calendars are added, coloured, renamed, shown alone and deleted', async ()
 	await expect(ev).toHaveAttribute('style', /#e03131/);
 	await page.reload();
 	await expect(ev).toHaveAttribute('style', /#e03131/);
+	// The colour is on the server, for other apps too.
+	const kept = (await (await page.request.get('/api/cal/calendars')).json()) as { name: string; color: string; kept?: boolean }[];
+	expect(kept.find((c) => c.name === 'Choir')).toMatchObject({ color: '#e03131', kept: true });
 	await pick('Choir', 'Rename');
 	await page.getByRole('textbox', { name: 'Calendar name' }).fill('Band');
 	await page.getByRole('textbox', { name: 'Calendar name' }).press('Enter');

@@ -101,7 +101,7 @@ func main() {
 		log.Fatal(err)
 	}
 	go func() {
-		log.Fatal(http.Serve(davLn, &caltest.Server{Password: "petrel", Calendars: []string{"Personal", "Team"}}))
+		log.Fatal(http.Serve(davLn, &caltest.Server{Password: "petrel", Calendars: []string{"Personal", "Team"}, Colors: true}))
 	}()
 
 	s := smtp.NewServer(backend{})

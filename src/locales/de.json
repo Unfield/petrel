@@ -318,7 +318,8 @@
 				"medium": "Mittel",
 				"original": "Original",
 				"remove": "Bild entfernen",
-				"alt": "Beschreibung für alle, die es nicht sehen"
+				"alt": "Beschreibung für alle, die es nicht sehen",
+				"size": "Bildgröße ändern"
 			},
 			"table": {
 				"title": "Tabelle",
@@ -758,7 +759,8 @@
 			"label": "Posteingangs-Kategorien",
 			"primary": "Allgemein",
 			"newsletters": "Newsletter",
-			"notifications": "Benachrichtigungen"
+			"notifications": "Benachrichtigungen",
+			"unread": "{n} ungelesen"
 		},
 		"sub": {
 			"title": "Abos verwalten",

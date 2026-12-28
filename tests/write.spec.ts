@@ -260,6 +260,26 @@ test('a picture in the text gets a size and a description', async () => {
 	await shot('picture');
 	await menu.getByRole('button', { name: 'Original' }).click();
 	expect(await img.getAttribute('width')).toBeNull();
+	// Dragging a corner, and the arrow keys on it.
+	const was = (await img.boundingBox())!;
+	const grip = menu.getByRole('slider').last();
+	await expect.poll(async () => {
+		const b = (await grip.boundingBox())!;
+		return Math.abs(b.x + b.width / 2 - was.x - was.width);
+	}).toBeLessThan(3);
+	const g = (await grip.boundingBox())!;
+	await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(g.x - 120, g.y, { steps: 4 });
+	await shot('picture-drag');
+	await page.mouse.up();
+	const now = (await img.boundingBox())!;
+	expect(now.width).toBeLessThan(was.width - 100);
+	expect(now.width / now.height).toBeCloseTo(900 / 500, 1);
+	await expect(img).toHaveAttribute('width', String(Math.round(now.width)));
+	await expect(menu).toBeVisible();
+	await grip.press('ArrowRight');
+	await expect(img).toHaveAttribute('width', String(Math.round(now.width) + 10));
 	await page.keyboard.press('Escape');
 	await expect(menu).toHaveCount(0);
 	await expect(page.locator('.compose')).toHaveCount(1);

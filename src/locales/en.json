@@ -318,7 +318,8 @@
 				"medium": "Medium",
 				"original": "Original",
 				"remove": "Remove picture",
-				"alt": "Description for those who can't see it"
+				"alt": "Description for those who can't see it",
+				"size": "Resize picture"
 			},
 			"table": {
 				"title": "Table",
@@ -758,7 +759,8 @@
 			"label": "Inbox categories",
 			"primary": "Primary",
 			"newsletters": "Newsletters",
-			"notifications": "Notifications"
+			"notifications": "Notifications",
+			"unread": "{n} unread"
 		},
 		"sub": {
 			"title": "Manage subscriptions",

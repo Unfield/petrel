@@ -35,6 +35,8 @@ type CalendarView struct {
 	Shared bool `json:"shared,omitempty"`
 	// Meetings: events can get a video call in keel Chat.
 	Meetings bool `json:"meetings,omitempty"`
+	// Kept: the colour is the server's own, not one Petrel picked.
+	Kept bool `json:"kept,omitempty"`
 }
 
 // EventView is an event with global IDs.
@@ -178,6 +180,9 @@ func (m *MailAccounts) Calendars(ctx context.Context, userID int64) ([]CalendarV
 			for j, c := range cals {
 				v := CalendarView{ID: GlobalID(a.ID, c.ID), Account: a.ID, Email: a.Email, Name: c.Name, Color: calColors[(i*3+j)%len(calColors)],
 					Shared: cal.IsShared(c.ID), Meetings: meet && !cal.IsShared(c.ID)}
+				if c.Color != "" {
+					v.Color, v.Kept = c.Color, true
+				}
 				looks[v.ID].on(&v)
 				out[i] = append(out[i], v)
 			}

@@ -15,8 +15,8 @@ import (
 )
 
 // CalendarLook is how the user has a calendar in Petrel, whatever its server
-// says: colours are everyone's own, and so is the name of a calendar whose
-// server can't rename it.
+// says: for calendars others share, and for names and colours the server
+// can't keep.
 type CalendarLook struct {
 	Name  string `json:"name,omitempty"`
 	Color string `json:"color,omitempty"`
@@ -42,35 +42,38 @@ func (l CalendarLook) on(v *CalendarView) {
 	}
 }
 
-// CreateCalendar adds a calendar to a mailbox's calendars.
-func (m *MailAccounts) CreateCalendar(ctx context.Context, userID, account int64, name string) (string, error) {
+// CreateCalendar adds a calendar to a mailbox's calendars. It reports
+// whether the server keeps its colour; if not, the page does.
+func (m *MailAccounts) CreateCalendar(ctx context.Context, userID, account int64, name, color string) (string, bool, error) {
 	name = strings.TrimSpace(name)
 	if name == "" {
-		return "", kit.Error(http.StatusBadRequest, tr(ctx, "e.calName"))
+		return "", false, kit.Error(http.StatusBadRequest, tr(ctx, "e.calName"))
 	}
 	client, _, err := m.calClient(ctx, userID, account)
 	if err != nil {
-		return "", calError(ctx, err)
+		return "", false, calError(ctx, err)
 	}
 	path, err := client.CreateCalendar(ctx, name)
 	if errors.Is(err, cal.ErrNotOffered) {
-		return "", kit.Error(http.StatusConflict, tr(ctx, "e.calNoNew"))
+		return "", false, kit.Error(http.StatusConflict, tr(ctx, "e.calNoNew"))
 	}
 	if err != nil {
-		return "", calError(ctx, err)
+		return "", false, calError(ctx, err)
 	}
+	kept := hexColor.MatchString(color) && client.ColorCalendar(ctx, path, color) == nil
 	forgetCalendars(account)
-	return GlobalID(account, path), nil
+	return GlobalID(account, path), kept, nil
 }
 
-// RenameCalendar gives a calendar another name on its server. It reports
-// false when that isn't possible, for the user to keep the name in Petrel.
-func (m *MailAccounts) RenameCalendar(ctx context.Context, userID int64, id, name string) (bool, error) {
+// ChangeCalendar gives a calendar another name or colour on its server. It
+// reports false when that isn't possible, for the page to keep it in Petrel.
+func (m *MailAccounts) ChangeCalendar(ctx context.Context, userID int64, id, name, color string) (bool, error) {
 	account, path, ok := SplitID(id)
 	if !ok {
 		return false, kit.NotFound()
 	}
-	if name = strings.TrimSpace(name); name == "" {
+	name = strings.TrimSpace(name)
+	if name == "" && !hexColor.MatchString(color) {
 		return false, kit.Error(http.StatusBadRequest, tr(ctx, "e.calName"))
 	}
 	client, cals, err := m.calClient(ctx, userID, account)
@@ -80,10 +83,14 @@ func (m *MailAccounts) RenameCalendar(ctx context.Context, userID int64, id, nam
 	if !slices.ContainsFunc(cals, func(c cal.Calendar) bool { return c.ID == path }) {
 		return false, kit.NotFound()
 	}
-	if cal.IsShared(path) { // its owner names it
+	if cal.IsShared(path) { // its owner's to change; everyone has their own look
 		return false, nil
 	}
-	err = client.RenameCalendar(ctx, path, name)
+	if name != "" {
+		err = client.RenameCalendar(ctx, path, name)
+	} else {
+		err = client.ColorCalendar(ctx, path, color)
+	}
 	if errors.Is(err, cal.ErrNotOffered) {
 		return false, nil
 	}

@@ -29,6 +29,8 @@ var ErrNoCalendar = errors.New("cal: no calendars found")
 type Calendar struct {
 	ID   string `json:"id"` // its path on the server
 	Name string `json:"name"`
+	// Color is the one the server keeps, as #rrggbb, or "".
+	Color string `json:"color,omitempty"`
 }
 
 // Person is an organizer or attendee.
@@ -128,6 +130,8 @@ func Connect(ctx context.Context, hc *http.Client, auth Auth, candidates []strin
 
 // Calendars lists the calendars that hold events.
 func (c *Client) Calendars(ctx context.Context) ([]Calendar, error) {
+	colors := make(chan map[string]string, 1)
+	go func() { colors <- c.colors(ctx) }()
 	list, err := c.c.FindCalendars(ctx, c.home)
 	if err != nil {
 		return nil, err
@@ -149,6 +153,10 @@ func (c *Client) Calendars(ctx context.Context) ([]Calendar, error) {
 	}
 	if len(out) == 0 {
 		return nil, ErrNoCalendar
+	}
+	kept := <-colors
+	for i, x := range out {
+		out[i].Color = kept[strings.TrimSuffix(x.ID, "/")]
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil

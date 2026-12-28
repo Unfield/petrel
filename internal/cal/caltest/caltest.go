@@ -3,9 +3,11 @@
 package caltest
 
 import (
+	"bytes"
 	"context"
 	"encoding/xml"
 	"fmt"
+	"io"
 	"net/http"
 	"slices"
 	"strings"
@@ -28,11 +30,15 @@ type Server struct {
 	Calendars []string
 	// NoRename answers renaming as servers without it do.
 	NoRename bool
+	// Colors keeps calendars' colours, as Apple's and keel's servers do.
+	Colors bool
 
 	mu    sync.Mutex
 	users map[string]map[string]*ical.Calendar
 	// lists are each user's calendars: Calendars, and what they changed.
 	lists map[string][]caldav.Calendar
+	// colors are by user and path.
+	colors map[string]string
 }
 
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -46,6 +52,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if s.users == nil {
 		s.users = map[string]map[string]*ical.Calendar{}
 		s.lists = map[string][]caldav.Calendar{}
+		s.colors = map[string]string{}
 	}
 	if s.users[user] == nil {
 		s.users[user] = map[string]*ical.Calendar{}
@@ -69,6 +76,22 @@ func (s *Server) manage(w http.ResponseWriter, r *http.Request, user string) boo
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	at := slices.IndexFunc(s.lists[user], func(c caldav.Calendar) bool { return c.Path == r.URL.Path })
+	if r.Method == "PROPFIND" && r.URL.Path == home && s.Colors {
+		body, _ := io.ReadAll(r.Body)
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		if !bytes.Contains(body, []byte("calendar-color")) {
+			return false
+		}
+		w.WriteHeader(http.StatusMultiStatus)
+		fmt.Fprint(w, `<D:multistatus xmlns:D="DAV:" xmlns:A="http://apple.com/ns/ical/">`)
+		for _, c := range s.lists[user] {
+			if color := s.colors[user+c.Path]; color != "" {
+				fmt.Fprintf(w, `<D:response><D:href>%s</D:href><D:propstat><D:prop><A:calendar-color>%s</A:calendar-color></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response>`, c.Path, color)
+			}
+		}
+		fmt.Fprint(w, `</D:multistatus>`)
+		return true
+	}
 	switch {
 	case at < 0:
 		return false
@@ -83,15 +106,24 @@ func (s *Server) manage(w http.ResponseWriter, r *http.Request, user string) boo
 		return true
 	case r.Method == "PROPPATCH" && !s.NoRename:
 		var in struct {
-			Name string `xml:"DAV: set>prop>displayname"`
+			Name  string `xml:"DAV: set>prop>displayname"`
+			Color string `xml:"set>prop>calendar-color"`
 		}
 		if err := xml.NewDecoder(r.Body).Decode(&in); err != nil {
 			http.Error(w, err.Error(), http.StatusBadRequest)
 			return true
 		}
-		s.lists[user][at].Name = in.Name
+		status := "200 OK"
+		switch {
+		case in.Color == "":
+			s.lists[user][at].Name = in.Name
+		case s.Colors:
+			s.colors[user+r.URL.Path] = in.Color + "FF" // as Apple writes them
+		default:
+			status = "403 Forbidden"
+		}
 		w.WriteHeader(http.StatusMultiStatus)
-		fmt.Fprintf(w, `<D:multistatus xmlns:D="DAV:"><D:response><D:href>%s</D:href><D:propstat><D:prop><D:displayname/></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>`, r.URL.Path)
+		fmt.Fprintf(w, `<D:multistatus xmlns:D="DAV:"><D:response><D:href>%s</D:href><D:propstat><D:prop><D:displayname/></D:prop><D:status>HTTP/1.1 %s</D:status></D:propstat></D:response></D:multistatus>`, r.URL.Path, status)
 		return true
 	}
 	return false

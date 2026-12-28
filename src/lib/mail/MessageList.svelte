@@ -208,6 +208,7 @@
 	{#if store.tabbed}
 		<div class="cat-tabs" role="tablist" aria-label={t('m.cat.label')}>
 			{#each [['primary', 'inbox'], ['newsletters', 'tag'], ['notifications', 'bell']] as const as [c, icon] (c)}
+				{const unread = $derived(store.tabUnread[c] ?? 0)}
 				<button
 					class={['cat-tab', { on: store.tab === c }]}
 					role="tab"
@@ -219,7 +220,7 @@
 						store.tab = c;
 						store.checked.clear();
 						store.loadList();
-					}}><Icon name={icon} size={16} />{t(`m.cat.${c}` as MessageKey)}</button
+					}}><Icon name={icon} size={16} />{t(`m.cat.${c}` as MessageKey)}{#if unread}<span class="tab-n" aria-label={t('m.cat.unread', { n: unread })}>{unread > 99 ? '99+' : unread}</span>{/if}</button
 				>
 			{/each}
 		</div>
