@@ -1,0 +1,131 @@
+import { expect, test, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+
+// Events that come by mail or as a file, against cmd/devmail (see
+// calendar.spec.ts for how it is run).
+test.skip(!process.env.PETREL_DEVMAIL, 'needs cmd/devmail');
+test.describe.configure({ mode: 'serial' });
+
+let page: Page;
+const tag = randomUUID().slice(0, 4);
+const shot = (name: string) => (process.env.SHOTS ? page.screenshot({ path: `${process.env.SHOTS}/invite-${name}.png` }) : undefined);
+const pad = (n: number) => String(n).padStart(2, '0');
+/** Tomorrow, or later, at an hour. */
+const day = (plus: number, hour: number) => {
+	const d = new Date();
+	return new Date(d.getFullYear(), d.getMonth(), d.getDate() + plus, hour);
+};
+const utc = (d: Date) => d.toISOString().replace(/[-:]|\.\d+/g, '');
+const ymd = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const ics = (method: string, lines: string[]) => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Test//EN', ...(method ? [`METHOD:${method}`] : []), 'BEGIN:VEVENT', 'DTSTAMP:20261201T000000Z', ...lines, 'END:VEVENT', 'END:VCALENDAR', ''].join('\r\n');
+type Ev = { title: string; start: string; end: string; uid: string };
+const events = async (from: Date, to: Date) => (await (await page.request.get(`/api/cal/events?from=${from.toISOString()}&to=${to.toISOString()}`)).json()) as Ev[];
+
+/** Puts a message with a calendar file into the inbox. */
+async function arrive(subject: string, method: string, cal: string) {
+	const raw = [`From: Mia Winter <mia@example.com>`, 'To: empty@petrel.test', `Subject: ${subject}`, `Date: ${new Date().toUTCString()}`, `Message-ID: <${subject.replace(/\W/g, '')}@example.com>`, 'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary=b', '', '--b', 'Content-Type: text/plain', '', 'See the event.', '--b', `Content-Type: text/calendar; charset=utf-8${method ? `; method=${method}` : ''}`, 'Content-Disposition: attachment; filename=event.ics', '', cal + '--b--', ''].join('\r\n');
+	const [acc] = (await (await page.request.get('/api/mail/accounts')).json()) as { id: number; mailboxes: { id: string; role: string }[] }[];
+	const res = await page.request.post(`/api/mail/import?account=${acc.id}&mailbox=${encodeURIComponent(acc.mailboxes.find((b) => b.role === 'inbox')!.id)}`, { multipart: { file: { name: 'm.eml', mimeType: 'message/rfc822', buffer: Buffer.from(raw) } } });
+	expect(res.ok(), await res.text()).toBe(true);
+	await page.goto('/mail');
+	await page.locator('.list .row', { hasText: subject }).first().click();
+	await expect(card()).toBeVisible();
+}
+const card = () => page.getByTestId('invite');
+
+test.beforeAll(async ({ browser }) => {
+	test.setTimeout(30_000);
+	page = await (await browser.newContext({ locale: 'en-US', viewport: { width: 1280, height: 860 } })).newPage();
+	page.setDefaultTimeout(6000);
+	await page.goto('/signup');
+	await page.locator('input[type=email]').fill(`${randomUUID()}@petrel.test`);
+	const name = page.locator('form input:visible').first();
+	if ((await name.getAttribute('type')) !== 'email') await name.fill('Sam Taylor');
+	for (const x of await page.locator('input[type=password]').all()) await x.fill(randomUUID());
+	await page.locator('form button[type=submit]').first().click();
+	await page.waitForURL('**/mail');
+	await page.goto('/settings/mailboxes');
+	await page.getByRole('button', { name: 'Use the dev mail server' }).click();
+	for (const f of await page.locator('input:visible').all()) if ((await f.inputValue()) === 'sam@petrel.test') await f.fill('empty@petrel.test');
+	await page.locator('input[type=password]').last().fill('petrel');
+	await page.getByRole('button', { name: 'Connect', exact: true }).click();
+	await expect(page.getByRole('button', { name: /disconnect|remove/i }).first()).toBeVisible();
+});
+
+test('another time is proposed for an invitation', async () => {
+	const at = day(3, 10);
+	await arrive(`Plans ${tag}`, 'REQUEST', ics('REQUEST', [`UID:plans-${tag}`, `DTSTART:${utc(at)}`, `DTEND:${utc(day(3, 11))}`, `SUMMARY:Plans ${tag}`, 'ORGANIZER;CN=Mia Winter:mailto:mia@example.com', 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:empty@petrel.test']));
+	await card().getByTestId('invite-propose').click();
+	const form = card().getByTestId('propose-form');
+	const send = form.getByRole('button', { name: 'Send proposal' });
+	await expect(send).toBeDisabled(); // the same time
+	await expect(form.getByLabel('Starts')).toHaveValue(ymd(at));
+	await form.getByLabel('Start time').fill('14:30');
+	await form.getByLabel('Start time').blur();
+	await expect(form.getByLabel('End time')).toHaveValue('15:30');
+	await expect(form.getByTestId('propose-free').or(form.getByTestId('propose-conflict'))).toBeVisible();
+	await form.getByLabel('Message (optional)').fill('Mornings are full.');
+	for (const x of [form.getByLabel('Starts'), send]) expect((await x.boundingBox())!.width).toBeGreaterThan(100);
+	await shot('propose');
+	const sent = page.waitForRequest('**/api/cal/respond');
+	await send.click();
+	expect((await sent).postDataJSON().other).toMatchObject({ start: new Date(+at + 4.5 * 3600e3).toISOString(), note: 'Mornings are full.' });
+	await expect(form).toHaveCount(0);
+	await expect(card().getByRole('button', { name: 'Maybe' })).toHaveClass(/primary/);
+	// It stands where it was until Mia decides.
+	await expect.poll(async () => (await events(day(3, 0), day(4, 0))).find((e) => e.uid === `plans-${tag}`)?.start).toMatch(at.toISOString().slice(0, 16));
+});
+
+test('a proposed time is taken with one click', async () => {
+	const at = day(4, 9), next = day(5, 13);
+	const calendars = (await (await page.request.get('/api/cal/calendars')).json()) as { id: string }[];
+	const made = await page.request.post('/api/cal/event', { data: { id: '', uid: `kick-${tag}`, calendar: calendars[0].id, title: `Kickoff ${tag}`, start: at, end: day(4, 10), allDay: false, location: '', description: '', repeat: '' } });
+	expect(made.ok(), await made.text()).toBe(true);
+	await arrive(`Kickoff proposal ${tag}`, 'COUNTER', ics('COUNTER', [`UID:kick-${tag}`, `DTSTART:${utc(next)}`, `DTEND:${utc(day(5, 15))}`, `SUMMARY:Kickoff ${tag}`, 'ORGANIZER:mailto:empty@petrel.test', 'ATTENDEE;CN=Mia Winter;PARTSTAT=TENTATIVE:mailto:mia@example.com']));
+	await expect(card()).toContainText('Mia Winter proposes another time');
+	await shot('proposed');
+	await card().getByRole('button', { name: 'Use this time' }).click();
+	await expect(card()).toContainText('In use');
+	const list = (await events(day(3, 0), day(7, 0))).filter((e) => e.uid === `kick-${tag}`);
+	expect(list.map((e) => [new Date(e.start).toISOString(), new Date(e.end).toISOString()])).toEqual([[next.toISOString(), day(5, 15).toISOString()]]);
+	await page.reload();
+	await expect(card()).toContainText('In use');
+});
+
+test('answers say who accepted, and an event in a message goes to the calendar', async () => {
+	await arrive(`Answer ${tag}`, 'REPLY', ics('REPLY', [`UID:x-${tag}`, `DTSTART:${utc(day(4, 9))}`, `SUMMARY:Lunch ${tag}`, 'ORGANIZER:mailto:empty@petrel.test', 'ATTENDEE;CN=Mia Winter;PARTSTAT=ACCEPTED:mailto:mia@example.com']));
+	await expect(card()).toContainText('Mia Winter accepted');
+	await expect(card().getByRole('button')).toHaveCount(0);
+	await arrive(`Ticket ${tag}`, '', ics('', [`UID:train-${tag}`, `DTSTART:${utc(day(6, 8))}`, `DTEND:${utc(day(6, 12))}`, `SUMMARY:Train ${tag}`]));
+	await card().getByRole('button', { name: 'Add to calendar' }).click();
+	await expect(page.locator('.toast')).toContainText('1 event imported');
+	await shot('added');
+	await card().getByRole('button', { name: 'Add to calendar' }).click();
+	await expect(page.locator('.toast')).toContainText('No new events, 1 was there already');
+});
+
+test('a calendar file is dropped on the calendar', async () => {
+	await page.goto('/mail?view=calendar');
+	await expect(page.locator('.cal .col').or(page.locator('.cal .mday')).first()).toBeVisible();
+	const file = ics('', [`UID:drop-${tag}`, `DTSTART:${utc(day(0, 12))}`, `DTEND:${utc(day(0, 13))}`, `SUMMARY:Dropped ${tag}`, 'ATTENDEE:mailto:mia@example.com']);
+	const over = (name: string, text: string) => page.evaluateHandle(([n, x]) => { const d = new DataTransfer(); d.items.add(new File([x], n)); return d; }, [name, text] as const);
+	const data = await over('trip.ics', file);
+	await page.locator('.cal').dispatchEvent('dragover', { dataTransfer: data });
+	await expect(page.getByText('Drop to import the events')).toBeVisible();
+	await shot('drop');
+	await page.locator('.cal').dispatchEvent('drop', { dataTransfer: data });
+	await expect(page.locator('.toast')).toContainText('1 event imported');
+	await expect(page.locator('.cal').getByText(`Dropped ${tag}`).first()).toBeVisible();
+	await page.locator('.cal').dispatchEvent('drop', { dataTransfer: await over('notes.txt', 'hi') });
+	await expect(page.locator('.toast')).toContainText('no events Petrel can read');
+	await page.locator('.cal').dispatchEvent('drop', { dataTransfer: await over('bad.ics', 'hi') });
+	await expect(page.locator('.toast')).toContainText('no events Petrel can read');
+	// From the calendar's menu.
+	const row = page.locator('.sidebar .folder-row:has(.cal-item)', { hasText: 'Personal' });
+	await row.hover();
+	await row.getByRole('button', { name: 'More' }).click();
+	const pick = page.waitForEvent('filechooser');
+	await page.getByRole('menuitem', { name: 'Import events…' }).click();
+	await (await pick).setFiles({ name: 'more.ics', mimeType: 'text/calendar', buffer: Buffer.from(file.replaceAll('drop-', 'pick-').replace('Dropped', 'Picked')) });
+	await expect(page.locator('.cal').getByText(`Picked ${tag}`).first()).toBeVisible();
+});

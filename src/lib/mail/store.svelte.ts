@@ -1229,15 +1229,62 @@ export class MailStore {
 	}
 
 
-	/** Answers an invitation in a message. */
-	async respond(id: string, part: string, status: 'accepted' | 'tentative' | 'declined') {
+	/** Counts what changed the calendars from outside the calendar's view. */
+	calendarTurn = $state(0);
+
+	/** Adds the events of a calendar file, or of one attached to a message,
+	 * to a calendar. */
+	async importEvents(from: Blob | { id: string; part: string }, calendar?: string): Promise<boolean> {
 		try {
-			await post('/api/cal/respond', { id, part, status });
-			this.notify(t(`cal.sent.${status}`));
-			const m = this.full.get(id);
-			if (m?.invite) this.full.set(id, { ...m, invite: { ...m.invite, status: status.toUpperCase() } });
+			if (!this.calendars.length) await this.loadCalendars();
+			const own = this.calendars.filter((c) => !c.shared);
+			const to = calendar ?? (own.find((c) => c.id === this.defaultCalendar()?.id) ?? own[0])?.id;
+			if (!to) throw new Error(t('cal.noCalendars'));
+			const q = new URLSearchParams({ calendar: to });
+			let body = '';
+			if (from instanceof Blob) {
+				if (from.size > 10 * 2 ** 20) throw new Error(t('cal.import.big'));
+				body = await from.text();
+			} else {
+				q.set('id', from.id);
+				q.set('part', from.part);
+			}
+			this.notify(t('cal.import.working'), undefined, false, 60_000);
+			const r = await api<{ added: number; known: number; failed: number }>(`/api/cal/import?${q}`, { method: 'POST', body });
+			this.notify([t('cal.import.done', { n: r.added }), r.known ? t('cal.import.known', { n: r.known }) : '', r.failed ? t('cal.import.failed', { n: r.failed }) : ''].filter(Boolean).join(', '));
+			if (r.added) this.calendarTurn++;
+			return true;
 		} catch (err) {
 			this.#failed(err);
+			return false;
+		}
+	}
+
+	/** Moves my meeting to the time a guest proposed. */
+	async takeProposal(id: string, part: string) {
+		try {
+			await post('/api/cal/proposal', { id, part });
+			this.notify(t('cal.takenSaid'));
+			this.calendarTurn++;
+			const m = this.full.get(id);
+			if (m?.invite) this.full.set(id, { ...m, invite: { ...m.invite, status: 'ACCEPTED' } });
+		} catch (err) {
+			this.#failed(err);
+		}
+	}
+
+	/** Answers an invitation in a message, or proposes another time. */
+	async respond(id: string, part: string, status: 'accepted' | 'tentative' | 'declined', other?: { start: string; end: string; note: string; when: string }): Promise<boolean> {
+		try {
+			await post('/api/cal/respond', { id, part, status, other });
+			this.notify(other ? t('cal.proposeSent') : t(`cal.sent.${status}`));
+			this.calendarTurn++;
+			const m = this.full.get(id);
+			if (m?.invite) this.full.set(id, { ...m, invite: { ...m.invite, status: status.toUpperCase() } });
+			return true;
+		} catch (err) {
+			this.#failed(err);
+			return false;
 		}
 	}
 

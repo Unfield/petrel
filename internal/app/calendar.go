@@ -270,6 +270,11 @@ func calError(ctx context.Context, err error) error {
 	if errors.As(err, &ke) {
 		return err
 	}
+	for sentinel, key := range map[error]string{cal.ErrSeries: "e.calCounterSeries", cal.ErrGone: "e.calGone", cal.ErrTooMany: "e.calImportMany"} {
+		if errors.Is(err, sentinel) {
+			return kit.Error(http.StatusBadRequest, tr(ctx, key, map[string]any{"n": cal.MaxImport}))
+		}
+	}
 	if errors.Is(err, cal.ErrRule) {
 		return kit.Error(http.StatusBadRequest, tr(ctx, "e.calRule"))
 	}
@@ -366,7 +371,7 @@ type InviteView struct {
 // own event do not. A slow or missing calendar leaves Checked false.
 func (m *MailAccounts) conflicts(ctx context.Context, userID int64, v *InviteView) {
 	ev := v.Event
-	if v.Method != "REQUEST" || ev.Start.IsZero() || ev.AllDay {
+	if (v.Method != "REQUEST" && v.Method != "COUNTER") || ev.Start.IsZero() || ev.AllDay {
 		return
 	}
 	end := ev.End
@@ -380,6 +385,10 @@ func (m *MailAccounts) conflicts(ctx context.Context, userID int64, v *InviteVie
 		return
 	}
 	v.Checked = true
+	// A proposed time that is the event's by now has been taken.
+	if v.Method == "COUNTER" && slices.ContainsFunc(events, func(e EventView) bool { return e.UID == ev.UID && e.Start.Equal(ev.Start) && e.End.Equal(ev.End) }) {
+		v.Status = "ACCEPTED"
+	}
 	v.Conflicts = overlapping(events, ev.UID, ev.Start, end, tr(ctx, "cal.untitled"))
 }
 
@@ -441,9 +450,101 @@ func (m *MailAccounts) invite(ctx context.Context, p mail.Provider, id string, a
 	return nil
 }
 
+// Proposal is another time for an event, as an answer to its invitation.
+type Proposal struct {
+	Start time.Time `json:"start" validate:"required"`
+	End   time.Time `json:"end" validate:"required"`
+	Note  string    `json:"note" validate:"max=2000"`
+	// When is the time in words, on the clock of whoever proposes it.
+	When string `json:"when" validate:"max=200"`
+}
+
+// calendarPart reads the iCalendar data attached to a message.
+func calendarPart(ctx context.Context, p mail.Provider, id, part string) ([]byte, error) {
+	_, body, err := p.Attachment(ctx, id, part)
+	if err != nil {
+		return nil, MailError(ctx, err)
+	}
+	defer body.Close()
+	return io.ReadAll(io.LimitReader(body, 10<<20))
+}
+
+// ImportEvents adds the events of an iCalendar file to a calendar: data,
+// or else the file attached to a message.
+func (m *MailAccounts) ImportEvents(ctx context.Context, userID int64, calendar string, data []byte, message, part string) (cal.Imported, error) {
+	var none cal.Imported
+	account, path, ok := SplitID(calendar)
+	if !ok {
+		return none, kit.NotFound()
+	}
+	if message != "" {
+		from, id, ok := SplitID(message)
+		if !ok {
+			return none, kit.NotFound()
+		}
+		p, _, err := m.Provider(ctx, userID, from)
+		if err != nil {
+			return none, MailError(ctx, err)
+		}
+		if data, err = calendarPart(ctx, p, id, part); err != nil {
+			return none, err
+		}
+	}
+	if _, _, err := cal.ParseInvite(data); err != nil {
+		return none, kit.Error(http.StatusBadRequest, tr(ctx, "e.calImportFile"))
+	}
+	client, _, err := m.calClient(ctx, userID, account)
+	if err != nil {
+		return none, calError(ctx, err)
+	}
+	res, err := client.Import(ctx, path, data)
+	if err != nil {
+		return res, calError(ctx, err)
+	}
+	return res, nil
+}
+
+// TakeProposal moves a meeting of mine to the time a guest proposed.
+func (m *MailAccounts) TakeProposal(ctx context.Context, userID int64, message, part string) error {
+	account, id, ok := SplitID(message)
+	if !ok {
+		return kit.NotFound()
+	}
+	p, acc, err := m.Provider(ctx, userID, account)
+	if err != nil {
+		return MailError(ctx, err)
+	}
+	data, err := calendarPart(ctx, p, id, part)
+	if err != nil {
+		return err
+	}
+	inv, _, err := cal.ParseInvite(data)
+	if err != nil || inv.Method != "COUNTER" || inv.Event.UID == "" || inv.Event.Organizer == nil || inv.Event.AllDay {
+		return kit.Error(http.StatusBadRequest, tr(ctx, "e.calNotProposal"))
+	}
+	mine := strings.EqualFold(acc.Email, inv.Event.Organizer.Email)
+	if ids, err := m.Identities(ctx, userID); err == nil {
+		mine = mine || slices.ContainsFunc(ids, func(i Identity) bool {
+			return i.AccountID == account && strings.EqualFold(i.Email, inv.Event.Organizer.Email)
+		})
+	}
+	if !mine {
+		return kit.Error(http.StatusBadRequest, tr(ctx, "e.calNotProposal"))
+	}
+	client, cals, err := m.calClient(ctx, userID, account)
+	if err != nil {
+		return calError(ctx, err)
+	}
+	if err := client.Move(ctx, cals, inv.Event.UID, inv.Event.Start, inv.Event.End); err != nil {
+		return calError(ctx, err)
+	}
+	return nil
+}
+
 // RespondInvite answers an invitation: by mail to the organizer, and in
-// the first calendar of the account it came to, unless declined.
-func (m *MailAccounts) RespondInvite(ctx context.Context, userID int64, message, part, status string) error {
+// the first calendar of the account it came to, unless declined. An answer
+// that proposes another time is a maybe until the organizer decides.
+func (m *MailAccounts) RespondInvite(ctx context.Context, userID int64, message, part, status string, other *Proposal) error {
 	status = strings.ToUpper(status)
 	if !cal.Answers[status] {
 		return kit.Error(http.StatusBadRequest, tr(ctx, "e.calAnswer"))
@@ -481,15 +582,30 @@ func (m *MailAccounts) RespondInvite(ctx context.Context, userID int64, message,
 	if err != nil {
 		return kit.Error(http.StatusBadRequest, tr(ctx, "e.calNotInvite"))
 	}
+	method := "REPLY"
+	word := map[string]string{"ACCEPTED": "cal.accepted", "TENTATIVE": "cal.tentative", "DECLINED": "cal.declined"}[status]
+	subject := tr(ctx, word) + ": " + inv.Event.Title
+	text := tr(ctx, word+"Text", map[string]any{"name": firstNonEmpty(name, me), "title": inv.Event.Title})
+	if other != nil {
+		if !other.End.After(other.Start) || inv.Event.AllDay {
+			return kit.Error(http.StatusBadRequest, tr(ctx, "e.calTimes"))
+		}
+		status, method = "TENTATIVE", "COUNTER"
+		if reply, err = cal.Counter(raw, me, name, other.Start, other.End, other.Note); err != nil {
+			return calError(ctx, err)
+		}
+		subject = tr(ctx, "cal.proposed") + ": " + inv.Event.Title
+		text = tr(ctx, "cal.proposedText", map[string]any{"name": firstNonEmpty(name, me), "title": inv.Event.Title, "when": firstNonEmpty(other.When, other.Start.UTC().Format("2006-01-02 15:04 MST"))})
+		if other.Note != "" {
+			text += "\n\n" + other.Note
+		}
+	}
 	ics, err := cal.Encode(reply)
 	if err != nil {
 		return err
 	}
-	word := map[string]string{"ACCEPTED": "cal.accepted", "TENTATIVE": "cal.tentative", "DECLINED": "cal.declined"}[status]
-	subject := tr(ctx, word) + ": " + inv.Event.Title
-	text := tr(ctx, word+"Text", map[string]any{"name": firstNonEmpty(name, me), "title": inv.Event.Title})
 	err = p.Send(ctx, mail.Outgoing{From: mail.Address{Name: name, Email: me}, To: []mail.Address{{Name: inv.Event.Organizer.Name, Email: inv.Event.Organizer.Email}},
-		Subject: subject, Text: text, Calendar: ics, CalendarMethod: "REPLY"})
+		Subject: subject, Text: text, Calendar: ics, CalendarMethod: method})
 	if err != nil {
 		return MailError(ctx, err)
 	}

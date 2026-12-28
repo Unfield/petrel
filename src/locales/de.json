@@ -1068,7 +1068,13 @@
 		"shareOwner": "Das kann nur die Person ändern, der das Postfach gehört.",
 		"calRule": "Diese Serie folgt einer Regel, deren Tage sich hier nicht verschieben lassen. Ändere nur diesen Termin oder die Uhrzeit.",
 		"caldav": "Gib die Kalender-Adresse ein, beginnend mit https://.",
-		"stillSending": "Diese Nachricht wird noch gesendet."
+		"stillSending": "Diese Nachricht wird noch gesendet.",
+		"calCounterSeries": "Für eine ganze Serie lässt sich keine andere Zeit vorschlagen oder übernehmen.",
+		"calGone": "Der Termin steht nicht mehr in deinen Kalendern.",
+		"calImportMany": "Die Datei hat mehr als {n} Termine. Teil sie auf.",
+		"calImportFile": "In dieser Datei sind keine Termine, die Petrel lesen kann.",
+		"calImportBig": "Die Datei ist zu groß. Bis 10 MB sind möglich.",
+		"calNotProposal": "Das ist kein Vorschlag zu einem deiner Termine."
 	},
 	"acc": {
 		"settings": {
@@ -1902,6 +1908,30 @@
 			"untilDay": "bis {day}",
 			"times": "{n, plural, one {einmal} other {#-mal}}",
 			"timesUnit": "{n, plural, one {Termin} other {Terminen}}"
+		},
+		"proposed": "Neue Zeit vorgeschlagen",
+		"proposedText": "{name} schlägt für „{title}“ eine andere Zeit vor: {when}.",
+		"propose": "Andere Zeit vorschlagen",
+		"proposeNote": "Nachricht (optional)",
+		"proposeSend": "Vorschlag senden",
+		"proposeSent": "Vorschlag gesendet, der Termin steht vorläufig in deinem Kalender",
+		"proposes": "{name} schlägt eine andere Zeit vor",
+		"take": "Zeit übernehmen",
+		"taken": "Übernommen",
+		"takenSaid": "Termin verschoben",
+		"repliedYes": "{name} hat zugesagt",
+		"repliedMaybe": "{name} kommt vielleicht",
+		"repliedNo": "{name} hat abgesagt",
+		"event": "Termin",
+		"addTo": "Zum Kalender hinzufügen",
+		"import": {
+			"menu": "Termine importieren …",
+			"drop": "Loslassen, um die Termine zu importieren",
+			"working": "Termine werden importiert …",
+			"done": "{n, plural, =0 {Keine neuen Termine} one {1 Termin importiert} other {# Termine importiert}}",
+			"known": "{n, plural, one {1 war schon da} other {# waren schon da}}",
+			"failed": "{n, plural, one {1 nahm der Server nicht an} other {# nahm der Server nicht an}}",
+			"big": "Die Datei ist zu groß. Bis 10 MB sind möglich."
 		}
 	},
 	"native": {

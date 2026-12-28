@@ -52,7 +52,8 @@ func main() {
 	flag.Parse()
 
 	mem := imapmemserver.New()
-	for _, addr := range []string{"sam@petrel.test", "sam.taylor@northwind.test"} {
+	// The last one is empty, for tests that would be in the others' way.
+	for _, addr := range []string{"sam@petrel.test", "sam.taylor@northwind.test", "empty@petrel.test"} {
 		u := imapmemserver.NewUser(addr, "petrel")
 		for _, box := range []string{"INBOX", "Drafts", "Sent", "Archive", "Junk", "Trash"} {
 			if err := u.Create(box, nil); err != nil {

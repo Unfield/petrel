@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Propose another time for an invitation, as in Gmail and Outlook: the card says whether you're free then, and the organizer gets your proposal by mail. When a guest proposes one to you, one click moves the event there.
+- Import events from a calendar file (.ics): from a calendar's ⋯ menu in the sidebar, or by dropping the file on the calendar. Events it has already are left alone, and nobody is invited.
+- “Add to calendar” for events that come as a file in a message, such as a train ticket or a booking.
+
+### Changed
+
+- Pointing at a narrow event in the calendar's day and week views, or at a cut-off sender address, shows it in full.
+- An answer to your invitation says who accepted or declined on its card, instead of calling it an invitation.
+
 ## [0.10.0] - 2026-12-28
 
 ### Added

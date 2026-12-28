@@ -66,7 +66,7 @@ export type Message = Summary & {
 	/** The votes so far, on a message I sent that asks for them. */
 	poll?: { choices: { name: string; voters: Person[] }[] };
 	caution?: { kind: 'impersonation' | 'nameEmail' | 'lookalike' | 'first'; known?: string };
-	invite?: { method: string; part: string; status?: string; event: CalEvent; checked?: boolean; conflicts?: string[] };
+	invite?: Invite;
 	pgp?: { encrypted: boolean; decrypted: boolean; locked: boolean; error?: string; signature?: { status: 'good' | 'bad' | 'unknown'; email?: string; fingerprint?: string } };
 };
 
@@ -233,6 +233,10 @@ export type CalEvent = {
 
 /** What of a series a change is for: all of it, only this one, or this and the later ones. */
 export type SeriesScope = '' | 'this' | 'following';
+
+/** An event in a message: method is REQUEST for an invitation, CANCEL, REPLY
+ * for an answer, COUNTER for another time proposed, or PUBLISH or nothing. */
+export type Invite = { method: string; part: string; status?: string; event: CalEvent; checked?: boolean; conflicts?: string[] };
 
 export type CalendarInfo = { id: string; account: number; email: string; name: string; color: string; shared?: boolean; meetings?: boolean };
 

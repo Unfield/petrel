@@ -7,6 +7,7 @@
 	import { anchored } from './anchored';
 	import Compose from './Compose.svelte';
 	import Icon from './Icon.svelte';
+	import InviteCard from './InviteCard.svelte';
 	import Lightbox from './Lightbox.svelte';
 	import AttachedMessage from './AttachedMessage.svelte';
 	import { canSpeak, pauseSpeaking, readableText, speak, speech, stopSpeaking } from './speak.svelte';
@@ -626,7 +627,7 @@
 								<span class="av lg" style:--h={hue(s.email)}>{initials(s.name || s.email)}</span>
 								<div class="mh-who">
 									<div>
-										<PersonCard {store} accountId={m.accountId} person={s}><b>{display(s)}</b></PersonCard> <span class="mh-email">&lt;{s.email}&gt;</span>
+										<PersonCard {store} accountId={m.accountId} person={s}><b>{display(s)}</b></PersonCard> <span class="mh-email" title={s.email}>&lt;{s.email}&gt;</span>
 										{#if (full ?? m).important}<span class="imp-chip" title={t('m.r.importantSub')}><Icon name="important" size={12} />{t('m.r.important')}</span>{/if}
 										{#if full?.unsubscribe}<button class="unsub" onclick={() => store.unsubscribe(m.id)}>{t('m.r.unsubscribe')}</button>{/if}
 									</div>
@@ -750,34 +751,7 @@
 										<button class="btn" onclick={() => store.answerReceipt(m.id, false)}>{t('m.r.receiptIgnore')}</button>
 									</div>
 								{/if}
-								{#if full.invite}
-									{const inv = $derived(full.invite)}
-									{const ev = $derived(inv.event)}
-									<div class="invite">
-										<div class="inv-date"><b>{new Date(ev.start).getDate()}</b><span>{new Intl.DateTimeFormat(locale(), { month: 'short' }).format(new Date(ev.start))}</span></div>
-										<div class="inv-main">
-											<div class="inv-kind">{inv.method === 'CANCEL' ? t('cal.cancelled') : t('cal.invite')}</div>
-											<b class={{ struck: inv.method === 'CANCEL' }}>{ev.title}</b>
-											<span>{ev.allDay ? new Intl.DateTimeFormat(locale(), { dateStyle: 'full', timeZone: 'UTC' }).format(new Date(ev.start)) : `${new Intl.DateTimeFormat(locale(), { dateStyle: 'full', timeStyle: 'short' }).format(new Date(ev.start))} – ${new Intl.DateTimeFormat(locale(), { timeStyle: 'short' }).format(new Date(ev.end))}`}</span>
-											{#if ev.location}<span>{ev.location}</span>{/if}
-											{#if ev.organizer}<span>{t('cal.organizer')}: {ev.organizer.name || ev.organizer.email}</span>{/if}
-											{#if inv.method === 'REQUEST' && inv.checked}
-												{#if inv.conflicts?.length}
-													<span class="inv-conflict" data-testid="invite-conflict"><Icon name="alert" size={14} />{t('cal.conflict', { x: inv.conflicts.join(', ') })}</span>
-												{:else}
-													<span class="inv-free" data-testid="invite-free">{t('cal.noConflict')}</span>
-												{/if}
-											{/if}
-											{#if inv.method === 'REQUEST'}
-												<div class="inv-actions">
-													{#each [['accepted', 'cal.accept', 'ACCEPTED'], ['tentative', 'cal.maybe', 'TENTATIVE'], ['declined', 'cal.decline', 'DECLINED']] as const as [s, label, code] (s)}
-														<button class={['btn sm', { primary: inv.status === code }]} onclick={() => store.respond(m.id, inv.part, s)}>{t(label)}</button>
-													{/each}
-												</div>
-											{/if}
-										</div>
-									</div>
-								{/if}
+								{#if full.invite}<InviteCard {store} id={m.id} inv={full.invite} />{/if}
 								{const sum = $derived(summaries.get(m.id))}
 								{#if sum}
 									<div class="sum-card" data-testid="summary">
@@ -952,70 +926,6 @@
 	.reaction-row time {
 		margin-left: auto;
 		font-size: 12px;
-	}
-	.inv-conflict {
-		display: inline-flex;
-		align-items: center;
-		gap: 6px;
-		color: var(--tern-warning);
-	}
-	.inv-free {
-		color: var(--fg-muted);
-	}
-	.invite {
-		display: flex;
-		gap: 14px;
-		margin: 0 18px 12px;
-		padding: 12px 14px;
-		border: 1px solid var(--border);
-		border-radius: 12px;
-		background: var(--surface-2);
-	}
-	.inv-date {
-		display: grid;
-		justify-items: center;
-		align-content: start;
-		min-width: 46px;
-		padding: 6px 0;
-		border-radius: 10px;
-		background: var(--surface);
-		border: 1px solid var(--border);
-	}
-	.inv-date b {
-		font-size: 20px;
-		line-height: 1.1;
-	}
-	.inv-date span {
-		font-size: 11px;
-		text-transform: uppercase;
-		color: var(--danger);
-		font-weight: 650;
-	}
-	.inv-main {
-		display: grid;
-		gap: 2px;
-		font-size: 13px;
-		color: var(--text-2);
-		min-width: 0;
-	}
-	.inv-main b {
-		font-size: 15px;
-		color: var(--text);
-	}
-	.inv-main b.struck {
-		text-decoration: line-through;
-	}
-	.inv-kind {
-		font-size: 11px;
-		text-transform: uppercase;
-		letter-spacing: 0.06em;
-		color: var(--text-3);
-		font-weight: 650;
-	}
-	.inv-actions {
-		display: flex;
-		gap: 6px;
-		margin-top: 8px;
 	}
 	.pgp {
 		display: flex;

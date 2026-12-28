@@ -1168,6 +1168,39 @@ func TestInvitation(t *testing.T) {
 			t.Errorf("reply lacks %q", want)
 		}
 	}
+	// Another time instead: the organizer gets a proposal.
+	at := time.Date(2026, 11, 21, 9, 0, 0, 0, time.UTC)
+	other := map[string]any{"start": at, "end": at.Add(time.Hour), "note": "Friday is full.", "when": "Saturday at 10"}
+	if s := api(t, c, "POST", "/api/cal/respond", map[string]any{"id": id, "part": v.Invite.Part, "status": "tentative", "other": map[string]any{"start": at, "end": at}}, nil); s != 400 {
+		t.Errorf("a proposal without a length: %d", s)
+	}
+	if s := api(t, c, "POST", "/api/cal/respond", map[string]any{"id": id, "part": v.Invite.Part, "status": "tentative", "other": other}, nil); s != 200 {
+		t.Fatalf("propose: %d", s)
+	}
+	api(t, c, "GET", "/api/mail/messages?mailbox=inbox", nil, &in)
+	reply = ""
+	for _, m := range in.Messages {
+		if strings.HasPrefix(m.Subject, "New time proposed: Design review") {
+			reply = m.ID
+		}
+	}
+	if reply == "" {
+		t.Fatalf("no proposal: %+v", in.Messages)
+	}
+	r = c.Get("/api/mail/raw?id=" + url.QueryEscape(reply))
+	for _, want := range []string{"method=COUNTER", "METHOD:COUNTER", "DTSTART:20261121T090000Z", "COMMENT:Friday is full.", "Saturday at 10"} {
+		if !strings.Contains(strings.ReplaceAll(r.Body, "=\r\n", ""), want) {
+			t.Errorf("proposal lacks %q", want)
+		}
+	}
+	// It is for Lena, whose meeting it is, not for me to take.
+	api(t, c, "GET", "/api/mail/message?id="+url.QueryEscape(reply), nil, &v)
+	if v.Invite == nil || v.Invite.Method != "COUNTER" {
+		t.Fatalf("proposal: %+v", v.Invite)
+	}
+	if s := api(t, c, "POST", "/api/cal/proposal", map[string]string{"id": reply, "part": v.Invite.Part}, nil); s != 400 {
+		t.Errorf("took a proposal for someone else's meeting: %d", s)
+	}
 }
 
 // TestSendLater: a message kept to send at a time, listed, cancelled back

@@ -171,6 +171,23 @@
 		// set them to a new empty list, ran again, and never finished.
 		untrack(load);
 	});
+	// Events that were imported, or an invitation answered beside it.
+	$effect(() => {
+		if (store.calendarTurn) untrack(load);
+	});
+
+	// A calendar file dropped here is imported.
+	let dropping = $state(false);
+	const files = (e: DragEvent) => !!e.dataTransfer?.types.includes('Files');
+	function dropped(e: DragEvent) {
+		if (!files(e)) return;
+		e.preventDefault();
+		dropping = false;
+		const f = [...(e.dataTransfer?.files ?? [])].find((f) => /\.(ics|ical|ifb)$/i.test(f.name) || f.type === 'text/calendar');
+		if (f) void store.importEvents(f);
+		else store.notify(t('e.calImportFile'), undefined, true);
+	}
+
 	// The week and day views start at 7:00.
 	$effect(() => {
 		if (grid) grid.scrollTop = 7 * HOUR - 8;
@@ -672,7 +689,14 @@
 	</div>
 {/snippet}
 
-<section class="pane cal" aria-label={t('cal.title')}>
+<section
+	class="pane cal"
+	aria-label={t('cal.title')}
+	ondragover={(e) => files(e) && (e.preventDefault(), (dropping = true))}
+	ondragleave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && (dropping = false)}
+	ondrop={dropped}
+>
+	{#if dropping}<div class="drop"><Icon name="calendar" size={28} /><b>{t('cal.import.drop')}</b></div>{/if}
 	<div class="cal-head">
 		<button class="btn sm" onclick={() => go(new Date())}>{t('cal.today')}</button>
 		<button class="tb" onclick={() => step(-1)} title={t('cal.prev')} aria-label={t('cal.prev')}><Icon name="back" /></button>
@@ -795,6 +819,7 @@
 						{const g = $derived(drag?.key === key ? drag : null)}
 						{const movable = $derived(mayMove(p.e))}
 						<button
+							title={p.e.title}
 							class={['ev', { movable, dragging: !!g }]}
 							style:--c={p.e.color}
 							style:top="{p.top + (g?.dy ?? 0)}px"
@@ -971,6 +996,8 @@
 
 	.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); grid-template-rows: auto; flex: 1; min-height: 0; overflow: auto; }
 	.dow { padding: 6px 8px; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-3); border-bottom: 1px solid var(--border); }
+	.cal { position: relative; }
+	.drop { position: absolute; inset: 8px; z-index: 30; display: grid; place-content: center; justify-items: center; gap: 10px; border: 2px dashed var(--accent); border-radius: 14px; background: color-mix(in oklab, var(--surface) 88%, transparent); color: var(--accent-ink); pointer-events: none; }
 	.week-no { font-size: 12.5px; color: var(--text-3); white-space: nowrap; }
 	.wk { position: absolute; inset: 6px 6px auto auto; border: 0; background: none; padding: 2px 4px; border-radius: 6px; font: inherit; font-size: 11px; color: var(--text-3); cursor: pointer; }
 	:global([dir='rtl']) .wk { inset: 6px auto auto 6px; }

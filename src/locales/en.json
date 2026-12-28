@@ -1068,7 +1068,13 @@
 		"shareOwner": "Only the mailbox's owner can change that.",
 		"calRule": "This series follows a rule whose days can't be moved here. Change only this event, or its time.",
 		"caldav": "Enter the calendar address, starting with https://.",
-		"stillSending": "This message is still being sent."
+		"stillSending": "This message is still being sent.",
+		"calCounterSeries": "Another time can’t be proposed or used for a whole series.",
+		"calGone": "The event isn’t in your calendars any more.",
+		"calImportMany": "The file has more than {n} events. Split it up.",
+		"calImportFile": "This file has no events Petrel can read.",
+		"calImportBig": "The file is too large. Up to 10 MB work.",
+		"calNotProposal": "This isn’t a proposal for one of your events."
 	},
 	"acc": {
 		"settings": {
@@ -1583,6 +1589,30 @@
 			"untilDay": "until {day}",
 			"times": "{n, plural, one {once} other {# times}}",
 			"timesUnit": "{n, plural, one {event} other {events}}"
+		},
+		"proposed": "New time proposed",
+		"proposedText": "{name} proposes another time for “{title}”: {when}.",
+		"propose": "Propose another time",
+		"proposeNote": "Message (optional)",
+		"proposeSend": "Send proposal",
+		"proposeSent": "Proposal sent; the event is in your calendar as a maybe",
+		"proposes": "{name} proposes another time",
+		"take": "Use this time",
+		"taken": "In use",
+		"takenSaid": "Event moved",
+		"repliedYes": "{name} accepted",
+		"repliedMaybe": "{name} might come",
+		"repliedNo": "{name} declined",
+		"event": "Event",
+		"addTo": "Add to calendar",
+		"import": {
+			"menu": "Import events…",
+			"drop": "Drop to import the events",
+			"working": "Importing events…",
+			"done": "{n, plural, =0 {No new events} one {1 event imported} other {# events imported}}",
+			"known": "{n, plural, one {1 was there already} other {# were there already}}",
+			"failed": "{n, plural, one {1 wasn’t taken by the server} other {# weren’t taken by the server}}",
+			"big": "The file is too large. Up to 10 MB work."
 		}
 	},
 	"native": {

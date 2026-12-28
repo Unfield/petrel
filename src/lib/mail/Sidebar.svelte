@@ -129,6 +129,13 @@
 		...ROLE_FOLDERS.filter((r) => r.id === 'starred' || a.mailboxes.some((b) => b.role === r.id)).map((r) => ({ id: r.id as string, name: t(`m.${r.id}`), icon: r.icon as string, n: count(r.id, a.id) })),
 		...a.mailboxes.filter((b) => !b.role).map((b) => ({ id: b.id, name: b.name, icon: 'folder', n: b.unread }))
 	];
+
+	/** Asks for a calendar file, whose events go in one calendar. */
+	function importTo(calendar: string) {
+		const pick = Object.assign(document.createElement('input'), { type: 'file', accept: '.ics,.ical,text/calendar' });
+		pick.onchange = () => pick.files?.[0] && store.importEvents(pick.files[0], calendar);
+		pick.click();
+	}
 </script>
 
 <!-- Right-click on a folder opens its ⋯ menu, the same items. -->
@@ -235,6 +242,7 @@
 						{#if menu === 'cal:' + c.id}
 							<div class="pop" role="menu">
 								<button role="menuitem" onclick={() => ((menu = ''), (store.ui.share = c.id))}><Icon name="user" size={16} />{t('cal.share.menu')}</button>
+								<button role="menuitem" onclick={() => ((menu = ''), importTo(c.id))}><Icon name="upload" size={16} />{t('cal.import.menu')}</button>
 							</div>
 						{/if}
 					</div>
