@@ -1401,3 +1401,47 @@ func TestHandOffInvoice(t *testing.T) {
 		t.Errorf("invoice while off: %d", s)
 	}
 }
+
+// Fetching a message ahead of its reader leaves no trace; opening it does.
+func TestPeek(t *testing.T) {
+	t.Setenv("PETREL_ALLOW_PRIVATE_HOSTS", "true")
+	ip, sp, u := mailServer(t)
+	raw := "From: New Person <new@stranger.test>\r\nTo: ada@example.test\r\nSubject: Hello\r\nMessage-ID: <1@stranger.test>\r\n\r\nHi\r\n"
+	if _, err := u.Append("INBOX", strings.NewReader(raw), &imap.AppendOptions{Time: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	c := newClient(t)
+	c.PostForm("/signup", url.Values{"name": {"Ada"}, "email": {"ada@petrel.test"}, "password": {"a long enough password"}})
+	c.PostForm("/settings/mailboxes?/connect", url.Values{
+		"email": {"ada@example.test"}, "name": {"Ada"}, "password": {"secret"}, "protocol": {"imap"},
+		"host": {"127.0.0.1"}, "port": {strconv.Itoa(ip)}, "security": {"plain"},
+		"smtpHost": {"127.0.0.1"}, "smtpPort": {strconv.Itoa(sp)}, "smtpSecurity": {"plain"},
+	})
+	var list app.ListResult
+	if s := api(t, c, "GET", "/api/mail/messages?mailbox=inbox&account=all", nil, &list); s != 200 || len(list.Messages) != 1 {
+		t.Fatalf("list: %d %+v", s, list)
+	}
+	id := list.Messages[0].ID
+	uses := func() (n int) {
+		_ = app.Current.DB.QueryRow(`SELECT COALESCE(SUM(uses), 0) FROM contacts WHERE email = 'new@stranger.test'`).Scan(&n)
+		return
+	}
+	for range 4 { // more often than it takes to be known
+		var m app.MessageView
+		if s := api(t, c, "GET", "/api/mail/message?peek=true&id="+url.QueryEscape(id), nil, &m); s != 200 || m.Caution == nil || m.Caution.Kind != "first" || m.Seen {
+			t.Fatalf("peek: %d %+v seen %v", s, m.Caution, m.Seen)
+		}
+	}
+	if n := uses(); n != 0 {
+		t.Errorf("peeking made the sender known: %d", n)
+	}
+	if s := api(t, c, "POST", "/api/mail/opened", map[string]any{"id": id}, nil); s != 200 {
+		t.Errorf("opened: %d", s)
+	}
+	if n := uses(); n != 1 {
+		t.Errorf("after opening: %d uses", n)
+	}
+	if s := api(t, c, "POST", "/api/mail/opened", map[string]any{"id": "999~x"}, nil); s == 200 {
+		t.Error("opened a message of nobody's")
+	}
+}

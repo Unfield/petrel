@@ -2,6 +2,7 @@
 	import { t } from '@ternkit/tern';
 	import { SvelteSet } from 'svelte/reactivity';
 	import Icon from './Icon.svelte';
+	import { rest } from './warm';
 	import MiniMonth from './MiniMonth.svelte';
 	import { dropTarget } from './drag';
 	import { fmtSize } from './util';
@@ -164,7 +165,7 @@
 					ondrop={(e) => drop(e, at)}
 					ondragend={() => ((dragging = null), (dropAt = -1))}
 				>
-					<button {@attach dropTarget({ store, target: v.f })} class={['nav-item', { active: store.view === 'mail' && here === v.f && store.account === v.a, 'has-unread': v.n > 0 }]} title={v.sub ? `${v.name} · ${v.sub}` : v.name} onclick={() => store.go(v.f, v.a)}>
+					<button {@attach dropTarget({ store, target: v.f })} {@attach rest(() => store.warmList({ folder: v.f, account: v.a }))} class={['nav-item', { active: store.view === 'mail' && here === v.f && store.account === v.a, 'has-unread': v.n > 0 }]} title={v.sub ? `${v.name} · ${v.sub}` : v.name} onclick={() => store.go(v.f, v.a)}>
 						{#if v.color}<span class="ldot" style:background={v.color} style:margin-inline="4px"></span>{:else}<Icon name={v.icon} />{/if}
 						<span class="label">{v.name}{#if v.sub}<span class="sub">{v.sub}</span>{/if}</span>{#if v.n}<span class="count">{v.n}</span>{/if}
 					</button>
@@ -182,7 +183,7 @@
 	{#each roles as f (f.id)}
 		{const n = $derived(count(f.id))}
 		<div class="folder-row">
-			<button {@attach dropTarget({ store, target: f.id })} class={['nav-item', { active: store.view === 'mail' && here === f.id, 'has-unread': n > 0 }]} title={t(`m.${f.id}`)} onclick={() => store.go(f.id)}>
+			<button {@attach dropTarget({ store, target: f.id })} {@attach rest(() => store.warmList({ folder: f.id }))} class={['nav-item', { active: store.view === 'mail' && here === f.id, 'has-unread': n > 0 }]} title={t(`m.${f.id}`)} onclick={() => store.go(f.id)}>
 				<Icon name={f.icon} /><span class="label">{t(`m.${f.id}`)}</span>{#if n}<span class="count">{n}</span>{/if}
 			</button>
 			{@render more('role:' + f.id, [favItem(f.id, store.account)])}
@@ -254,7 +255,7 @@
 				</form>
 			{:else}
 				<div class="folder-row">
-					<button {@attach dropTarget({ store, target: b.id })} class={['nav-item', { active: here === b.id, 'has-unread': b.unread > 0 }]} title={b.name} onclick={() => store.go(b.id)}>
+					<button {@attach dropTarget({ store, target: b.id })} {@attach rest(() => store.warmList({ folder: b.id }))} class={['nav-item', { active: here === b.id, 'has-unread': b.unread > 0 }]} title={b.name} onclick={() => store.go(b.id)}>
 						<Icon name="folder" /><span class="label">{b.name}</span>{#if b.unread}<span class="count">{b.unread}</span>{/if}
 					</button>
 					<div class="pop-wrap fmenu">
@@ -342,6 +343,7 @@
 				<button
 					class={['nav-item acct', { active: store.account === a.id && !open && !store.searching, 'has-unread': n > 0 }]}
 					title={a.error ?? a.email}
+					{@attach rest(() => store.warmList({ folder: 'inbox', account: a.id }))}
 					onclick={() => store.go('inbox', a.id)}
 				>
 					{#if a.error}<span class="warn"><Icon name="alert" size={16} /></span>{:else}<span class="dot" style:background={a.color} style:margin-inline="4px"></span>{/if}
@@ -357,7 +359,7 @@
 				<div class="kids">
 					{#each foldersOf(a) as k (k.id)}
 						<div class="folder-row">
-							<button {@attach dropTarget({ store, target: k.id })} class={['nav-item kid', { active: store.view === 'mail' && here === k.id && store.account === a.id, 'has-unread': k.n > 0 }]} title="{k.name} · {a.email}" onclick={() => store.go(k.id, a.id)}>
+							<button {@attach dropTarget({ store, target: k.id })} {@attach rest(() => store.warmList({ folder: k.id, account: a.id }))} class={['nav-item kid', { active: store.view === 'mail' && here === k.id && store.account === a.id, 'has-unread': k.n > 0 }]} title="{k.name} · {a.email}" onclick={() => store.go(k.id, a.id)}>
 								<Icon name={k.icon} size={16} /><span class="label">{k.name}</span>{#if k.n}<span class="count">{k.n}</span>{/if}
 							</button>
 							{@render more(`kid:${a.id}:${k.id}`, [favItem(k.id, a.id)])}

@@ -310,6 +310,17 @@ func (m *MailAccounts) Block(ctx context.Context, userID int64, message string) 
 // Message reads one message, cleaned to show, and learns its sender as a
 // contact.
 func (m *MailAccounts) Message(ctx context.Context, userID int64, message string) (*MessageView, error) {
+	return m.message(ctx, userID, message, false)
+}
+
+// Peek is Message without its traces: the sender doesn't become a contact,
+// nor is their key kept, so the caution about a new sender is still there
+// when the message is opened.
+func (m *MailAccounts) Peek(ctx context.Context, userID int64, message string) (*MessageView, error) {
+	return m.message(ctx, userID, message, true)
+}
+
+func (m *MailAccounts) message(ctx context.Context, userID int64, message string, peek bool) (*MessageView, error) {
 	account, id, ok := SplitID(message)
 	if !ok {
 		return nil, kit.NotFound()
@@ -331,7 +342,7 @@ func (m *MailAccounts) Message(ctx context.Context, userID int64, message string
 	}
 	// A sender that pretends to be someone isn't learned by being read:
 	// reading it again would make it known and quiet the warning.
-	if caution == nil || caution.Kind == "first" {
+	if !peek && (caution == nil || caution.Kind == "first") {
 		m.Remember(ctx, userID, msg.From, 1)
 	}
 	// The vote links are for mail programs without buttons: Petrel has its own.
@@ -348,6 +359,9 @@ func (m *MailAccounts) Message(ctx context.Context, userID int64, message string
 			Attachment: a,
 			URL:        "/api/mail/attachment?id=" + url.QueryEscape(message) + "&part=" + url.QueryEscape(a.ID),
 		})
+	}
+	if !peek {
+		m.keepAutocrypt(ctx, userID, msg)
 	}
 	m.openPGP(ctx, userID, p, id, msg, v, message)
 	me := []string{}

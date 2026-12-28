@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Folders, tabs and filters you've been to show at once when you come back, while Petrel asks the server what's new. The messages above and below the open one, and what the pointer rests on, are fetched before you click. Nothing counts as read, and no sender as known, until you open it.
+
+### Fixed
+
+- Undo after going on to another folder puts the messages back in their own folder. For a moment it showed that folder's list in the wrong place.
+- A preview in Files no longer makes the message's sender a known one, which could quiet the caution about new senders.
+
 ## [0.5.0] - 2026-12-28
 
 ### Added

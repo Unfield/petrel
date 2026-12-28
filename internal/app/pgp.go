@@ -366,14 +366,18 @@ type PGPView struct {
 	Signature *pgp.Signature `json:"signature,omitempty"`
 }
 
-// openPGP reads a message's PGP: decrypting it into v if it can, checking
-// signatures, and learning the sender's Autocrypt key.
-func (m *MailAccounts) openPGP(ctx context.Context, userID int64, p mail.Provider, id string, msg *mail.Message, v *MessageView, global string) {
+// keepAutocrypt keeps the key a sender's message brings along.
+func (m *MailAccounts) keepAutocrypt(ctx context.Context, userID int64, msg *mail.Message) {
 	if msg.Autocrypt != "" && len(msg.From) > 0 {
 		if email, pub, err := pgp.FromAutocrypt(msg.Autocrypt); err == nil && strings.EqualFold(email, msg.From[0].Email) {
 			_, _ = m.AddPublic(ctx, userID, pub, "autocrypt")
 		}
 	}
+}
+
+// openPGP reads a message's PGP: decrypting it into v if it can, checking
+// signatures, and learning the sender's Autocrypt key.
+func (m *MailAccounts) openPGP(ctx context.Context, userID int64, p mail.Provider, id string, msg *mail.Message, v *MessageView, global string) {
 	if !msg.PGP {
 		return
 	}

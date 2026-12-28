@@ -3,6 +3,7 @@
 	import { t, type MessageKey } from '@ternkit/tern';
 	import AwayBanner from './AwayBanner.svelte';
 	import Icon from './Icon.svelte';
+	import { rest } from './warm';
 	import SaveSearch from './SaveSearch.svelte';
 	import { marked, markedWords } from './searchQuery';
 	import LabelMenu from './LabelMenu.svelte';
@@ -212,6 +213,7 @@
 					role="tab"
 					aria-selected={store.tab === c}
 					data-testid="tab-{c}"
+					{@attach rest(() => store.warmList({ tab: c }))}
 					onclick={() => {
 						if (store.tab === c) return;
 						store.tab = c;
@@ -244,7 +246,7 @@
 		{/each}
 	</div>
 	{#each [...new Set(store.errors)] as e (e)}<div class="list-error"><Icon name="alert" size={16} />{e}</div>{/each}
-	<div class={['list', { selecting: n > 0 }]} {@attach swiping} role="listbox" aria-label={store.folderName()}>
+	<div class={['list', { selecting: n > 0 }]} {@attach swiping} {@attach (el) => (void store.listKey, (el.scrollTop = 0), undefined)} role="listbox" aria-label={store.folderName()}>
 		{#if store.loading && !store.items.length}
 			{#each Array(8) as _, i (i)}
 				<div class="row skeleton"><span class="av"></span><div class="r-main"><i style:width="{40 + ((i * 17) % 30)}%"></i><i style:width="{60 + ((i * 13) % 35)}%"></i></div></div>
@@ -268,6 +270,7 @@
 					class={['row', { unread, open: store.openId === it.id, cursor: store.cursorId === it.id && store.openId !== it.id, checked: store.checked.has(it.id), tinted: !!tint }]}
 					style:--tint={tint}
 					data-id={it.id}
+					{@attach rest(() => store.warm(it.id))}
 					role="option"
 					aria-selected={store.openId === it.id}
 					tabindex="-1"

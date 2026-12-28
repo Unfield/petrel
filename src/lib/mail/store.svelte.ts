@@ -106,11 +106,12 @@ export class MailStore {
 	}
 	setSort(s: Sort) {
 		if (s === this.sort) return;
+		this.#leaveList();
+		this.messages = [];
 		const { [this.folder]: _, ...rest } = this.#sorts;
 		this.#sorts = s === 'newest' ? rest : { ...rest, [this.folder]: s };
 		localStorage.setItem('petrel-sort', JSON.stringify(this.#sorts));
 		this.checked.clear();
-		this.messages = [];
 		this.loadList();
 	}
 	/** Whether the server has more of the list. */
@@ -322,19 +323,23 @@ export class MailStore {
 		return this.prefs.labels.find((l) => keywordOf(l.name) === keyword)?.color ?? '#7d8798';
 	}
 
-	query(offset = 0, limit = 50): string {
+	query(offset = 0, limit = 50, { folder, account, tab, search }: Partial<Pick<MailStore, 'folder' | 'account' | 'tab' | 'search'>> = this): string {
+		folder ??= this.folder;
+		account ??= this.account;
+		tab ??= this.tab;
+		search = (search ?? '').trim();
 		const p = new URLSearchParams();
-		const role = ROLE_FOLDERS.some((f) => f.id === this.folder) || this.folder.startsWith('label:');
-		p.set('account', String(this.account));
-		p.set('mailbox', this.folder);
+		const role = ROLE_FOLDERS.some((f) => f.id === folder) || folder.startsWith('label:');
+		p.set('account', String(account));
+		p.set('mailbox', folder);
 		if (!role) p.set('account', 'all');
-		if (this.search.trim()) {
-			p.set('q', this.search.trim());
+		if (search) {
+			p.set('q', search);
 			// A search looks in every folder but Trash and Spam, as Gmail's
 			// does, unless it's kept to the folder shown.
 			if (this.searchEverywhere) {
 				p.set('mailbox', 'all');
-				if (!role) p.set('account', String(this.accounts.find((a) => a.mailboxes.some((b) => b.id === this.folder))?.id ?? 'all'));
+				if (!role) p.set('account', String(this.accounts.find((a) => a.mailboxes.some((b) => b.id === folder))?.id ?? 'all'));
 			}
 		}
 		if (this.filters.has('unread')) p.set('unread', 'true');
@@ -342,8 +347,9 @@ export class MailStore {
 		if (this.filters.has('att')) p.set('attachments', 'true');
 		if (this.filters.has('week')) p.set('week', 'true');
 		if (this.filters.has('tome')) p.set('tome', 'true');
-		if (this.tabbed) p.set('category', this.tab);
-		if (this.sort !== 'newest') p.set('sort', this.sort);
+		if (folder === 'inbox' && this.prefs.tabs !== false && !search) p.set('category', tab);
+		const sort = this.#sorts[folder] ?? 'newest';
+		if (sort !== 'newest') p.set('sort', sort);
 		p.set('offset', String(offset));
 		p.set('limit', String(limit));
 		return p.toString();
@@ -355,7 +361,34 @@ export class MailStore {
 		return list.map((m) => [+new Date(m.date), m] as const).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
 	}
 
-	#listQuery = '';
+	#listQuery = $state('');
+	/** Changes with the list shown: another folder, tab, filter or search. */
+	get listKey() {
+		return this.#listQuery;
+	}
+
+	/** The lists shown before, as they were left, by their query: coming
+	 * back shows them at once, while the server is asked what's new. */
+	#lists = new Map<string, { messages: Summary[]; total: number; passed: number; extra: number; hasMore: boolean }>();
+	#keepList(query: string, list: { messages: Summary[]; total: number; passed: number; extra: number; hasMore: boolean }) {
+		this.#lists.delete(query);
+		this.#lists.set(query, list);
+		if (this.#lists.size > 24) this.#lists.delete(this.#lists.keys().next().value!);
+	}
+	/** Puts the list shown away, to come back to. */
+	#leaveList() {
+		if (this.#listQuery && this.#arrived) this.#keepList(this.#listQuery, { messages: this.messages, total: this.total, passed: this.#passed, extra: this.#pinnedExtra, hasMore: this.hasMore });
+		this.#listQuery = '';
+		this.#arrived = false;
+	}
+	/** The list shown is the query's own, not what stood there before. */
+	#arrived = false;
+	/** Puts messages back in the list they were taken from, shown or not. */
+	#putBack(query: string, before: Summary[]) {
+		const kept = this.#lists.get(query);
+		if (query === this.#listQuery) this.messages = before;
+		else if (kept) kept.messages = before;
+	}
 	async loadList({ silent = false, more = false, limit = 50 } = {}) {
 		if (this.solo) return;
 		if (!more) {
@@ -372,8 +405,24 @@ export class MailStore {
 		// More of the same list doesn't cancel a refresh on its way.
 		const token = more ? this.#listToken : ++this.#listToken;
 		const query = this.query();
+		let back = false;
+		if (!more && query !== this.#listQuery) {
+			this.#leaveList();
+			const kept = this.#lists.get(query);
+			back = !!kept;
+			// One not seen before takes the place of this one once it's here.
+			if (kept) {
+				this.messages = kept.messages;
+				this.total = kept.total;
+				this.#passed = kept.passed;
+				this.#pinnedExtra = kept.extra;
+				this.hasMore = kept.hasMore;
+				this.#arrived = true;
+			}
+			this.#listQuery = query;
+		}
 		const same = query === this.#listQuery;
-		if (more && !same) return;
+		if (more && (!same || !this.#arrived)) return;
 		if (more) this.loadingMore = true;
 		if (!silent) this.loading = true;
 		const offset = more ? this.messages.length - this.#pinnedExtra + this.#passed : 0;
@@ -397,14 +446,14 @@ export class MailStore {
 				// scrolled to, instead of cutting the list back to one page.
 				const end = res.messages.at(-1);
 				const first = new Set([...extra, ...res.messages].map((m) => m.id));
-				const at = silent && same && end && res.total > res.next ? this.messages.findIndex((m) => m.id === end.id) : -1;
+				const at = (silent || back) && same && end && res.total > res.next ? this.messages.findIndex((m) => m.id === end.id) : -1;
 				const older = at < 0 ? [] : this.messages.slice(at + 1).filter((m) => !first.has(m.id));
 				this.messages = this.#inOrder([...extra, ...res.messages, ...older]);
 				if (!older.length) this.#passed = res.next - res.messages.length;
 				const reached = this.messages.length - extra.length + this.#passed;
 				this.hasMore = reached < res.total && res.next > 0;
-				this.#listQuery = query;
 			}
+			this.#arrived = true;
 			this.total = res.total;
 			this.errors = res.errors;
 			// An answer just sent joins the conversation it belongs to.
@@ -487,6 +536,8 @@ export class MailStore {
 	}
 
 	go(folder: string, account: 'all' | number = this.account, search = '', here = false) {
+		this.#leaveList();
+		this.messages = [];
 		// Going to a folder leaves the search, as everywhere else.
 		this.search = search;
 		this.searchHere = here;
@@ -498,7 +549,6 @@ export class MailStore {
 		this.opened = null;
 		this.checked.clear();
 		this.ui.drawer = false;
-		this.messages = [];
 		this.loadList();
 	}
 
@@ -692,6 +742,10 @@ export class MailStore {
 		// The rest of the conversation comes once the message itself is here.
 		void this.load(it.latest.id).then(() => {
 			if (this.openId === id) void this.#loadThread(it);
+			// The ones above and below are likely next; the one below first.
+			const i = this.items.findIndex((x) => x.id === id);
+			if (i > 0) this.warm(this.items[i - 1].id);
+			if (i >= 0) this.warm(this.items[i + 1]?.id);
 		});
 		// Read at once, after a few seconds of reading (if it's still open), or never, as set.
 		clearTimeout(this.#readTimer);
@@ -933,13 +987,78 @@ export class MailStore {
 		return api<{ messages: Summary[]; total: number; errors: string[] }>('/api/mail/messages?' + p);
 	}
 
-	/** A whole message, kept for the reader. */
+	/** A whole message, without opening it. */
 	async fetchMessage(id: string): Promise<Message> {
-		const have = this.full.get(id);
-		if (have) return have;
-		const m = await api<Message>('/api/mail/message?id=' + encodeURIComponent(id));
-		this.full.set(id, m);
-		return m;
+		return this.full.get(id) ?? this.#fetch(id, true);
+	}
+
+	// Messages on their way, and those fetched but not opened yet.
+	#coming = new Map<string, Promise<Message>>();
+	#peeked = new Set<string>();
+	#fetch(id: string, peek: boolean): Promise<Message> {
+		let p = this.#coming.get(id);
+		if (!p) {
+			if (peek) this.#peeked.add(id);
+			p = api<Message>('/api/mail/message?id=' + encodeURIComponent(id) + (peek ? '&peek=true' : ''))
+				.then((m) => {
+					this.full.set(id, m);
+					return m;
+				})
+				.catch((e) => {
+					this.#peeked.delete(id);
+					throw e;
+				})
+				.finally(() => this.#coming.delete(id));
+			this.#coming.set(id, p);
+		}
+		return p;
+	}
+
+	// ─── Ahead of the reader ───────────────────────────────
+
+	// Lists and messages likely to be opened next are fetched before they
+	// are, one at a time: a mail server answers one question after another,
+	// and the reader's own shouldn't have to wait for more than one.
+	#ahead: (() => Promise<unknown>)[] = [];
+	#aheadBusy = false;
+	#next(job: () => Promise<unknown>) {
+		if (typeof navigator !== 'undefined' && (navigator as { connection?: { saveData?: boolean } }).connection?.saveData) return;
+		this.#ahead = [job, ...this.#ahead].slice(0, 4);
+		if (!this.#aheadBusy) void this.#runAhead();
+	}
+	async #runAhead() {
+		this.#aheadBusy = true;
+		for (let job = this.#ahead.shift(); job; job = this.#ahead.shift()) await job().catch(() => {});
+		this.#aheadBusy = false;
+	}
+
+	/** Fetches a conversation's newest message, likely to be opened next. */
+	warm(id: string | null | undefined) {
+		const m = this.item(id ?? null)?.latest;
+		if (!m || m.mailboxRole === 'drafts' || (m.size ?? 0) > 1_000_000) return;
+		this.#next(async () => {
+			if (this.full.has(m.id) || this.#coming.has(m.id)) return;
+			await this.#fetch(m.id, true);
+			// The oldest of those nobody opened make room.
+			if (this.#peeked.size > 150) {
+				const old = this.#peeked.values().next().value!;
+				this.#peeked.delete(old);
+				this.full.delete(old);
+			}
+		});
+	}
+
+	/** Fetches the list of a folder or tab the pointer rests on. */
+	warmList(at: { folder?: string; account?: 'all' | number; tab?: Category }) {
+		const query = this.query(0, 50, { ...at, search: '' });
+		if (query === this.#listQuery || this.#lists.has(query)) return;
+		this.#next(async () => {
+			if (query === this.#listQuery || this.#lists.has(query)) return;
+			const res = await api<{ messages: Summary[]; pinned?: Summary[]; total: number; next: number; errors: string[] }>('/api/mail/messages?' + query);
+			if (query === this.#listQuery || this.#lists.has(query) || res.errors.length) return;
+			const extra = (res.pinned ?? []).filter((p) => !res.messages.some((m) => m.id === p.id));
+			this.#keepList(query, { messages: [...extra, ...res.messages], total: res.total, passed: res.next - res.messages.length, extra: extra.length, hasMore: res.next < res.total && res.next > 0 });
+		});
 	}
 
 	showCalendar() {
@@ -1146,9 +1265,10 @@ export class MailStore {
 	}
 
 	async load(id: string) {
-		if (this.full.has(id)) return;
 		try {
-			this.full.set(id, await api<Message>('/api/mail/message?id=' + encodeURIComponent(id)));
+			if (!this.full.has(id)) await this.#fetch(id, false);
+			// Fetched ahead: the server hears that it's being read now.
+			if (this.#peeked.delete(id)) post('/api/mail/opened', { id }).catch(() => {});
 			this.failed.delete(id);
 		} catch (e) {
 			this.failed.set(id, (e as Error).message);
@@ -1188,6 +1308,7 @@ export class MailStore {
 	#patch(ids: string[], patch: Partial<Summary>) {
 		const set = new Set(ids);
 		this.messages = this.messages.map((m) => (set.has(m.id) ? { ...m, ...patch } : m));
+		for (const l of this.#lists.values()) l.messages = l.messages.map((m) => (set.has(m.id) ? { ...m, ...patch } : m));
 		if (this.opened) this.opened = { ...this.opened, msgs: this.opened.msgs.map((m) => (set.has(m.id) ? { ...m, ...patch } : m)) };
 		for (const id of ids) {
 			const f = this.full.get(id);
@@ -1196,6 +1317,11 @@ export class MailStore {
 	}
 
 	async #act(ids: string[], action: string, mailbox?: string, extra: Record<string, unknown> = {}): Promise<Record<string, string>> {
+		// What moves leaves the lists kept for later, too.
+		if (['archive', 'trash', 'junk', 'inbox', 'delete', 'move', 'snooze'].includes(action)) {
+			const gone = new Set(ids);
+			for (const l of this.#lists.values()) l.messages = l.messages.filter((m) => !gone.has(m.id));
+		}
 		// Mail servers take a few hundred messages at a time.
 		const moved: Record<string, string> = {};
 		for (let i = 0; i < ids.length; i += 250) {
@@ -1386,6 +1512,7 @@ export class MailStore {
 		}
 		const next = this.#neighbour(itemIds);
 		const before = this.messages;
+		const from = this.#listQuery;
 		const gone = new Set(ids);
 		this.messages = this.messages.filter((m) => !gone.has(m.id));
 		this.checked.clear();
@@ -1397,7 +1524,7 @@ export class MailStore {
 		}
 		const done = ids.length ? this.#act(ids, action, mailbox, extra) : Promise.resolve({} as Record<string, string>);
 		done.then(() => (leave ? window.close() : this.refreshSoon())).catch((e) => {
-			this.messages = before;
+			this.#putBack(from, before);
 			this.#failed(e);
 		});
 		const undo =
@@ -1406,7 +1533,7 @@ export class MailStore {
 				: async () => {
 						alsoUndo?.();
 						const moved = await done.catch(() => ({}) as Record<string, string>);
-						this.messages = before;
+						this.#putBack(from, before);
 						// Put each message back where it was, by its ID where it is now.
 						const byBox = new Map<string, string[]>();
 						for (const m of msgs) byBox.set(m.mailboxId, [...(byBox.get(m.mailboxId) ?? []), moved[m.id] ?? m.id]);
@@ -1588,6 +1715,7 @@ export class MailStore {
 		const own = this.item(this.openId);
 		if (!conv || !own || conv.msgs.length < 2 || (own.msgs.length === 1 && own.msgs[0].id === m.id)) return this.trash([own?.id ?? m.id]);
 		const before = this.messages;
+		const from = this.#listQuery;
 		const thread = this.#threads.get(own.id);
 		if (thread) this.#threads.set(own.id, thread.filter((x) => x.id !== m.id));
 		if (own.msgs.some((x) => x.id === m.id)) {
@@ -1600,7 +1728,7 @@ export class MailStore {
 		if (last) void this.load(last.id);
 		const done = this.#act([m.id], 'trash');
 		const back = () => {
-			this.messages = before;
+			this.#putBack(from, before);
 			this.opened = own;
 			if (thread) this.#threads.set(own.id, thread);
 		};
