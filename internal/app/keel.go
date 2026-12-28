@@ -61,9 +61,10 @@ type Keel struct {
 	mu        sync.Mutex
 	endpoints *keelEndpoints
 
-	locks  sync.Map // user ID → *sync.Mutex, around renewing the grant
-	syncs  sync.Map // user ID → *sync.Mutex, around connecting mailboxes
-	synced sync.Map // user ID → time.Time of the last sync
+	locks  sync.Map       // user ID → *sync.Mutex, around renewing the grant
+	busy   sync.WaitGroup // renewals under way, which a shutdown waits for
+	syncs  sync.Map       // user ID → *sync.Mutex, around connecting mailboxes
+	synced sync.Map       // user ID → time.Time of the last sync
 }
 
 type keelEndpoints struct {
@@ -171,6 +172,44 @@ func userLock(m *sync.Map, userID int64) *sync.Mutex {
 	return l.(*sync.Mutex)
 }
 
+// grantLease is longer than anything done under it.
+const grantLease = 40 * time.Second
+
+// lockGrant keeps everyone else from a user's grant, in this process and in
+// another on the same database. The function it returns lets go.
+func (m *MailAccounts) lockGrant(ctx context.Context, userID int64) (func(), error) {
+	k := m.keel
+	k.busy.Add(1)
+	l := userLock(&k.locks, userID)
+	l.Lock()
+	name := "grant:" + strconv.FormatInt(userID, 10)
+	if err := m.leases.Wait(ctx, name, grantLease); err != nil {
+		l.Unlock()
+		k.busy.Done()
+		return nil, err
+	}
+	return func() {
+		m.leases.Drop(context.WithoutCancel(ctx), name)
+		l.Unlock()
+		k.busy.Done()
+	}, nil
+}
+
+// finishRenewals waits for renewals under way: keel has spent the old
+// refresh token by then, so a new one that isn't kept ends the sign-in.
+func (a *App) finishRenewals(ctx context.Context) error {
+	if a.Keel == nil {
+		return nil
+	}
+	done := make(chan struct{})
+	go func() { a.Keel.busy.Wait(); close(done) }()
+	select {
+	case <-done:
+	case <-ctx.Done():
+	}
+	return nil
+}
+
 // tokenMailboxes reads mbx from keel's access token: the mailboxes it is
 // for. It came from keel's token endpoint over TLS, and keel-mail checks
 // its signature; Petrel only compares it.
@@ -243,13 +282,15 @@ func (m *MailAccounts) keelRefresher(userID int64) func(ctx context.Context, o *
 		if k == nil {
 			return errors.New("app: sign-in with keel isn't set up")
 		}
-		l := userLock(&k.locks, userID)
-		l.Lock()
-		defer l.Unlock()
 		// The rotation must finish once started: keel has spent the old
 		// refresh token by the time it answers.
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
 		defer cancel()
+		unlock, err := m.lockGrant(ctx, userID)
+		if err != nil {
+			return err
+		}
+		defer unlock()
 		g, before, err := m.loadGrant(ctx, userID)
 		if err != nil {
 			return err
@@ -540,10 +581,12 @@ func (a *App) keelSignIn(ctx *kit.Ctx, id oauth.Identity) error {
 	}
 	if id.Token != nil {
 		old, _, _ := a.Mail.loadGrant(ctx, userID)
-		l := userLock(&k.locks, userID)
-		l.Lock()
-		serr := a.Mail.saveGrant(ctx, userID, mail.OAuth{AccessToken: id.Token.AccessToken, RefreshToken: id.Token.RefreshToken, Expiry: id.Token.Expiry})
-		l.Unlock()
+		unlock, serr := a.Mail.lockGrant(ctx, userID)
+		if serr != nil {
+			return serr
+		}
+		serr = a.Mail.saveGrant(ctx, userID, mail.OAuth{AccessToken: id.Token.AccessToken, RefreshToken: id.Token.RefreshToken, Expiry: id.Token.Expiry})
+		unlock()
 		if serr != nil {
 			return serr
 		}
@@ -626,15 +669,18 @@ func (a *App) KeelSignOut(ctx *kit.Ctx, userID int64) {
 	if sessions, err := a.Accounts.Sessions(ctx); err == nil && len(sessions) > 1 {
 		return
 	}
-	l := userLock(&a.Keel.locks, userID)
-	l.Lock()
-	defer l.Unlock()
-	g, _, err := a.Mail.loadGrant(ctx, userID)
+	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	unlock, err := a.Mail.lockGrant(rctx, userID)
+	if err != nil {
+		slog.Default().Warn("keel: ending the sign-in", "user", userID, "err", err)
+		return
+	}
+	defer unlock()
+	g, _, err := a.Mail.loadGrant(rctx, userID)
 	if err != nil {
 		return
 	}
-	rctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-	defer cancel()
 	if err := a.Keel.revoke(rctx, g.RefreshToken); err != nil {
 		slog.Default().Warn("keel: revoking the sign-in", "user", userID, "err", err)
 	}
@@ -653,6 +699,7 @@ func (p startPlugin) Setup(s *kit.Setup) error {
 	s.OnStart(p.a.RetireOthers)
 	s.OnStart(p.a.Push.Start)
 	s.OnShutdown(p.a.Push.Stop)
+	s.OnShutdown(p.a.finishRenewals)
 	return nil
 }
 

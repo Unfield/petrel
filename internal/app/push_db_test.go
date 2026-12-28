@@ -31,12 +31,14 @@ func pushDB(t *testing.T) *sql.DB {
 	}
 	db.SetMaxOpenConns(1)
 	t.Cleanup(func() { db.Close() })
-	up, err := os.ReadFile("../../migrations/0009_push.sql")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.Exec(strings.Split(string(up), "-- +down")[0]); err != nil {
-		t.Fatal(err)
+	for _, name := range []string{"0009_push.sql", "0010_scheduled_send.sql", "0019_handover.sql"} {
+		up, err := os.ReadFile("../../migrations/" + name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.Exec(strings.Split(string(up), "-- +down")[0]); err != nil {
+			t.Fatal(name, err)
+		}
 	}
 	return db
 }

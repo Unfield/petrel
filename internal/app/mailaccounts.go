@@ -59,6 +59,9 @@ type MailAccounts struct {
 	oauth map[string]*MailProvider
 	keel  *Keel
 
+	// leases keep other processes on the same database out.
+	leases *Leases
+
 	mu        sync.Mutex
 	providers map[int64]*cached
 	watchers  map[int64]*watcher
@@ -80,7 +83,8 @@ var colors = []string{"#8b5cf6", "#0f9d8f", "#e8590c", "#3b82f6", "#e64980", "#2
 
 func NewMailAccounts(db *sql.DB, logger *slog.Logger, allowPrivate bool) *MailAccounts {
 	m := &MailAccounts{
-		db: db, logger: logger, Hub: realtime.NewHub[Change](),
+		leases: NewLeases(db),
+		db:     db, logger: logger, Hub: realtime.NewHub[Change](),
 		providers: map[int64]*cached{}, watchers: map[int64]*watcher{},
 	}
 	m.opts = mail.Options{AllowPrivate: allowPrivate, TLS: extraCAs(logger)}

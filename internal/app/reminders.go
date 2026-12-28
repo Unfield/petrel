@@ -35,7 +35,7 @@ func (p *Push) reminders(ctx context.Context, userID int64) {
 				delete(seen, k)
 			}
 		}
-		if due := dueReminders(events, now, seen); len(due) > 0 {
+		if due := p.unsent(ctx, userID, dueReminders(events, now, seen), now); len(due) > 0 {
 			p.deliver(ctx, userID, func(lang string) []PushMessage { return reminderMessages(due, now, lang) })
 		}
 		select {
@@ -44,6 +44,27 @@ func (p *Push) reminders(ctx context.Context, userID int64) {
 		case <-tick.C:
 		}
 	}
+}
+
+func reminderKey(e EventView) string { return e.UID + "@" + e.Start.UTC().Format(time.RFC3339) }
+
+// unsent leaves out reminders sent before the server started again, and
+// marks the others sent.
+func (p *Push) unsent(ctx context.Context, userID int64, due []EventView, now time.Time) []EventView {
+	if len(due) == 0 {
+		return nil
+	}
+	_, _ = p.db.ExecContext(ctx, `DELETE FROM push_reminded WHERE at < ?`, now.Add(-24*time.Hour).UnixMilli())
+	var out []EventView
+	for _, e := range due {
+		res, err := p.db.ExecContext(ctx, `INSERT INTO push_reminded (user_id, event, at) VALUES (?, ?, ?) ON CONFLICT DO NOTHING`, userID, reminderKey(e), now.UnixMilli())
+		if err != nil {
+			out = append(out, e) // rather twice than not at all
+		} else if n, _ := res.RowsAffected(); n > 0 {
+			out = append(out, e)
+		}
+	}
+	return out
 }
 
 // dueReminders picks the events whose reminder is due and wasn't sent yet,
@@ -55,7 +76,7 @@ func dueReminders(events []EventView, now time.Time, seen map[string]time.Time) 
 			continue
 		}
 		at := e.Start.Add(-time.Duration(*e.Reminder) * time.Minute)
-		key := e.UID + "@" + e.Start.UTC().Format(time.RFC3339)
+		key := reminderKey(e)
 		if now.Before(at) || now.Sub(at) > remindLate || now.After(e.Start.Add(remindLate)) {
 			continue
 		}

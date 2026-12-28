@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/sha256"
@@ -406,6 +407,31 @@ func TestKeelSignIn(t *testing.T) {
 	k.mu.Unlock()
 	if reused != 0 || refreshes == 0 {
 		t.Fatalf("refreshes %d, reused refresh tokens %d", refreshes, reused)
+	}
+
+	// A new version starts while this one still runs, on the same database:
+	// between them no refresh token is spent twice either.
+	first := app.Current
+	second, err := app.Open(slog.New(slog.NewTextHandler(io.Discard, nil)))
+	app.Current = first
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 10 {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			if err := []*app.App{first, second}[i%2].Mail.SyncKeel(context.Background(), 1); err != nil {
+				t.Errorf("process %d: %v", i%2+1, err)
+			}
+		}()
+	}
+	wg.Wait()
+	k.mu.Lock()
+	refreshes, reused = k.refreshes-refreshes, k.reused
+	k.mu.Unlock()
+	if reused != 0 || refreshes < 2 {
+		t.Fatalf("two processes: refreshes %d, reused refresh tokens %d", refreshes, reused)
 	}
 
 	// A mailbox added in keel shows up after the next refresh; one removed

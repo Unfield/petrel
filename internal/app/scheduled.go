@@ -137,6 +137,22 @@ func (m *MailAccounts) ScheduledList(ctx context.Context, userID int64) ([]Sched
 // ErrNoScheduled is a scheduled message that isn't there (any more).
 var ErrNoScheduled = errors.New("app: no such scheduled message")
 
+// claimFor is how long a scheduled message stays with who took it to send
+// it, longer than a job runs: after that, that one is gone.
+const claimFor = 6 * time.Minute
+
+// claimScheduled takes a waiting message, so nobody else sends it or puts
+// it back in Drafts meanwhile. It reports whether it was there to take.
+func (m *MailAccounts) claimScheduled(ctx context.Context, id int64) bool {
+	now := time.Now()
+	res, err := m.db.ExecContext(ctx, `UPDATE scheduled_sends SET claimed_at = ? WHERE id = ? AND claimed_at < ?`, now.UnixMilli(), id, now.Add(-claimFor).UnixMilli())
+	if err != nil {
+		return false
+	}
+	n, _ := res.RowsAffected()
+	return n > 0
+}
+
 // CancelScheduled puts a message waiting to be sent back in Drafts and
 // returns the draft's ID.
 func (m *MailAccounts) CancelScheduled(ctx context.Context, userID, id int64) (string, error) {
@@ -154,11 +170,15 @@ func (m *MailAccounts) CancelScheduled(ctx context.Context, userID, id int64) (s
 	if err != nil {
 		return "", err
 	}
+	if !m.claimScheduled(ctx, id) {
+		return "", ErrNoScheduled // it's being sent
+	}
+	ctx = context.WithoutCancel(ctx)
 	saved, err := p.SaveDraft(ctx, draft, "")
 	if err != nil {
+		_, _ = m.db.ExecContext(ctx, `UPDATE scheduled_sends SET claimed_at = 0 WHERE id = ?`, id)
 		return "", err
 	}
-	// Gone already means it was sent meanwhile: then the draft is a copy.
 	if _, err := m.db.ExecContext(ctx, `DELETE FROM scheduled_sends WHERE id = ? AND user_id = ?`, id, userID); err != nil {
 		return "", err
 	}
@@ -181,6 +201,9 @@ func (m *MailAccounts) SendScheduledNow(ctx context.Context, userID, id int64) e
 	if n, _ := res.RowsAffected(); n == 0 {
 		return ErrNoScheduled
 	}
+	// Once it's on its way it finishes, also if who asked is gone.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 2*time.Minute)
+	defer cancel()
 	return m.SendDue(ctx)
 }
 
@@ -205,25 +228,28 @@ func (m *MailAccounts) SendDue(ctx context.Context) error {
 	rows.Close()
 	for _, d := range list {
 		// Claimed first, so two runs at once don't send it twice.
-		res, err := m.db.ExecContext(ctx, `UPDATE scheduled_sends SET attempts = attempts + 1 WHERE id = ? AND attempts < ?`, d.id, sendTries)
-		if err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if !m.claimScheduled(ctx, d.id) {
 			continue
 		}
-		if n, _ := res.RowsAffected(); n == 0 {
-			continue
-		}
-		err = m.sendScheduled(ctx, d.user, d.account, d.msg, d.replyTo)
+		// How it went is kept even if the server is stopping: a message
+		// sent but not crossed off would go out again.
+		bg := context.WithoutCancel(ctx)
+		_, _ = m.db.ExecContext(bg, `UPDATE scheduled_sends SET attempts = attempts + 1 WHERE id = ?`, d.id)
+		err := m.sendScheduled(ctx, d.user, d.account, d.msg, d.replyTo)
 		if errors.Is(err, ErrNoAccount) {
 			// The mailbox is gone: so is what it was to send.
-			_, _ = m.db.ExecContext(ctx, `DELETE FROM scheduled_sends WHERE id = ?`, d.id)
+			_, _ = m.db.ExecContext(bg, `DELETE FROM scheduled_sends WHERE id = ?`, d.id)
 			continue
 		}
 		if err != nil {
 			m.logger.Warn("mail: sending a scheduled message", "account", d.account, "err", err)
-			_, _ = m.db.ExecContext(ctx, `UPDATE scheduled_sends SET error = ? WHERE id = ?`, err.Error(), d.id)
+			_, _ = m.db.ExecContext(bg, `UPDATE scheduled_sends SET error = ?, claimed_at = 0 WHERE id = ?`, err.Error(), d.id)
 			continue
 		}
-		_, _ = m.db.ExecContext(ctx, `DELETE FROM scheduled_sends WHERE id = ?`, d.id)
+		_, _ = m.db.ExecContext(bg, `DELETE FROM scheduled_sends WHERE id = ?`, d.id)
 		m.forgetBoxes(d.account)
 		_ = m.Hub.Publish("user:"+strconv.FormatInt(d.user, 10), Change{AccountID: d.account})
 	}

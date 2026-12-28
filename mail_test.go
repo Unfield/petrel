@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -1185,6 +1186,27 @@ func TestSendLater(t *testing.T) {
 	api(t, c, "GET", "/api/mail/scheduled", nil, &waiting)
 	if len(waiting) != 0 {
 		t.Errorf("still waiting: %+v", waiting)
+	}
+
+	// Asked for several times at once, and with the job running: sent once.
+	api(t, c, "POST", "/api/mail/schedule", msg("Once", later), &one)
+	var wg sync.WaitGroup
+	for range 6 {
+		wg.Go(func() { _ = app.Current.Mail.SendScheduledNow(context.Background(), 1, one.ID) })
+	}
+	wg.Wait()
+	api(t, c, "GET", "/api/mail/messages?mailbox=inbox", nil, &in)
+	if in.Total != 2 {
+		t.Fatalf("sent %d times", in.Total-1)
+	}
+
+	// While it's being sent it can't be taken back, or it would be both.
+	api(t, c, "POST", "/api/mail/schedule", msg("Going", later), &one)
+	if _, err := app.Current.DB.Exec(`UPDATE scheduled_sends SET claimed_at = ? WHERE id = ?`, time.Now().UnixMilli(), one.ID); err != nil {
+		t.Fatal(err)
+	}
+	if s := api(t, c, "POST", "/api/mail/scheduled", map[string]any{"id": one.ID, "action": "cancel"}, nil); s != 404 {
+		t.Errorf("taken back while it's sent: %d", s)
 	}
 }
 

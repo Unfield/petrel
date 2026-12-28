@@ -7,9 +7,11 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"net/http"
 	"net/url"
 	"os"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -35,9 +37,20 @@ type Push struct {
 	// subscriber is the contact push services see: BASE_URL, or a mailto.
 	subscriber string
 
-	mu    sync.Mutex
-	users map[int64]context.CancelFunc
+	// Of several processes on one database, one watches: the one that
+	// holds the lease.
+	leases  *Leases
+	stop    context.CancelFunc
+	stopped chan struct{}
+
+	mu      sync.Mutex
+	leading bool
+	users   map[int64]context.CancelFunc
 }
+
+// pushLease is how long the watching stays with a process that died;
+// one that stops hands over at once.
+const pushLease = 30 * time.Second
 
 // ErrPushEndpoint is a subscription to a URL that isn't a known push
 // service: Petrel only sends to those, so a subscription can't make it
@@ -70,7 +83,7 @@ func pushHostAllowed(endpoint string) bool {
 // NewPush makes the notifier. Its keys load at start, after the
 // migrations (Start).
 func NewPush(db *sql.DB, mail *MailAccounts, logger *slog.Logger) *Push {
-	p := &Push{db: db, mail: mail, logger: logger, users: map[int64]context.CancelFunc{},
+	p := &Push{db: db, mail: mail, logger: logger, leases: NewLeases(db), users: map[int64]context.CancelFunc{},
 		client: &http.Client{Timeout: 15 * time.Second}}
 	p.subscriber = os.Getenv("PETREL_PUSH_CONTACT")
 	if p.subscriber == "" {
@@ -149,6 +162,8 @@ func (p *Push) stopIfNone(ctx context.Context, userID int64) {
 	if err := p.db.QueryRowContext(ctx, `SELECT COUNT(*) FROM push_subscriptions WHERE user_id = ?`, userID).Scan(&n); err != nil || n > 0 {
 		return
 	}
+	// A device that comes later starts anew.
+	_, _ = p.db.ExecContext(ctx, `DELETE FROM push_known WHERE user_id = ?`, userID)
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if cancel, ok := p.users[userID]; ok {
@@ -158,11 +173,65 @@ func (p *Push) stopIfNone(ctx context.Context, userID int64) {
 }
 
 // Start loads the keys and watches the mail of every user with a
-// subscribed device.
+// subscribed device, as soon as no other process does.
 func (p *Push) Start(ctx context.Context) error {
 	if err := p.loadKeys(ctx); err != nil {
 		return err
 	}
+	held, err := p.lead(ctx)
+	if err != nil {
+		return err
+	}
+	run, cancel := context.WithCancel(context.WithoutCancel(ctx))
+	p.stop, p.stopped = cancel, make(chan struct{})
+	go p.keepLeading(run, held)
+	return nil
+}
+
+// lead starts watching if this process gets the lease.
+func (p *Push) lead(ctx context.Context) (bool, error) {
+	held, err := p.leases.Take(ctx, "push", pushLease)
+	if err != nil || !held {
+		return false, err
+	}
+	p.mu.Lock()
+	p.leading = true
+	p.mu.Unlock()
+	return true, p.watchAll(ctx)
+}
+
+// keepLeading renews the lease, or waits for it, until the server stops.
+func (p *Push) keepLeading(ctx context.Context, held bool) {
+	defer close(p.stopped)
+	renewed := time.Now()
+	for {
+		wait := time.Second
+		if held {
+			wait = pushLease / 3
+		}
+		if !sleep(ctx, wait) {
+			return
+		}
+		if !held {
+			var err error
+			if held, err = p.lead(ctx); err != nil && ctx.Err() == nil {
+				p.logger.Warn("push: taking over", "err", err)
+			}
+			renewed = time.Now()
+			continue
+		}
+		ok, err := p.leases.Take(ctx, "push", pushLease)
+		if ok {
+			renewed = time.Now()
+		} else if err == nil || time.Since(renewed) > pushLease {
+			// Another process has it, after this one stood still.
+			held = false
+			p.unwatchAll()
+		}
+	}
+}
+
+func (p *Push) watchAll(ctx context.Context) error {
 	rows, err := p.db.QueryContext(ctx, `SELECT DISTINCT user_id FROM push_subscriptions`)
 	if err != nil {
 		return err
@@ -185,22 +254,32 @@ func (p *Push) Start(ctx context.Context) error {
 	return nil
 }
 
-// Stop ends all watching, on shutdown.
-func (p *Push) Stop(context.Context) error {
+// Stop ends all watching, on shutdown, and lets the next process begin.
+func (p *Push) Stop(ctx context.Context) error {
+	if p.stop != nil {
+		p.stop()
+		<-p.stopped
+	}
+	p.unwatchAll()
+	p.leases.Drop(context.WithoutCancel(ctx), "push")
+	return nil
+}
+
+func (p *Push) unwatchAll() {
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	p.leading = false
 	for id, cancel := range p.users {
 		cancel()
 		delete(p.users, id)
 	}
-	return nil
 }
 
 func (p *Push) watch(userID int64) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if _, ok := p.users[userID]; ok {
-		return
+	if _, ok := p.users[userID]; ok || !p.leading {
+		return // watched already, or by the process that leads
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	p.users[userID] = cancel
@@ -234,9 +313,13 @@ func (p *Push) run(ctx context.Context, userID int64) {
 			continue
 		}
 		if known == nil {
+			known = p.loadKnown(round, userID)
+		}
+		if known == nil {
 			known = p.unread(round, userID) // what's there already isn't news
+			p.saveKnown(round, userID, known)
 		} else {
-			known = p.check(round, userID, known) // mail that came between rounds
+			known = p.check(round, userID, known) // mail that came between rounds, or while no server ran
 		}
 		var debounce <-chan time.Time
 	loop:
@@ -276,6 +359,32 @@ func sleep(ctx context.Context, d time.Duration) bool {
 	}
 }
 
+// loadKnown is the list the last process left, or nil.
+func (p *Push) loadKnown(ctx context.Context, userID int64) map[string]bool {
+	var raw string
+	var ids []string
+	if p.db.QueryRowContext(ctx, `SELECT ids FROM push_known WHERE user_id = ?`, userID).Scan(&raw) != nil || json.Unmarshal([]byte(raw), &ids) != nil {
+		return nil
+	}
+	known := map[string]bool{}
+	for _, id := range ids {
+		known[id] = true
+	}
+	return known
+}
+
+func (p *Push) saveKnown(ctx context.Context, userID int64, known map[string]bool) {
+	if known == nil || ctx.Err() != nil {
+		return
+	}
+	ids := slices.Sorted(maps.Keys(known))
+	if ids == nil {
+		ids = []string{}
+	}
+	raw, _ := json.Marshal(ids)
+	_, _ = p.db.ExecContext(context.WithoutCancel(ctx), `INSERT INTO push_known (user_id, ids) VALUES (?, ?) ON CONFLICT (user_id) DO UPDATE SET ids = excluded.ids`, userID, string(raw))
+}
+
 // unread lists the newest unread messages in the user's inboxes.
 func (p *Push) unread(ctx context.Context, userID int64) map[string]bool {
 	known, _ := p.unreadList(ctx, userID)
@@ -304,6 +413,10 @@ func (p *Push) check(ctx context.Context, userID int64, known map[string]bool) m
 	now, list := p.unreadList(ctx, userID)
 	if now == nil {
 		return known // the server failed: compare with the old list next time
+	}
+	if !maps.Equal(known, now) {
+		// Kept first: rather no notification than the same one twice.
+		p.saveKnown(ctx, userID, now)
 	}
 	if known == nil {
 		return now // no list to compare with yet: this one is the start
