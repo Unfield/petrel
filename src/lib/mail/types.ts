@@ -31,6 +31,8 @@ export type Summary = {
 	to: Address[];
 	cc: Address[];
 	subject: string;
+	/** The whole message, in bytes. */
+	size?: number;
 	preview: string;
 	date: string;
 	seen: boolean;

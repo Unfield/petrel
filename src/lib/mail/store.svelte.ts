@@ -68,6 +68,10 @@ const post = <T>(url: string, body: unknown) => api<T>(url, { method: 'POST', bo
 /** Whether I may send from a mailbox: mine, or shared with send rights. */
 export const canSend = (a: Account) => !a.shared || a.shared.send !== 'none';
 
+/** The message list's orders. */
+export const SORTS = ['newest', 'oldest', 'from', 'subject', 'size'] as const;
+export type Sort = (typeof SORTS)[number];
+
 export class MailStore {
 	accounts = $state<Account[]>([]);
 	accountsLoaded = $state(false);
@@ -91,6 +95,24 @@ export class MailStore {
 	/** Keeps a search to the folder shown, instead of all of them. */
 	searchHere = $state(false);
 	filters = new SvelteSet<string>();
+	/** The list's order, kept for each folder on this device. */
+	#sorts = $state<Record<string, Sort>>(typeof localStorage === 'undefined' ? {} : JSON.parse(localStorage.getItem('petrel-sort') || '{}'));
+	get sort(): Sort {
+		return this.#sorts[this.folder] ?? 'newest';
+	}
+	setSort(s: Sort) {
+		if (s === this.sort) return;
+		const { [this.folder]: _, ...rest } = this.#sorts;
+		this.#sorts = s === 'newest' ? rest : { ...rest, [this.folder]: s };
+		localStorage.setItem('petrel-sort', JSON.stringify(this.#sorts));
+		this.checked.clear();
+		this.messages = [];
+		this.loadList();
+	}
+	/** Whether the server has more of the list. */
+	hasMore = $state(false);
+	/** Messages the server passed over in the pages so far (they count for the next offset). */
+	#passed = 0;
 	checked = new SvelteSet<string>();
 	openId = $state<string | null>(null);
 	cursorId = $state<string | null>(null);
@@ -255,9 +277,16 @@ export class MailStore {
 		if (this.filters.has('week')) p.set('week', 'true');
 		if (this.filters.has('tome')) p.set('tome', 'true');
 		if (this.tabbed) p.set('category', this.tab);
+		if (this.sort !== 'newest') p.set('sort', this.sort);
 		p.set('offset', String(offset));
 		p.set('limit', String(limit));
 		return p.toString();
+	}
+
+	/** The newest first, also where pages overlap; other orders are the server's. */
+	#inOrder(list: Summary[]): Summary[] {
+		if (this.sort !== 'newest') return list;
+		return list.map((m) => [+new Date(m.date), m] as const).sort((a, b) => b[0] - a[0]).map((x) => x[1]);
 	}
 
 	#listQuery = '';
@@ -274,16 +303,19 @@ export class MailStore {
 		if (more && !same) return;
 		if (more) this.loadingMore = true;
 		if (!silent) this.loading = true;
+		const offset = more ? this.messages.length - this.#pinnedExtra + this.#passed : 0;
 		try {
-			const res = await api<{ messages: Summary[]; pinned?: Summary[]; total: number; errors: string[] }>(
-				'/api/mail/messages?' + this.query(more ? this.messages.length - this.#pinnedExtra : 0, limit)
+			const res = await api<{ messages: Summary[]; pinned?: Summary[]; total: number; next: number; errors: string[] }>(
+				'/api/mail/messages?' + this.query(offset, limit)
 			);
 			if (token !== this.#listToken) return;
 			if (more) {
 				const have = new Set(this.messages.map((m) => m.id));
 				const fresh = res.messages.filter((m) => !have.has(m.id));
-				// Nothing new: the list stays as it is, so its end doesn't ask again.
-				if (fresh.length) this.messages = [...this.messages, ...fresh];
+				// Nothing further: the list stays as it is, so its end doesn't ask again.
+				if (fresh.length || res.next > offset) this.messages = this.#inOrder([...this.messages, ...fresh]);
+				this.#passed = res.next - (this.messages.length - this.#pinnedExtra);
+				this.hasMore = res.next < res.total && res.next > offset;
 			} else {
 				// Pinned messages older than the first page come along on top.
 				const extra = (res.pinned ?? []).filter((p) => !res.messages.some((m) => m.id === p.id));
@@ -292,8 +324,12 @@ export class MailStore {
 				// scrolled to, instead of cutting the list back to one page.
 				const end = res.messages.at(-1);
 				const first = new Set([...extra, ...res.messages].map((m) => m.id));
-				const older = silent && same && end && res.total > res.messages.length ? this.messages.filter((m) => !first.has(m.id) && +new Date(m.date) < +new Date(end.date)) : [];
-				this.messages = [...extra, ...res.messages, ...older];
+				const at = silent && same && end && res.total > res.next ? this.messages.findIndex((m) => m.id === end.id) : -1;
+				const older = at < 0 ? [] : this.messages.slice(at + 1).filter((m) => !first.has(m.id));
+				this.messages = this.#inOrder([...extra, ...res.messages, ...older]);
+				if (!older.length) this.#passed = res.next - res.messages.length;
+				const reached = this.messages.length - extra.length + this.#passed;
+				this.hasMore = reached < res.total && res.next > 0;
 				this.#listQuery = query;
 			}
 			this.total = res.total;
@@ -364,11 +400,9 @@ export class MailStore {
 		this.selectingAll = true;
 		const query = this.query();
 		try {
-			while (this.messages.length < Math.min(this.total, MailStore.SELECT_MAX)) {
-				const n = this.messages.length;
+			while (this.hasMore && this.messages.length < MailStore.SELECT_MAX) {
 				await this.loadList({ more: true, silent: true, limit: 250 });
 				if (query !== this.query()) return; // went somewhere else
-				if (this.messages.length <= n) break;
 			}
 			for (const i of this.items) this.checked.add(i.id);
 		} finally {

@@ -67,7 +67,16 @@
 			"week": "This week",
 			"lastWeek": "Last week"
 		},
+		"order": {
+			"title": "Sort",
+			"newest": "Newest first",
+			"oldest": "Oldest first",
+			"subject": "Subject (A–Z)",
+			"size": "Largest first",
+			"from": "Sender (A–Z)"
+		},
 		"all": {
+			"view": "Select all in this view",
 			"here": "{n, plural, one {# conversation is} other {All # loaded are}} selected.",
 			"every": "Select all {n} messages",
 			"newest": "Select the newest {n} messages",

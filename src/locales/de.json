@@ -67,7 +67,16 @@
 			"week": "Diese Woche",
 			"lastWeek": "Letzte Woche"
 		},
+		"order": {
+			"title": "Sortieren",
+			"newest": "Neueste zuerst",
+			"oldest": "Älteste zuerst",
+			"subject": "Betreff (A–Z)",
+			"size": "Größte zuerst",
+			"from": "Absender (A–Z)"
+		},
 		"all": {
+			"view": "Alle in dieser Ansicht auswählen",
 			"here": "{n, plural, one {# Konversation ist} other {Alle # geladenen sind}} ausgewählt.",
 			"every": "Alle {n} Nachrichten auswählen",
 			"newest": "Die neuesten {n} Nachrichten auswählen",

@@ -320,6 +320,7 @@ type jmapEmail struct {
 	ReceivedAt    time.Time            `json:"receivedAt"`
 	SentAt        *time.Time           `json:"sentAt"`
 	HasAttachment bool                 `json:"hasAttachment"`
+	Size          int64                `json:"size"`
 	MessageID     []string             `json:"messageId"`
 	InReplyTo     []string             `json:"inReplyTo"`
 	References    []string             `json:"references"`
@@ -359,7 +360,7 @@ type bodyValue struct {
 	Value string `json:"value"`
 }
 
-var summaryProps = []string{"id", "threadId", "mailboxIds", "keywords", "from", "to", "cc", "subject", "preview", "receivedAt", "sentAt", "hasAttachment", "messageId",
+var summaryProps = []string{"id", "threadId", "mailboxIds", "keywords", "from", "to", "cc", "subject", "preview", "receivedAt", "sentAt", "hasAttachment", "messageId", "size",
 	"header:Importance:asText", "header:X-Priority:asText", "header:Priority:asText",
 	"header:List-Unsubscribe:asText", "header:Precedence:asText", "header:Auto-Submitted:asText"}
 
@@ -374,7 +375,7 @@ func addrs(list []jmapAddr) []Address {
 func (e *jmapEmail) summary() Summary {
 	s := Summary{
 		ID: e.ID, ThreadID: e.ThreadID, Subject: e.Subject, Preview: e.Preview, Date: e.ReceivedAt,
-		From: addrs(e.From), To: addrs(e.To), Cc: addrs(e.Cc), HasAttachment: e.HasAttachment,
+		From: addrs(e.From), To: addrs(e.To), Cc: addrs(e.Cc), HasAttachment: e.HasAttachment, Size: e.Size,
 		Seen: e.Keywords["$seen"], Flagged: e.Keywords["$flagged"], Answered: e.Keywords["$answered"],
 	}
 	if e.SentAt != nil && !e.SentAt.IsZero() {
@@ -488,7 +489,7 @@ func (p *jmapProvider) Query(ctx context.Context, q Query) (Page, error) {
 		conds = append(conds, map[string]any{"after": q.Since.UTC().Format(time.RFC3339)})
 	}
 	args := map[string]any{
-		"accountId": acc, "sort": []any{map[string]any{"property": "receivedAt", "isAscending": false}},
+		"accountId": acc, "sort": jmapSort(q.Sort),
 		"position": q.Offset, "limit": q.Limit, "calculateTotal": true,
 	}
 	if len(conds) == 1 {
@@ -525,7 +526,7 @@ func (p *jmapProvider) Query(ctx context.Context, q Query) (Page, error) {
 	for i := range gr.List {
 		byID[gr.List[i].ID] = &gr.List[i]
 	}
-	page := Page{Total: qr.Total, Messages: []Summary{}}
+	page := Page{Total: qr.Total, Messages: []Summary{}, Next: q.Offset + len(qr.IDs)}
 	for _, id := range qr.IDs {
 		if e, ok := byID[id]; ok {
 			s := e.summary()
@@ -536,6 +537,20 @@ func (p *jmapProvider) Query(ctx context.Context, q Query) (Page, error) {
 		}
 	}
 	return page, nil
+}
+
+// jmapSort is an order for Email/query.
+func jmapSort(order string) []any {
+	newest := map[string]any{"property": "receivedAt", "isAscending": false}
+	switch order {
+	case SortOldest:
+		return []any{map[string]any{"property": "receivedAt", "isAscending": true}}
+	case SortFrom, SortSubject:
+		return []any{map[string]any{"property": order, "isAscending": true}, newest}
+	case SortSize:
+		return []any{map[string]any{"property": "size", "isAscending": false}, newest}
+	}
+	return []any{newest}
 }
 
 func (p *jmapProvider) getEmail(ctx context.Context, id string) (*jmapEmail, error) {

@@ -185,7 +185,9 @@ func (p *pop3Provider) Query(ctx context.Context, q Query) (Page, error) {
 		if err != nil {
 			return err
 		}
-		slices.Reverse(ids) // the newest last on the server
+		if q.Sort != SortOldest { // POP3 has no other order
+			slices.Reverse(ids) // the newest last on the server
+		}
 		uidls := make([]string, 0, len(ids))
 		for _, id := range ids {
 			uidls = append(uidls, id.UID)

@@ -268,8 +268,10 @@ type ListQuery struct {
 	Label string `query:"label"`
 	// Category is an inbox tab: primary, newsletters or notifications.
 	Category string `query:"category"`
-	Offset   int    `query:"offset"`
-	Limit    int    `query:"limit"`
+	// Sort is oldest, from, subject or size; newest first without it.
+	Sort   string `query:"sort"`
+	Offset int    `query:"offset"`
+	Limit  int    `query:"limit"`
 }
 
 // ListResult is a page of the list.
@@ -280,7 +282,9 @@ type ListResult struct {
 	// can be in Messages too.
 	Pinned []SummaryView `json:"pinned,omitempty"`
 	Total  int           `json:"total"`
-	Errors []string      `json:"errors"`
+	// Next is the offset the next page starts at.
+	Next   int      `json:"next"`
+	Errors []string `json:"errors"`
 }
 
 // Query runs the list's query over one account or all of them, merging
@@ -290,7 +294,7 @@ func (m *MailAccounts) Query(ctx context.Context, userID int64, in ListQuery) (L
 	if in.Limit <= 0 || in.Limit > 250 {
 		in.Limit = 50
 	}
-	q := mail.Query{Unread: in.Unread, Flagged: in.Flagged, HasAttachment: in.Attachments, Keyword: in.Label, Limit: in.Offset + in.Limit}
+	q := mail.Query{Unread: in.Unread, Flagged: in.Flagged, HasAttachment: in.Attachments, Keyword: in.Label, Limit: in.Offset + in.Limit, Sort: mail.SortName(in.Sort)}
 	if in.Week {
 		q.Since = time.Now().AddDate(0, 0, -7)
 	}
@@ -431,13 +435,18 @@ func (m *MailAccounts) Query(ctx context.Context, userID int64, in ListQuery) (L
 			mu.Lock()
 			defer mu.Unlock()
 			res.Total += page.Total
+			if paged {
+				res.Next = page.Next
+			}
 			for _, s := range page.Messages {
 				res.Messages = append(res.Messages, View(acc.ID, s, boxes))
 			}
 		}()
 	}
 	wg.Wait()
-	sort.SliceStable(res.Messages, func(i, j int) bool { return res.Messages[i].Date.After(res.Messages[j].Date) })
+	if !paged { // else in order already
+		sort.SliceStable(res.Messages, func(i, j int) bool { return res.Messages[i].Compare(res.Messages[j].Summary, q.Sort) < 0 })
+	}
 	sort.SliceStable(res.Pinned, func(i, j int) bool { return res.Pinned[i].Date.After(res.Pinned[j].Date) })
 	if !paged { // else the provider paged already
 		if in.Offset < len(res.Messages) {
@@ -449,6 +458,7 @@ func (m *MailAccounts) Query(ctx context.Context, userID int64, in ListQuery) (L
 	if len(res.Messages) > in.Limit {
 		res.Messages = res.Messages[:in.Limit]
 	}
+	res.Next = max(res.Next, in.Offset+len(res.Messages))
 	return res, nil
 }
 

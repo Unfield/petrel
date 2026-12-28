@@ -136,6 +136,8 @@ type Summary struct {
 	Keywords []string `json:"keywords"`
 	// Pinned: the message stays at the top of the inbox (PinnedKeyword).
 	Pinned bool `json:"pinned,omitempty"`
+	// Size of the whole message, in bytes.
+	Size int64 `json:"size,omitempty"`
 }
 
 // Attachment is a file in a message, or an inline image.
@@ -213,12 +215,18 @@ type Query struct {
 	// Larger and Smaller are sizes in bytes the message is above or
 	// below, 0 for any (larger:10M).
 	Larger, Smaller int64
-	Offset          int
-	Limit           int
+	// Sort is one of the Sort constants.
+	Sort   string
+	Offset int
+	Limit  int
 }
 
-// Page is a page of a query's results, newest first.
+// Page is a page of a query's results, in its order.
 type Page struct {
+	// Next is where the next page starts, when that isn't Offset plus the
+	// messages here: some were looked at and left out.
+	Next int `json:"next"`
+
 	Messages []Summary `json:"messages"`
 	Total    int       `json:"total"`
 }

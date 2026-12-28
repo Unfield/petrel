@@ -6,9 +6,9 @@
 	import MoveMenu from './MoveMenu.svelte';
 	import RowMenu from './RowMenu.svelte';
 	import SnoozeMenu from './SnoozeMenu.svelte';
-	import { MailStore } from './store.svelte';
+	import { MailStore, SORTS } from './store.svelte';
 	import type { Item } from './types';
-	import { dateGroup, display, first, fmtShort, hue, initials, locale } from './util';
+	import { dateGroup, display, first, fmtShort, fmtSize, hue, initials, locale } from './util';
 
 	let { store }: { store: MailStore } = $props();
 
@@ -19,7 +19,7 @@
 	const filtered = $derived(!!store.search.trim() || store.filters.size > 0);
 	const outgoing = $derived(store.folder === 'sent' || store.folder === 'drafts');
 	let spinning = $state(false);
-	let bulkMenu = $state<'' | 'move' | 'label' | 'snooze'>('');
+	let bulkMenu = $state<'' | 'move' | 'label' | 'snooze' | 'sort'>('');
 	let rowMenu = $state<{ item: Item; x: number; y: number } | null>(null);
 	$effect(() => {
 		const close = () => (bulkMenu = '');
@@ -49,7 +49,7 @@
 
 	/** The heading above a conversation: Pinned, Today, Yesterday … */
 	const groupOf = (it: Item) => (store.folder === 'inbox' && !store.search.trim() && store.isPinned(it) ? t('m.g.pinned') : dateGroup(it.latest.date));
-	const groups = $derived(store.items.map(groupOf));
+	const groups = $derived(store.sort === 'newest' || store.sort === 'oldest' ? store.items.map(groupOf) : []);
 
 	/** Loads more as the list's end comes near. */
 	function atEnd(el: HTMLElement) {
@@ -140,14 +140,25 @@
 			{#if (store.folder === 'trash' || store.folder === 'junk' || store.boxRole(store.folder) === 'trash') && store.items.length}
 				<button class="btn sm empty-btn" onclick={() => confirm(t('m.fo.emptyConfirm')) && store.folderHere('empty')}>{store.folder === 'junk' ? t('m.fo.emptyJunk') : t('m.fo.emptyTrash')}</button>
 			{/if}
+			<div class="pop-wrap">
+				<button class="tb" class:on={store.sort !== 'newest'} onclick={() => (bulkMenu = bulkMenu === 'sort' ? '' : 'sort')} title={t('m.order.title')} aria-expanded={bulkMenu === 'sort'} data-testid="sort"><Icon name="sort" /></button>
+				{#if bulkMenu === 'sort'}
+					<div class="pop end" role="menu">
+						<div class="pop-title">{t('m.order.title')}</div>
+						{#each SORTS as s (s)}
+							<button class="lbl" role="menuitemradio" aria-checked={store.sort === s} onclick={() => ((bulkMenu = ''), store.setSort(s))}><span class="tick">{#if store.sort === s}<Icon name="check" size={16} />{/if}</span>{t(`m.order.${s}` as MessageKey)}</button>
+						{/each}
+					</div>
+				{/if}
+			</div>
 			<button class="tb" class:spin={spinning || store.loading} onclick={refresh} title={t('m.a.refresh')}><Icon name="refresh" /></button>
 		</div>
 	{/if}
-	{#if allChecked && store.messages.length < store.total && store.messages.length < MailStore.SELECT_MAX}
+	{#if allChecked && store.hasMore && store.messages.length < MailStore.SELECT_MAX}
 		<div class="all-bar" role="status">
 			<span>{t('m.all.here', { n: store.items.length })}</span>
 			<button class="link" onclick={() => store.checkEverything()} disabled={store.selectingAll} data-testid="select-everything"
-				>{store.selectingAll ? t('m.all.loading') : store.total > MailStore.SELECT_MAX ? t('m.all.newest', { n: MailStore.SELECT_MAX.toLocaleString(locale()) }) : t('m.all.every', { n: store.total.toLocaleString(locale()) })}</button
+				>{store.selectingAll ? t('m.all.loading') : store.filters.has('att') ? t('m.all.view') : store.total > MailStore.SELECT_MAX ? t('m.all.newest', { n: MailStore.SELECT_MAX.toLocaleString(locale()) }) : t('m.all.every', { n: store.total.toLocaleString(locale()) })}</button
 			>
 		</div>
 	{/if}
@@ -252,7 +263,7 @@
 							{#if it.msgs.some((m) => m.important && m.mailboxRole !== 'sent')}<span class="r-imp" title={t('m.r.importantSub')} aria-label={t('m.r.important')}><Icon name="important" size={14} /></span>{/if}
 							{#if it.msgs.some((m) => m.hasAttachment)}<Icon name="clip" size={14} />{/if}
 							{#if store.account === 'all' && store.accounts.length > 1 && account}<span class="acc-dot" style:background={account.color} title={account.email}></span>{/if}
-							<time datetime={it.latest.date}>{fmtShort(it.latest.date)}</time>
+							{#if store.sort === 'size' && it.latest.size}<span>{fmtSize(it.latest.size)}</span>{/if}<time datetime={it.latest.date}>{fmtShort(it.latest.date)}</time>
 							<button class="r-star" class:on={flagged} onclick={(e) => (e.stopPropagation(), store.toggleFlag(it.id))} title={flagged ? t('m.a.unstar') : t('m.a.star')}>
 								<Icon name="star" size={16} filled={flagged} />
 							</button>
@@ -281,7 +292,7 @@
 					</div>
 				</div>
 			{/each}
-			{#if store.messages.length < store.total}
+			{#if store.hasMore}
 				<div class="more" {@attach atEnd}><button class="btn" onclick={() => store.loadList({ more: true, silent: true })} disabled={store.loadingMore}>{store.loadingMore ? t('m.a.loadingMore') : t('m.a.loadMore')}</button></div>
 			{/if}
 		{/if}
@@ -313,6 +324,11 @@
 	}
 	.all-bar .link:hover {
 		text-decoration: underline;
+	}
+	.tick {
+		width: 16px;
+		display: grid;
+		color: var(--accent-ink);
 	}
 	.l-group {
 		padding: 14px 14px 6px;

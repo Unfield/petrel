@@ -124,3 +124,23 @@ test('V finds a folder and moves the selection there', async () => {
 	await page.keyboard.press('Escape');
 	await expect(page.getByTestId('move-menu')).toHaveCount(0);
 });
+
+test('the list can be sorted, and keeps that for the folder', async () => {
+	await archive();
+	const sort = async (name: string) => {
+		await page.getByTestId('sort').click();
+		if (name === 'Oldest first') await shot('list-sort');
+		await page.getByRole('menuitemradio', { name }).click();
+	};
+	await sort('Oldest first');
+	await expect(rows().first()).toContainText('Status report 0700');
+	await page.reload();
+	await expect(rows().first()).toContainText('Status report 0700');
+	await rows().last().scrollIntoViewIfNeeded();
+	await expect.poll(() => rows().count()).toBeGreaterThanOrEqual(100);
+	await sort('Sender (A–Z)');
+	await expect(rows().first()).toContainText('Anna Berg');
+	await expect(page.locator('.l-group')).toHaveCount(0);
+	await sort('Newest first');
+	await expect(rows().first()).toContainText('Status report 0001');
+});

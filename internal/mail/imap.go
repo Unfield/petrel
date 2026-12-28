@@ -29,10 +29,11 @@ type imapProvider struct {
 	cl       *imapclient.Client
 	selected string
 	validity map[string]uint32
+	keys     map[string]*boxKeys
 }
 
 func newIMAP(s Settings, c Credentials, o Options) *imapProvider {
-	return &imapProvider{s: s, c: c, o: o, validity: map[string]uint32{}}
+	return &imapProvider{s: s, c: c, o: o, validity: map[string]uint32{}, keys: map[string]*boxKeys{}}
 }
 
 func (p *imapProvider) dialLogin(ctx context.Context, opts *imapclient.Options) (*imapclient.Client, error) {
@@ -294,24 +295,23 @@ func (p *imapProvider) Query(ctx context.Context, q Query) (Page, error) {
 		}
 		if len(names) == 1 {
 			// One folder: fetch just the page, not everything before it.
-			list, total, err := p.queryBox(cl, names[0], q, q.Offset, q.Limit)
+			list, total, next, err := p.queryBox(cl, names[0], q, q.Offset, q.Limit)
 			if err != nil {
 				return err
 			}
-			sort.SliceStable(list, func(i, j int) bool { return list[i].Date.After(list[j].Date) })
-			page.Messages, page.Total = list, total
+			page.Messages, page.Total, page.Next = list, total, next
 			return nil
 		}
 		var all []Summary
 		for _, name := range names {
-			list, total, err := p.queryBox(cl, name, q, 0, q.Offset+q.Limit)
+			list, total, _, err := p.queryBox(cl, name, q, 0, q.Offset+q.Limit)
 			if err != nil {
 				return err
 			}
 			all = append(all, list...)
 			page.Total += total
 		}
-		sort.SliceStable(all, func(i, j int) bool { return all[i].Date.After(all[j].Date) })
+		SortSummaries(all, q.Sort)
 		if q.Offset < len(all) {
 			all = all[q.Offset:]
 		} else {
@@ -329,11 +329,12 @@ func (p *imapProvider) Query(ctx context.Context, q Query) (Page, error) {
 	return page, err
 }
 
-// queryBox returns the newest n messages of a mailbox that match q, after
-// skipping the newest skip.
-func (p *imapProvider) queryBox(cl *imapclient.Client, name string, q Query, skip, n int) ([]Summary, int, error) {
+// queryBox returns the first n messages of a mailbox that match q, in its
+// order, after skipping the first skip; how many there are, and where the
+// next page starts.
+func (p *imapProvider) queryBox(cl *imapclient.Client, name string, q Query, skip, n int) ([]Summary, int, int, error) {
 	if err := p.selectBox(cl, name); err != nil {
-		return nil, 0, err
+		return nil, 0, 0, err
 	}
 	crit := &imap.SearchCriteria{NotFlag: []imap.Flag{imap.FlagDeleted}}
 	if q.Unread {
@@ -372,28 +373,52 @@ func (p *imapProvider) queryBox(cl *imapclient.Client, name string, q Query, ski
 	if c := imapCategory(q.Category); c != nil {
 		crit.And(c)
 	}
-	data, err := cl.UIDSearch(crit, nil).Wait()
+	uids, err := p.ordered(cl, name, crit, q.Sort)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, 0, err
 	}
-	uids := data.AllUIDs()
-	slices.SortFunc(uids, func(a, b imap.UID) int { return int(b) - int(a) })
 	total := len(uids)
-	uids = uids[min(skip, len(uids)):]
-	if len(uids) > n {
-		uids = uids[:n]
+	next := min(skip, total)
+	var out []Summary
+	// Attachments and tabs are only known once a message is here: look on
+	// until the page is full, within reason.
+	for next < total && len(out) < n && next-skip < max(n, 500) {
+		part := uids[next:min(next+n-len(out), total)]
+		list, err := p.summaries(cl, name, part)
+		if err != nil {
+			return nil, 0, 0, err
+		}
+		next += len(part)
+		for _, s := range list {
+			// The server searched substrings; the tab shows what Petrel sorted there.
+			if q.HasAttachment && !s.HasAttachment || !s.InCategory(q.Category) {
+				continue
+			}
+			out = append(out, s)
+		}
 	}
-	if len(uids) == 0 {
-		return nil, total, nil
+	// The list shows a message's own date; folders go by when it arrived.
+	if q.Sort == SortNewest || q.Sort == SortOldest {
+		SortSummaries(out, q.Sort)
 	}
+	return out, total, next, nil
+}
+
+// summaries gets these messages of the selected folder, in this order.
+func (p *imapProvider) summaries(cl *imapclient.Client, name string, uids []imap.UID) ([]Summary, error) {
 	msgs, err := cl.Fetch(imap.UIDSetNum(uids...), &imap.FetchOptions{
-		UID: true, Flags: true, Envelope: true, InternalDate: true,
+		UID: true, Flags: true, Envelope: true, InternalDate: true, RFC822Size: true,
 		BodySection:   []*imap.FetchItemBodySection{preSection},
 		BodyStructure: &imap.FetchItemBodyStructure{Extended: true},
 	}).Collect()
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
+	at := make(map[imap.UID]int, len(uids))
+	for i, u := range uids {
+		at[u] = i
+	}
+	slices.SortStableFunc(msgs, func(a, b *imapclient.FetchMessageBuffer) int { return at[a.UID] - at[b.UID] })
 	var out []Summary
 	for _, m := range msgs {
 		var raw []byte
@@ -401,14 +426,11 @@ func (p *imapProvider) queryBox(cl *imapclient.Client, name string, q Query, ski
 			raw = m.BodySection[0].Bytes
 		}
 		pr, _ := parse(bytes.NewReader(raw), false)
-		out = append(out, p.summary(name, m, pr))
+		s := p.summary(name, m, pr)
+		s.Size = m.RFC822Size
+		out = append(out, s)
 	}
-	if q.HasAttachment {
-		out = slices.DeleteFunc(out, func(s Summary) bool { return !s.HasAttachment })
-	}
-	// The server searched substrings; the tab shows what Petrel sorted there.
-	out = slices.DeleteFunc(out, func(s Summary) bool { return !s.InCategory(q.Category) })
-	return out, total, nil
+	return out, nil
 }
 
 func envAddrs(list []imap.Address) []Address {
