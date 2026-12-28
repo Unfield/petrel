@@ -59,6 +59,8 @@ export type Message = Summary & {
 	receipt?: { to: string }; // the sender asks for a read receipt, not answered yet
 	reaction?: string; // an emoji reaction (Gmail's kind) to the message it answers
 	readReceipt?: boolean; // says the message it answers was read
+	/** Says that a message I sent didn't arrive, or not yet. */
+	bounce?: { to: { email: string; why?: 'unknown' | 'domain' | 'full' | 'size' | 'refused' | 'unreachable'; detail?: string }[]; delayed?: boolean };
 	spoofed?: boolean; // the receiving server's DMARC or SPF check failed: the sender may be forged
 	/** The sender looks like someone else (impersonation, nameEmail, lookalike) or is new (first). */
 	/** The sender asks to vote between these (Outlook's voting buttons). */

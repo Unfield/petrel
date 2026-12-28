@@ -20,6 +20,7 @@ func TestCategoryOf(t *testing.T) {
 		{"noreply", a("no-reply@bank.test"), "", "", "", CategoryNotifications},
 		{"noreply with list", a("noreply@github.test"), "<mailto:u@github.test>", "", "", CategoryNotifications},
 		{"auto", a("billing@host.test"), "", "", "auto-generated", CategoryNotifications},
+		{"bounce", a("MAILER-DAEMON@mail.host.test"), "", "bulk", "auto-replied", ""},
 		{"name only", []Address{{Name: "Notifications", Email: "anna@mailbox.test"}}, "", "", "", ""},
 	} {
 		if got := categoryOf(c.from, c.unsub, c.prec, c.autoSubmit); got != c.want {

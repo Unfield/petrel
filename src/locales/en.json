@@ -1003,6 +1003,21 @@
 			"discard": "Discard",
 			"keep": "Keep editing",
 			"empty": "Delete for good"
+		},
+		"bounce": {
+			"failed": "Your message wasn't delivered",
+			"delayed": "Your message hasn't arrived yet",
+			"wait": "There's nothing to do: the server keeps trying, and tells you if it can't.",
+			"unknown": "This address doesn't exist. Maybe it has a typo.",
+			"domain": "{domain} doesn't exist or takes no email. Maybe the address has a typo.",
+			"full": "The mailbox is full. Try again later.",
+			"size": "The message is too large for this mailbox. Send big files as a link instead.",
+			"refused": "{domain} refused the message, for example because of a rule or as spam.",
+			"unreachable": "{domain} couldn't be reached.",
+			"other": "The server didn't say exactly why.",
+			"detail": "The server's answer",
+			"again": "Send again",
+			"fix": "Check address and send again"
 		}
 	},
 	"e": {
@@ -1121,7 +1136,8 @@
 		"feedBig": "This calendar is too large.",
 		"feedNone": "There is no calendar at this address. It usually ends in .ics.",
 		"feedUnreachable": "This calendar’s server can’t be reached.",
-		"calPrivate": "This event is private. Only the owner of the calendar can change it."
+		"calPrivate": "This event is private. Only the owner of the calendar can change it.",
+		"noOriginal": "The original message is no longer in Sent."
 	},
 	"acc": {
 		"settings": {

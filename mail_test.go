@@ -14,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -692,6 +693,28 @@ func importContacts(t *testing.T, c *kittest.Client, file string, want int) {
 	req.Header.Set("Origin", c.URL(""))
 	if p := c.Do(req); p.Status != want {
 		t.Fatalf("import: %d %s", p.Status, p.Body)
+	}
+}
+
+// TestSavedAtOnce: what is saved in the same moment waits its turn; none
+// of it fails or gets lost.
+func TestSavedAtOnce(t *testing.T) {
+	c := newClient(t)
+	c.PostForm("/signup", url.Values{"name": {"Ada"}, "email": {"ada@petrel.test"}, "password": {"a long enough password"}})
+	var wg sync.WaitGroup
+	var failed atomic.Int32
+	for g := range 8 {
+		wg.Go(func() {
+			for i := range 20 {
+				if api(t, c, "POST", "/api/contacts/list", map[string]any{"name": "Someone", "email": fmt.Sprintf("p%d-%d@science.example", g, i)}, nil) >= 300 {
+					failed.Add(1)
+				}
+			}
+		})
+	}
+	wg.Wait()
+	if n := failed.Load(); n > 0 {
+		t.Errorf("%d of 160 were not saved", n)
 	}
 }
 

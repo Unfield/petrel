@@ -349,10 +349,14 @@ func (m *MailAccounts) message(ctx context.Context, userID int64, message string
 	if len(msg.Vote) > 0 {
 		msg.HTML = mail.StripVoteLinks(msg.HTML)
 	}
+	// Nobody knows a mail server that returns mail: not worth a word.
+	if msg.Bounce != nil && caution != nil && caution.Kind == "first" {
+		caution = nil
+	}
 	v := &MessageView{
 		SummaryView: sv, Caution: caution, Vote: msg.Vote,
 		ReplyTo: msg.ReplyTo, Bcc: msg.Bcc, Body: mail.Clean(msg), Attachments: []AttachmentView{},
-		Unsubscribe: msg.Unsubscribe, Reaction: msg.Reaction, ReadReceipt: msg.ReadReceipt, Spoofed: msg.Spoofed,
+		Unsubscribe: msg.Unsubscribe, Reaction: msg.Reaction, ReadReceipt: msg.ReadReceipt, Bounce: msg.Bounce, Spoofed: msg.Spoofed,
 	}
 	for _, a := range msg.Attachments {
 		v.Attachments = append(v.Attachments, AttachmentView{

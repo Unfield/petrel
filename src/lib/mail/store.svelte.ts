@@ -2610,16 +2610,22 @@ export class MailStore {
 	}
 
 	/** A message sent before as a new one, to change and send again: what
-	 * Outlook calls Resend. It carries its own signature already. */
-	async editAsNew(m: Pick<Summary, 'id' | 'accountId'>) {
+	 * Outlook calls Resend. It carries its own signature already. With
+	 * only, it goes just to those: the ones it didn't reach. A wrong
+	 * address stands there without its name, to see and correct it. */
+	async editAsNew(m: Pick<Summary, 'id' | 'accountId'>, only?: { email: string; why?: string }[]) {
 		await this.load(m.id);
 		const full = this.full.get(m.id);
 		if (!full) return;
 		const shown = (a: Attachment) => a.inline && a.cid && full.body.html.includes('cid:' + a.cid);
 		const html = await this.#withImages(m.id, full.body.html, full.attachments);
+		const everyone = [...full.to, ...full.cc, ...full.bcc];
+		const people = only
+			? { to: formatAddresses(only.map(({ email, why }) => (why !== 'unknown' && why !== 'domain' && everyone.find((p) => p.email.toLowerCase() === email.toLowerCase())) || { email, name: '' })), cc: '', bcc: '', showCc: false }
+			: { to: formatAddresses(full.to), cc: formatAddresses(full.cc), bcc: formatAddresses(full.bcc), showCc: full.cc.length + full.bcc.length > 0 };
 		this.compose(
 			{
-				accountId: m.accountId, to: formatAddresses(full.to), cc: formatAddresses(full.cc), bcc: formatAddresses(full.bcc), showCc: full.cc.length + full.bcc.length > 0,
+				accountId: m.accountId, ...people,
 				subject: full.subject, html: full.body.plain ? html.replace(/^<div class="petrel-plain">|<\/div>$/g, '') : html, important: !!full.important,
 				identityId: this.accountById(m.accountId)?.identities?.find((i) => i.email === full.from[0]?.email.toLowerCase())?.id,
 				attachments: full.attachments.filter((a) => !shown(a)).map((a) => ({ key: ++this.#seq, name: a.name, size: a.size, type: a.type, message: m.id, part: a.id }))
@@ -2627,6 +2633,17 @@ export class MailStore {
 			'',
 			true
 		);
+	}
+
+	/** Opens the message a delivery report is about, to send it again to
+	 * whom it didn't reach. */
+	async sendAgain(report: Message) {
+		try {
+			const { id } = await api<{ id: string }>('/api/mail/original?id=' + encodeURIComponent(report.id));
+			await this.editAsNew({ id, accountId: report.accountId }, report.bounce?.to);
+		} catch (e) {
+			this.#failed(e);
+		}
 	}
 
 	/** Everything a person sent me, in the mailbox shown. */

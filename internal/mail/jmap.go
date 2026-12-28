@@ -385,7 +385,7 @@ func (e *jmapEmail) summary() Summary {
 	none := unnamed{}
 	for _, a := range e.Attachments {
 		inline := a.Disposition == "inline" || (a.CID != "" && a.Disposition != "attachment")
-		if inline || strings.HasPrefix(a.Type, "message/disposition-notification") || strings.HasPrefix(a.Type, "message/global-disposition-notification") || strings.HasPrefix(a.Type, ReactionType) {
+		if inline || isDeliveryStatus(a.Type) || strings.HasPrefix(a.Type, "message/disposition-notification") || strings.HasPrefix(a.Type, "message/global-disposition-notification") || strings.HasPrefix(a.Type, ReactionType) {
 			continue
 		}
 		name := strings.TrimSpace(a.Name)
@@ -657,6 +657,15 @@ func (p *jmapProvider) Get(ctx context.Context, id string) (*Message, error) {
 			}
 			continue
 		}
+		if isDeliveryStatus(a.Type) {
+			if b := p.head(ctx, a.BlobID, a.Type, maxReport); b != nil {
+				m.Bounce = bounceOf(b)
+			}
+			continue
+		}
+		if m.Bounce != nil && isReturned(a.Type) && m.Bounce.Original == "" {
+			m.Bounce.Original = returnedID(p.head(ctx, a.BlobID, a.Type, maxOriginal))
+		}
 		if strings.HasPrefix(a.Type, ReactionType) && a.Size < 4096 {
 			if rc, err := p.download(ctx, a.BlobID, a.Type, "reaction.json"); err == nil {
 				b, _ := io.ReadAll(io.LimitReader(rc, 4096))
@@ -684,6 +693,17 @@ func (p *jmapProvider) Get(ctx context.Context, id string) (*Message, error) {
 		m.PGP = true
 	}
 	return m, nil
+}
+
+// head downloads the first bytes of a part; nil when that fails.
+func (p *jmapProvider) head(ctx context.Context, blob, ct string, n int64) []byte {
+	rc, err := p.download(ctx, blob, ct, "part.txt")
+	if err != nil {
+		return nil
+	}
+	defer rc.Close()
+	b, _ := io.ReadAll(io.LimitReader(rc, n))
+	return b
 }
 
 func (p *jmapProvider) Attachment(ctx context.Context, id, attID string) (Attachment, io.ReadCloser, error) {

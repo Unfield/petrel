@@ -329,3 +329,67 @@ test('a link that goes elsewhere shows where, and links in spam ask', async () =
 	await page.keyboard.press('Escape');
 	await expect(box).toHaveCount(0);
 });
+
+/** A mail server's report about one of my messages, as Postfix writes it. */
+const report = (subject: string, original: string, block: string) =>
+	deliver(
+		{ From: 'Mail Delivery System <MAILER-DAEMON@mail.petrel.test>', To: 'sam@petrel.test', Subject: subject, 'Message-ID': `<${randomUUID()}@mail.petrel.test>`, Date: new Date().toUTCString(), 'Auto-Submitted': 'auto-replied', 'MIME-Version': '1.0', 'Content-Type': 'multipart/report; report-type=delivery-status; boundary=b' },
+		`--b\nContent-Type: text/plain\n\nThis is the mail system at host mail.petrel.test.\n\nI'm sorry to have to inform you that your message could not be delivered.\n--b\nContent-Type: message/delivery-status\n\nReporting-MTA: dns; mail.petrel.test\n\n${block}\n--b\nContent-Type: message/rfc822\n\nMessage-ID: <${original}>\nSubject: Plan\n\nHello\n--b--\n`
+	);
+const card = () => page.getByTestId('bounce');
+
+test('a message that came back says why, and goes out again to those it missed', async () => {
+	const subject = `Plan ${tag}`;
+	const [me] = (await (await page.request.get('/api/mail/accounts')).json()) as { id: number }[];
+	const sent = await page.request.post('/api/mail/send', { data: { accountId: me.id, to: 'Mia Chen <mia.chne@northwind.test>, tom@office.test', subject, text: 'The plan', html: '<p>The plan</p>' } });
+	expect(sent.ok(), await sent.text()).toBe(true);
+	await page.goto('/mail?folder=sent');
+	await rows().filter({ hasText: subject }).first().click();
+	const id = await page.locator('article.msg[data-mid]').last().getAttribute('data-mid');
+	const raw = await (await page.request.get('/api/mail/raw?id=' + encodeURIComponent(id!))).text();
+	const original = /^message-id:\s*<([^>]+)>/im.exec(raw)![1];
+	await report(`Undelivered ${tag}`, original, 'Final-Recipient: rfc822; mia.chne@northwind.test\nAction: failed\nStatus: 5.1.1\nDiagnostic-Code: smtp; 550 5.1.1 <mia.chne@northwind.test>:\n    Recipient address rejected: User unknown\n');
+
+	// It stands where answers do, not among what machines send.
+	await page.goto('/mail');
+	await page.getByRole('tab', { name: /Primary/ }).click();
+	await rows().filter({ hasText: `Undelivered ${tag}` }).click();
+	await expect(card()).toContainText("Your message wasn't delivered");
+	await expect(card()).toContainText('mia.chne@northwind.test');
+	await expect(card()).toContainText("This address doesn't exist");
+	await expect(card().locator('code')).toBeHidden();
+	await card().getByText("The server's answer").click();
+	await expect(card().locator('code')).toContainText('550 5.1.1 <mia.chne@northwind.test>: Recipient address rejected: User unknown');
+	await expect(page.getByTestId('first-contact')).toHaveCount(0);
+	await shot('bounce-failed');
+
+	await card().getByRole('button', { name: 'Check address and send again' }).click();
+	const compose = page.locator('.compose');
+	await expect(compose.locator('.rcpt')).toHaveCount(1);
+	// The address itself, not the name: that's what is wrong.
+	await expect(compose.locator('.rcpt')).toContainText('mia.chne@northwind.test');
+	await expect(compose.getByRole('textbox', { name: 'Subject' })).toHaveValue(subject);
+	await expect(compose.locator('.c-body')).toContainText('The plan');
+	await shot('bounce-again');
+	await compose.getByRole('button', { name: /discard|delete/i }).first().click();
+});
+
+test('a report about a message I never sent opens nothing, and a delay only informs', async () => {
+	await report(`Forged ${tag}`, `nobody-${tag}@elsewhere.test`, 'Final-Recipient: rfc822; a@b.test\nAction: failed\nStatus: 5.2.2\n');
+	await report(`Late ${tag}`, `late-${tag}@petrel.test`, 'Final-Recipient: rfc822; tom@office.test\nAction: delayed\nStatus: 4.4.1\nDiagnostic-Code: smtp; connect to office.test[192.0.2.4]:25: Operation timed out\n');
+	await page.goto('/mail');
+	await rows().filter({ hasText: `Forged ${tag}` }).click();
+	await expect(card()).toContainText('The mailbox is full');
+	await card().getByRole('button', { name: 'Send again' }).click();
+	await expect(page.getByText('The original message is no longer in Sent.')).toBeVisible();
+	await expect(page.locator('.compose')).toHaveCount(0);
+	await page.goto('/mail');
+	await rows().filter({ hasText: `Late ${tag}` }).click();
+	await expect(card()).toContainText("Your message hasn't arrived yet");
+	await expect(card()).toContainText("office.test couldn't be reached");
+	await expect(card().getByRole('button')).toHaveCount(0);
+	await shot('bounce-delayed');
+	await page.setViewportSize({ width: 390, height: 800 });
+	await shot('bounce-phone');
+	await page.setViewportSize({ width: 1440, height: 860 });
+});

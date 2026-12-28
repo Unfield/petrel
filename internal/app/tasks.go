@@ -69,7 +69,11 @@ func (m *MailAccounts) Tasks(ctx context.Context, userID int64) ([]TaskView, err
 		if di != nil && !di.Equal(*dj) {
 			return di.Before(*dj)
 		}
-		return out[i].Created.After(out[j].Created)
+		if !out[i].Created.Equal(out[j].Created) {
+			return out[i].Created.After(out[j].Created)
+		}
+		// Made in the same second: any order will do, but always the same.
+		return out[i].UID < out[j].UID
 	})
 	return out, nil
 }

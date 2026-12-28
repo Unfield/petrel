@@ -704,6 +704,24 @@
 										{#if role !== 'junk'}<button class="btn" onclick={() => store.junk(items)}>{t('m.a.junk')}</button>{/if}
 									</div>
 								{/if}
+								{#if full.bounce}
+									{const b = $derived(full.bounce)}
+									<div class={['img-banner', 'returned', { failed: !b.delayed }]} data-testid="bounce">
+										<Icon name={b.delayed ? 'clock' : 'alert'} size={18} />
+										<div class="returned-body">
+											<strong>{t(b.delayed ? 'm.bounce.delayed' : 'm.bounce.failed')}</strong>
+											{#each b.to as x (x.email)}
+												<div class="returned-to">
+													<b>{x.email}</b>
+													<span>{t(`m.bounce.${x.why ?? 'other'}`, { domain: x.email.split('@').pop() ?? '' })}</span>
+													{#if x.detail}<details><summary>{t('m.bounce.detail')}</summary><code>{x.detail}</code></details>{/if}
+												</div>
+											{/each}
+											{#if b.delayed}<span>{t('m.bounce.wait')}</span>{/if}
+										</div>
+										{#if !b.delayed}<button class="btn" onclick={() => store.sendAgain(full)}><Icon name="send" size={14} />{t(b.to.some((x) => x.why === 'unknown' || x.why === 'domain') ? 'm.bounce.fix' : 'm.bounce.again')}</button>{/if}
+									</div>
+								{/if}
 								{#if full.poll}
 									<div class="img-banner poll" data-testid="poll">
 										<Icon name="list" size={16} />

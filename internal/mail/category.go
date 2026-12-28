@@ -15,14 +15,26 @@ const (
 )
 
 // noReply are the words in a sender's address that a machine sends from:
-// shop orders, alerts, sign-in codes, a server's bounces.
-var noReply = []string{"noreply", "no-reply", "no_reply", "donotreply", "do-not-reply", "do_not_reply", "notification", "notify", "alerts", "mailer-daemon", "postmaster"}
+// shop orders, alerts, sign-in codes.
+var noReply = []string{"noreply", "no-reply", "no_reply", "donotreply", "do-not-reply", "do_not_reply", "notification", "notify", "alerts"}
+
+// daemons are who says that a message wasn't delivered. That matters as
+// much as an answer, so it stands among what people wrote, as in Gmail.
+var daemons = []string{"mailer-daemon", "postmaster"}
 
 // categoryOf sorts a message by its headers: sent by a machine
 // (Auto-Submitted, RFC 3834, or a no-reply address), from a list
 // (List-Unsubscribe, RFC 2369, or Precedence: bulk/list), or else
 // written by someone.
 func categoryOf(from []Address, listUnsubscribe, precedence, autoSubmitted string) string {
+	for _, f := range from {
+		local, _, _ := strings.Cut(strings.ToLower(f.Email), "@")
+		for _, w := range daemons {
+			if strings.Contains(local, w) {
+				return ""
+			}
+		}
+	}
 	if a := strings.ToLower(strings.TrimSpace(autoSubmitted)); a != "" && a != "no" {
 		return CategoryNotifications
 	}
@@ -74,6 +86,10 @@ func imapCategory(c string) *imap.SearchCriteria {
 	for _, w := range noReply {
 		machine = append(machine, imap.SearchCriteria{Header: []imap.SearchCriteriaHeaderField{{Key: "From", Value: w}}})
 	}
+	var bounce []imap.SearchCriteria
+	for _, w := range daemons {
+		bounce = append(bounce, imap.SearchCriteria{Header: []imap.SearchCriteriaHeaderField{{Key: "From", Value: w}}})
+	}
 	list := []imap.SearchCriteria{
 		{Header: []imap.SearchCriteriaHeaderField{{Key: "List-Unsubscribe", Value: ""}}},
 		{Header: []imap.SearchCriteriaHeaderField{{Key: "Precedence", Value: "bulk"}}},
@@ -81,13 +97,15 @@ func imapCategory(c string) *imap.SearchCriteria {
 	}
 	switch c {
 	case CategoryNotifications:
-		return imapAny(machine)
+		out := imapAny(machine)
+		out.Not = append(out.Not, *imapAny(bounce))
+		return out
 	case CategoryNewsletters:
 		out := imapAny(list)
-		out.Not = append(out.Not, *imapAny(machine))
+		out.Not = append(out.Not, *imapAny(machine), *imapAny(bounce))
 		return out
 	case CategoryPrimary:
-		return &imap.SearchCriteria{Not: []imap.SearchCriteria{*imapAny(machine), *imapAny(list)}}
+		return imapAny(append(bounce, imap.SearchCriteria{Not: []imap.SearchCriteria{*imapAny(machine), *imapAny(list)}}))
 	}
 	return nil
 }
@@ -107,6 +125,10 @@ func jmapCategory(c string) map[string]any {
 	for _, w := range noReply {
 		machine = append(machine, map[string]any{"from": w})
 	}
+	bounce := []any{}
+	for _, w := range daemons {
+		bounce = append(bounce, map[string]any{"from": w})
+	}
 	list := []any{
 		map[string]any{"header": []string{"List-Unsubscribe"}},
 		map[string]any{"header": []string{"Precedence", "bulk"}},
@@ -115,11 +137,11 @@ func jmapCategory(c string) map[string]any {
 	anyOf := func(cs []any) map[string]any { return map[string]any{"operator": "OR", "conditions": cs} }
 	switch c {
 	case CategoryNotifications:
-		return anyOf(machine)
+		return map[string]any{"operator": "AND", "conditions": []any{anyOf(machine), map[string]any{"operator": "NOT", "conditions": bounce}}}
 	case CategoryNewsletters:
-		return map[string]any{"operator": "AND", "conditions": []any{anyOf(list), map[string]any{"operator": "NOT", "conditions": machine}}}
+		return map[string]any{"operator": "AND", "conditions": []any{anyOf(list), map[string]any{"operator": "NOT", "conditions": append(append([]any{}, machine...), bounce...)}}}
 	case CategoryPrimary:
-		return map[string]any{"operator": "NOT", "conditions": append(append([]any{}, machine...), list...)}
+		return anyOf(append(bounce, map[string]any{"operator": "NOT", "conditions": append(append([]any{}, machine...), list...)}))
 	}
 	return nil
 }

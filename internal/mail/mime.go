@@ -24,8 +24,9 @@ import (
 type parsed struct {
 	header      gomail.Header
 	text, html  string
-	reaction    string // the emoji, if it is an emoji reaction
-	receipt     bool   // a read receipt: it says the message was displayed
+	reaction    string  // the emoji, if it is an emoji reaction
+	receipt     bool    // a read receipt: it says the message was displayed
+	bounce      *Bounce // a delivery report: whom a message didn't reach
 	attachments []Attachment
 	parts       map[string]*partRef
 }
@@ -81,7 +82,14 @@ func parse(r io.Reader, keepBodies bool) (*parsed, error) {
 			p.receipt = displayed(body)
 			return nil
 		}
-		if ct == "message/delivery-status" || ct == "application/pgp-signature" && name == "" {
+		if isDeliveryStatus(ct) {
+			p.bounce = bounceOf(body)
+			return nil
+		}
+		if p.bounce != nil && isReturned(ct) && p.bounce.Original == "" {
+			p.bounce.Original = returnedID(body)
+		}
+		if ct == "application/pgp-signature" && name == "" {
 			return nil
 		}
 		n++

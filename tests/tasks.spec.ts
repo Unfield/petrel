@@ -204,3 +204,15 @@ test('a task has steps, and starts over with them', async () => {
 	const left = async () => ((await (await page.request.get('/api/cal/tasks')).json()) as { title: string }[]).filter((x) => [t, 'Boxes', 'Van', 'Keys'].includes(x.title));
 	await expect.poll(async () => (await left()).length).toBe(0);
 });
+
+test('tasks made in the same second keep their order', async () => {
+	const [calendar] = (await (await page.request.get('/api/cal/calendars')).json()) as { id: string }[];
+	const add = (title: string) => page.request.post('/api/cal/tasks', { data: { calendar: calendar.id, title } });
+	const made = await Promise.all(Array.from({ length: 8 }, (_, i) => add(`Tie ${tag} ${i}`)));
+	for (const r of made) expect(r.ok(), await r.text()).toBe(true);
+	const order = async () => ((await (await page.request.get('/api/cal/tasks')).json()) as { title: string }[]).filter((x) => x.title.startsWith(`Tie ${tag}`)).map((x) => x.title).join();
+	const seen = new Set<string>();
+	for (let i = 0; i < 12; i++) seen.add(await order());
+	// Else a row changes places while you type in it, and the cursor is gone.
+	expect(seen.size).toBe(1);
+});

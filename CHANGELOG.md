@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- When a message couldn't be delivered, Petrel says whom it didn't reach and why in plain words, as Gmail and Outlook do, with the server's own answer to unfold. One click opens the message again, addressed just to them, to correct the address and send it.
+
+### Changed
+
+- Reports that a message wasn't delivered now stand in the inbox's Primary tab, where you see them, instead of under Notifications.
+
+### Fixed
+
+- Saving a contact could fail while Petrel was saving something else in the same moment, and an import then left people out without a word. Changes made at the same time now wait for each other, and an import that can't be finished says so.
+- Tasks made in the same second could swap places each time the list was refreshed, which took the cursor out of the field you were typing in.
+
 ## [0.15.0] - 2026-12-28
 
 ### Added

@@ -68,7 +68,10 @@ var Current *App
 // other providers, from the environment.
 func Open(logger *slog.Logger) (*App, error) {
 	dbPath := env("DATABASE_PATH", "app.db")
-	db, err := sql.Open("sqlite", "file:"+dbPath+"?_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)")
+	// A transaction takes its turn to write from its start: one that reads
+	// first and writes then fails at once, without waiting, when someone
+	// else wrote in between.
+	db, err := sql.Open("sqlite", "file:"+dbPath+"?_txlock=immediate&_pragma=journal_mode(WAL)&_pragma=busy_timeout(5000)&_pragma=foreign_keys(1)")
 	if err != nil {
 		return nil, err
 	}

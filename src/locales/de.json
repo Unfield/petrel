@@ -1003,6 +1003,21 @@
 			"discard": "Verwerfen",
 			"keep": "Weiter bearbeiten",
 			"empty": "Endgültig löschen"
+		},
+		"bounce": {
+			"failed": "Deine Nachricht wurde nicht zugestellt",
+			"delayed": "Deine Nachricht ist noch nicht angekommen",
+			"wait": "Du musst nichts tun: Der Server versucht es weiter und meldet sich, falls es nicht klappt.",
+			"unknown": "Diese Adresse gibt es nicht. Vielleicht ist sie vertippt.",
+			"domain": "{domain} gibt es nicht oder nimmt keine E-Mails an. Vielleicht ist die Adresse vertippt.",
+			"full": "Das Postfach ist voll. Versuch es später noch einmal.",
+			"size": "Die Nachricht ist zu groß für dieses Postfach. Schick große Dateien besser als Link.",
+			"refused": "{domain} hat die Nachricht abgelehnt, zum Beispiel wegen einer Regel oder als Spam.",
+			"unreachable": "{domain} war nicht erreichbar.",
+			"other": "Der Server hat keinen genauen Grund genannt.",
+			"detail": "Antwort des Servers",
+			"again": "Erneut senden",
+			"fix": "Adresse prüfen und erneut senden"
 		}
 	},
 	"e": {
@@ -1121,7 +1136,8 @@
 		"feedBig": "Dieser Kalender ist zu groß.",
 		"feedNone": "An dieser Adresse ist kein Kalender. Die Adresse endet meist auf .ics.",
 		"feedUnreachable": "Der Server dieses Kalenders ist nicht erreichbar.",
-		"calPrivate": "Dieser Termin ist privat. Nur wem der Kalender gehört, kann ihn ändern."
+		"calPrivate": "Dieser Termin ist privat. Nur wem der Kalender gehört, kann ihn ändern.",
+		"noOriginal": "Die ursprüngliche Nachricht liegt nicht mehr unter „Gesendet“."
 	},
 	"acc": {
 		"settings": {

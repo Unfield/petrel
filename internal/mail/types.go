@@ -176,6 +176,8 @@ type Message struct {
 	// ReadReceipt: the message says the one it answers was read (an RFC
 	// 8098 disposition notification, as Outlook and Petrel send them).
 	ReadReceipt bool `json:"readReceipt,omitempty"`
+	// Bounce: the message is a delivery report about one the user sent.
+	Bounce *Bounce `json:"bounce,omitempty"`
 	// Spoofed: the receiving server's checks say the sender may not be
 	// who they claim (DMARC failed, or SPF failed with no DKIM pass), as
 	// Gmail's "Be careful with this message".

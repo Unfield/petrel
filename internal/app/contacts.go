@@ -300,11 +300,17 @@ func (m *MailAccounts) ImportContacts(ctx context.Context, userID int64, r io.Re
 			c.Name, c.Phone, c.Company, c.Notes = cmp.Or(c.Name, old.Name), cmp.Or(c.Phone, old.Phone), cmp.Or(c.Company, old.Company), cmp.Or(c.Notes, old.Notes)
 			c.Groups = append(append([]string{}, old.Groups...), c.Groups...)
 		}
-		if m.SaveContact(ctx, userID, c, "") == nil {
-			have[c.Email], done[c.Email] = c, true
-			for _, a := range append([]string{c.Email}, c.Others...) {
-				owner[a] = c.Email
+		if err := m.SaveContact(ctx, userID, c, ""); err != nil {
+			// What a contact can't be is left out; anything else would lose
+			// people without a word.
+			if bad := (*kit.HTTPError)(nil); errors.As(err, &bad) {
+				continue
 			}
+			return len(done), err
+		}
+		have[c.Email], done[c.Email] = c, true
+		for _, a := range append([]string{c.Email}, c.Others...) {
+			owner[a] = c.Email
 		}
 	}
 	return len(done), nil

@@ -356,6 +356,14 @@ mark.hit { background: color-mix(in oklab, #f5b400 32%, transparent); color: inh
 .img-banner.spoofed { border-style: solid; border-color: color-mix(in srgb, #dc2626 45%, transparent); background: color-mix(in srgb, #dc2626 10%, var(--surface)); color: var(--text); }
 .img-banner.spoofed > svg { color: #dc2626; }
 .img-banner.poll { border-style: solid; }
+.img-banner.returned { border-style: solid; align-items: flex-start; color: var(--text); }
+.img-banner.returned > svg { margin-top: 1px; color: var(--text-3); }
+.img-banner.returned.failed { border-color: color-mix(in srgb, #dc2626 45%, transparent); background: color-mix(in srgb, #dc2626 7%, var(--surface)); }
+.img-banner.returned.failed > svg { color: #dc2626; }
+.returned-body { flex: 1 1 260px; min-width: 0; display: grid; gap: 8px; line-height: 1.5; }
+.returned-to { display: grid; overflow-wrap: anywhere; }
+.returned-to summary { width: fit-content; color: var(--text-2); cursor: pointer; }
+.returned-to code { display: block; margin-top: 4px; color: var(--text-2); font-size: 12px; }
 .code-line b { flex: 1; font: 700 18px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: .08em; color: var(--text); user-select: all; }
 .code-line .btn { display: inline-flex; align-items: center; gap: 6px; }
 .poll-rows { display: grid; gap: 4px; flex: 1; }

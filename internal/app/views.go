@@ -85,6 +85,8 @@ type MessageView struct {
 	Reaction string `json:"reaction,omitempty"`
 	// ReadReceipt: the message says the one it answers was read.
 	ReadReceipt bool `json:"readReceipt,omitempty"`
+	// Bounce: the message says one the user sent didn't arrive.
+	Bounce *mail.Bounce `json:"bounce,omitempty"`
 	// Spoofed: the receiving server's checks failed; the sender may be forged.
 	Spoofed bool `json:"spoofed,omitempty"`
 	// Caution: the sender looks like someone else, or is new.

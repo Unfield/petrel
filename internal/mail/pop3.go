@@ -324,7 +324,7 @@ func (p *pop3Provider) Get(ctx context.Context, id string) (*Message, error) {
 	m.Autocrypt = pr.header.Get("Autocrypt")
 	m.Vote = ParseVote(pr.header.Get(VoteHeader))
 	m.ReceiptTo = receiptOf(pr.header.Get("Disposition-Notification-To"))
-	m.Reaction, m.ReadReceipt = pr.reaction, pr.receipt
+	m.Reaction, m.ReadReceipt, m.Bounce = pr.reaction, pr.receipt, pr.bounce
 	m.Important = importantOf(pr.header.Get("Importance"), pr.header.Get("X-Priority"), pr.header.Get("Priority"))
 	m.PGP = hasPGP(m)
 	m.Spoofed = Spoofed(pr.header.Get("Authentication-Results"))
