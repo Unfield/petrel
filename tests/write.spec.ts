@@ -490,3 +490,64 @@ test('a suggestion can be taken out for good', async () => {
 	await page.waitForTimeout(400);
 	await expect(options.filter({ hasText: 'Lena Fischer' })).toHaveCount(n - 1);
 });
+
+test('typed addresses become links, and undo gives them back', async () => {
+	await compose();
+	await body().click();
+	const links = () => body().locator('a').evaluateAll((l) => l.map((a) => [a.textContent, a.getAttribute('href')]));
+	await page.keyboard.type('See https://keel.run/a_(b), or (www.petrel.test). Ask mia@office.test! ');
+	expect(await links()).toEqual([['https://keel.run/a_(b)', 'https://keel.run/a_(b)'], ['www.petrel.test', 'https://www.petrel.test'], ['mia@office.test', 'mailto:mia@office.test']]);
+	// The cursor stays where one writes, outside of the link.
+	await page.keyboard.type('Then www.end.test');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('next line');
+	await expect(body()).toContainText('See https://keel.run/a_(b), or (www.petrel.test). Ask mia@office.test! Then www.end.test');
+	expect((await links()).at(-1)).toEqual(['www.end.test', 'https://www.end.test']);
+	expect(await body().evaluate((b) => (b as HTMLElement).innerText.split('\n').find((x) => x.includes('next')))).toBe('next line');
+	// Neither names of files nor prices.
+	await page.keyboard.type(' plan.md 3.50 a@b www. https:// ');
+	expect((await links()).length).toBe(4);
+	await page.keyboard.type('www.no.test ');
+	expect((await links()).length).toBe(5);
+	await page.keyboard.press('ControlOrMeta+z');
+	expect((await links()).length).toBe(4);
+	// Writing goes on behind it.
+	await page.keyboard.type('stays');
+	await expect(body()).toContainText('www.no.test stays');
+	await page.keyboard.type(' www.line.test');
+	await page.keyboard.press('Enter');
+	expect((await links()).length).toBe(5);
+	await page.keyboard.press('ControlOrMeta+z');
+	await page.keyboard.type('below');
+	await expect(body()).toContainText('stays www.line.test');
+	expect(await body().evaluate((b) => (b as HTMLElement).innerText.split('\n').includes('below'))).toBe(true);
+	await shot('typed-links');
+});
+
+test('buttons show the format where the cursor is', async () => {
+	await compose();
+	await body().click();
+	const bold = page.locator('.compose').getByRole('button', { name: /^Bold/ });
+	await expect(bold).toHaveAttribute('aria-pressed', 'false');
+	await page.keyboard.press('ControlOrMeta+b');
+	await expect(bold).toHaveAttribute('aria-pressed', 'true');
+	await page.keyboard.type('fat');
+	await bold.click();
+	await expect(bold).toHaveAttribute('aria-pressed', 'false');
+	await page.keyboard.type(' thin');
+	for (let i = 0; i < 6; i++) await page.keyboard.press('ArrowLeft');
+	await expect(bold).toHaveAttribute('aria-pressed', 'true');
+	await page.locator('.compose').getByRole('button', { name: 'Formatting' }).click();
+	const menu = page.locator('.pop.fmt');
+	await expect(menu.getByRole('menuitemcheckbox', { name: 'Align left' })).toHaveAttribute('aria-checked', 'true');
+	await menu.getByRole('menuitemcheckbox', { name: 'Centre' }).click();
+	await menu.getByRole('menuitemcheckbox', { name: 'Numbered list' }).click();
+	await expect(menu.getByRole('menuitemcheckbox', { name: 'Numbered list' })).toHaveAttribute('aria-checked', 'true');
+	await expect(menu.getByRole('menuitemcheckbox', { name: 'Align left' })).toHaveAttribute('aria-checked', 'false');
+	// A list keeps the message's font, and the symbols have no frames of their own.
+	expect(await body().evaluate((b) => getComputedStyle(b.querySelector('li')!).fontFamily === getComputedStyle(b).fontFamily)).toBe(true);
+	await expect(menu.getByRole('menuitemcheckbox', { name: 'Centre' })).toHaveCSS('border-top-width', '0px');
+	await shot('format');
+	await page.keyboard.press('Escape');
+	await shot('format-list');
+});

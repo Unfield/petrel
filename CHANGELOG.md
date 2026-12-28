@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- A web or email address you type in a message becomes a link once you go on writing, as in Gmail and Outlook. Undo right after makes it plain text again.
+- While you write, the buttons show what is on where the cursor stands: bold, italic, lists and alignment.
+
+### Changed
+
+- The format menu has proper symbols for lists and alignment, and the shortcuts for writing have a part of their own in the help.
+
 ### Fixed
 
 - A report that a message wasn't delivered no longer shows the technical headers it returns as a file named “attachment”.

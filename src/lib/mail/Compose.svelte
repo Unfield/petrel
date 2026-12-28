@@ -465,7 +465,7 @@
 	$effect(() => {
 		const look = () => {
 			const n = getSelection()?.anchorNode;
-			if (n && body?.contains(n)) cell = cellAt(body);
+			if (n && body?.contains(n)) (cell = cellAt(body)), lookAt();
 		};
 		document.addEventListener('selectionchange', look);
 		return () => document.removeEventListener('selectionchange', look);
@@ -548,6 +548,15 @@
 	const COLORS = ['#d92d20', '#e8590c', '#f08c00', '#2f9e44', '#1971c2', '#7048e8', '#c2255c', '#868e96'];
 	const MARKS = ['#ffec99', '#b2f2bb', '#a5d8ff', '#fcc2d7'];
 
+	// What is on where the cursor stands: its buttons show it.
+	const STATES = ['bold', 'italic', 'underline', 'strikeThrough', 'insertUnorderedList', 'insertOrderedList', 'justifyCenter', 'justifyRight'] as const;
+	type Format = (typeof STATES)[number] | 'justifyLeft' | 'indent' | 'outdent' | 'removeFormat';
+	let on = $state.raw<ReadonlySet<string>>(new Set());
+	function lookAt() {
+		const now = STATES.filter((x) => document.queryCommandState(x));
+		if (now.length !== on.size || now.some((x) => !on.has(x))) on = new Set(now);
+	}
+
 	/** Formats the selection with inline styles, which mail clients keep. */
 	function style(cmd: string, value: string) {
 		body?.focus();
@@ -588,9 +597,10 @@
 		changed();
 	}
 
-	function fmt(cmd: string) {
+	function fmt(cmd: Format) {
 		body?.focus();
 		document.execCommand(cmd);
+		lookAt();
 		changed();
 	}
 
@@ -648,6 +658,57 @@
 		if (!a || a.closest('.mention, blockquote, [data-signature]')) return;
 		e.preventDefault();
 		editLink(a);
+	}
+
+	/** An address typed out becomes a link once a space or a new line ends
+	 * it, as in Gmail and Outlook. Undo takes only the link away. */
+	let linked = '';
+	function autoLink(e: InputEvent) {
+		// Undoing it leaves the address marked, and the next letter would
+		// replace it: back to where one wrote.
+		if (e.inputType === 'historyUndo') {
+			const sel = getSelection();
+			if (linked && sel?.toString() === linked) (sel.collapseToEnd(), sel.modify('move', 'forward', 'character'));
+			return;
+		}
+		const line = e.inputType === 'insertParagraph' || e.inputType === 'insertLineBreak';
+		if (!body || (!line && !(e.inputType === 'insertText' && e.data === ' '))) return;
+		const sel = getSelection();
+		if (!sel?.isCollapsed || !sel.anchorNode || !body.contains(sel.anchorNode)) return;
+		let node: Node | null = sel.anchorNode, end = sel.anchorOffset - 1;
+		if (line) {
+			const w = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+			w.currentNode = node.childNodes[sel.anchorOffset] ?? node;
+			node = w.previousNode();
+			end = node?.textContent?.length ?? 0;
+		}
+		if (node?.nodeType !== Node.TEXT_NODE || end < 1 || node.parentElement?.closest('a, blockquote, [data-signature], .mention')) return;
+		const word = /[^\s<>"“”„]+$/.exec((node.textContent ?? '').slice(0, end))?.[0] ?? '';
+		// What ends the sentence isn't part of it, nor a bracket around it.
+		const open = /^[('\[]*/.exec(word)![0].length;
+		let address = word.slice(open).replace(/[.,;:!?'\]]+$/, '');
+		if (address.endsWith(')') && !address.includes('(')) address = address.replace(/\)[.,;:!?)]*$/, '');
+		const url = /^https?:\/\/[^/.\s]+\S*$/i.test(address) ? address : /^www\.[^/.\s]+\.\S+$/i.test(address) ? 'https://' + address : isEmail(address) ? 'mailto:' + address : '';
+		if (!url) return;
+		const from = end - word.length + open;
+		const back = sel.getRangeAt(0).cloneRange();
+		const r = document.createRange();
+		r.setStart(node, from);
+		r.setEnd(node, from + address.length);
+		select(r);
+		document.execCommand('createLink', false, url);
+		linked = address;
+		if (line) return select(back);
+		// Behind the space again: the text after the link starts with it.
+		const a = getSelection()?.anchorNode;
+		const link = (a instanceof Element ? a : a?.parentElement)?.closest('a') ?? (a instanceof Element ? a.querySelector('a') : null);
+		const rest = link?.nextSibling;
+		const to = document.createRange();
+		if (rest?.nodeType === Node.TEXT_NODE) to.setStart(rest, word.length - open - address.length + 1);
+		else if (link) to.setStartAfter(link);
+		else return select(back);
+		to.collapse(true);
+		select(to);
 	}
 
 	/** "- " or "1. " at the start of a line begins a list, as in Outlook. */
@@ -966,6 +1027,8 @@
 			else send();
 		}
 		if (!(e.metaKey || e.ctrlKey) || e.altKey || !body?.contains(e.target as Node)) return;
+		// The browser's own, like bold, tell nobody when nothing is marked.
+		setTimeout(lookAt, 30);
 		// Gmail's shortcuts for the text.
 		const run = !e.shiftKey && e.key.toLowerCase() === 'k' ? () => editLink()
 			: e.shiftKey && e.code === 'Digit7' ? () => fmt('insertOrderedList')
@@ -1066,7 +1129,7 @@
 			onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), body?.focus())}
 		/>
 	</div>{/if}
-	<div class={['c-body', { folded }]} style={writeStyle(store.prefs)} contenteditable="true" bind:this={body} data-placeholder={t('m.c.body')} oninput={() => (changed(), mentionCheck())} onkeydown={bodyKeys} onkeyup={unfoldAt} onclick={bodyClick} onblur={() => setTimeout(() => ((mention = null), (mOptions = [])), 150)} onpaste={paste} oncopy={() => (copied = squeeze(getSelection()?.toString() ?? ''))} oncut={() => (copied = squeeze(getSelection()?.toString() ?? ''))} role="textbox" aria-multiline="true" tabindex="0"></div>
+	<div class={['c-body', { folded }]} style={writeStyle(store.prefs)} contenteditable="true" bind:this={body} data-placeholder={t('m.c.body')} oninput={(e) => (autoLink(e as unknown as InputEvent), changed(), mentionCheck(), lookAt())} onkeydown={bodyKeys} onkeyup={unfoldAt} onclick={bodyClick} onblur={() => setTimeout(() => ((mention = null), (mOptions = [])), 150)} onpaste={paste} oncopy={() => (copied = squeeze(getSelection()?.toString() ?? ''))} oncut={() => (copied = squeeze(getSelection()?.toString() ?? ''))} role="textbox" aria-multiline="true" tabindex="0"></div>
 	{#if folded}
 		<button class="c-unfold" onclick={() => ((folded = false), body?.focus())} title={t('m.c.showQuoted')} aria-label={t('m.c.showQuoted')} data-testid="unfold"><Icon name="more" size={16} /></button>
 	{/if}
@@ -1154,8 +1217,8 @@
 		{#if c.followUp}
 			<button class="fu-chip" onclick={openLater} title={t('m.fu.chip', { n: c.followUp })} aria-label={t('m.fu.chip', { n: c.followUp })}><Icon name="bell" size={14} />{c.followUp}</button>
 		{/if}
-		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => fmt('bold')} title={t('m.c.bold')}><Icon name="bold" size={17} /></button>
-		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => fmt('italic')} title={t('m.c.italic')}><Icon name="italic" size={17} /></button>
+		<button class={['tb', { on: on.has('bold') }]} aria-pressed={on.has('bold')} onmousedown={(e) => e.preventDefault()} onclick={() => fmt('bold')} title="{t('m.c.bold')} ({mod}+B)"><Icon name="bold" size={17} /></button>
+		<button class={['tb', { on: on.has('italic') }]} aria-pressed={on.has('italic')} onmousedown={(e) => e.preventDefault()} onclick={() => fmt('italic')} title="{t('m.c.italic')} ({mod}+I)"><Icon name="italic" size={17} /></button>
 		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => editLink()} title="{t('m.c.link')} ({mod}+K)"><Icon name="link" size={17} /></button>
 		<div class="pop-wrap">
 			<button class={['tb', { on: fmtOpen }]} bind:this={fmtBtn} onmousedown={(e) => e.preventDefault()} onclick={() => (fmtOpen = !fmtOpen)} title={t('m.c.format')} aria-expanded={fmtOpen}><Icon name="textFormat" size={17} /></button>
@@ -1184,13 +1247,10 @@
 						{/each}
 					</div>
 					<div class="fmt-row icons">
-						<button role="menuitem" onclick={() => fmt('underline')} title={t('m.c.underline')}><u>U</u></button>
-						<button role="menuitem" onclick={() => fmt('strikeThrough')} title={t('m.c.strike')}><s>S</s></button>
-						<button role="menuitem" onclick={() => fmt('insertUnorderedList')} title={t('m.c.list')}><Icon name="list" size={16} /></button>
-						<button role="menuitem" onclick={() => fmt('insertOrderedList')} title={t('m.c.numbered')}>1.</button>
-						<button role="menuitem" onclick={() => fmt('justifyLeft')} title={t('m.c.alignLeft')}>⇤</button>
-						<button role="menuitem" onclick={() => fmt('justifyCenter')} title={t('m.c.alignCenter')}>↔</button>
-						<button role="menuitem" onclick={() => fmt('justifyRight')} title={t('m.c.alignRight')}>⇥</button>
+						{#each [['underline', 'm.c.underline', 'underline'], ['strikeThrough', 'm.c.strike', 'strike'], ['insertUnorderedList', 'm.c.list', 'list'], ['insertOrderedList', 'm.c.numbered', 'listNumbers'], ['justifyLeft', 'm.c.alignLeft', 'alignLeft'], ['justifyCenter', 'm.c.alignCenter', 'alignCenter'], ['justifyRight', 'm.c.alignRight', 'alignRight']] as const as [cmd, label, icon] (cmd)}
+							{const lit = $derived(cmd === 'justifyLeft' ? !on.has('justifyCenter') && !on.has('justifyRight') : on.has(cmd))}
+							<button role="menuitemcheckbox" class={{ lit }} aria-checked={lit} onclick={() => fmt(cmd)} title={t(label)} aria-label={t(label)}><Icon name={icon} size={17} /></button>
+						{/each}
 					</div>
 					<button role="menuitem" class="fmt-clear" onclick={() => fmt('removeFormat')}>{t('m.c.clearFormat')}</button>
 				</div>
