@@ -1120,7 +1120,8 @@
 		"feedMany": "Mehr als {n} Kalender lassen sich nicht abonnieren.",
 		"feedBig": "Dieser Kalender ist zu groß.",
 		"feedNone": "An dieser Adresse ist kein Kalender. Die Adresse endet meist auf .ics.",
-		"feedUnreachable": "Der Server dieses Kalenders ist nicht erreichbar."
+		"feedUnreachable": "Der Server dieses Kalenders ist nicht erreichbar.",
+		"calPrivate": "Dieser Termin ist privat. Nur wem der Kalender gehört, kann ihn ändern."
 	},
 	"acc": {
 		"settings": {
@@ -1899,7 +1900,6 @@
 			"menu": "Teilen …"
 		},
 		"sharedRO": "Geteilt mit dir",
-		"away": "Abwesend",
 		"awayNote": "Während des Termins beantwortet dein Postfach Mails automatisch, wenn der Server das kann (keel). Der Text kommt aus der Beschreibung, sonst ein kurzer Hinweis mit dem Tag deiner Rückkehr.",
 		"addPeople": "Personen einladen",
 		"addRoom": "Raum buchen",
@@ -2028,6 +2028,15 @@
 			"open": "Noch nicht beantwortet",
 			"maybe": "Vielleicht",
 			"declined": "Abgesagt"
+		},
+		"private": "Privat",
+		"privateHint": "Andere, die diesen Kalender in Petrel sehen, erfahren nur, wann der Termin ist.",
+		"privateLocked": "Privater Termin: Nur die Zeit ist zu sehen.",
+		"show": {
+			"label": "Anzeigen als",
+			"busy": "Beschäftigt",
+			"free": "Frei",
+			"away": "Abwesend"
 		}
 	},
 	"native": {

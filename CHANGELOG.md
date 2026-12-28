@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Events can show you as busy, free or out of office, as in Gmail and Outlook. Free ones don't block a time when others look for one, when you share your availability, or as a conflict on an invitation. New all-day events start out as free.
+- Private events: a lock marks them, and people you share the calendar with see only their time in Petrel, not what they are, and can't change them there.
+
 ## [0.14.0] - 2026-12-28
 
 ### Added

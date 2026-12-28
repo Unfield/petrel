@@ -225,6 +225,12 @@ export type CalEvent = {
 	exception?: boolean;
 	/** Out of office: on keel the mailbox answers automatically meanwhile. */
 	away?: boolean;
+	/** Whether its time counts as taken; without it the event doesn't say. */
+	show?: 'busy' | 'free';
+	/** Others who see the calendar only learn when it is. */
+	private?: boolean;
+	/** Private in someone else's calendar: only its time is known. */
+	locked?: boolean;
 	/** The event's link, such as its video call in keel Chat. */
 	url?: string;
 	/** Minutes before the start a reminder goes off (VALARM). */

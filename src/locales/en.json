@@ -1120,7 +1120,8 @@
 		"feedMany": "You can’t subscribe to more than {n} calendars.",
 		"feedBig": "This calendar is too large.",
 		"feedNone": "There is no calendar at this address. It usually ends in .ics.",
-		"feedUnreachable": "This calendar’s server can’t be reached."
+		"feedUnreachable": "This calendar’s server can’t be reached.",
+		"calPrivate": "This event is private. Only the owner of the calendar can change it."
 	},
 	"acc": {
 		"settings": {
@@ -1580,7 +1581,6 @@
 			"menu": "Share …"
 		},
 		"sharedRO": "Shared with you",
-		"away": "Away",
 		"awayNote": "While the event runs, your mailbox answers mail automatically if the server supports it (keel). The reply is the description, or else a short note with the day you are back.",
 		"addPeople": "Invite people",
 		"addRoom": "Book a room",
@@ -1709,6 +1709,15 @@
 			"open": "Not answered yet",
 			"maybe": "Maybe",
 			"declined": "Declined"
+		},
+		"private": "Private",
+		"privateHint": "Others who see this calendar in Petrel only learn when the event is.",
+		"privateLocked": "Private event: only its time is shown.",
+		"show": {
+			"label": "Show as",
+			"busy": "Busy",
+			"free": "Free",
+			"away": "Out of office"
 		}
 	},
 	"native": {

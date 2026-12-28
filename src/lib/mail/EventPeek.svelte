@@ -81,7 +81,7 @@
 	<div class="peek" role="dialog" tabindex="-1" aria-label={e.title || t('cal.untitled')} {@attach place} style:--c={e.color} data-testid="event-peek">
 		<div class="bar">
 			{#if !readonly}<button class="tb" onclick={onedit} title={t('cal.edit')} aria-label={t('cal.edit')} data-testid="peek-edit"><Icon name="edit" /></button>{/if}
-			<button class="tb" onclick={onduplicate} title={readonly ? t('cal.feed.copy') : t('cal.duplicate')} aria-label={readonly ? t('cal.feed.copy') : t('cal.duplicate')}><Icon name="copy" /></button>
+			{#if !e.locked}<button class="tb" onclick={onduplicate} title={readonly ? t('cal.feed.copy') : t('cal.duplicate')} aria-label={readonly ? t('cal.feed.copy') : t('cal.duplicate')}><Icon name="copy" /></button>{/if}
 			{#if !readonly}<button class="tb" onclick={ondelete} title={t('cal.delete')} aria-label={t('cal.delete')} data-testid="peek-delete"><Icon name="trash" /></button>{/if}
 			<button class="tb" onclick={onclose} title={t('cal.close')} aria-label={t('cal.close')}><Icon name="x" /></button>
 		</div>
@@ -98,6 +98,8 @@
 			</div>
 		{/if}
 		{#if e.description}<div class="line"><Icon name="list" size={17} /><p class="desc">{#each parts(e.description) as p, i (i)}{#if p.link}<a href={p.x} target="_blank" rel="noopener noreferrer">{p.x}</a>{:else}{p.x}{/if}{/each}</p></div>{/if}
+		{#if e.private}<div class="line dim"><Icon name="lock" size={17} /><p>{e.locked ? t('cal.privateLocked') : t('cal.private')}</p></div>{/if}
+		{#if e.away || e.show === 'free'}<div class="line dim"><Icon name="clock" size={17} /><p>{e.away ? t('cal.show.away') : t('cal.show.free')}</p></div>{/if}
 		{#if calendar}<div class="line dim"><Icon name="calendar" size={17} /><p>{calendar.name}{#if calendar.email} · {calendar.email}{/if}</p></div>{/if}
 		{#if !mine && me}
 			<div class="answer" data-testid="ev-answer">

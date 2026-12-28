@@ -67,6 +67,10 @@ type Event struct {
 	// Away marks an absence (out of office); on keel it turns on the
 	// mailbox's vacation reply for the event's time.
 	Away bool `json:"away,omitempty"`
+	// Show is ShowBusy or ShowFree, or "" where the event doesn't say.
+	Show string `json:"show,omitempty"`
+	// Private: others who see the calendar only learn when it is.
+	Private bool `json:"private,omitempty"`
 	// URL is the event's link, such as its video call (keel Chat).
 	URL string `json:"url,omitempty"`
 	// Reminder is how many minutes before the start a reminder goes off.
@@ -186,6 +190,7 @@ func read(comp *ical.Component) Event {
 	e.Location, _ = comp.Props.Text(ical.PropLocation)
 	e.Description, _ = comp.Props.Text(ical.PropDescription)
 	e.Away = IsAway(comp)
+	e.Show, e.Private = Show(comp), IsPrivate(comp)
 	e.Reminder = Reminder(comp)
 	if p := comp.Props.Get(ical.PropURL); p != nil {
 		e.URL = p.Value
@@ -356,6 +361,8 @@ type Input struct {
 	Repeat      string // "", daily, weekly, monthly, yearly; "custom" keeps the rule, or sets Rule
 	Rule        *Rule
 	Away        bool   // out of office
+	Show        string // ShowBusy or ShowFree; "" keeps what the event has
+	Private     *bool  // nil keeps what the event has
 	UID         string // for a new event: its UID ("" makes one)
 	URL         string // the event's link (video call); "" removes it
 	// Reminder: minutes before the start; NoReminder removes it, nil keeps
@@ -388,6 +395,9 @@ func (c *Client) Save(ctx context.Context, in Input) (string, error) {
 		var err error
 		if calData, err = c.get(ctx, href); err != nil {
 			return "", err
+		}
+		if locked(href, calData) {
+			return "", ErrPrivate
 		}
 		comp, exceptions = split(calData)
 		if comp == nil && len(exceptions) > 0 && in.Scope == ScopeThis {
@@ -482,6 +492,17 @@ func (c *Client) Save(ctx context.Context, in Input) (string, error) {
 		comp.Props.Set(up)
 	}
 	SetAway(comp, in.Away)
+	if in.Show != "" {
+		SetShow(comp, in.Show)
+	}
+	if in.Private != nil {
+		SetPrivate(comp, *in.Private)
+		if !one { // nor may a single date tell what the series doesn't
+			for _, ch := range exceptions {
+				SetPrivate(ch, *in.Private)
+			}
+		}
+	}
 	if in.Reminder != nil {
 		SetReminder(comp, *in.Reminder, in.Title)
 	}

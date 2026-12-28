@@ -274,6 +274,13 @@ func shiftRule(master *ical.Component, days int, was, start time.Time, date bool
 // DeleteOccurrence leaves one occurrence out of a series, or it and all
 // the later ones (scope). Without a scope the whole event goes.
 func (c *Client) DeleteOccurrence(ctx context.Context, href string, at time.Time, scope string) error {
+	if IsShared(href) {
+		if data, err := c.get(ctx, href); err != nil {
+			return err
+		} else if locked(href, data) {
+			return ErrPrivate
+		}
+	}
 	if scope == ScopeAll || at.IsZero() {
 		return c.Delete(ctx, href)
 	}

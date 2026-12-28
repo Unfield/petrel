@@ -1,7 +1,7 @@
 // Share availability, as Outlook: free times from the user's calendars.
 
 export type Free = { start: Date; end: Date };
-type Busy = { start: string; end: string; allDay: boolean; away?: boolean };
+type Busy = { start: string; end: string; allDay: boolean; away?: boolean; show?: 'busy' | 'free' };
 
 /** Free stretches of at least min minutes within working hours (9–17) on
  * the next workdays, from now on, rounded to quarter hours. */
@@ -16,7 +16,7 @@ export function freeTimes(events: Busy[], now: Date, days = 5, min = 30, fromHou
 		const end = new Date(day.getFullYear(), day.getMonth(), day.getDate(), toHour).getTime();
 		start = Math.max(start, Math.ceil(now.getTime() / q) * q);
 		const busy = events
-			.filter((e) => !e.allDay || e.away)
+			.filter((e) => e.away || (e.allDay ? e.show === 'busy' : e.show !== 'free'))
 			.map((e) => [new Date(e.start).getTime(), new Date(e.end).getTime()] as const)
 			.filter(([s, e]) => e > start && s < end)
 			.sort((a, b) => a[0] - b[0]);

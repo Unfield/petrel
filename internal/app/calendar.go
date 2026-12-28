@@ -46,6 +46,8 @@ type EventView struct {
 	Calendar string `json:"calendar"` // account~path
 	Account  int64  `json:"account"`
 	Color    string `json:"color"`
+	// Locked: private, in someone else's calendar. Only its time is told.
+	Locked bool `json:"locked,omitempty"`
 }
 
 var calColors = []string{"#3b6cf6", "#0f9d8f", "#e8590c", "#7c5cff", "#e64980", "#2f9e44", "#d6336c", "#1c7ed6"}
@@ -231,7 +233,11 @@ func (m *MailAccounts) Events(ctx context.Context, userID int64, from, to time.T
 			}
 			mu.Lock()
 			for _, e := range events {
-				out = append(out, EventView{Event: e, ID: GlobalID(c.Account, e.Href), Calendar: c.ID, Account: c.Account, Color: c.Color})
+				locked := e.Private && cal.IsShared(path)
+				if locked {
+					e.Veil(tr(ctx, "cal.private"))
+				}
+				out = append(out, EventView{Event: e, ID: GlobalID(c.Account, e.Href), Calendar: c.ID, Account: c.Account, Color: c.Color, Locked: locked})
 			}
 			mu.Unlock()
 		}()
@@ -255,6 +261,9 @@ type EventInput struct {
 	// Rule goes with a custom repeat; left out, the event keeps its rule.
 	Rule *cal.Rule `json:"rule" validate:"omitempty"`
 	Away bool      `json:"away"`
+	// Show and Private: left out, the event keeps what it has.
+	Show    string `json:"show" validate:"omitempty,oneof=busy|free"`
+	Private *bool  `json:"private"`
 	// Reminder is minutes before the start (up to a week), -1 for none;
 	// left out, the event keeps its reminder.
 	Reminder *int `json:"reminder" validate:"omitempty,min=-1,max=10080"`
@@ -279,7 +288,7 @@ func calError(ctx context.Context, err error) error {
 	if errors.As(err, &ke) {
 		return err
 	}
-	for sentinel, key := range map[error]string{cal.ErrSeries: "e.calCounterSeries", cal.ErrGone: "e.calGone", cal.ErrTooMany: "e.calImportMany"} {
+	for sentinel, key := range map[error]string{cal.ErrSeries: "e.calCounterSeries", cal.ErrGone: "e.calGone", cal.ErrTooMany: "e.calImportMany", cal.ErrPrivate: "e.calPrivate"} {
 		if errors.Is(err, sentinel) {
 			return kit.Error(http.StatusBadRequest, tr(ctx, key, map[string]any{"n": cal.MaxImport}))
 		}
@@ -320,7 +329,13 @@ func (m *MailAccounts) SaveEvent(ctx context.Context, userID int64, in EventInpu
 	}
 	ci := cal.Input{Href: href, Calendar: path, Title: in.Title, Start: in.Start, End: in.End, AllDay: in.AllDay,
 		Location: in.Location, Description: in.Description, Repeat: in.Repeat, Rule: in.Rule, Away: in.Away, UID: in.UID, URL: in.URL, Reminder: in.Reminder,
-		Scope: in.Scope, Zone: in.Zone}
+		Scope: in.Scope, Zone: in.Zone, Show: in.Show, Private: in.Private}
+	if in.Away {
+		ci.Show = cal.ShowBusy
+	}
+	if cal.IsShared(path) {
+		ci.Private = nil // it would be hidden from whoever made it
+	}
 	if in.Occurrence != nil {
 		ci.Occurrence = *in.Occurrence
 	}
@@ -406,7 +421,7 @@ func (m *MailAccounts) conflicts(ctx context.Context, userID int64, v *InviteVie
 func overlapping(events []EventView, uid string, start, end time.Time, untitled string) []string {
 	var out []string
 	for _, e := range events {
-		if e.AllDay || (uid != "" && e.UID == uid) || !e.Start.Before(end) || !e.End.After(start) {
+		if e.AllDay || e.Show == cal.ShowFree || (uid != "" && e.UID == uid) || !e.Start.Before(end) || !e.End.After(start) {
 			continue
 		}
 		title := e.Title
