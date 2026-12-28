@@ -111,6 +111,9 @@ export type Prefs = {
 	zone2?: string; // a second time zone beside the calendar's hours, as Outlook shows (IANA name)
 };
 
+/** The categories of the settings. */
+export type SettingsSection = 'look' | 'read' | 'write' | 'notify' | 'calendar' | 'labels' | 'steps' | 'boxes';
+
 /** A search kept in the sidebar, in one mailbox or all. */
 export type SavedSearch = { name: string; q: string; a: 'all' | number };
 

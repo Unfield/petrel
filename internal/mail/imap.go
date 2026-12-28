@@ -971,6 +971,7 @@ func (p *imapProvider) Close() error {
 // or pictures shown in the message.
 func attachmentNames(bs imap.BodyStructure) []string {
 	var out []string
+	none := unnamed{}
 	bs.Walk(func(path []int, part imap.BodyStructure) bool {
 		sp, ok := part.(*imap.BodyStructureSinglePart)
 		if !ok {
@@ -981,7 +982,7 @@ func attachmentNames(bs imap.BodyStructure) []string {
 		switch {
 		case d != nil && strings.EqualFold(d.Value, "attachment"):
 			if name == "" {
-				name = sp.MediaType()
+				name = none.name(sp.MediaType())
 			}
 		case d != nil && strings.EqualFold(d.Value, "inline"), name == "", sp.ID != "", strings.EqualFold(sp.Type, "text"):
 			return true

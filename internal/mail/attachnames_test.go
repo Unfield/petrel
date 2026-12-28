@@ -2,6 +2,7 @@ package mail
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/emersion/go-imap/v2"
@@ -27,9 +28,11 @@ func TestAttachmentNames(t *testing.T) {
 		part("application", "pdf", "Rechnung.pdf", "attachment", ""),
 		part("image", "jpeg", "photo.jpg", "", ""),
 		part("text", "calendar", "", "attachment", ""),
+		part("image", "jpeg", "", "attachment", ""),
+		part("image", "jpeg", "", "attachment", ""),
 	}}
 	got := attachmentNames(bs)
-	want := []string{"Rechnung.pdf", "photo.jpg", "text/calendar"}
+	want := []string{"Rechnung.pdf", "photo.jpg", "attachment.ics", "attachment.jpg", "attachment-2.jpg"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
@@ -48,8 +51,30 @@ func TestJMAPSummaryFiles(t *testing.T) {
 		{Name: "photo.jpg", Type: "image/jpeg"},
 	}}
 	got := e.summary().Files
-	want := []string{"Rechnung.pdf", "text/calendar", "photo.jpg"}
+	want := []string{"Rechnung.pdf", "attachment.ics", "photo.jpg"}
 	if !slices.Equal(got, want) {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+}
+
+// An attachment without a name has the same one in the message as in the
+// list, which is how the files view finds it.
+func TestUnnamedInMessage(t *testing.T) {
+	raw := "Content-Type: multipart/mixed; boundary=b\r\n\r\n--b\r\nContent-Type: text/plain\r\n\r\nHi\r\n"
+	for _, h := range []string{"image/jpeg\r\nContent-Disposition: inline", "text/calendar\r\nContent-Disposition: attachment", "image/jpeg\r\nContent-Disposition: attachment", "image/jpeg\r\nContent-Disposition: attachment"} {
+		raw += "--b\r\nContent-Type: " + h + "\r\n\r\nx\r\n"
+	}
+	p, err := parse(strings.NewReader(raw+"--b--\r\n"), false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := []string{}
+	for _, a := range p.attachments {
+		if !a.Inline {
+			got = append(got, a.Name)
+		}
+	}
+	if want := []string{"attachment.ics", "attachment.jpg", "attachment-2.jpg"}; !slices.Equal(got, want) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 }

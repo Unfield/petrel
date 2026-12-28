@@ -18,7 +18,8 @@
 		const c: Cmd[] = [];
 		const A = t('m.p.actions'), G = t('m.p.goto'), AP = t('m.p.appearance'), L = t('m.p.layout'), LG = t('m.p.language');
 		c.push({ g: A, icon: 'pencil', label: t('m.compose'), kbd: 'C', run: () => store.compose() });
-		c.push({ g: A, icon: 'sliders', label: t('m.s.title'), run: () => (store.ui.settings = true) });
+		c.push({ g: A, icon: 'sliders', label: t('m.s.title'), run: () => store.openSettings() });
+		for (const s of ['look', 'read', 'write', 'notify', 'calendar', 'labels', 'steps', 'boxes'] as const) c.push({ g: G, icon: 'sliders', label: `${t('m.s.title')}: ${t(`m.s.at.${s}`)}`, run: () => store.openSettings(s) });
 		c.push({ g: A, icon: 'keyboard', label: t('m.h.title'), kbd: '?', run: () => (store.ui.help = true) });
 		c.push({ g: A, icon: 'inbox', label: t('m.a.mailboxes'), run: () => (location.href = '/settings/mailboxes') });
 		c.push({ g: A, icon: 'contacts', label: t('nav.contacts'), kbd: 'G C', run: () => store.showContacts() });

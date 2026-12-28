@@ -331,7 +331,7 @@
 			"rtl": "Mirrored layout (RTL)",
 			"rtlSub": "Preview for right-to-left languages like Arabic and Hebrew",
 			"reset": "Reset",
-			"saved": "Saved in this browser.",
+			"saved": "Your settings go with your account to every device.",
 			"contrast": "Contrast",
 			"labels": "Labels",
 			"labelsSub": "Labels sync to your mail server as keywords.",
@@ -388,7 +388,24 @@
 			"on": "On",
 			"zone2": "Second time zone",
 			"zone2None": "None",
-			"zone2Sub": "Shown beside the hours in the calendar’s day and week view, for people you work with elsewhere."
+			"zone2Sub": "Shown beside the hours in the calendar’s day and week view, for people you work with elsewhere.",
+			"search": "Search settings",
+			"found": "Results",
+			"notFound": "No setting for “{x}”.",
+			"back": "Back to all settings",
+			"boxesSub": "Signature, out-of-office reply, filters and sharing",
+			"resetDone": "Settings reset. Your labels, quick steps and searches stay.",
+			"at": {
+				"look": "Appearance",
+				"read": "Reading",
+				"write": "Writing",
+				"notify": "Notifications",
+				"calendar": "Calendar",
+				"labels": "Labels & colors",
+				"steps": "Quick steps",
+				"boxes": "Mailboxes"
+			},
+			"close": "Close settings"
 		},
 		"p": {
 			"placeholder": "Type a command…",

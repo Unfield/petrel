@@ -382,6 +382,7 @@ func (e *jmapEmail) summary() Summary {
 	if e.SentAt != nil && !e.SentAt.IsZero() {
 		s.Date = *e.SentAt
 	}
+	none := unnamed{}
 	for _, a := range e.Attachments {
 		inline := a.Disposition == "inline" || (a.CID != "" && a.Disposition != "attachment")
 		if inline || strings.HasPrefix(a.Type, "message/disposition-notification") || strings.HasPrefix(a.Type, "message/global-disposition-notification") || strings.HasPrefix(a.Type, ReactionType) {
@@ -389,7 +390,7 @@ func (e *jmapEmail) summary() Summary {
 		}
 		name := strings.TrimSpace(a.Name)
 		if name == "" {
-			name = a.Type
+			name = none.name(a.Type)
 		}
 		if len(s.Files) < 20 {
 			s.Files = append(s.Files, name)
@@ -646,6 +647,7 @@ func (p *jmapProvider) Get(ctx context.Context, id string) (*Message, error) {
 		m.HTML = html.String()
 	}
 	m.Text = text.String()
+	none := unnamed{}
 	for _, a := range e.Attachments {
 		if (a.Type == "message/disposition-notification" || a.Type == "message/global-disposition-notification") && a.Size < 16384 {
 			if rc, err := p.download(ctx, a.BlobID, a.Type, "mdn.txt"); err == nil {
@@ -663,13 +665,18 @@ func (p *jmapProvider) Get(ctx context.Context, id string) (*Message, error) {
 			}
 			continue
 		}
-		name := a.Name
+		inline := a.Disposition == "inline" || (a.CID != "" && a.Disposition != "attachment")
+		name := strings.TrimSpace(a.Name)
 		if name == "" {
-			name = "attachment"
+			if inline {
+				name = unnamed{}.name(a.Type)
+			} else {
+				name = none.name(a.Type)
+			}
 		}
 		m.Attachments = append(m.Attachments, Attachment{
 			ID: a.BlobID, Name: name, Type: a.Type, Size: a.Size, CID: strings.Trim(a.CID, "<>"),
-			Inline: a.Disposition == "inline" || (a.CID != "" && a.Disposition != "attachment"),
+			Inline: inline,
 		})
 	}
 	m.PGP = hasPGP(m)

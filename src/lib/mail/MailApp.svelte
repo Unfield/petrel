@@ -358,7 +358,7 @@
 			if (store.openId && layout === 'off') return store.close();
 			return;
 		}
-		if (store.ui.palette || store.ui.help) return;
+		if (store.ui.palette || store.ui.help || store.ui.settings) return;
 		// Quick Steps, as in Outlook: Ctrl+Shift+1 to 9.
 		if (e.ctrlKey && e.shiftKey && !e.altKey && /^Digit[1-9]$/.test(e.code)) {
 			const s = store.prefs.quickSteps?.[+e.code.slice(5) - 1];
@@ -521,7 +521,7 @@
 		{#snippet actions()}
 			<div class="top-actions">
 				<button class="cmdk hide-m" onclick={() => (store.ui.palette = true)} title={t('m.a.palette')}><Icon name="command" /><span>{mod === '⌘' ? '⌘K' : 'Ctrl K'}</span></button>
-				<button class="icon-btn" onclick={() => (store.ui.settings = true)} title={t('m.a.settings')} aria-label={t('m.a.settings')}><Icon name="gear" /></button>
+				<button class="icon-btn" onclick={() => store.openSettings()} title={t('m.a.settings')} aria-label={t('m.a.settings')}><Icon name="gear" /></button>
 			</div>
 		{/snippet}
 	</AppBar>
@@ -576,8 +576,8 @@
 	{/if}
 
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-	<div class={['scrim', { show: store.ui.settings || store.ui.drawer }]} onclick={() => ((store.ui.settings = false), (store.ui.drawer = false))}></div>
-	<Settings {store} {dark} />
+	<div class={['scrim', { show: store.ui.drawer }]} onclick={() => (store.ui.drawer = false)}></div>
+	{#if store.ui.settings}<Settings {store} {dark} />{/if}
 	{#if store.ui.palette}<Palette {store} />{/if}
 	{#if store.ui.help}<Help {store} />{/if}
 	{#if store.ui.share}<ShareCalendar {store} />{/if}

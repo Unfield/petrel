@@ -360,7 +360,7 @@
 							{#each store.prefs.quickSteps as s, i (i)}
 								<button role="menuitem" onclick={() => ((stepsOpen = false), store.quickStep(items, s))}><Icon name="bolt" size={16} />{s.name}{#if i < 9}<span class="kbd" style="margin-inline-start:auto">⌃⇧{i + 1}</span>{/if}</button>
 							{/each}
-							<button role="menuitem" onclick={() => ((stepsOpen = false), (store.ui.settings = true))}><Icon name="sliders" size={16} />{t('m.qs.manage')}</button>
+							<button role="menuitem" onclick={() => ((stepsOpen = false), store.openSettings('steps'))}><Icon name="sliders" size={16} />{t('m.qs.manage')}</button>
 						</div>
 					{/if}
 				</div>

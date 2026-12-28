@@ -6,11 +6,9 @@ import (
 	"crypto/sha1"
 	"encoding/base64"
 	"encoding/hex"
-	"fmt"
 	"github.com/emersion/go-message/textproto"
 	"html"
 	"io"
-	"mime"
 	"regexp"
 	"strconv"
 	"strings"
@@ -47,7 +45,7 @@ func parse(r io.Reader, keepBodies bool) (*parsed, error) {
 		return nil, err
 	}
 	p := &parsed{header: gomail.Header{Header: e.Header}, parts: map[string]*partRef{}}
-	n := 0
+	n, none := 0, unnamed{}
 	_ = e.Walk(func(path []int, part *message.Entity, err error) error {
 		if err != nil {
 			return nil
@@ -89,13 +87,15 @@ func parse(r io.Reader, keepBodies bool) (*parsed, error) {
 		n++
 		id := strconv.Itoa(n)
 		cid := strings.Trim(part.Header.Get("Content-Id"), "<> ")
-		if name == "" {
-			name = fmt.Sprintf("attachment-%d", n)
-			if exts, _ := mime.ExtensionsByType(ct); len(exts) > 0 {
-				name += exts[0]
+		inline := disp == "inline" || (cid != "" && disp != "attachment")
+		if name = strings.TrimSpace(name); name == "" {
+			if inline {
+				name = unnamed{}.name(ct)
+			} else {
+				name = none.name(ct)
 			}
 		}
-		a := Attachment{ID: id, Name: name, Type: ct, Size: int64(len(body)), CID: cid, Inline: disp == "inline" || (cid != "" && disp != "attachment")}
+		a := Attachment{ID: id, Name: name, Type: ct, Size: int64(len(body)), CID: cid, Inline: inline}
 		p.attachments = append(p.attachments, a)
 		if keepBodies {
 			p.parts[id] = &partRef{att: a, body: body}

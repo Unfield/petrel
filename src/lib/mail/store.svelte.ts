@@ -1,7 +1,7 @@
 import { formatAddresses } from './addresses';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
-import type { Contact, Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, Summary, Task, Template, Toast, Category, Subscription, QuickStep } from './types';
+import type { Contact, Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection } from './types';
 import { dataURL, display, escapeHTML, quoteHeader, signatureBlock } from './util';
 import { findWhen } from './when';
 import type { PushState } from '$lib/push';
@@ -132,7 +132,7 @@ export class MailStore {
 	toast = $state<Toast | null>(null);
 	/** The app is dark: HTML mail is shown dark too, unless asked not to. */
 	dark = $state(false);
-	ui = $state({ settings: false, palette: false, help: false, drawer: false, share: '', scheduled: false, followUps: false, tasks: false, subscriptions: false });
+	ui = $state({ settings: false, settingsAt: '' as SettingsSection | '', palette: false, help: false, drawer: false, share: '', scheduled: false, followUps: false, tasks: false, subscriptions: false });
 	tasks = $state<Task[]>([]);
 	scheduled = $state<Scheduled[]>([]);
 	followUps = $state<FollowUp[]>([]);
@@ -2278,6 +2278,11 @@ export class MailStore {
 
 	// ─── Preferences ───────────────────────────────────────
 
+	/** Opens the settings, at a category if given. */
+	openSettings(at: SettingsSection | '' = '') {
+		this.ui.settingsAt = at;
+		this.ui.settings = true;
+	}
 	setPref<K extends keyof Prefs>(k: K, v: Prefs[K]) {
 		if (k === 'threads' && this.openId) {
 			const it = this.item(this.openId);

@@ -331,7 +331,7 @@
 			"rtl": "Gespiegeltes Layout (RTL)",
 			"rtlSub": "Vorschau für rechts-nach-links Sprachen wie Arabisch und Hebräisch",
 			"reset": "Zurücksetzen",
-			"saved": "In diesem Browser gespeichert.",
+			"saved": "Die Einstellungen gelten in deinem Konto, auf jedem Gerät.",
 			"contrast": "Kontrast",
 			"labels": "Labels",
 			"labelsSub": "Labels werden als Schlüsselwörter mit deinem Mailserver synchronisiert.",
@@ -388,7 +388,24 @@
 			"on": "An",
 			"zone2": "Zweite Zeitzone",
 			"zone2None": "Keine",
-			"zone2Sub": "Steht im Kalender in der Tages- und Wochenansicht neben den Uhrzeiten, für Leute, mit denen du anderswo arbeitest."
+			"zone2Sub": "Steht im Kalender in der Tages- und Wochenansicht neben den Uhrzeiten, für Leute, mit denen du anderswo arbeitest.",
+			"search": "Einstellungen suchen",
+			"found": "Treffer",
+			"notFound": "Keine Einstellung zu „{x}“.",
+			"back": "Zu allen Einstellungen",
+			"boxesSub": "Signatur, Abwesenheitsnotiz, Filter und Freigaben",
+			"resetDone": "Zurückgesetzt. Labels, Schnellschritte und Suchen bleiben.",
+			"at": {
+				"look": "Darstellung",
+				"read": "Lesen",
+				"write": "Schreiben",
+				"notify": "Mitteilungen",
+				"calendar": "Kalender",
+				"labels": "Labels & Farben",
+				"steps": "Schnellschritte",
+				"boxes": "Postfächer"
+			},
+			"close": "Einstellungen schließen"
 		},
 		"p": {
 			"placeholder": "Befehl eingeben…",
