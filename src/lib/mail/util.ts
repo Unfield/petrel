@@ -1,5 +1,5 @@
 import { i18n, t } from '@ternkit/tern';
-import type { Address, Prefs } from './types';
+import type { Address, Identity, Prefs } from './types';
 
 /** Monday first in most of the world, Sunday in the US. */
 export const weekStartsOn = (lang: string) => (lang === 'en' && !/GB|IE|AU|NZ/.test(typeof navigator === 'undefined' ? '' : navigator.language) ? 0 : 1);
@@ -139,6 +139,13 @@ export function quoteHeader(date: string, name: string) {
 }
 
 export const escapeHTML = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+/** What a message from this identity ends with: replies and forwards can have
+ * a signature of their own, or none. */
+export function signatureOf(id: Identity | undefined, answer: boolean): string {
+	if (!id || (answer && id.replyUse === 'none')) return '';
+	return answer && id.replyUse === 'own' ? (id.replySignature ?? '') : id.signature;
+}
 
 /** A signature in a message being written, marked so switching the sender
  * can swap it. The HTML was sanitized by the server. */

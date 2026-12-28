@@ -19,7 +19,7 @@ export type Account = {
 };
 
 /** A name and address a mailbox sends as, with its signature (HTML). */
-export type Identity = { id: number; accountId: number; name: string; email: string; replyTo: string; signature: string; default: boolean };
+export type Identity = { id: number; accountId: number; name: string; email: string; replyTo: string; signature: string; replyUse?: 'same' | 'none' | 'own'; replySignature?: string; default: boolean };
 
 export type Summary = {
 	id: string;

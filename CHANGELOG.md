@@ -6,9 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-28
+
 ### Added
 
 - Tables in messages, as in Outlook: More › Table picks the size, Tab goes from cell to cell and begins a new row after the last, and a button in the bar adds and removes rows and columns.
+- Replies and forwards can end with a signature of their own, such as a shorter one, or with none. It's set per address, in Settings › Mailboxes under the signature.
 - Tab moves a list's line in, Shift+Tab out again.
 
 ### Fixed
@@ -519,7 +522,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/Unfield/petrel/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/Unfield/petrel/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/Unfield/petrel/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/Unfield/petrel/compare/v0.5.0...v0.6.0

@@ -11,6 +11,8 @@
 	// Which identity's form the last answer is about.
 	let editing = $state<number>(-1);
 	let adding = $state(false);
+	// What each address puts under replies, while its form is changed.
+	let replyUse = $state<Record<number, string>>({});
 	let vacationOn = $state(false);
 	$effect.pre(() => {
 		vacationOn = data.filters.vacation.enabled;
@@ -36,7 +38,7 @@
 	</select>
 {/snippet}
 
-{#snippet identityForm(i: { id: number; name: string; email: string; replyTo: string; signature: string; default: boolean })}
+{#snippet identityForm(i: { id: number; name: string; email: string; replyTo: string; signature: string; replyUse: string; replySignature: string; default: boolean })}
 	<form
 		class="grid"
 		method="POST"
@@ -63,6 +65,21 @@
 			<SignatureEditor name="signature" value={i.signature} label={t('acc.box.signature')} />
 		</div>
 		{#if editing === i.id && f?.errors?.signature}<span class="err">{f.errors.signature}</span>{/if}
+		{const use = $derived(replyUse[i.id] ?? i.replyUse)}
+		<label
+			>{t('acc.box.replySig')}
+			<select name="replyUse" value={use} onchange={(e) => (replyUse[i.id] = e.currentTarget.value)}>
+				<option value="same">{t('acc.box.replySame')}</option>
+				<option value="none">{t('acc.box.replyNone')}</option>
+				<option value="own">{t('acc.box.replyOwn')}</option>
+			</select>
+		</label>
+		{#if use === 'own'}
+			<SignatureEditor name="replySignature" value={i.replySignature} label={t('acc.box.replyOwnLabel')} />
+			{#if editing === i.id && f?.errors?.replySignature}<span class="err">{f.errors.replySignature}</span>{/if}
+		{:else}
+			<input type="hidden" name="replySignature" value={i.replySignature} />
+		{/if}
 		{#if editing === i.id && f?.message && !f.done}<Alert tone="danger" live>{f.message}</Alert>{/if}
 		{#if editing === i.id && f?.done === 'saved'}<Alert tone="success" live>{t('acc.settings.saved')}</Alert>{/if}
 		<div class="fields">
@@ -207,7 +224,7 @@
 
 	{#if shared}{:else if adding}
 		<Card title={t('acc.box.add')} level={2}>
-			{@render identityForm({ id: 0, name: data.identities[0]?.name ?? '', email: '', replyTo: '', signature: data.identities[0]?.signature ?? '', default: false })}
+			{@render identityForm({ id: 0, name: data.identities[0]?.name ?? '', email: '', replyTo: '', signature: data.identities[0]?.signature ?? '', replyUse: data.identities[0]?.replyUse ?? 'same', replySignature: data.identities[0]?.replySignature ?? '', default: false })}
 		</Card>
 	{:else}
 		<div><Button variant="secondary" onclick={() => ((adding = true), (editing = 0))}>{t('acc.box.add')}</Button></div>

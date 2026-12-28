@@ -23,7 +23,11 @@ type Identity struct {
 	Email     string `json:"email"`
 	ReplyTo   string `json:"replyTo"`
 	Signature string `json:"signature"` // sanitized HTML
-	Default   bool   `json:"default"`
+	// ReplyUse is what replies and forwards end with: "same" as a new
+	// message, "none", or "own", which is ReplySignature.
+	ReplyUse       string `json:"replyUse"`
+	ReplySignature string `json:"replySignature"`
+	Default        bool   `json:"default"`
 }
 
 const maxSignature = 256 << 10 // room for an embedded logo
@@ -40,7 +44,7 @@ func (m *MailAccounts) Identities(ctx context.Context, userID int64) ([]Identity
 		userID, time.Now().UnixMilli(), userID, userID, userID); err != nil {
 		return nil, err
 	}
-	rows, err := m.db.QueryContext(ctx, `SELECT id, account_id, name, email, reply_to, signature, is_default FROM identities
+	rows, err := m.db.QueryContext(ctx, `SELECT id, account_id, name, email, reply_to, signature, reply_use, reply_signature, is_default FROM identities
 		WHERE user_id = ? AND account_id IN (`+sendable+`)
 		ORDER BY account_id, is_default DESC, id`, userID, userID, userID)
 	if err != nil {
@@ -50,7 +54,7 @@ func (m *MailAccounts) Identities(ctx context.Context, userID int64) ([]Identity
 	out := []Identity{}
 	for rows.Next() {
 		var i Identity
-		if err := rows.Scan(&i.ID, &i.AccountID, &i.Name, &i.Email, &i.ReplyTo, &i.Signature, &i.Default); err != nil {
+		if err := rows.Scan(&i.ID, &i.AccountID, &i.Name, &i.Email, &i.ReplyTo, &i.Signature, &i.ReplyUse, &i.ReplySignature, &i.Default); err != nil {
 			return nil, err
 		}
 		out = append(out, i)
@@ -61,8 +65,8 @@ func (m *MailAccounts) Identities(ctx context.Context, userID int64) ([]Identity
 // Identity returns one of the user's identities.
 func (m *MailAccounts) Identity(ctx context.Context, userID, id int64) (*Identity, error) {
 	var i Identity
-	err := m.db.QueryRowContext(ctx, `SELECT id, account_id, name, email, reply_to, signature, is_default FROM identities WHERE id = ? AND user_id = ?`, id, userID).
-		Scan(&i.ID, &i.AccountID, &i.Name, &i.Email, &i.ReplyTo, &i.Signature, &i.Default)
+	err := m.db.QueryRowContext(ctx, `SELECT id, account_id, name, email, reply_to, signature, reply_use, reply_signature, is_default FROM identities WHERE id = ? AND user_id = ?`, id, userID).
+		Scan(&i.ID, &i.AccountID, &i.Name, &i.Email, &i.ReplyTo, &i.Signature, &i.ReplyUse, &i.ReplySignature, &i.Default)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, kit.NotFound()
 	}
@@ -92,17 +96,26 @@ func (m *MailAccounts) SaveIdentity(ctx context.Context, userID int64, in Identi
 	if len(in.Signature) > maxSignature {
 		return nil, kit.FieldError("signature", tr(ctx, "e.signatureLong"))
 	}
+	in.ReplySignature = pmail.CleanFragment(in.ReplySignature)
+	if len(in.ReplySignature) > maxSignature {
+		return nil, kit.FieldError("replySignature", tr(ctx, "e.signatureLong"))
+	}
 	if in.ID == 0 {
-		res, err := m.db.ExecContext(ctx, `INSERT INTO identities (user_id, account_id, name, email, reply_to, signature, is_default, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)`,
-			userID, in.AccountID, in.Name, in.Email, in.ReplyTo, in.Signature, time.Now().UnixMilli())
+		if in.ReplyUse == "" {
+			in.ReplyUse = "same"
+		}
+		res, err := m.db.ExecContext(ctx, `INSERT INTO identities (user_id, account_id, name, email, reply_to, signature, reply_use, reply_signature, is_default, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?)`,
+			userID, in.AccountID, in.Name, in.Email, in.ReplyTo, in.Signature, in.ReplyUse, in.ReplySignature, time.Now().UnixMilli())
 		if err != nil {
 			return nil, err
 		}
 		in.ID, _ = res.LastInsertId()
 		return &in, nil
 	}
-	res, err := m.db.ExecContext(ctx, `UPDATE identities SET name = ?, email = CASE WHEN is_default = 1 THEN email ELSE ? END, reply_to = ?, signature = ? WHERE id = ? AND user_id = ? AND account_id = ?`,
-		in.Name, in.Email, in.ReplyTo, in.Signature, in.ID, userID, in.AccountID)
+	// A page of the version before says nothing of replies: they stay.
+	res, err := m.db.ExecContext(ctx, `UPDATE identities SET name = ?, email = CASE WHEN is_default = 1 THEN email ELSE ? END, reply_to = ?, signature = ?,
+		reply_signature = CASE WHEN ? = '' THEN reply_signature ELSE ? END, reply_use = CASE WHEN ? = '' THEN reply_use ELSE ? END WHERE id = ? AND user_id = ? AND account_id = ?`,
+		in.Name, in.Email, in.ReplyTo, in.Signature, in.ReplyUse, in.ReplySignature, in.ReplyUse, in.ReplyUse, in.ID, userID, in.AccountID)
 	if err != nil {
 		return nil, err
 	}

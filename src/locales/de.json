@@ -1225,7 +1225,12 @@
 			"picture": "Logo oder Bild einfügen",
 			"linkTo": "Web- oder E-Mail-Adresse",
 			"linkSet": "Link setzen",
-			"parts": "Auf dieser Seite"
+			"parts": "Auf dieser Seite",
+			"replySig": "Signatur bei Antworten und Weiterleitungen",
+			"replySame": "Dieselbe wie bei neuen Nachrichten",
+			"replyNone": "Keine",
+			"replyOwn": "Eine eigene",
+			"replyOwnLabel": "Signatur für Antworten"
 		},
 		"v": {
 			"title": "Abwesenheitsnotiz",

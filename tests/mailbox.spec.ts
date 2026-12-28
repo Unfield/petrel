@@ -111,6 +111,44 @@ test('a signature with a link, a colour and a logo stays as made', async () => {
 	await expect(page.locator('.compose [data-signature] img')).toHaveCount(1);
 });
 
+test('replies end with a signature of their own, or none', async () => {
+	const choose = async (label: string) => {
+		await page.goto('/settings/mailboxes');
+		await page.getByRole('link', { name: 'sam@petrel.test' }).first().click();
+		await part('signature').getByLabel('Signature in replies and forwards').selectOption({ label });
+	};
+	const save = async () => {
+		await part('signature').getByRole('button', { name: 'Save' }).click();
+		await expect(part('signature').getByText('Saved').first()).toBeVisible();
+	};
+	const reply = async () => {
+		await page.goto('/mail');
+		await rows().last().click();
+		await page.locator('.reply-bar button').first().click();
+		await expect(page.getByTestId('inline-reply').locator('.c-body')).toBeVisible();
+		return page.getByTestId('inline-reply').locator('[data-signature]');
+	};
+	await choose('One of its own');
+	await part('signature').getByRole('textbox', { name: 'Reply signature' }).click();
+	await page.keyboard.type('Best, Sam');
+	await part('signature').scrollIntoViewIfNeeded();
+	await shot('reply-signature');
+	await save();
+	await page.reload();
+	await expect(part('signature').getByRole('textbox', { name: 'Reply signature' })).toHaveText('Best, Sam');
+	await expect(await reply()).toHaveText('Best, Sam');
+	await page.getByRole('button', { name: 'Compose' }).first().click();
+	await expect(page.locator('.compose:not(.min) [data-signature]').last()).toContainText('Sam Taylor');
+	await choose('None');
+	await save();
+	await expect(await reply()).toHaveCount(0);
+	// The button still adds one.
+	await page.getByTestId('inline-reply').getByTitle('Add signature').click();
+	await expect(page.getByTestId('inline-reply').locator('[data-signature]')).toContainText('Sam Taylor');
+	await choose('The same as in new messages');
+	await save();
+});
+
 test('on a phone', async () => {
 	await page.setViewportSize({ width: 390, height: 780 });
 	await page.goto('/mail');

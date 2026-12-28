@@ -1225,7 +1225,12 @@
 			"picture": "Insert a logo or picture",
 			"linkTo": "Web or email address",
 			"linkSet": "Set link",
-			"parts": "On this page"
+			"parts": "On this page",
+			"replySig": "Signature in replies and forwards",
+			"replySame": "The same as in new messages",
+			"replyNone": "None",
+			"replyOwn": "One of its own",
+			"replyOwnLabel": "Reply signature"
 		},
 		"v": {
 			"title": "Vacation reply",

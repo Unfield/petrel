@@ -17,7 +17,7 @@
 	import type { MailStore } from './store.svelte';
 	import type { Compose, OutFile, DraggedPart } from './types';
 	import { PART_TYPE } from './types';
-	import { FONTS as FONT_CSS, writeStyle, escapeHTML, fmtSize, isMac, isPicture, pictureURL, signatureBlock } from './util';
+	import { FONTS as FONT_CSS, writeStyle, escapeHTML, fmtSize, isMac, isPicture, pictureURL, signatureBlock, signatureOf } from './util';
 
 	let { store, c, inline = false }: { store: MailStore; c: Compose; inline?: boolean } = $props();
 	// A begun answer whose conversation isn't open waits as a minimized window.
@@ -488,12 +488,13 @@
 		const next = store.identities.find((i) => i.id === identityId);
 		if (!next) return;
 		const old = body?.querySelector('[data-signature]');
-		if (old && next.signature) old.innerHTML = next.signature;
+		const sig = signatureOf(next, answer);
+		if (old && sig) old.innerHTML = sig;
 		else if (old) old.remove();
-		else if (next.signature && body) {
+		else if (sig && body) {
 			// Above the quoted message of a reply, else at the end.
 			const tmp = document.createElement('div');
-			tmp.innerHTML = signatureBlock(next.signature);
+			tmp.innerHTML = signatureBlock(sig);
 			const before = body.querySelector(':scope > blockquote');
 			body.insertBefore(document.createElement('br'), before);
 			body.insertBefore(tmp.firstChild!, before);
@@ -558,6 +559,9 @@
 	// ─── Signature ─────────────────────────────────────────
 
 	const identity = $derived(store.identities.find((i) => i.id === c.identityId));
+	const answer = $derived(!!(c.mode || c.replyTo));
+	// The button also adds the full one to a reply that begins without.
+	const mySig = $derived(signatureOf(identity, answer) || identity?.signature || '');
 	let hasSig = $state(false);
 	const checkSig = () => (hasSig = !!body?.querySelector('[data-signature]'));
 	$effect(() => {
@@ -572,9 +576,9 @@
 		if (old) {
 			if (old.previousSibling?.nodeName === 'BR') old.previousSibling.remove();
 			old.remove();
-		} else if (identity?.signature) {
+		} else if (mySig) {
 			const tmp = document.createElement('div');
-			tmp.innerHTML = signatureBlock(identity.signature);
+			tmp.innerHTML = signatureBlock(mySig);
 			const before = body.querySelector(':scope > blockquote');
 			body.insertBefore(document.createElement('br'), before);
 			body.insertBefore(tmp.firstChild!, before);
@@ -1179,7 +1183,7 @@
 				</div>
 			{/if}
 		</div>
-		{#if identity?.signature}
+		{#if mySig}
 			<button class={['tb', { on: hasSig }]} aria-pressed={hasSig} onmousedown={(e) => e.preventDefault()} onclick={toggleSignature} title={hasSig ? t('m.c.sigRemove') : t('m.c.sigAdd')}><Icon name="signature" size={17} /></button>
 		{/if}
 		<button class={['tb', { on: tplOpen }]} bind:this={tplBtn} onmousedown={(e) => e.preventDefault()} onclick={openTemplates} title={t('m.tpl.title')} aria-label={t('m.tpl.title')} aria-expanded={tplOpen}><Icon name="file" size={17} /></button>

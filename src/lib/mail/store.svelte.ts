@@ -3,7 +3,7 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
 import { word } from './searchQuery';
 import type { Contact, Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart } from './types';
-import { dataURL, display, escapeHTML, quoteHeader, signatureBlock, dressed, writeStyle } from './util';
+import { dataURL, display, escapeHTML, quoteHeader, signatureBlock, signatureOf, dressed, writeStyle } from './util';
 import { findWhen } from './when';
 import { holdTab, keep, takeOver, unkeep, TAB, type Kept } from './kept';
 import type { PushState } from '$lib/push';
@@ -1965,7 +1965,8 @@ export class MailStore {
 		let html = c.html ?? '';
 		// A new message, reply or forward starts with the sender's signature,
 		// above any quoted text; a reopened draft has it already.
-		if (!c.draftId && !signed && id?.signature) html = '<br>' + signatureBlock(id.signature) + html;
+		const sig = signatureOf(id, !!(c.mode || c.replyTo));
+		if (!c.draftId && !signed && sig) html = '<br>' + signatureBlock(sig) + html;
 		html = above + html;
 		this.composes = [
 			...this.composes.map((x) => ({ ...x, min: true, max: false })),

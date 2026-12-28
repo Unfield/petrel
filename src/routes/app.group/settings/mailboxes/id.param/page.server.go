@@ -82,6 +82,9 @@ type IdentityForm struct {
 	// Pasted HTML is long until it is cleaned; the cleaned signature has a
 	// limit of its own.
 	Signature string `form:"signature" validate:"max=1000000"`
+	// What replies and forwards end with, and their own signature.
+	ReplyUse       string `form:"replyUse" validate:"oneof=same|none|own"`
+	ReplySignature string `form:"replySignature" validate:"max=1000000"`
 }
 
 // RulesForm is the whole list of filters, as JSON from the page.
@@ -123,6 +126,7 @@ var Actions = kit.Actions{
 		}
 		id, err := app.Current.Mail.SaveIdentity(ctx, app.UserID(ctx), app.Identity{
 			ID: in.ID, AccountID: a.ID, Name: in.Name, Email: in.Email, ReplyTo: in.ReplyTo, Signature: in.Signature,
+			ReplyUse: in.ReplyUse, ReplySignature: in.ReplySignature,
 		})
 		if err != nil {
 			return Done{}, err

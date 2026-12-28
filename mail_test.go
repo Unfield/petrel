@@ -425,6 +425,32 @@ func TestIdentities(t *testing.T) {
 	if strings.Contains(ids[1].Signature, "script") || !strings.Contains(ids[1].Signature, "<b>Ada</b>") {
 		t.Errorf("signature not cleaned: %q", ids[1].Signature)
 	}
+	// Replies have a signature of their own; a form that doesn't know of it
+	// leaves it alone.
+	work := url.Values{"id": {strconv.FormatInt(ids[1].ID, 10)}, "name": {"Ada at work"}, "email": {"ada.work@example.test"},
+		"replyTo": {"team@example.test"}, "signature": {ids[1].Signature}}
+	own := url.Values{"replyUse": {"own"}, "replySignature": {`<b>A.</b><script>x()</script>`}}
+	for k, v := range work {
+		own[k] = v
+	}
+	if ids[1].ReplyUse != "same" {
+		t.Errorf("replies at first: %q", ids[1].ReplyUse)
+	}
+	for _, form := range []url.Values{own, work} {
+		c.PostForm(page+"?/identity", form)
+		api(t, c, "GET", "/api/mail/accounts", nil, &accounts)
+		ids = accounts[0].Identities
+		if ids[1].ReplyUse != "own" || ids[1].ReplySignature != "<b>A.</b>" {
+			t.Errorf("reply signature: %q %q", ids[1].ReplyUse, ids[1].ReplySignature)
+		}
+	}
+	bad := url.Values{"replyUse": {"some"}}
+	for k, v := range work {
+		bad[k] = v
+	}
+	if p := c.PostForm(page+"?/identity", bad); p.Status != 400 {
+		t.Errorf("an unknown use: %d", p.Status)
+	}
 
 	send := map[string]any{"accountId": acc, "identityId": ids[1].ID, "to": "ada@example.test", "subject": "From work", "html": "<p>Hi</p>" + ids[1].Signature, "text": "Hi"}
 	if s := api(t, c, "POST", "/api/mail/send", send, nil); s != 200 {
