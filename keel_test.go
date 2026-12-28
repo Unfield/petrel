@@ -554,3 +554,32 @@ func TestKeelPeopleCards(t *testing.T) {
 		t.Fatalf("bad address: %d", status)
 	}
 }
+
+// Only keel's mailboxes tell admins about reports, and only where the
+// operator says that keel does.
+func TestKeelTellsAdmins(t *testing.T) {
+	for _, on := range []string{"", "true"} {
+		t.Setenv("PETREL_REPORT_ADMINS", on)
+		k := newFakeKeel(t)
+		k.env(t)
+		c := newClient(t)
+		k.signIn(t, c)
+		if _, err := app.Current.DB.Exec(`INSERT INTO mail_accounts (user_id, email, display_name, protocol, settings, secret, color, position, created_at, updated_at)
+			SELECT user_id, 'else@where.test', '', protocol, '{"protocol":"jmap","jmapUrl":"https://where.test/jmap","JMAPURL":"https://where.test/jmap"}', secret, color, 9, created_at, updated_at FROM mail_accounts LIMIT 1`); err != nil {
+			t.Fatal(err)
+		}
+		var user int64
+		if err := app.Current.DB.QueryRow(`SELECT user_id FROM mail_accounts LIMIT 1`).Scan(&user); err != nil {
+			t.Fatal(err)
+		}
+		list, err := app.Current.Mail.List(t.Context(), user)
+		if err != nil || len(list) != 3 {
+			t.Fatalf("%v %+v", err, list)
+		}
+		for _, a := range list {
+			if want := on == "true" && a.Email != "else@where.test"; a.TellsAdmins != want {
+				t.Errorf("setting %q, %s: %v", on, a.Email, a.TellsAdmins)
+			}
+		}
+	}
+}

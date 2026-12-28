@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- “Report as suspicious” in a message's menu and in the warnings about its sender: that one message moves to Spam and is marked as phishing for the mail server. On keel, the workspace's admins are told, where the operator turned that on (`PETREL_REPORT_ADMINS`).
 - A web or email address you type in a message becomes a link once you go on writing, as in Gmail and Outlook. Undo right after makes it plain text again.
 - While you write, the buttons show what is on where the cursor stands: bold, italic, lists and alignment.
 

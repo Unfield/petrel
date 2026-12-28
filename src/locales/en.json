@@ -1024,6 +1024,16 @@
 			"detail": "The server's answer",
 			"again": "Send again",
 			"fix": "Check address and send again"
+		},
+		"rp": {
+			"report": "Report as suspicious",
+			"ask": "Report this message as suspicious?",
+			"note": "It moves to Spam and is marked as attempted fraud.",
+			"noteAdmins": "It moves to Spam, and the admins of your workspace are told. The report can’t be taken back.",
+			"yes": "Report",
+			"marked": "Moved to Spam and marked as suspicious",
+			"told": "Moved to Spam and reported to the admins",
+			"moved": "Only moved to Spam: the mail server doesn’t take reports"
 		}
 	},
 	"e": {

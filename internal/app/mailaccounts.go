@@ -25,6 +25,9 @@ type MailAccount struct {
 	DisplayName string `json:"displayName"`
 	Protocol    string `json:"protocol"`
 	Color       string `json:"color"`
+	// TellsAdmins: a message reported as suspicious reaches the admins of
+	// the mailbox's workspace (keel's mailboxes, with PETREL_REPORT_ADMINS).
+	TellsAdmins bool `json:"tellsAdmins,omitempty"`
 	// Shared is set on a mailbox someone else shared with the user.
 	Shared *SharedFrom `json:"shared,omitempty"`
 }
@@ -58,6 +61,8 @@ type MailAccounts struct {
 
 	oauth map[string]*MailProvider
 	keel  *Keel
+	// reportAdmins: keel tells admins of reports (PETREL_REPORT_ADMINS).
+	reportAdmins bool
 
 	// leases keep other processes on the same database out.
 	leases *Leases
@@ -99,7 +104,7 @@ func (m *MailAccounts) AllowPrivate() bool { return m.opts.AllowPrivate }
 // those shared with them.
 func (m *MailAccounts) List(ctx context.Context, userID int64) ([]MailAccount, error) {
 	rows, err := m.db.QueryContext(ctx,
-		`SELECT a.id, a.email, a.display_name, a.protocol, a.color, a.user_id = ?, COALESCE(s.send, ''), COALESCE(u.name, ''), COALESCE(u.email, '')
+		`SELECT a.id, a.email, a.display_name, a.protocol, a.color, a.settings, a.user_id = ?, COALESCE(s.send, ''), COALESCE(u.name, ''), COALESCE(u.email, '')
 		 FROM mail_accounts a
 		 LEFT JOIN mailbox_shares s ON s.account_id = a.id AND a.user_id <> ? AND s.email = (SELECT email FROM tern_users WHERE id = ?)
 		 LEFT JOIN tern_users u ON u.id = a.user_id AND a.user_id <> ?
@@ -114,8 +119,13 @@ func (m *MailAccounts) List(ctx context.Context, userID int64) ([]MailAccount, e
 		var a MailAccount
 		var own bool
 		var sh SharedFrom
-		if err := rows.Scan(&a.ID, &a.Email, &a.DisplayName, &a.Protocol, &a.Color, &own, &sh.Send, &sh.Owner, &sh.OwnerMail); err != nil {
+		var settings string
+		if err := rows.Scan(&a.ID, &a.Email, &a.DisplayName, &a.Protocol, &a.Color, &settings, &own, &sh.Send, &sh.Owner, &sh.OwnerMail); err != nil {
 			return nil, err
+		}
+		if m.reportAdmins && m.keel != nil && a.Protocol == string(mail.JMAP) {
+			var s mail.Settings
+			a.TellsAdmins = json.Unmarshal([]byte(settings), &s) == nil && s.JMAPURL == m.keel.jmapURL
 		}
 		if !own {
 			if sh.Owner == "" {

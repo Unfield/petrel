@@ -8,6 +8,7 @@ import { findWhen } from './when';
 import { holdTab, keep, takeOver, unkeep, TAB, type Kept } from './kept';
 import type { PushState } from '$lib/push';
 import { shareTheme } from '$lib/shared.svelte';
+import { ask } from './question.svelte';
 
 export const DEFAULT_PREFS: Prefs = {
 	mode: 'system',
@@ -94,6 +95,9 @@ export type Sort = (typeof SORTS)[number];
 
 /** The colours a calendar can have. */
 export const CAL_COLORS = ['#3b6cf6', '#0f9d8f', '#e8590c', '#7c5cff', '#2f9e44', '#e64980', '#1c7ed6', '#f08c00', '#e03131', '#868e96'];
+
+/** What the server says about a change to messages. */
+type Answer = { moved?: Record<string, string>; marked?: boolean };
 
 export class MailStore {
 	accounts = $state<Account[]>([]);
@@ -1568,16 +1572,17 @@ export class MailStore {
 		}
 	}
 
-	async #act(ids: string[], action: string, mailbox?: string, extra: Record<string, unknown> = {}): Promise<Record<string, string>> {
+	async #act(ids: string[], action: string, mailbox?: string, extra: Record<string, unknown> = {}, answer?: (r: Answer) => void): Promise<Record<string, string>> {
 		// What moves leaves the lists kept for later, too.
-		if (['archive', 'trash', 'junk', 'inbox', 'delete', 'move', 'snooze'].includes(action)) {
+		if (['archive', 'trash', 'junk', 'inbox', 'delete', 'move', 'snooze', 'report'].includes(action)) {
 			const gone = new Set(ids);
 			for (const l of this.#lists.values()) l.messages = l.messages.filter((m) => !gone.has(m.id));
 		}
 		// Mail servers take a few hundred messages at a time.
 		const moved: Record<string, string> = {};
 		for (let i = 0; i < ids.length; i += 250) {
-			const res = await post<{ moved?: Record<string, string> }>('/api/mail/actions', { ids: ids.slice(i, i + 250), action, mailbox, ...extra });
+			const res = await post<Answer>('/api/mail/actions', { ids: ids.slice(i, i + 250), action, mailbox, ...extra });
+			answer?.(res);
 			Object.assign(moved, res?.moved);
 		}
 		return moved;
@@ -1763,7 +1768,7 @@ export class MailStore {
 	 * along, or half of it would stay behind. */
 	#moving(itemIds: string[], action: string): Summary[] {
 		const msgs = this.idsOf(itemIds);
-		if (itemIds.length !== 1 || itemIds[0] !== this.openId || !this.prefs.threads) return msgs;
+		if (action === 'report' || itemIds.length !== 1 || itemIds[0] !== this.openId || !this.prefs.threads) return msgs;
 		const all = [...msgs, ...this.#along(msgs, this.#threads.get(itemIds[0]) ?? [], action)];
 		// Archiving takes it out of the inbox: an answer found in Sent stays there.
 		const rest = action === 'archive' && this.shown ? all.filter((m) => m.mailboxRole !== 'sent') : [];
@@ -1791,7 +1796,7 @@ export class MailStore {
 	}
 
 	/** Removes items from the view, moves their messages, and offers undo. */
-	move(itemIds: string[], action: 'archive' | 'trash' | 'junk' | 'inbox' | 'delete' | 'move' | 'snooze', toast: MessageKey, mailbox?: string, extra: Record<string, unknown> = {}, alsoUndo?: () => void) {
+	move(itemIds: string[], action: 'archive' | 'trash' | 'junk' | 'inbox' | 'delete' | 'move' | 'snooze' | 'report', toast: MessageKey, mailbox?: string, extra: Record<string, unknown> = {}, alsoUndo?: () => void, answered?: (r: Answer) => MessageKey) {
 		const msgs = this.#moving(itemIds, action);
 		if (!msgs.length) return;
 		let ids = msgs.map((m) => m.id);
@@ -1820,7 +1825,7 @@ export class MailStore {
 				msgs.push(...more);
 				ids.push(...more.map((m) => m.id));
 			}
-			return ids.length ? this.#act(ids, action, mailbox, extra) : {};
+			return ids.length ? this.#act(ids, action, mailbox, extra, (r) => (toast = answered?.(r) ?? toast)) : {};
 		};
 		const done = go();
 		done.then(() => (leave ? window.close() : this.refreshSoon())).catch((e) => {
@@ -1838,13 +1843,16 @@ export class MailStore {
 						const byBox = new Map<string, string[]>();
 						for (const m of msgs) byBox.set(m.mailboxId, [...(byBox.get(m.mailboxId) ?? []), moved[m.id] ?? m.id]);
 						try {
-							await Promise.all([...byBox].map(([box, list]) => this.#act(list, 'move', box)));
+							await Promise.all([...byBox].map(([box, list]) => this.#act(list, action === 'report' ? 'unreport' : 'move', box)));
 						} catch (e) {
 							this.#failed(e);
 						}
 						this.refreshSoon(400);
 					};
-		this.notify(t(toast, { x: mailbox ? this.boxName(mailbox) : '', n: itemIds.length, when: String(extra.when ?? '') }), undo);
+		const say = () => this.notify(t(toast, { x: mailbox ? this.boxName(mailbox) : '', n: itemIds.length, when: String(extra.when ?? '') }), undo);
+		// What to say depends on the server's answer.
+		if (answered) done.then(say, () => {});
+		else say();
 	}
 
 	/** Messages dropped on a sidebar item: a folder, Starred or a label. */
@@ -2011,9 +2019,29 @@ export class MailStore {
 	}
 	/** Moves one message of a conversation to the trash, not all of it. */
 	trashMessage(m: Summary) {
+		this.#moveOne(m, 'trash', 'm.t.trashedMessage');
+	}
+
+	/** Whether a message can be reported as suspicious: one that came in. */
+	reportable(m: Summary): boolean {
+		return !['junk', 'sent', 'drafts', 'scheduled'].includes(m.mailboxRole) && this.accountById(m.accountId)?.protocol !== 'pop3';
+	}
+
+	/** Reports one message as fraud, never its whole conversation, which can
+	 * hold real answers: marked, and moved to Spam. */
+	async report(m: Summary) {
+		const tells = !!this.accountById(m.accountId)?.tellsAdmins;
+		if (!(await ask(t('m.rp.ask'), { note: t(tells ? 'm.rp.noteAdmins' : 'm.rp.note'), yes: t('m.rp.yes'), danger: true }))) return;
+		this.#moveOne(m, 'report', 'm.rp.moved', (r) => (!r.marked ? 'm.rp.moved' : tells ? 'm.rp.told' : 'm.rp.marked'));
+	}
+
+	#moveOne(m: Summary, action: 'trash' | 'report', toast: MessageKey, answered?: (r: Answer) => MessageKey) {
 		const conv = this.conversation();
 		const own = this.item(this.openId);
-		if (!conv || !own || conv.msgs.length < 2 || (own.msgs.length === 1 && own.msgs[0].id === m.id)) return this.trash([own?.id ?? m.id]);
+		if (!conv || !own || conv.msgs.length < 2 || (own.msgs.length === 1 && own.msgs[0].id === m.id)) {
+			const id = own?.id ?? m.id;
+			return action === 'trash' ? this.trash([id]) : this.move([id], action, toast, undefined, {}, undefined, answered);
+		}
 		const before = this.messages;
 		const from = this.#listQuery;
 		const thread = this.#threads.get(own.id);
@@ -2026,19 +2054,21 @@ export class MailStore {
 		}
 		const last = this.conversation()?.msgs.at(-1);
 		if (last) void this.load(last.id);
-		const done = this.#act([m.id], 'trash');
+		const done = this.#act([m.id], action, undefined, {}, (r) => (toast = answered?.(r) ?? toast));
 		const back = () => {
 			this.#putBack(from, before);
 			this.opened = own;
 			if (thread) this.#threads.set(own.id, thread);
 		};
 		done.then(() => this.refreshSoon()).catch((e) => (back(), this.#failed(e)));
-		this.notify(t('m.t.trashedMessage'), async () => {
+		const undo = async () => {
 			const moved = await done.catch(() => ({}) as Record<string, string>);
 			back();
-			await this.#act([moved[m.id] ?? m.id], 'move', m.mailboxId).catch((e) => this.#failed(e));
+			await this.#act([moved[m.id] ?? m.id], action === 'report' ? 'unreport' : 'move', m.mailboxId).catch((e) => this.#failed(e));
 			this.refreshSoon(400);
-		});
+		};
+		if (answered) done.then(() => this.notify(t(toast), undo), () => {});
+		else this.notify(t(toast), undo);
 	}
 
 	/** My votes, by message, as sent from here. */

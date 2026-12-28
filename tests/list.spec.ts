@@ -32,7 +32,10 @@ const archive = async () => {
 
 test('dates head the list', async () => {
 	await page.goto('/mail');
-	await expect(page.locator('.l-group').first()).toHaveText('Today');
+	// The newest message is about an hour old: from yesterday, just after midnight.
+	const { messages } = await (await page.request.get('/api/mail/messages?account=all&mailbox=inbox&limit=1')).json();
+	const today = new Date(messages[0].date).toDateString() === new Date().toDateString();
+	await expect(page.locator('.l-group').first()).toHaveText(today ? 'Today' : 'Yesterday');
 	await shot('list-inbox');
 	await archive();
 	const heads = await page.locator('.l-group').allTextContents();

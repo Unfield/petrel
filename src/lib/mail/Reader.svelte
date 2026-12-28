@@ -673,6 +673,7 @@
 											<hr />
 											{#if it.msgs.slice(i).some((x) => x.mailboxRole !== 'sent')}<button role="menuitem" onclick={() => unreadFrom(i)} data-testid="unread-from"><Icon name="mail" size={16} />{it.msgs.length > 1 ? t('m.r.unreadFrom') : t('m.a.unread')}</button>{/if}
 											{#if it.msgs.length > 1 && m.mailboxRole !== 'trash'}<button role="menuitem" onclick={() => ((menuFor = ''), store.trashMessage(m))} data-testid="trash-message"><Icon name="trash" size={16} />{t('m.r.trashMessage')}</button>{/if}
+											{#if store.reportable(m) && !isMe(m.from[0]?.email)}<button role="menuitem" onclick={() => ((menuFor = ''), store.report(m))} data-testid="report-message"><Icon name="alert" size={16} />{t('m.rp.report')}</button>{/if}
 											<hr />
 											<a role="menuitem" href="/mail/print?id={id}{imagesOn(m) ? '&images=1' : ''}" target="_blank" rel="noopener" onclick={() => (menuFor = '')}><Icon name="printer" size={16} />{t('m.r.print')}</a>
 											<a role="menuitem" href="/original?id={id}" target="_blank" rel="noopener" onclick={() => (menuFor = '')}><Icon name="code" size={16} />{t('m.r.source')}</a>
@@ -697,7 +698,7 @@
 									<div class="img-banner spoofed" role="alert" data-testid="spoofed">
 										<Icon name="alert" size={16} />
 										<span style="flex:1;min-width:180px"><strong>{t('m.r.spoofedTitle')}</strong> {t('m.r.spoofed', { email: s.email })}</span>
-										{#if role !== 'junk'}<button class="btn" onclick={() => store.junk(items)}>{t('m.a.junk')}</button>{/if}
+										{#if store.reportable(m)}<button class="btn" onclick={() => store.report(m)}>{t('m.rp.report')}</button>{:else if role !== 'junk'}<button class="btn" onclick={() => store.junk(items)}>{t('m.a.junk')}</button>{/if}
 									</div>
 								{/if}
 								{#if full.caution?.kind === 'first'}
@@ -709,7 +710,7 @@
 									<div class="img-banner spoofed" role="alert" data-testid="caution">
 										<Icon name="alert" size={16} />
 										<span style="flex:1;min-width:180px"><strong>{t('m.r.cTitle')}</strong> {t(c.kind === 'impersonation' ? 'm.r.cImpersonation' : c.kind === 'nameEmail' ? 'm.r.cNameEmail' : 'm.r.cLookalike', { email: s.email, known: c.known ?? '', domain: s.email.split('@').pop() ?? '' })}</span>
-										{#if role !== 'junk'}<button class="btn" onclick={() => store.junk(items)}>{t('m.a.junk')}</button>{/if}
+										{#if store.reportable(m)}<button class="btn" onclick={() => store.report(m)}>{t('m.rp.report')}</button>{:else if role !== 'junk'}<button class="btn" onclick={() => store.junk(items)}>{t('m.a.junk')}</button>{/if}
 									</div>
 								{/if}
 								{#if full.bounce}

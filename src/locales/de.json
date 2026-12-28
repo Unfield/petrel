@@ -1024,6 +1024,16 @@
 			"detail": "Antwort des Servers",
 			"again": "Erneut senden",
 			"fix": "Adresse prüfen und erneut senden"
+		},
+		"rp": {
+			"report": "Verdächtig melden",
+			"ask": "Diese Nachricht als verdächtig melden?",
+			"note": "Sie kommt in den Spam und wird als Betrugsversuch gekennzeichnet.",
+			"noteAdmins": "Sie kommt in den Spam, und die Admins deines Arbeitsbereichs erfahren davon. Die Meldung lässt sich nicht zurücknehmen.",
+			"yes": "Melden",
+			"marked": "In den Spam verschoben und als verdächtig gekennzeichnet",
+			"told": "In den Spam verschoben und den Admins gemeldet",
+			"moved": "Nur in den Spam verschoben: Der Mailserver nimmt keine Meldungen an"
 		}
 	},
 	"e": {

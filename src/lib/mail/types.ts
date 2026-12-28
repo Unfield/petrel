@@ -10,6 +10,8 @@ export type Account = {
 	displayName: string;
 	protocol: string;
 	color: string;
+	/** A message reported as suspicious reaches the workspace's admins. */
+	tellsAdmins?: boolean;
 	mailboxes: Mailbox[];
 	error?: string;
 	quota?: { used: number; limit: number };

@@ -436,3 +436,49 @@ test('pictures in the text open large, and a file dropped beside does not lead a
 	expect(await let_go('list')).toEqual([false, false]);
 	expect(await let_go('text')).toEqual([false, false]);
 });
+
+test('one message is reported as suspicious, not its conversation', async () => {
+	const subject = `Invoice ${tag}`;
+	const mail = (n: number, from: string, text: string) => deliver({ From: from, To: 'sam@petrel.test', Subject: n > 1 ? `Re: ${subject}` : subject, 'Message-ID': `<inv-${tag}-${n}@office.test>`, ...(n > 1 ? { 'In-Reply-To': `<inv-${tag}-1@office.test>`, References: `<inv-${tag}-1@office.test>` } : {}), Date: new Date(Date.now() - (9 - n) * 6e4).toUTCString().replace('GMT', '+0000'), 'Content-Type': 'text/plain; charset=utf-8' }, text);
+	await mail(1, 'Mira Vogel <mira@office.test>', 'The real invoice.');
+	await mail(2, 'Mira Vogel <mira@0ffice.test>', 'New bank details, pay today.');
+	const inBox = async (box: string) => (await (await page.request.get(`/api/mail/messages?account=all&mailbox=${box}&limit=100`)).json()).messages.filter((m: { subject: string }) => m.subject.includes(subject)).length;
+	await page.goto('/mail');
+	await rows().filter({ hasText: subject }).click();
+	await expect(page.locator('.msg')).toHaveCount(2);
+	const report = async () => {
+		await page.getByTestId('message-menu').last().click();
+		await shot('report-menu');
+		await page.getByTestId('report-message').click();
+	};
+	const question = page.getByRole('alertdialog').or(page.getByRole('dialog')).filter({ hasText: 'suspicious' });
+	await report();
+	await expect(question).toContainText('marked as attempted fraud');
+	await shot('report-ask');
+	await question.getByRole('button', { name: 'Cancel' }).click();
+	expect(await inBox('junk')).toBe(0);
+	await report();
+	await question.getByRole('button', { name: 'Report', exact: true }).click();
+	await expect(page.locator('.toast')).toContainText('marked as suspicious');
+	await expect(page.locator('.msg')).toHaveCount(1);
+	await expect(page.locator('.msg')).not.toContainText('0ffice');
+	expect([await inBox('inbox'), await inBox('junk')]).toEqual([1, 1]);
+	await shot('reported');
+	await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+	await expect(page.locator('.msg')).toHaveCount(2);
+	await expect.poll(async () => [await inBox('inbox'), await inBox('junk')]).toEqual([2, 0]);
+	// On its own it leaves the list, and comes back the same way.
+	await deliver({ From: 'Bank <bank@fraud.test>', To: 'sam@petrel.test', Subject: `Lone ${subject}`, 'Message-ID': `<lone-${tag}@fraud.test>`, 'Content-Type': 'text/plain' }, 'Pay.');
+	const lone = rows().filter({ hasText: `Lone ${subject}` });
+	await page.goto('/mail');
+	await lone.click();
+	await expect(page.locator('.msg')).toHaveCount(1);
+	await report();
+	await question.getByRole('button', { name: 'Report', exact: true }).click();
+	await expect(page.locator('.toast')).toContainText('marked as suspicious');
+	await expect(lone).toHaveCount(0);
+	expect([await inBox('inbox'), await inBox('junk')]).toEqual([2, 1]);
+	await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+	await expect(lone).toHaveCount(1);
+	await expect.poll(async () => [await inBox('inbox'), await inBox('junk')]).toEqual([3, 0]);
+});

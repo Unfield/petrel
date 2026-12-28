@@ -17,8 +17,8 @@ var Access = kit.SignedIn
 
 type In struct {
 	IDs    []string `json:"ids"`
-	Action string   `json:"action" validate:"required,oneof=read|unread|flag|unflag|archive|trash|junk|inbox|move|delete|label|unlabel|snooze|pin|unpin"`
-	// Mailbox is the folder to move to, for "move".
+	Action string   `json:"action" validate:"required,oneof=read|unread|flag|unflag|archive|trash|junk|inbox|move|delete|label|unlabel|snooze|pin|unpin|report|unreport"`
+	// Mailbox is the folder to move to, for "move" and "unreport".
 	Mailbox string `json:"mailbox"`
 	// Label is the keyword for "label" and "unlabel".
 	Label string `json:"label"`
@@ -30,6 +30,9 @@ type Out struct {
 	Changed int `json:"changed"`
 	// Moved gives messages' new IDs, where moving changed them.
 	Moved map[string]string `json:"moved"`
+	// Marked, for "report": the server keeps the mark, rather than only
+	// having the message in junk.
+	Marked bool `json:"marked,omitempty"`
 }
 
 // labelKeyword turns a label's name into an IMAP/JMAP keyword: lowercase,
@@ -51,6 +54,10 @@ func labelKeyword(name string) string {
 
 func POST(ctx *kit.Ctx, in In) (Out, error) {
 	user := app.UserID(ctx)
+	// A report names one message: a conversation can hold real answers.
+	if in.Action == "report" && len(in.IDs) != 1 {
+		return Out{}, kit.Error(http.StatusBadRequest, "one message at a time")
+	}
 	byAccount := map[int64][]string{}
 	for _, id := range in.IDs {
 		if a, pid, ok := app.SplitID(id); ok {
@@ -100,10 +107,19 @@ func POST(ctx *kit.Ctx, in In) (Out, error) {
 				return Out{}, kit.Error(http.StatusBadRequest, ctx.T("e.future"))
 			}
 			moved, err = app.Current.Mail.Snooze(ctx, user, account, ids, time.UnixMilli(in.Until))
-		case "move":
+		case "report":
+			var box string
+			if box, err = app.Current.Mail.RoleBox(ctx, user, account, mail.RoleJunk); err == nil {
+				moved, out.Marked, err = mail.Report(ctx, p, ids[0], box)
+			}
+		case "move", "unreport":
 			dest, box, ok := app.SplitID(in.Mailbox)
 			if !ok || dest != account {
 				return Out{}, kit.Error(http.StatusBadRequest, ctx.T("e.crossAccount"))
+			}
+			if in.Action == "unreport" {
+				// Moving it back is what counts.
+				_ = p.SetKeywords(ctx, ids, nil, []string{mail.PhishingKeyword})
 			}
 			moved, err = p.Move(ctx, ids, box)
 		default: // archive, trash, junk, inbox: the account's folder with that role

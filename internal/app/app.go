@@ -105,6 +105,7 @@ func Open(logger *slog.Logger) (*App, error) {
 	pmail.AllowPorts(ports...)
 	a := &App{DB: db, Accounts: acc, Jobs: q, Mail: NewMailAccounts(db, logger, allowPrivate), oauth: mailProviders(), Teams: os.Getenv("PETREL_TEAMS") == "true", Apps: appsFromEnv(), Name: nameFromEnv(), Files: filesFromEnv(), Shared: sharedPrefsFromEnv()}
 	a.Mail.oauth = a.oauth
+	a.Mail.reportAdmins = os.Getenv("PETREL_REPORT_ADMINS") == "true"
 	a.Push = NewPush(db, a.Mail, logger)
 	a.Mail.OnFollowUpDue = a.Push.FollowUpDue
 	if a.direct, err = loadDirect(); err != nil {
