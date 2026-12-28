@@ -196,6 +196,10 @@ export type Room = { email: string; name: string; kind: 'room' | 'resource' };
 
 export type Busy = { start: string; end: string };
 
+/** How a series repeats: days are weekdays from Monday, 0; nth is for the nth
+ * such weekday of a month, -1 the last; until is a day, as 2027-03-31. */
+export type RepeatRule = { freq: 'daily' | 'weekly' | 'monthly' | 'yearly'; interval: number; days?: number[]; nth?: number; until?: string; count?: number };
+
 /** An event, or one occurrence of a repeating one. */
 export type CalEvent = {
 	id: string;
@@ -211,6 +215,8 @@ export type CalEvent = {
 	location?: string;
 	description?: string;
 	repeat?: string;
+	/** A custom repetition Petrel can show and change. */
+	rule?: RepeatRule;
 	/** One of a series: when it starts by the series' rule. */
 	occurrence?: string;
 	/** Changed apart from its series. */

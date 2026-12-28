@@ -137,7 +137,7 @@ func readableDates(comp *ical.Component) {
 
 // nearest is the series' occurrence closest to t.
 func nearest(master *ical.Component, t time.Time) (time.Time, bool) {
-	set, err := master.RecurrenceSet(time.Local)
+	set, err := recurrences(master)
 	if err != nil || set == nil {
 		return time.Time{}, false
 	}
@@ -212,12 +212,12 @@ func shift(master *ical.Component, exceptions []*ical.Component, from, to time.T
 		x = x.In(loc)
 		return time.Date(x.Year(), x.Month(), x.Day()+days, x.Hour(), x.Minute()+minutes, x.Second(), 0, loc)
 	}
+	start, _ := instant(master.Props.Get(ical.PropDateTimeStart))
 	if days != 0 {
-		if err := shiftRule(master, days); err != nil {
+		if err := shiftRule(master, days, start.In(loc), move(start), date); err != nil {
 			return time.Time{}, err
 		}
 	}
-	start, _ := instant(master.Props.Get(ical.PropDateTimeStart))
 	for i, p := range master.Props[ical.PropExceptionDates] {
 		if x, ok := instant(&p); ok {
 			master.Props[ical.PropExceptionDates][i] = *timeProp(ical.PropExceptionDates, move(x), date, loc)
@@ -231,36 +231,35 @@ func shift(master *ical.Component, exceptions []*ical.Component, from, to time.T
 	return move(start), nil
 }
 
-// shiftRule moves a rule's days along: weekdays by as many days, and
-// rules that go by the start need nothing. Others stay as they are, so
-// the change is refused.
-func shiftRule(master *ical.Component, days int) error {
+// shiftRule moves a rule's days along: weekdays by as many days, the nth
+// weekday of a month to the one it starts on now, and rules that go by the
+// start need nothing. Others stay as they are, so the change is refused.
+func shiftRule(master *ical.Component, days int, was, start time.Time, date bool) error {
 	opt, err := master.Props.RecurrenceRule()
 	if err != nil || opt == nil {
 		return nil
 	}
+	bare(opt, was)
 	if len(opt.Bymonthday)+len(opt.Bymonth)+len(opt.Byyearday)+len(opt.Byweekno)+len(opt.Bysetpos) > 0 {
 		return ErrRule
 	}
-	if len(opt.Byweekday) == 0 {
-		return nil
-	}
-	if opt.Freq != rrule.WEEKLY {
+	switch {
+	case len(opt.Byweekday) == 0:
+	case opt.Freq == rrule.WEEKLY:
+		for i, d := range opt.Byweekday {
+			opt.Byweekday[i] = week[((d.Day()+days)%7+7)%7]
+		}
+	case opt.Freq == rrule.MONTHLY && len(opt.Byweekday) == 1 && opt.Byweekday[0].N() != 0:
+		n := (start.Day()-1)/7 + 1
+		if last := start.AddDate(0, 0, 7).Month() != start.Month(); last && (n == 5 || opt.Byweekday[0].N() < 0) {
+			n = -1
+		}
+		opt.Byweekday[0] = week[weekday(start)].Nth(n)
+	default:
 		return ErrRule
 	}
-	week := []rrule.Weekday{rrule.MO, rrule.TU, rrule.WE, rrule.TH, rrule.FR, rrule.SA, rrule.SU}
-	for i, d := range opt.Byweekday {
-		opt.Byweekday[i] = week[((d.Day()+days)%7+7)%7]
-	}
-	setRule(master, opt)
+	setRule(master, opt, date)
 	return nil
-}
-
-func setRule(comp *ical.Component, opt *rrule.ROption) {
-	p := ical.NewProp(ical.PropRecurrenceRule)
-	p.SetValueType(ical.ValueRecurrence)
-	p.Value = opt.RRuleString()
-	comp.Props.Set(p)
 }
 
 // DeleteOccurrence leaves one occurrence out of a series, or it and all
@@ -299,11 +298,7 @@ func (c *Client) DeleteOccurrence(ctx context.Context, href string, at time.Time
 		} else {
 			opt.Until = at.Add(-time.Second).UTC()
 		}
-		setRule(master, opt)
-		if date { // a series of days ends on a day
-			p := master.Props.Get(ical.PropRecurrenceRule)
-			p.Value = strings.Replace(p.Value, opt.Until.Format("20060102T150405Z"), opt.Until.Format("20060102"), 1)
-		}
+		setRule(master, opt, date)
 	} else {
 		master.Props.Add(timeProp(ical.PropExceptionDates, at, date, zoneOf(master, "")))
 	}

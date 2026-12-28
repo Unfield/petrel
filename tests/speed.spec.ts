@@ -126,13 +126,24 @@ test('filters and searches replace the list only once they have an answer', asyn
 });
 
 test('opening says nothing of new mail when none came', async () => {
+	test.setTimeout(40_000);
 	// The counts come late: until then there is nothing to compare with.
 	await page.route('**/api/mail/accounts', async (r) => (await new Promise((d) => setTimeout(d, 700)), r.continue().catch(() => {})));
-	await page.goto('about:blank'); // no page listens for a moment, so Petrel starts to anew
-	await page.waitForTimeout(500);
-	await page.goto('/mail');
-	await expect(page.locator('.list .row:not(.skeleton)').first()).toBeVisible();
-	const told = await page.locator('.toast', { hasText: 'New mail' }).waitFor({ timeout: 3000 }).then(() => true, () => false);
-	expect(told).toBe(false);
+	const unread = async () => {
+		const list = (await (await page.request.get('/api/mail/accounts')).json()) as { mailboxes: { role: string; unread: number }[] }[];
+		return list.flatMap((a) => a.mailboxes).filter((b) => b.role === 'inbox').reduce((n, b) => n + b.unread, 0);
+	};
+	for (let i = 0; ; i++) {
+		await page.goto('about:blank'); // no page listens for a moment, so Petrel starts to anew
+		await page.waitForTimeout(500);
+		const before = await unread();
+		await page.goto('/mail');
+		await expect(page.locator('.list .row:not(.skeleton)').first()).toBeVisible();
+		const told = await page.locator('.toast', { hasText: 'New mail' }).waitFor({ timeout: 3000 }).then(() => true, () => false);
+		// Another test may have written to this mailbox meanwhile: once more.
+		if (told && i < 3 && (await unread()) > before) continue;
+		expect(told).toBe(false);
+		break;
+	}
 	await page.unroute('**/api/mail/accounts');
 });

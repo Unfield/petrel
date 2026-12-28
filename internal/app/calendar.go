@@ -243,7 +243,9 @@ type EventInput struct {
 	Location    string    `json:"location" validate:"max=500"`
 	Description string    `json:"description" validate:"max=10000"`
 	Repeat      string    `json:"repeat" validate:"omitempty,oneof=daily|weekly|monthly|yearly|custom"`
-	Away        bool      `json:"away"`
+	// Rule goes with a custom repeat; left out, the event keeps its rule.
+	Rule *cal.Rule `json:"rule" validate:"omitempty"`
+	Away bool      `json:"away"`
 	// Reminder is minutes before the start (up to a week), -1 for none;
 	// left out, the event keeps its reminder.
 	Reminder *int `json:"reminder" validate:"omitempty,min=-1,max=10080"`
@@ -303,7 +305,7 @@ func (m *MailAccounts) SaveEvent(ctx context.Context, userID int64, in EventInpu
 		return "", calError(ctx, err)
 	}
 	ci := cal.Input{Href: href, Calendar: path, Title: in.Title, Start: in.Start, End: in.End, AllDay: in.AllDay,
-		Location: in.Location, Description: in.Description, Repeat: in.Repeat, Away: in.Away, UID: in.UID, URL: in.URL, Reminder: in.Reminder,
+		Location: in.Location, Description: in.Description, Repeat: in.Repeat, Rule: in.Rule, Away: in.Away, UID: in.UID, URL: in.URL, Reminder: in.Reminder,
 		Scope: in.Scope, Zone: in.Zone}
 	if in.Occurrence != nil {
 		ci.Occurrence = *in.Occurrence

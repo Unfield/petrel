@@ -56,6 +56,8 @@ type Event struct {
 	// Repeat is daily, weekly, monthly or yearly for a simple repeating
 	// event, "custom" for any other rule.
 	Repeat string `json:"repeat,omitempty"`
+	// Rule is a custom rule the editor can show and change.
+	Rule *Rule `json:"rule,omitempty"`
 	// Occurrence names one of a series: when it starts by the series' rule.
 	Occurrence *time.Time `json:"occurrence,omitempty"`
 	// Exception: this one was changed apart from its series.
@@ -204,6 +206,8 @@ func read(comp *ical.Component) Event {
 			e.Repeat = "monthly"
 		case r == "FREQ=YEARLY":
 			e.Repeat = "yearly"
+		default:
+			e.Rule = readRule(comp)
 		}
 	}
 	if p := comp.Props.Get(ical.PropOrganizer); p != nil {
@@ -267,7 +271,7 @@ func expand(data *ical.Calendar, href, calendar string, from, to time.Time) []Ev
 		return out
 	}
 	readableDates(master)
-	set, err := master.RecurrenceSet(time.Local)
+	set, err := recurrences(master)
 	if err != nil || set == nil {
 		// A rule Petrel can't read: the first one is still shown, on its day.
 		if e.End.After(from) && e.Start.Before(to) {
@@ -328,7 +332,8 @@ type Input struct {
 	AllDay      bool
 	Location    string
 	Description string
-	Repeat      string // "", daily, weekly, monthly, yearly; "custom" keeps the rule
+	Repeat      string // "", daily, weekly, monthly, yearly; "custom" keeps the rule, or sets Rule
+	Rule        *Rule
 	Away        bool   // out of office
 	UID         string // for a new event: its UID ("" makes one)
 	URL         string // the event's link (video call); "" removes it
@@ -409,6 +414,9 @@ func (c *Client) Save(ctx context.Context, in Input) (string, error) {
 		} else if in.AllDay == isDate(first) {
 			// The one edited moves; the series moves with it.
 			length := in.End.Sub(in.Start)
+			if in.Repeat != "custom" || in.Rule != nil {
+				comp.Props.Del(ical.PropRecurrenceRule) // another one follows
+			}
 			moved, err := shift(comp, exceptions, at, in.Start, in.AllDay, loc)
 			if err != nil {
 				return "", err
@@ -471,10 +479,11 @@ func (c *Client) Save(ctx context.Context, in Input) (string, error) {
 		comp.Props.SetDateTime(ical.PropDateTimeStart, in.Start.In(loc))
 		comp.Props.SetDateTime(ical.PropDateTimeEnd, in.End.In(loc))
 	}
-	if in.Repeat != "custom" && !one && comp.Props.Get(ical.PropRecurrenceID) == nil {
+	if !one && comp.Props.Get(ical.PropRecurrenceID) == nil && (in.Repeat != "custom" || in.Rule != nil) {
 		comp.Props.Del(ical.PropRecurrenceRule)
-		freq := map[string]rrule.Frequency{"daily": rrule.DAILY, "weekly": rrule.WEEKLY, "monthly": rrule.MONTHLY, "yearly": rrule.YEARLY}
-		if f, ok := freq[in.Repeat]; ok {
+		if in.Repeat == "custom" {
+			setRule(comp, in.Rule.option(in.Start, in.AllDay, loc), in.AllDay)
+		} else if f, ok := freqs[in.Repeat]; ok {
 			comp.Props.SetRecurrenceRule(&rrule.ROption{Freq: f})
 		}
 	}

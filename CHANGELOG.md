@@ -6,8 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-28
+
 ### Added
 
+- Events repeat as you need them, as in Gmail and Outlook: every two weeks, on Tuesday and Thursday, on the last Friday of the month, until a day or so many times. Series from other calendars that repeat like that can be changed here now, and an event shows its repetition in words.
+- The calendar shows week numbers where the week begins on Monday.
 - A mistyped mail provider in a recipient's address, such as gmial.com, is noticed: “Did you mean mia@gmail.com?” puts it right with one click.
 - An address suggested while writing can be taken out of the suggestions, as in Outlook, with the × beside it or Shift+Delete. Contacts in your address book stay.
 
@@ -18,6 +22,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The right-click menu of a conversation stays open when new mail moves the list.
+- New mail no longer replaces a note that is showing, such as “Archived” with its Undo.
+- With the server's clock west of Greenwich, an all-day series that ends on a day was missing that day.
+- A series on the nth weekday of a month can be moved to another day.
 - Cells copied from Excel, or text from Word, were pasted as a picture.
 
 ## [0.9.0] - 2026-12-28
@@ -536,7 +544,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/Unfield/petrel/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/Unfield/petrel/compare/v0.8.0...v0.9.0
 [0.8.0]: https://github.com/Unfield/petrel/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/Unfield/petrel/compare/v0.6.0...v0.7.0

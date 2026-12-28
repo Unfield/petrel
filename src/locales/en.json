@@ -1468,7 +1468,8 @@
 			"monthly": "Every month",
 			"yearly": "Every year",
 			"custom": "Custom (kept as it is)",
-			"series": "Part of a series"
+			"series": "Part of a series",
+			"choose": "Custom …"
 		},
 		"ps": {
 			"ACCEPTED": "accepted",
@@ -1552,6 +1553,36 @@
 			"this": "Only this event",
 			"following": "This and all following",
 			"all": "All events in the series"
+		},
+		"weekNo": "Week {n}",
+		"weekShort": "W{n}",
+		"rule": {
+			"every": {
+				"label": "Every",
+				"daily": "{n, plural, one {Every day} other {Every # days}}",
+				"weekly": "{n, plural, one {Every week} other {Every # weeks}}",
+				"monthly": "{n, plural, one {Every month} other {Every # months}}",
+				"yearly": "{n, plural, one {Every year} other {Every # years}}"
+			},
+			"unit": {
+				"label": "Unit",
+				"daily": "{n, plural, one {day} other {days}}",
+				"weekly": "{n, plural, one {week} other {weeks}}",
+				"monthly": "{n, plural, one {month} other {months}}",
+				"yearly": "{n, plural, one {year} other {years}}"
+			},
+			"when": "On which day",
+			"onDay": "on day {n}",
+			"onNth": "{n, plural, =1 {on the first {day}} =2 {on the second {day}} =3 {on the third {day}} =4 {on the fourth {day}} other {on the fifth {day}}}",
+			"onLast": "on the last {day}",
+			"onDays": "on {days}",
+			"ends": "End of the repetition",
+			"never": "Never ends",
+			"until": "Ends on",
+			"after": "Ends after",
+			"untilDay": "until {day}",
+			"times": "{n, plural, one {once} other {# times}}",
+			"timesUnit": "{n, plural, one {event} other {events}}"
 		}
 	},
 	"native": {

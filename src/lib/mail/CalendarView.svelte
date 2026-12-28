@@ -5,7 +5,9 @@
 	import EventPeople from './EventPeople.svelte';
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
-	import type { CalEvent, SeriesScope, Task } from './types';
+	import RepeatEditor from './RepeatEditor.svelte';
+	import { nthOf, weekdayOf, weekNumber } from './repeat';
+	import type { CalEvent, RepeatRule, SeriesScope, Task } from './types';
 	import { locale, weekStartsOn, ymd } from './util';
 
 	let { store }: { store: MailStore } = $props();
@@ -47,6 +49,7 @@
 		location: string;
 		description: string;
 		repeat: string;
+		rule?: RepeatRule;
 		away: boolean;
 		/** Minutes before the start, -1 for none. */
 		reminder: number;
@@ -248,6 +251,11 @@
 		const en = new Date(+startOf(editing) + Math.max(0, length));
 		const last = editing.allDay ? addDays(new Date(+en + 3600e3 * 2), -1) : en;
 		editing.endDate = ymd(last);
+		// The nth weekday of the month is that of the new day.
+		if (to.date && editing.rule?.nth) {
+			const { n, last: end } = nthOf(startOf(editing));
+			editing.rule.nth = end && (n === 5 || editing.rule.nth < 0) ? -1 : n;
+		}
 		if (!editing.allDay) editing.end = hm(en);
 	}
 	function setAllDay(on: boolean) {
@@ -274,17 +282,40 @@
 		const s = new Date(e.start);
 		// All-day events end at the start of the day after.
 		const en = e.allDay ? addDays(new Date(e.end), -1) : new Date(e.end);
-		return { id: e.id, occurrence: e.occurrence, exception: e.exception, calendar: e.calendar, title: e.title, date: ymd(s), start: hm(s), endDate: ymd(en), end: hm(en), allDay: e.allDay, location: e.location ?? '', description: e.description ?? '', repeat: e.repeat ?? '', away: !!e.away, reminder: e.reminder ?? -1, uid: e.uid, url: e.url ?? '', organizer: e.organizer, attendees: e.attendees ?? [] };
+		return { id: e.id, occurrence: e.occurrence, exception: e.exception, calendar: e.calendar, title: e.title, date: ymd(s), start: hm(s), endDate: ymd(en), end: hm(en), allDay: e.allDay, location: e.location ?? '', description: e.description ?? '', repeat: e.repeat ?? '', rule: e.rule && $state.snapshot(e.rule), away: !!e.away, reminder: e.reminder ?? -1, uid: e.uid, url: e.url ?? '', organizer: e.organizer, attendees: e.attendees ?? [] };
+	}
+
+	const REPEATS = ['daily', 'weekly', 'monthly', 'yearly'];
+	function setRepeat(to: string) {
+		if (!editing || to === 'kept') return;
+		if (to === 'rule') {
+			const freq = (REPEATS.includes(editing.repeat) ? editing.repeat : 'weekly') as RepeatRule['freq'];
+			Object.assign(editing, { repeat: 'custom', rule: editing.rule ?? { freq, interval: 1 } });
+		} else Object.assign(editing, { repeat: to, rule: undefined });
+	}
+	/** A series begins on a day it has: on the first of its weekdays from
+	 * the chosen one on. */
+	function fitStart(ed: Edit) {
+		const r = ed.rule;
+		if (ed.repeat !== 'custom' || !r) return;
+		const d = startOf(ed);
+		if (r.freq === 'weekly' && r.days?.length && !r.days.includes(weekdayOf(d))) {
+			let n = 1;
+			while (!r.days.includes((weekdayOf(d) + n) % 7)) n++;
+			setStart({ date: ymd(addDays(d, n)) });
+		}
 	}
 
 	async function save() {
 		if (!editing || saving) return;
 		// Another repetition is the series' own.
-		const repeats = editing.repeat !== (JSON.parse(before) as Edit).repeat;
+		const was = JSON.parse(before) as Edit;
+		const repeats = editing.repeat !== was.repeat || JSON.stringify(editing.rule) !== JSON.stringify(was.rule);
+		if (repeats) fitStart(editing);
 		const scope = editing.id && !(repeats && !editing.exception) ? await scopeFor(editing) : '';
 		if (scope === null || !editing) return;
 		saving = true;
-		if (await persist(editing, scope)) editing = null;
+		if (await persist(repeats || !editing.id ? editing : { ...editing, rule: undefined }, scope)) editing = null;
 		saving = false;
 		load();
 	}
@@ -295,7 +326,7 @@
 		let end = ed.allDay ? addDays(new Date(`${ed.endDate}T00:00`), 1) : new Date(`${ed.endDate}T${ed.end}`);
 		if (end <= start) end = ed.allDay ? addDays(start, 1) : new Date(+start + 3600e3);
 		const invite = mayInvite(ed);
-		const ok = await store.saveEvent({ id: ed.id, calendar: ed.calendar, title: ed.title, start: start.toISOString(), end: end.toISOString(), allDay: ed.allDay, location: ed.location, description: ed.description, repeat: ed.repeat, away: ed.away, reminder: ed.reminder, uid: ed.id ? undefined : ed.uid, url: ed.url, invite, attendees: invite ? ed.attendees : undefined, occurrence: ed.occurrence, scope }, undo);
+		const ok = await store.saveEvent({ id: ed.id, calendar: ed.calendar, title: ed.title, start: start.toISOString(), end: end.toISOString(), allDay: ed.allDay, location: ed.location, description: ed.description, repeat: ed.repeat, rule: ed.repeat === 'custom' ? ed.rule : undefined, away: ed.away, reminder: ed.reminder, uid: ed.id ? undefined : ed.uid, url: ed.url, invite, attendees: invite ? ed.attendees : undefined, occurrence: ed.occurrence, scope }, undo);
 		// New colleagues on the list join the event's chat room too.
 		if (ok && invite && ed.url && calOf(ed.calendar)?.meetings) {
 			void store.meeting({ calendar: ed.calendar, uid: ed.uid, title: ed.title, start: start.toISOString(), end: end.toISOString(), attendees: ed.attendees.filter((a) => !a.kind).map((a) => a.email) });
@@ -414,10 +445,10 @@
 			return new Date(+d + by - (+addDays(new Date(e.start), days) - +new Date(e.start))).toISOString();
 		};
 		const back = async () => {
-			await persist({ ...toEdit(e), occurrence: e.occurrence && !scope ? later(e.occurrence) : e.occurrence }, scope);
+			await persist({ ...toEdit(e), rule: undefined, occurrence: e.occurrence && !scope ? later(e.occurrence) : e.occurrence }, scope);
 			load();
 		};
-		if (!(await persist(toEdit({ ...e, start: start.toISOString(), end: end.toISOString() }), scope, () => void back()))) put(new Date(e.start), new Date(e.end));
+		if (!(await persist(toEdit({ ...e, rule: undefined, start: start.toISOString(), end: end.toISOString() }), scope, () => void back()))) put(new Date(e.start), new Date(e.end));
 		load();
 	}
 
@@ -647,6 +678,7 @@
 		<button class="tb" onclick={() => step(-1)} title={t('cal.prev')} aria-label={t('cal.prev')}><Icon name="back" /></button>
 		<button class="tb flip" onclick={() => step(1)} title={t('cal.next')} aria-label={t('cal.next')}><Icon name="back" /></button>
 		<h2>{title}</h2>
+		{#if weekStart === 1 && view !== 'month' && view !== 'agenda'}<span class="week-no">{t('cal.weekNo', { n: weekNumber(range.from) })}</span>{/if}
 		{#if loading}<span class="spinner"></span>{/if}
 		<span class="spacer"></span>
 		<label class="cal-search">
@@ -692,13 +724,14 @@
 	{:else if view === 'month'}
 		<div class="month">
 			{#each days.slice(0, 7) as d (+d)}<div class="dow">{fmt({ weekday: 'short' }, d)}</div>{/each}
-			{#each days as d (+d)}
+			{#each days as d, i (+d)}
 				{const list = $derived(on(d))}
 				{const todo = $derived(tasksOn(d))}
 				{const room = $derived(list.length + todo.length > 4 ? 3 : 4)}
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 				<div class={['mday', { other: d.getMonth() !== cursor.getMonth(), today: sameDay(d, today), over: carried?.over === +d }]} data-day={+d} ondblclick={(ev) => ev.target === ev.currentTarget && create(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9))}>
 					<button class="dnum" onclick={() => show('day', d)}>{d.getDate()}</button>
+					{#if weekStart === 1 && i % 7 === 0}<button class="wk" title={t('cal.weekNo', { n: weekNumber(d) })} onclick={() => show('week', d)}>{t('cal.weekShort', { n: weekNumber(d) })}</button>{/if}
 					{#each list.slice(0, room) as e (e.id + e.start)}
 						<button class={['chip-ev', { solid: e.allDay, carried: carried?.e === e }]} style:--c={e.color} onpointerdown={(ev) => carry(ev, e, d)} onclick={(ev) => open(e, ev)} title={e.title}>
 							{#if !e.allDay}<i>{time(new Date(e.start))}</i>{/if}{e.title}
@@ -791,10 +824,11 @@
 		<div class="ev-row">
 			<label class="check"><input type="checkbox" bind:checked={() => editing!.allDay, setAllDay} />{t('cal.allDay')}</label>
 			<label class="check"><input type="checkbox" bind:checked={editing.away} />{t('cal.away')}</label>
-			<select bind:value={editing.repeat} disabled={editing.exception} aria-label={t('cal.repeat')}>
+			<select value={editing.repeat === 'custom' ? (editing.rule ? 'rule' : 'kept') : editing.repeat} onchange={(e) => setRepeat(e.currentTarget.value)} disabled={editing.exception} aria-label={t('cal.repeat')}>
 				<option value="">{t('cal.once')}</option>
 				{#each ['daily', 'weekly', 'monthly', 'yearly'] as r (r)}<option value={r}>{t(`cal.r.${r}` as MessageKey)}</option>{/each}
-				{#if editing.repeat === 'custom'}<option value="custom">{t('cal.r.custom')}</option>{/if}
+				<option value="rule">{t('cal.r.choose')}</option>
+				{#if editing.repeat === 'custom' && !editing.rule}<option value="kept">{t('cal.r.custom')}</option>{/if}
 			</select>
 			<select bind:value={editing.reminder} aria-label={t('cal.reminder')} data-testid="ev-reminder">
 				<option value={-1}>{t('cal.noReminder')}</option>
@@ -809,6 +843,7 @@
 			<input type="date" bind:value={editing.endDate} min={editing.date} aria-label={t('cal.ends')} />
 			{#if !editing.allDay}<input type="time" bind:value={editing.end} aria-label={t('cal.endTime')} />{/if}
 		</div>
+		{#if editing.repeat === 'custom' && editing.rule && !editing.exception}<RepeatEditor bind:rule={editing.rule} start={startOf(editing)} />{/if}
 		{#if editing.exception}<p class="ev-note">{t('cal.exception')}</p>{/if}
 		{#if editing.away}<p class="ev-note">{t('cal.awayNote')}</p>{/if}
 		<input bind:value={editing.location} placeholder={t('cal.location')} />
@@ -936,10 +971,14 @@
 
 	.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); grid-template-rows: auto; flex: 1; min-height: 0; overflow: auto; }
 	.dow { padding: 6px 8px; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-3); border-bottom: 1px solid var(--border); }
-	.mday { min-height: 96px; border-inline-end: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 4px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+	.week-no { font-size: 12.5px; color: var(--text-3); white-space: nowrap; }
+	.wk { position: absolute; inset: 6px 6px auto auto; border: 0; background: none; padding: 2px 4px; border-radius: 6px; font: inherit; font-size: 11px; color: var(--text-3); cursor: pointer; }
+	:global([dir='rtl']) .wk { inset: 6px auto auto 6px; }
+	.wk:hover { background: var(--surface-2); color: var(--text); }
+	.mday { position: relative; min-height: 96px; border-inline-end: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 4px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 	.mday.other { background: color-mix(in oklab, var(--surface-2) 55%, transparent); }
 	.mday.other .dnum { color: var(--text-3); }
-	.dnum { align-self: flex-start; border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--text-2); width: 24px; height: 24px; border-radius: 50%; cursor: pointer; }
+	.dnum { align-self: flex-start; border: 0; background: none; font: inherit; font-size: 12.5px; font-weight: 600; color: var(--text-2); width: 24px; height: 24px; padding: 0; border-radius: 50%; cursor: pointer; }
 	.mday.today .dnum, .th.today b { background: var(--accent-fill); color: var(--accent-fg); }
 	.chip-ev { display: block; text-align: start; border: 0; background: none; font: inherit; font-size: 12px; color: var(--text); padding: 1px 6px; border-radius: 5px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; border-inline-start: 3px solid var(--c); min-width: 0; }
 	.chip-ev.solid { background: color-mix(in oklab, var(--c) 22%, transparent); border-inline-start-color: var(--c); }

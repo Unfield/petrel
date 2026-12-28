@@ -42,13 +42,16 @@
 		window.addEventListener('resize', off);
 		window.addEventListener('keydown', key, true);
 		const scroller = document.querySelector('.list[role=listbox]');
-		scroller?.addEventListener('scroll', off, { passive: true });
+		// Scrolled by hand, that is: new mail moves the rows too.
+		scroller?.addEventListener('wheel', off, { passive: true });
+		scroller?.addEventListener('touchmove', off, { passive: true });
 		return () => {
 			window.removeEventListener('petrel:closemenus', off);
 			window.removeEventListener('blur', off);
 			window.removeEventListener('resize', off);
 			window.removeEventListener('keydown', key, true);
-			scroller?.removeEventListener('scroll', off);
+			scroller?.removeEventListener('wheel', off);
+			scroller?.removeEventListener('touchmove', off);
 		};
 	});
 

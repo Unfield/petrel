@@ -178,3 +178,41 @@ test('a conversation far back opens from its address', async () => {
 	await page.reload();
 	await expect(page.locator('.reader-inner h1')).toHaveText(subject!);
 });
+
+test('new mail leaves a note with Undo in place', async () => {
+	await page.goto('/mail');
+	await expect(rows().first()).toBeVisible();
+	await page.waitForTimeout(800);
+	const list = (await (await page.request.get('/api/mail/accounts')).json()) as { id: number; email: string }[];
+	await rows().first().hover();
+	await rows().first().locator('.av-btn').click();
+	await page.keyboard.press('e');
+	const undo = page.locator('.toast.show button', { hasText: 'Undo' });
+	await expect(undo).toBeVisible();
+	// Every note there is from now on.
+	const said: string[] = [];
+	await page.exposeFunction('heard', (x: string) => said.push(x));
+	await page.evaluate(() => new MutationObserver(() => (window as unknown as { heard: (x: string) => void }).heard(document.querySelector('.toast')?.textContent ?? '')).observe(document.querySelector('.toast')!, { subtree: true, childList: true, characterData: true }));
+	const title = `News ${Date.now()}`;
+	// Two: the one archived may have been unread, and only more unread is new.
+	for (const x of [`${title} a`, title]) await page.request.post('/api/mail/send', { data: { accountId: list[0].id, to: list[0].email, subject: x, text: 'Hi', html: 'Hi' } });
+	await expect(rows().filter({ hasText: title })).toHaveCount(2, { timeout: 5000 });
+	await page.waitForTimeout(700);
+	expect(said.filter((x) => x.includes('New mail'))).toEqual([]);
+	await undo.click();
+});
+
+test('the right-click menu stays when the list moves, and goes when it is scrolled', async () => {
+	await page.goto('/mail?folder=archive');
+	await expect(rows().nth(20)).toBeVisible();
+	const menu = page.locator('[role=menu]', { hasText: 'Archive' }).or(page.getByTestId('rm-from')).first();
+	await rows().nth(3).click({ button: 'right' });
+	await expect(menu).toBeVisible();
+	await page.locator('.list[role=listbox]').evaluate((l) => (l.scrollTop += 60));
+	await page.waitForTimeout(300);
+	await expect(menu).toBeVisible();
+	const b = (await rows().nth(5).boundingBox())!;
+	await page.mouse.move(b.x + 20, b.y + 20);
+	await page.mouse.wheel(0, 200);
+	await expect(menu).toHaveCount(0);
+});

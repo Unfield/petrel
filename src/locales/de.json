@@ -1787,7 +1787,8 @@
 			"monthly": "Jeden Monat",
 			"yearly": "Jedes Jahr",
 			"custom": "Benutzerdefiniert (bleibt, wie es ist)",
-			"series": "Teil einer Serie"
+			"series": "Teil einer Serie",
+			"choose": "Benutzerdefiniert …"
 		},
 		"ps": {
 			"ACCEPTED": "zugesagt",
@@ -1871,6 +1872,36 @@
 			"this": "Nur dieser Termin",
 			"following": "Dieser und alle folgenden",
 			"all": "Alle Termine der Serie"
+		},
+		"weekNo": "Woche {n}",
+		"weekShort": "KW {n}",
+		"rule": {
+			"every": {
+				"label": "Alle",
+				"daily": "{n, plural, one {Jeden Tag} other {Alle # Tage}}",
+				"weekly": "{n, plural, one {Jede Woche} other {Alle # Wochen}}",
+				"monthly": "{n, plural, one {Jeden Monat} other {Alle # Monate}}",
+				"yearly": "{n, plural, one {Jedes Jahr} other {Alle # Jahre}}"
+			},
+			"unit": {
+				"label": "Einheit",
+				"daily": "{n, plural, one {Tag} other {Tage}}",
+				"weekly": "{n, plural, one {Woche} other {Wochen}}",
+				"monthly": "{n, plural, one {Monat} other {Monate}}",
+				"yearly": "{n, plural, one {Jahr} other {Jahre}}"
+			},
+			"when": "An welchem Tag",
+			"onDay": "am {n}. des Monats",
+			"onNth": "am {n}. {day}",
+			"onLast": "am letzten {day}",
+			"onDays": "am {days}",
+			"ends": "Ende der Wiederholung",
+			"never": "Endet nie",
+			"until": "Endet am",
+			"after": "Endet nach",
+			"untilDay": "bis {day}",
+			"times": "{n, plural, one {einmal} other {#-mal}}",
+			"timesUnit": "{n, plural, one {Termin} other {Terminen}}"
 		}
 	},
 	"native": {

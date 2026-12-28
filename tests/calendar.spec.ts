@@ -205,3 +205,66 @@ test('on a phone the event comes up from below', async () => {
 	await expect(peek()).toBeVisible();
 	await shot('phone');
 });
+
+test('a repetition of one’s own: every two weeks on two days, so many times', async () => {
+	const t = `Sync ${tag}`;
+	await page.goto('/mail?view=calendar');
+	await press('w');
+	await expect(cols()).toHaveCount(7);
+	await draw(2, 16, 17);
+	await dialog().locator('.ev-title').fill(t);
+	const rule = dialog().getByTestId('ev-rule');
+	await dialog().locator('select').first().selectOption({ label: 'Custom …' });
+	await rule.getByLabel('Every').fill('2');
+	await rule.getByRole('button', { name: 'Thursday' }).click();
+	await rule.getByLabel('End of the repetition').selectOption({ label: 'Ends after' });
+	await rule.getByRole('spinbutton', { name: 'Ends after' }).fill('3');
+	await expect(rule.locator('p')).toHaveText('Every 2 weeks on Tue, Thu, 3 times');
+	await shot('rule');
+	await dialog().getByRole('button', { name: 'Save' }).click();
+	await expect.poll(() => where(t)).toBe('2,4');
+	await press('j');
+	await expect.poll(() => where(t)).toBe('');
+	await press('j');
+	await expect.poll(() => where(t)).toBe('2');
+	await ev(t).first().click();
+	await expect(peek()).toContainText('Every 2 weeks on Tue, Thu, 3 times');
+	// Changed for the series: Monday and Friday, every week, without an end.
+	await page.keyboard.press('e');
+	for (const d of ['Monday', 'Friday', 'Tuesday', 'Thursday']) await rule.getByRole('button', { name: d }).click();
+	await rule.getByLabel('Every').fill('1');
+	await rule.getByLabel('End of the repetition').selectOption({ label: 'Never ends' });
+	await dialog().getByRole('button', { name: 'Save' }).click();
+	await expect.poll(() => where(t)).toBe('1,5');
+	await press('k');
+	await expect.poll(() => where(t)).toBe('1,5');
+});
+
+test('the last Friday of the month', async () => {
+	await press('c');
+	await dialog().getByLabel('Starts').fill('2027-03-26');
+	await dialog().locator('select').first().selectOption('monthly');
+	await dialog().locator('select').first().selectOption({ label: 'Custom …' });
+	const when = dialog().getByLabel('On which day');
+	await expect(when.locator('option')).toHaveText(['on day 26', 'on the fourth Friday', 'on the last Friday']);
+	await when.selectOption({ label: 'on the last Friday' });
+	const said = dialog().getByTestId('ev-rule').locator('p');
+	await expect(said).toHaveText('Every month on the last Friday');
+	// Another day is another such day.
+	await dialog().getByLabel('Starts').fill('2027-03-09');
+	await expect(said).toHaveText('Every month on the second Tuesday');
+	page.once('dialog', (d) => d.accept());
+	await page.keyboard.press('Escape');
+	await expect(dialog()).toHaveCount(0);
+});
+
+test('week numbers where the week begins on Monday', async ({ browser }) => {
+	const german = await (await browser.newContext({ locale: 'de-DE', viewport: { width: 1280, height: 860 }, storageState: await page.context().storageState() })).newPage();
+	await german.goto('/mail?view=calendar');
+	await expect(german.locator('.week-no')).toHaveText(/^Woche \d+$/);
+	await german.locator('.view-pick').selectOption('month');
+	await expect(german.locator('.wk')).toHaveCount(6);
+	await expect(german.locator('.wk').first()).toHaveText(/^KW \d+$/);
+	if (process.env.SHOTS) await german.screenshot({ path: `${process.env.SHOTS}/cal-weeks.png` });
+	await german.context().close();
+});

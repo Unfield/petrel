@@ -4,6 +4,7 @@
 	import { t, type MessageKey } from '@ternkit/tern';
 	import Icon from './Icon.svelte';
 	import type { CalEvent, CalendarInfo } from './types';
+	import { ruleText } from './repeat';
 	import { locale } from './util';
 
 	type Answer = 'accepted' | 'tentative' | 'declined';
@@ -76,7 +77,7 @@
 			<button class="tb" onclick={ondelete} title={t('cal.delete')} aria-label={t('cal.delete')} data-testid="peek-delete"><Icon name="trash" /></button>
 			<button class="tb" onclick={onclose} title={t('cal.close')} aria-label={t('cal.close')}><Icon name="x" /></button>
 		</div>
-		<div class="line head"><span class="sq"></span><div><h3>{e.title || t('cal.untitled')}</h3><p>{when}</p>{#if e.occurrence}<p class="dim">{e.exception ? t('cal.exception') : t(`cal.r.${e.repeat === 'custom' ? 'series' : e.repeat}` as MessageKey)}</p>{/if}</div></div>
+		<div class="line head"><span class="sq"></span><div><h3>{e.title || t('cal.untitled')}</h3><p>{when}</p>{#if e.occurrence}<p class="dim">{e.exception ? t('cal.exception') : e.rule ? ruleText(e.rule, new Date(e.start)) : t(`cal.r.${e.repeat === 'custom' ? 'series' : e.repeat}` as MessageKey)}</p>{/if}</div></div>
 		{#if e.url}<div class="line"><Icon name="video" size={17} /><a class="btn primary sm" href={e.url} target="_blank" rel="noopener noreferrer">{e.url.includes('://chat.') ? t('cal.join') : t('cal.openLink')}</a></div>{/if}
 		{#if e.location}<div class="line"><Icon name="pin" size={17} /><p>{#each parts(e.location) as p, i (i)}{#if p.link}<a href={p.x} target="_blank" rel="noopener noreferrer">{p.x}</a>{:else}{p.x}{/if}{/each}</p></div>{/if}
 		{#if people.length}

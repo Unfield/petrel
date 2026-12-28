@@ -174,7 +174,8 @@
 					await store.loadAccounts();
 					await store.loadList({ silent: true });
 					if (store.unread('inbox', 'all') > before) {
-						store.notify(t('m.t.newMail'));
+						// Not over a note that is showing: its Undo would be gone.
+						if (!store.toast) store.notify(t('m.t.newMail'));
 						desktop();
 					}
 				}, 400);

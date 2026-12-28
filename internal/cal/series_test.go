@@ -156,3 +156,70 @@ func TestSeriesOfDays(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+func TestRules(t *testing.T) {
+	ctx := context.Background()
+	berlin, _ := time.LoadLocation("Europe/Berlin")
+	at := func(month time.Month, day int) time.Time { return time.Date(2027, month, day, 9, 0, 0, 0, berlin) }
+	for _, x := range []struct {
+		name  string
+		start time.Time
+		rule  cal.Rule
+		want  string
+		moved string // a day later as a whole
+	}{
+		{"every two weeks on two days", at(3, 2), cal.Rule{Freq: "weekly", Interval: 2, Days: []int{3, 1}}, "2.3 4.3 16.3 18.3 30.3 1.4 13.4 15.4 27.4 29.4", "3.3 5.3 17.3 19.3 31.3 2.4 14.4 16.4 28.4 30.4"},
+		{"until a day, that day too", at(3, 2), cal.Rule{Freq: "weekly", Interval: 1, Until: "2027-03-16"}, "2.3 9.3 16.3", "3.3 10.3"},
+		{"four times", at(3, 26), cal.Rule{Freq: "daily", Interval: 1, Count: 4}, "26.3 27.3 28.3 29.3", "27.3 28.3 29.3 30.3"},
+		{"the last Friday", at(3, 26), cal.Rule{Freq: "monthly", Interval: 1, Nth: -1}, "26.3 30.4", "27.3 24.4"},
+		{"the first Monday", at(3, 1), cal.Rule{Freq: "monthly", Interval: 1, Nth: 1}, "1.3 5.4", "2.3 6.4"},
+		{"never without a day", at(3, 2), cal.Rule{Freq: "daily", Interval: 1, Until: "2026-01-01"}, "2.3", ""},
+	} {
+		for _, days := range []bool{false, true} {
+			c, home := connect(t)
+			in := cal.Input{Calendar: home, Title: "R", Start: x.start, End: x.start.Add(time.Hour), Repeat: "custom", Rule: &x.rule, Zone: "Europe/Berlin", AllDay: days}
+			if days {
+				in.Start = cal.DayOf(x.start)
+				in.End = in.Start.AddDate(0, 0, 1)
+			}
+			show := func() (string, []cal.Event) {
+				list, err := c.Events(ctx, home, at(3, 1).AddDate(0, 0, -1), at(5, 1).Add(-10*time.Hour))
+				if err != nil {
+					t.Fatal(err)
+				}
+				out := []string{}
+				for _, e := range list {
+					d := e.Start
+					if !days {
+						d = d.In(berlin)
+					}
+					out = append(out, d.Format("2.1"))
+				}
+				return strings.Join(out, " "), list
+			}
+			href, err := c.Save(ctx, in)
+			if err != nil {
+				t.Fatal(err)
+			}
+			got, list := show()
+			if got != x.want {
+				t.Errorf("%s (days %v):\n got %s\nwant %s", x.name, days, got, x.want)
+			}
+			if len(list) == 0 || list[0].Repeat != "custom" || list[0].Rule == nil || list[0].Rule.Freq != x.rule.Freq || list[0].Rule.Nth != x.rule.Nth || list[0].Rule.Count != x.rule.Count || len(list[0].Rule.Days) != len(x.rule.Days) || (x.moved != "" && list[0].Rule.Until != x.rule.Until) {
+				t.Errorf("%s: read back as %+v", x.name, list[0].Rule)
+				continue
+			}
+			if x.moved == "" {
+				continue
+			}
+			in.Href, in.Rule, in.Occurrence = href, nil, *list[0].Occurrence
+			in.Start, in.End = in.Start.AddDate(0, 0, 1), in.End.AddDate(0, 0, 1)
+			if _, err := c.Save(ctx, in); err != nil {
+				t.Fatal(err)
+			}
+			if got, _ := show(); got != x.moved {
+				t.Errorf("%s, a day later (days %v):\n got %s\nwant %s", x.name, days, got, x.moved)
+			}
+		}
+	}
+}
