@@ -87,7 +87,7 @@
 		display: inline-flex;
 		align-items: center;
 		gap: 6px;
-		color: var(--accent);
+		color: var(--accent-ink);
 		font-size: 12.5px;
 		font-weight: 600;
 	}

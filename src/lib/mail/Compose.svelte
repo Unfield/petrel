@@ -1267,7 +1267,7 @@
 		border: 0;
 		border-radius: 999px;
 		background: var(--accent-soft);
-		color: var(--accent);
+		color: var(--accent-ink);
 		font: inherit;
 		font-size: 12px;
 		font-weight: 600;

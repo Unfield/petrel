@@ -568,7 +568,7 @@
 	nav button { display: flex; align-items: center; gap: 12px; min-height: 38px; padding-inline: 11px; border: 0; border-radius: 10px; background: none; color: var(--text-2); font: inherit; font-size: 14px; text-align: start; cursor: pointer; flex: none; }
 	nav button span { flex: 1; }
 	nav button:hover { background: var(--surface-3); }
-	nav button.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+	nav button.on { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
 	nav button.none { opacity: .45; }
 	.st-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 20px 18px; font-size: 12px; color: var(--text-3); }
 	.settings .s-body { padding: 4px 22px 28px; }
@@ -581,7 +581,7 @@
 	.st-box span { flex: 1; min-width: 0; display: grid; gap: 2px; }
 	.st-box b { font-weight: 600; font-size: 14px; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
 	.st-box small { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
-	.st-box a { color: var(--accent); font-weight: 550; text-decoration: none; padding-block: 3px; }
+	.st-box a { color: var(--accent-ink); font-weight: 550; text-decoration: none; padding-block: 3px; }
 	.st-box a:hover { text-decoration: underline; }
 	.st-phone { display: none; }
 	@media (max-width: 720px) {

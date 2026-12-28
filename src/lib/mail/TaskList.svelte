@@ -182,7 +182,7 @@
 	li:hover { background: var(--surface-2); }
 	li.active { background: var(--surface-2); }
 	.tk-check { border: 0; background: none; padding: 0; margin-top: 1px; color: var(--text-3); cursor: pointer; flex: none; display: grid; }
-	.tk-check:hover, .done .tk-check { color: var(--accent); }
+	.tk-check:hover, .done .tk-check { color: var(--accent-ink); }
 	.tk-main { flex: 1; min-width: 0; display: grid; gap: 4px; }
 	.tk-open { border: 0; background: none; padding: 0; font: inherit; color: var(--text); text-align: start; cursor: pointer; display: grid; gap: 1px; min-width: 0; }
 	.tk-title { font: inherit; font-size: 14px; font-weight: 550; line-height: 1.4; overflow-wrap: anywhere; }

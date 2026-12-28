@@ -31,7 +31,8 @@
 			   img{max-width:100%;height:auto} table{max-width:100%!important} pre{white-space:pre-wrap}` +
 				(dark
 					? `html{filter:invert(1) hue-rotate(180deg);background:transparent} body{background:transparent}
-			   img,picture,video,svg,[style*="background-image"],[background]{filter:invert(1) hue-rotate(180deg)}`
+			   img,picture,video,svg,[style*="background-image"],[background]{filter:invert(1) hue-rotate(180deg)}
+			   img.petrel-blank{filter:none}`
 					: '');
 		const quote = `.petrel-quote-hidden{display:none!important}
 			   .petrel-dots{display:flex;width:fit-content;align-items:center;justify-content:center;margin:8px 0;padding:0 8px;height:16px;border:0;border-radius:8px;background:var(--line,#e6e8eb);color:var(--muted,#57606a);font:700 13px/1 system-ui,sans-serif;letter-spacing:1px;cursor:pointer}
@@ -39,7 +40,21 @@
 		return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>${base}${quote}</style></head><body>${body}</body></html>`;
 	});
 
+	// Mail laid out for a wider page is made smaller until it fits, as Outlook
+	// does. Below half its size it couldn't be read, so it scrolls instead.
+	let fitted = 0;
+	function fit(again = false) {
+		const d = frame?.contentDocument;
+		if (plain || !d?.body || !frame!.clientWidth) return;
+		if (!again && fitted === frame!.clientWidth) return;
+		fitted = frame!.clientWidth;
+		d.body.style.zoom = '';
+		const wide = d.documentElement.scrollWidth;
+		if (wide > fitted + 1) d.body.style.zoom = String(Math.max(0.5, Math.floor((fitted / wide) * 1000) / 1000));
+	}
+
 	function measure() {
+		fit();
 		const d = frame?.contentDocument;
 		if (!d?.documentElement) return;
 		// The body's own height, so the frame also shrinks when the quote folds;
@@ -134,7 +149,18 @@
 		foldQuote(d);
 		measure();
 		new ResizeObserver(measure).observe(d.documentElement);
-		for (const img of d.images) img.addEventListener('load', measure);
+		for (const img of d.images) {
+			// Without its picture only the description shows: that's text, and
+			// turns light in dark mode like the rest.
+			img.classList.toggle('petrel-blank', !img.naturalWidth);
+			img.addEventListener('load', () => {
+				img.classList.remove('petrel-blank');
+				fit(true);
+				measure();
+			});
+		}
+		fit(true);
+		measure();
 	}
 </script>
 

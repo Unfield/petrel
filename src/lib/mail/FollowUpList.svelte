@@ -91,7 +91,7 @@
 		color: var(--text-3);
 	}
 	.due .fu-state {
-		color: var(--accent);
+		color: var(--accent-ink);
 		font-weight: 600;
 	}
 	.fu-subject {

@@ -763,7 +763,7 @@
 		display: grid;
 		place-items: center;
 		width: 22px;
-		color: var(--accent);
+		color: var(--accent-ink);
 	}
 	.reaction-row time {
 		margin-left: auto;

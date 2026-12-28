@@ -35,7 +35,7 @@
 	span { flex: 1; min-width: 140px; display: grid; }
 	b { font-weight: 600; }
 	small { font-size: 12px; color: var(--text-2); overflow: hidden; text-overflow: ellipsis; }
-	.away a, .away button { border: 0; background: none; padding: 5px 4px; font: inherit; font-weight: 600; color: var(--accent); cursor: pointer; text-decoration: none; }
+	.away a, .away button { border: 0; background: none; padding: 5px 4px; font: inherit; font-weight: 600; color: var(--accent-ink); cursor: pointer; text-decoration: none; }
 	.away a:hover, .away button:hover { text-decoration: underline; }
 	button:disabled { opacity: .5; }
 </style>

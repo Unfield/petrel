@@ -33,7 +33,7 @@
 	.net.offline, .net.signedout { background: color-mix(in oklab, #f59e0b 16%, var(--surface)); border-color: color-mix(in oklab, #f59e0b 45%, var(--surface)); }
 	.net > span { min-width: 0; }
 	b { font-weight: 650; }
-	.net a, .net button { flex: none; border: 0; background: none; padding: 5px 4px; font: inherit; font-weight: 650; color: var(--accent); cursor: pointer; text-decoration: none; }
+	.net a, .net button { flex: none; border: 0; background: none; padding: 5px 4px; font: inherit; font-weight: 650; color: var(--accent-ink); cursor: pointer; text-decoration: none; }
 	.net a:hover, .net button:hover { text-decoration: underline; }
 	@keyframes in { from { opacity: 0; } }
 </style>

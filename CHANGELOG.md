@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-28
+
 ### Added
 
 - Petrel says when there's no connection or you've been signed out, and goes on by itself afterwards. What you're writing stays where it is while you sign in in a new tab.
@@ -18,6 +20,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Messages laid out for a wider page were cut off on the right. They're made smaller until they fit, on the phone too.
+- Grey, red and accent-colored text was too pale to read well in most designs. It now meets the usual contrast (WCAG AA) in each design, light and dark, and with any accent color.
+- In dark mode, messages have the card's color behind them instead of black boxes, and the description of a picture that isn't loaded can be read.
+- On the phone, the Compose button no longer covers Reply and Forward.
+- A long sender address no longer wraps onto a second line.
 - A draft whose saving failed said "Draft saved" and wasn't tried again. It's saved as soon as the server can be reached.
 - A draft closed without a connection was kept on the device but never shown again. Those still there are brought back.
 - Choosing a folder without a connection no longer leaves Petrel for the browser's error page, and after being signed out no longer for the sign-in page. Going through folders and messages also takes one request less each.
@@ -454,7 +461,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/Unfield/petrel/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/Unfield/petrel/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/Unfield/petrel/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/Unfield/petrel/compare/v0.2.0...v0.3.0
