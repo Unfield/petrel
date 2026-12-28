@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-28
+
 ### Added
 
 - Searches can be kept in the sidebar under a name of your own, as Outlook's search folders: the bookmark above the results saves one. Rename, move or remove them in their menu.
@@ -376,6 +378,7 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/Unfield/petrel/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/Unfield/petrel/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/Unfield/petrel/releases/tag/v0.1.0
