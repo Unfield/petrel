@@ -171,6 +171,32 @@ func preview(text, htmlBody string, n int) string {
 	return s
 }
 
+var (
+	// Where mail apps start what they quote: Gmail, Outlook, Apple Mail and
+	// Thunderbird, Yahoo.
+	reQuoteHTML = regexp.MustCompile(`(?is)<(?:div|blockquote|span)[^>]*(?:gmail_quote|moz-cite-prefix|yahoo_quoted|id="?(?:divRplyFwdMsg|appendonsend)|type="?cite|name="?messageReplySection)`)
+	// The line before a quote, and Outlook's in plain text.
+	reWrote    = regexp.MustCompile(`(?i)(?:^|\s)(?:On|Am)\s[^:]{0,24}\d{1,2}.{0,120}?\s(?:wrote|schrieb)\b.{0,100}?:(?:\s|$)`)
+	reOriginal = regexp.MustCompile(`(?i)-{3,}\s*(?:Original Message|Urspr\x{fc}ngliche Nachricht)\s*-{3,}`)
+)
+
+// listPreview is a preview for the list: what the message itself says, not
+// what it quotes, unless that's all there is.
+func listPreview(text, htmlBody string, n int) string {
+	if strings.TrimSpace(text) == "" {
+		if at := reQuoteHTML.FindStringIndex(htmlBody); at != nil && preview("", htmlBody[:at[0]], n) != "" {
+			htmlBody = htmlBody[:at[0]]
+		}
+	}
+	s := preview(text, htmlBody, 4*n)
+	for _, re := range []*regexp.Regexp{reWrote, reOriginal} {
+		if at := re.FindStringIndex(s); at != nil && strings.TrimSpace(s[:at[0]]) != "" {
+			s = strings.TrimSpace(s[:at[0]])
+		}
+	}
+	return preview(s, "", n)
+}
+
 func hasAttachments(h gomail.Header) bool {
 	ct, _, _ := h.ContentType()
 	return ct == "multipart/mixed"

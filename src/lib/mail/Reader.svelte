@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { t, type MessageKey } from '@ternkit/tern';
+	import { tick, untrack } from 'svelte';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { canSuggest, canSummarize, canTranslate, plainText, suggestReplies, summarizeHtml, translateHtml } from './translate';
 	import { filePicker, openPicker } from './filepicker.svelte';
@@ -297,6 +298,124 @@
 	const inlined = $derived(store.inlineReply(it));
 	const isMe = (email?: string) => store.accounts.some((a) => a.email === email?.toLowerCase());
 
+	// Messages that joined the conversation while it's open and haven't been
+	// on screen: a button leads to them, and only seeing them makes them read.
+	let fresh = $state.raw<string[]>([]);
+	let knownIn = '';
+	let known = new Set<string>();
+	$effect(() => {
+		const id = store.openId ?? '';
+		const msgs = it?.msgs ?? [];
+		untrack(() => {
+			if (knownIn !== id || !it) {
+				knownIn = it ? id : '';
+				known = new Set(msgs.map((m) => m.id));
+				fresh = [];
+				now = '';
+				return;
+			}
+			const came = msgs.filter((m) => !known.has(m.id));
+			for (const m of came) known.add(m.id);
+			// Not the older ones from other folders, nor what one sent.
+			const news = came.filter((m) => !m.seen && m.mailboxId === it.latest.mailboxId && !isMe(m.from[0]?.email));
+			if (!news.length) return;
+			// What was the newest stays open: it may be the one being read.
+			const before = msgs.filter((m) => !news.includes(m)).at(-1);
+			if (before) store.expanded.add(before.id);
+			for (const m of news) expand(m);
+			fresh = [...fresh, ...news.map((m) => m.id)];
+		});
+	});
+	const arrived = $derived((it?.msgs ?? []).filter((m) => fresh.includes(m.id)));
+	/** On an article: once it's on screen, in a window that's looked at, it's no longer new. */
+	const untilSeen = (id: string) => (el: HTMLElement) => {
+		let on = false;
+		const check = () => {
+			if (!on || document.hidden) return;
+			fresh = fresh.filter((x) => x !== id);
+			const wait = store.prefs.markRead ?? 0;
+			const open = store.openId;
+			if (wait === 0) store.setSeen([id], true, false);
+			else if (wait > 0) setTimeout(() => store.openId === open && store.setSeen([id], true, false), wait * 1000);
+		};
+		const io = new IntersectionObserver(([e]) => ((on = e.isIntersecting), check()), { root: scroller, rootMargin: '0px 0px -70px' });
+		io.observe(el);
+		document.addEventListener('visibilitychange', check);
+		return () => (io.disconnect(), document.removeEventListener('visibilitychange', check));
+	};
+	const articleOf = (id: string) => scroller?.querySelector<HTMLElement>(`.msg[data-mid="${CSS.escape(id)}"]`);
+	function goTo(id: string) {
+		const el = articleOf(id);
+		if (!el || !scroller) return;
+		const top = scroller.scrollTop + el.getBoundingClientRect().top - scroller.getBoundingClientRect().top - 12;
+		scroller.scrollTo({ top, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+	}
+	/** Goes to a message and stays with it while what's around it loads and
+	 * grows, unless one scrolls meanwhile. */
+	let letGo = () => {};
+	function stayAt(id: string) {
+		letGo();
+		goTo(id);
+		const box = scroller;
+		if (!box?.firstElementChild) return;
+		const sized = new ResizeObserver(() => goTo(id));
+		const own = ['wheel', 'touchstart', 'pointerdown', 'keydown'] as const;
+		const timer = setTimeout(() => letGo(), 1500);
+		const stop = () => {
+			letGo = () => {};
+			clearTimeout(timer);
+			sized.disconnect();
+			for (const e of own) removeEventListener(e, stop, true);
+		};
+		letGo = stop;
+		sized.observe(box.firstElementChild);
+		for (const e of own) addEventListener(e, stop, { capture: true, passive: true });
+	}
+	$effect(() => {
+		void store.openId;
+		return () => letGo();
+	});
+
+	// N and P go through the conversation's messages, as in Gmail.
+	let now = $state('');
+	async function step(by: number) {
+		if (!it || !scroller) return;
+		const all = it.msgs.filter((m) => !store.full.get(m.id)?.reaction && !store.full.get(m.id)?.readReceipt);
+		let at = all.findIndex((m) => m.id === now);
+		if (at < 0) {
+			// From the open one at the top of what's shown: the one being read.
+			const edge = scroller.getBoundingClientRect().top + 24;
+			at = all.findIndex((m) => {
+				const el = articleOf(m.id);
+				return !!el && !el.classList.contains('collapsed') && el.getBoundingClientRect().bottom > edge;
+			});
+			if (at < 0) at = all.length - 1;
+		}
+		const m = all[at + by];
+		if (!m) return;
+		const i = it.msgs.indexOf(m);
+		if (i > 0 && i <= hidden) store.expanded.add(it.id + ':all');
+		now = m.id;
+		expand(m);
+		await tick();
+		stayAt(m.id);
+	}
+	$effect(() => {
+		const go = (e: Event) => void step((e as CustomEvent<number>).detail);
+		window.addEventListener('petrel:message', go);
+		return () => window.removeEventListener('petrel:message', go);
+	});
+	/** A click on an open message's head, beside its buttons, folds it. */
+	function fold(e: MouseEvent, m: Summary) {
+		if ((e.target as Element).closest('button, a, input, [role=dialog], [popover]') || getSelection()?.toString()) return;
+		store.expanded.delete(m.id);
+	}
+	/** The conversation's name: without the Re: and Fwd: of its newest message. */
+	const title = $derived.by(() => {
+		const s = (it && (answer ?? it.latest).subject) || '';
+		return (it && it.msgs.length > 1 && s.replace(/^((re|fwd?|aw|wg)\s*:\s*)+/i, '')) || s;
+	});
+
 	function expand(m: Summary) {
 		store.expanded.add(m.id);
 		store.load(m.id);
@@ -435,7 +554,7 @@
 			<div class="reader-inner">
 				<div class="subject-line">
 					<div style="flex:1;min-width:0">
-						<h1>{(answer ?? it.latest).subject || t('m.noSubject')}</h1>
+						<h1>{title || t('m.noSubject')}</h1>
 						{#if (account && store.accounts.length > 1) || keywords.length || store.isMuted(it)}
 							<div class="lchips">
 								{#if account && store.accounts.length > 1}<span class="lchip" style:--c={account.color}>{account.displayName || account.email}</span>{/if}
@@ -466,7 +585,7 @@
 							<time datetime={m.date} title={new Date(m.date).toLocaleString()}>{fmtShort(m.date)}</time>
 						</div>
 					{:else if !isOpen(m, i, it.msgs.length)}
-						<article class="msg collapsed">
+						<article class="msg collapsed" data-mid={m.id}>
 							<button class="msg-head" onclick={() => expand(m)}>
 								<span class="av lg" style:--h={hue(s.email)}>{initials(s.name || s.email)}</span>
 								<div class="mh-who"><b>{display(s)}</b><div class="mh-snip">{m.preview}</div></div>
@@ -474,8 +593,10 @@
 							</button>
 						</article>
 					{:else}
-						<article class="msg">
-							<header class="msg-head">
+						{const foldable = $derived(i < it.msgs.length - 1)}
+						<article class={['msg', { now: now === m.id }]} data-mid={m.id} {@attach fresh.includes(m.id) && untilSeen(m.id)}>
+							<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+							<header class={['msg-head', { foldable }]} onclick={foldable ? (e) => fold(e, m) : undefined}>
 								<span class="av lg" style:--h={hue(s.email)}>{initials(s.name || s.email)}</span>
 								<div class="mh-who">
 									<div>
@@ -542,7 +663,9 @@
 									</div>
 								{/if}
 								{#if full.caution?.kind === 'first'}
+									{#if !it.msgs.slice(0, i).some((x) => x.from[0]?.email === s.email)}
 									<div class="first-contact" data-testid="first-contact"><Icon name="user" size={14} />{t('m.r.cFirst', { email: s.email })}</div>
+									{/if}
 								{:else if full.caution}
 									{const c = $derived(full.caution)}
 									<div class="img-banner spoofed" role="alert" data-testid="caution">
@@ -707,6 +830,11 @@
 				{/if}
 			</div>
 		</div>
+		{#if arrived.length}
+			<button class="arrived" onclick={() => stayAt(arrived[0].id)} data-testid="arrived">
+				<Icon name="mail" size={15} />{arrived.length > 1 ? t('m.r.arrivedMany', { n: arrived.length }) : t('m.r.arrived', { name: display(arrived[0].from[0]) })}
+			</button>
+		{/if}
 	{/if}
 </section>
 
@@ -723,6 +851,32 @@
 {/if}
 
 <style>
+	.arrived {
+		position: absolute;
+		inset-block-start: 68px;
+		inset-inline: 0;
+		z-index: 5;
+		width: fit-content;
+		max-width: calc(100% - 32px);
+		margin-inline: auto;
+		display: flex;
+		align-items: center;
+		gap: 8px;
+		height: 36px;
+		padding-inline: 14px 16px;
+		border: 0;
+		border-radius: 999px;
+		background: var(--accent);
+		color: var(--accent-fg);
+		font-size: 13px;
+		font-weight: 600;
+		white-space: nowrap;
+		cursor: pointer;
+		box-shadow: var(--shadow);
+	}
+	.msg.now {
+		border-color: var(--accent);
+	}
 	.emoji-pop {
 		display: flex;
 		gap: 2px;

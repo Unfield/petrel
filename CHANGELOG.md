@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- When someone writes in the conversation you have open, a button says so and leads there. The message counts as read once it's on screen, not before, and what you're reading or writing stays in place.
+- N and P go to the next and previous message in a conversation, as in Gmail. Keyboard shortcuts (?) lists them.
+- A click on an open message's head folds it.
+
+### Changed
+
+- Previews in the list show what a message says, without the text it quotes.
+- A conversation is named without the "Re:" and "Fwd:" of its newest message.
+
+### Fixed
+
+- The note that you don't often get mail from someone was repeated in each of their messages. It shows once in a conversation.
+
 ## [0.6.0] - 2026-12-28
 
 ### Added

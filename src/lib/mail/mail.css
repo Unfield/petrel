@@ -323,9 +323,10 @@ mark.hit { background: color-mix(in oklab, #f5b400 32%, transparent); color: inh
 .msg.collapsed { cursor: pointer; }
 .msg.collapsed:hover { background: var(--surface-2); }
 .msg-head { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; padding: 14px 16px; align-items: center; }
-.msg:not(.collapsed) .msg-head { cursor: pointer; }
+.msg-head.foldable { cursor: pointer; }
 .mh-who { min-width: 0; }
 .mh-who b { font-weight: 650; }
+.reader-pane { position: relative; }
 .mh-email { display: inline-block; max-width: 100%; vertical-align: bottom; color: var(--text-3); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mh-to { display: flex; align-items: center; gap: 3px; max-width: 100%; padding: 1px 4px; margin-inline-start: -4px; border: 0; border-radius: 6px; background: none; font: inherit; cursor: pointer; }
 .mh-to span { overflow: hidden; text-overflow: ellipsis; }

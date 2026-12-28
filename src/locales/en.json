@@ -499,7 +499,8 @@
 			"calSearch": "Search events",
 			"goTasks": "Show tasks",
 			"task": "Add to tasks",
-			"goContacts": "Contacts"
+			"goContacts": "Contacts",
+			"messages": "Next / previous message in it"
 		},
 		"snoozed": "Snoozed",
 		"labels": "Labels",
@@ -571,7 +572,9 @@
 				"bcc": "Bcc",
 				"date": "Date",
 				"subject": "Subject"
-			}
+			},
+			"arrived": "{name} just wrote",
+			"arrivedMany": "{n} new messages"
 		},
 		"fo": {
 			"new": "New folder",

@@ -499,7 +499,8 @@
 			"calSearch": "Termine suchen",
 			"goTasks": "Aufgaben zeigen",
 			"task": "Zu Aufgaben hinzufügen",
-			"goContacts": "Kontakte"
+			"goContacts": "Kontakte",
+			"messages": "Nächste / vorige Nachricht darin"
 		},
 		"snoozed": "Zurückgestellt",
 		"labels": "Labels",
@@ -571,7 +572,9 @@
 				"bcc": "Bcc",
 				"date": "Datum",
 				"subject": "Betreff"
-			}
+			},
+			"arrived": "{name} hat gerade geschrieben",
+			"arrivedMany": "{n} neue Nachrichten"
 		},
 		"fo": {
 			"new": "Neuer Ordner",

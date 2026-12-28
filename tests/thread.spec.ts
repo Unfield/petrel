@@ -1,0 +1,145 @@
+import { expect, test, type Page } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { connect } from 'node:net';
+
+// Needs `go run ./cmd/devmail`: PETREL_DEVMAIL=1 npm run test:e2e
+test.skip(!process.env.PETREL_DEVMAIL, 'needs cmd/devmail');
+test.describe.configure({ mode: 'default' });
+let page: Page;
+const tag = randomUUID().slice(0, 4);
+
+test.beforeAll(async ({ browser }) => {
+	test.setTimeout(30_000);
+	page = await (await browser.newContext({ locale: 'en-US', viewport: { width: 1440, height: 860 } })).newPage();
+	page.setDefaultTimeout(6000);
+	await page.goto('/signup');
+	await page.locator('input[type=email]').fill(`${randomUUID()}@petrel.test`);
+	const name = page.locator('form input:visible').first();
+	if ((await name.getAttribute('type')) !== 'email') await name.fill('Sam Taylor');
+	for (const x of await page.locator('input[type=password]').all()) await x.fill(randomUUID());
+	await page.locator('form button[type=submit]').first().click();
+	await page.waitForURL('**/mail');
+	await page.goto('/settings/mailboxes');
+	await page.getByRole('button', { name: 'Use the dev mail server' }).click();
+	for (const f of await page.locator('input:visible').all()) if ((await f.inputValue()) === 'sam@petrel.test') await f.fill('sam@petrel.test');
+	await page.locator('input[type=password]').last().fill('petrel');
+	await page.getByRole('button', { name: 'Connect', exact: true }).click();
+	await expect(page.getByRole('button', { name: /disconnect|remove/i }).first()).toBeVisible();
+	await page.goto('/mail');
+	await expect(rows().first()).toBeVisible();
+});
+
+const shot = async (n: string) => { if (process.env.SHOTS) { await page.waitForTimeout(500); await page.screenshot({ path: `${process.env.SHOTS}/thread-${n}.png` }); } };
+const rows = () => page.locator('.list .row:not(.skeleton)');
+const row = () => rows().filter({ hasText: `Office move ${tag}` });
+
+/** Hands a message to the dev server as another mail server would. */
+function deliver(head: Record<string, string>, body: string) {
+	return new Promise<void>((done, fail) => {
+		const steps = ['EHLO test', 'MAIL FROM:<x@example.test>', 'RCPT TO:<sam@petrel.test>', 'DATA', Object.entries(head).map(([k, v]) => `${k}: ${v}\r\n`).join('') + '\r\n' + body.replace(/\r?\n/g, '\r\n').replace(/^\./gm, '..') + '\r\n.', 'QUIT'];
+		const s = connect(1587, '127.0.0.1');
+		let buf = '';
+		s.on('data', (d) => {
+			buf += d;
+			const last = buf.split('\r\n').at(-2) ?? '';
+			if (!buf.endsWith('\r\n') || !/^\d{3} /.test(last)) return;
+			buf = '';
+			if (!/^[23]/.test(last)) return fail(new Error(last));
+			const next = steps.shift();
+			if (next) s.write(next + '\r\n');
+			else (s.end(), done());
+		});
+		s.on('error', fail);
+	});
+}
+const PEOPLE = ['Mira Vogel <mira@office.test>', 'Tom Becker <tom@office.test>', 'Aylin Kaya <aylin@office.test>', 'Sam Porter <sam@petrel.test>'];
+const id = (n: number) => `<move-${tag}-${n}@office.test>`;
+const start = Date.now() - 6 * 864e5;
+/** Message n of the conversation, quoting the one before as Outlook does. */
+async function say(n: number, text: string, html = true) {
+	const quoted = n > 1 ? `<div id="divRplyFwdMsg"><hr><b>From:</b> ${PEOPLE[(n - 2) % 4].replace('<', '&lt;')}<br><b>Subject:</b> Office move</div><div>Earlier text ${n - 1}. ${'Lorem ipsum dolor sit amet. '.repeat(12)}</div>` : '';
+	await deliver(
+		{
+			From: PEOPLE[(n - 1) % 4], To: 'team@office.test, sam@petrel.test', Subject: `${n > 1 ? 'Re: ' : ''}Office move ${tag}`, 'Message-ID': id(n),
+			Date: new Date(start + n * 9 * 36e5).toUTCString().replace('GMT', '+0000'),
+			...(n > 1 ? { 'In-Reply-To': id(n - 1), References: Array.from({ length: n - 1 }, (_, i) => id(i + 1)).join('\r\n ') } : {}),
+			'MIME-Version': '1.0', 'Content-Type': `text/${html ? 'html' : 'plain'}; charset=utf-8`
+		},
+		html ? `<html><body><p>${text}</p>${quoted}</body></html>` : text
+	);
+}
+
+const scroller = () => page.locator('.reader-scroll');
+// By place, once all are shown: an open one's text is in a frame of its own.
+const msg = (place: number) => page.locator('.msg').nth(place - 1);
+const unread = async () => (await (await page.request.get('/api/mail/messages?account=all&mailbox=inbox&limit=100')).json()).messages.filter((m: { subject: string; seen: boolean }) => m.subject.includes(tag) && !m.seen).length;
+
+test('a long conversation opens at the newest, named without Re:', async () => {
+	for (let n = 1; n <= 10; n++) await say(n, `Point ${n}: the movers come on ${n} March. ${'Please pack your desk and label each box. '.repeat(4)}`, n % 5 !== 0);
+	await page.goto('/mail');
+	await expect(row()).toContainText('10');
+	// The list shows what was written, not what was quoted.
+	await expect(row().locator('.r-snip')).not.toContainText('From:');
+	await row().click();
+	await expect(page.locator('.reader-inner h1')).toHaveText(`Office move ${tag}`);
+	await expect(page.locator('.msg')).toHaveCount(10);
+	// Once per sender is enough.
+	await expect(page.getByTestId('first-contact')).toHaveCount(3);
+	await expect.poll(unread).toBe(0);
+	await page.goto('/mail');
+	await row().click();
+	await expect(page.locator('.msg')).toHaveCount(2);
+	await expect(page.locator('.msg:not(.collapsed)')).toHaveCount(1);
+});
+
+test('N and P go through its messages, a click on the head folds one', async () => {
+	await page.keyboard.press('p');
+	await expect(page.locator('.msg')).toHaveCount(10);
+	await expect(msg(9)).toHaveClass(/now/);
+	await expect(msg(9)).not.toHaveClass(/collapsed/);
+	await page.keyboard.press('p');
+	await expect(msg(8)).toHaveClass(/now/);
+	// At the top, or as far up as the conversation goes.
+	const off = () => msg(8).evaluate((e) => {
+		const box = e.closest('.reader-scroll')!;
+		const max = box.scrollHeight - box.clientHeight - box.scrollTop;
+		return Math.min(Math.abs(Math.round(e.getBoundingClientRect().top - box.getBoundingClientRect().top - 12)), Math.round(max));
+	});
+	await expect.poll(off).toBeLessThanOrEqual(1);
+	await page.keyboard.press('n');
+	await expect(msg(9)).toHaveClass(/now/);
+	await shot('step');
+	await msg(8).locator('.msg-head').click({ position: { x: 300, y: 8 } });
+	await expect(msg(8)).toHaveClass(/collapsed/);
+});
+
+test('a message that comes while reading says so, and is read once seen', async () => {
+	await scroller().evaluate((e) => e.scrollTo(0, 0));
+	await say(11, 'Point 11: just in.');
+	await expect(page.getByTestId('arrived')).toHaveText('Aylin Kaya just wrote');
+	expect(await scroller().evaluate((e) => e.scrollTop)).toBe(0);
+	await expect(msg(10)).not.toHaveClass(/collapsed/);
+	expect(await unread()).toBe(1);
+	await shot('arrived');
+	await say(13, 'Point 13: me again.');
+	await expect(page.getByTestId('arrived')).toHaveText('2 new messages');
+	await page.getByTestId('arrived').click();
+	await expect(msg(11)).toBeInViewport();
+	await scroller().evaluate((e) => e.scrollTo(0, 1e6));
+	await expect(page.getByTestId('arrived')).toHaveCount(0);
+	await expect.poll(unread).toBe(0);
+	await expect(msg(11)).not.toHaveClass(/collapsed/);
+	await expect(msg(12)).not.toHaveClass(/collapsed/);
+});
+
+test('also while replying: what is written stays in place', async () => {
+	await page.locator('.reply-bar button').first().click();
+	await expect(page.getByTestId('inline-reply')).toBeVisible();
+	await page.keyboard.type('Fine with me.');
+	await say(14, `Point 14: while you write. ${'More of it.\n'.repeat(150)}`);
+	await expect(page.locator('.msg')).toHaveCount(13);
+	await page.keyboard.type(' See you.');
+	await expect(page.getByTestId('inline-reply').locator('.c-body')).toContainText('Fine with me. See you.');
+	await expect(page.getByTestId('inline-reply').locator('.c-body')).toBeInViewport();
+	await shot('replying');
+});

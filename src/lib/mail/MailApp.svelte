@@ -457,6 +457,8 @@
 			I: () => on.length && store.setSeen(store.idsOf(on).map((m) => m.id), true),
 			U: () => on.length && store.setSeen(store.idsOf(on).map((m) => m.id), false),
 			T: () => on.length && store.addTasks(on),
+			n: () => store.openId && window.dispatchEvent(new CustomEvent('petrel:message', { detail: 1 })),
+			p: () => store.openId && window.dispatchEvent(new CustomEvent('petrel:message', { detail: -1 })),
 			';': () => store.expandAll(),
 			':': () => store.collapseAll()
 		};

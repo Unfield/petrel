@@ -477,7 +477,7 @@ func (p *imapProvider) summary(box string, m *imapclient.FetchMessageBuffer, pr 
 	}
 	if pr != nil {
 		refs = msgIDs(pr.header, "References")
-		s.Preview = preview(pr.text, pr.html, 200)
+		s.Preview = listPreview(pr.text, pr.html, 200)
 		s.HasAttachment = hasAttachments(pr.header)
 	}
 	if m.BodyStructure != nil {

@@ -261,7 +261,7 @@ func (p *pop3Provider) summary(uidl string, pr *parsed, f [2]bool) Summary {
 	s.Subject, _ = h.Subject()
 	s.Date, _ = h.Date()
 	s.MessageID, _ = h.MessageID()
-	s.Preview = preview(pr.text, pr.html, 200)
+	s.Preview = listPreview(pr.text, pr.html, 200)
 	s.HasAttachment = hasAttachments(h)
 	s.Important = importantOf(h.Get("Importance"), h.Get("X-Priority"), h.Get("Priority"))
 	s.Category = categoryOf(s.From, h.Get("List-Unsubscribe"), h.Get("Precedence"), h.Get("Auto-Submitted"))
