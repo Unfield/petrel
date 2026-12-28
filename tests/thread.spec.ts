@@ -166,3 +166,38 @@ test('what a search found is open and marked, in its whole conversation', async 
 	await expect(page.locator('.reader-inner h1 mark.hit')).toHaveCount(0);
 	expect(await marks()).toEqual([]);
 });
+
+test('archiving what a search found takes the whole conversation along', async () => {
+	await page.goto('/mail');
+	const count = await row().locator('.r-count').textContent();
+	await page.goto('/mail?q=' + encodeURIComponent(`"on 3 March" ${tag}`));
+	await expect(rows()).toHaveCount(1);
+	await rows().first().click();
+	await expect(page.locator('.msg.collapsed').first()).toBeVisible();
+	const sent = page.waitForRequest((r) => r.url().endsWith('/api/mail/actions') && r.postDataJSON().action === 'archive');
+	await page.keyboard.press('e');
+	expect((await sent).postDataJSON().ids.length).toBeGreaterThan(5);
+	await page.locator('.toast button', { hasText: 'Undo' }).click();
+	// Back where it was, all of it.
+	await page.waitForTimeout(500);
+	await page.goto('/mail');
+	await expect(row().locator('.r-count')).toHaveText(count!);
+});
+
+test('the reply buttons answer everyone, if set so', async () => {
+	await expect(row()).toBeVisible();
+	await row().click();
+	await expect(page.locator('.reply-bar button').first()).toHaveText('Reply');
+	const set = async (who: string) => {
+		await page.getByRole('button', { name: 'Settings', exact: true }).first().click();
+		await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Writing', exact: true }).click();
+		await page.getByTestId('reply-all').getByText(who).click();
+		await page.keyboard.press('Escape');
+	};
+	await set('Everyone');
+	await expect(page.locator('.reply-bar button').first()).toHaveText('Reply all');
+	await expect(page.locator('.msg:not(.collapsed) .msg-head').last().getByTitle('Reply all')).toBeVisible();
+	await shot('replyall');
+	await set('Sender');
+	await expect(page.locator('.reply-bar button').first()).toHaveText('Reply');
+});

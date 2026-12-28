@@ -425,7 +425,15 @@
 				"filters": "Filter",
 				"sharing": "Freigabe",
 				"shared": "Einstellungen"
-			}
+			},
+			"replyAll": "Antworten gehen an",
+			"replyAll_one": "Absender",
+			"replyAll_all": "Alle",
+			"replyAllSub": "Was der Antworten-Knopf an einer Nachricht macht. Die Tasten bleiben: R antwortet dem Absender, A allen.",
+			"textStyle": "Schrift beim Schreiben",
+			"textStyle_own": "Wie beim Empfänger",
+			"textStyle_sample": "So sehen deine E-Mails aus.",
+			"textStyleSub": "Gilt für den Text, den du schreibst, nicht für Signatur und zitierte Nachrichten."
 		},
 		"p": {
 			"placeholder": "Befehl eingeben…",

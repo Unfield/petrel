@@ -4,7 +4,8 @@
 	import { chooseLocale } from '$lib/shared.svelte';
 	import Icon from './Icon.svelte';
 	import { DEFAULT_PREFS, keywordOf, ROLE_FOLDERS, type MailStore } from './store.svelte';
-	import type { Highlight, Prefs, QuickStep, SettingsSection, SwipeAction } from './types';
+	import { writeStyle } from './util';
+	import type { Highlight, Prefs, QuickStep, SettingsSection, SwipeAction, WriteFont, WriteSize } from './types';
 	import { disablePush, enablePush } from '$lib/push';
 	import { registerMailto } from './mailto';
 	const canHandleMail = typeof navigator !== 'undefined' && typeof navigator.registerProtocolHandler === 'function';
@@ -46,7 +47,7 @@
 	const ROWS: Record<SettingsSection, Record<string, MessageKey[]>> = {
 		look: { mode: ['m.s.mode', 'm.s.light', 'm.s.dark', 'm.s.system'], theme: ['m.s.theme', 'm.s.contrast'], accent: ['m.s.accent'], pane: ['m.s.pane', 'm.s.layout'], density: ['m.s.density', 'm.s.compact', 'm.s.spacious'], language: ['m.s.language'], rtl: ['m.s.rtl', 'm.s.rtlSub'] },
 		read: { threads: ['m.s.threads', 'm.s.threadsSub'], tabs: ['m.s.tabs', 'm.s.tabsSub'], markRead: ['m.s.markRead', 'm.s.markReadSub'], advance: ['m.s.advance', 'm.s.advanceSub'], nudges: ['m.s.nudges', 'm.s.nudgesSub'], swipes: ['m.s.swipeRight', 'm.s.swipeLeft', 'm.s.swipeSub'] },
-		write: { undoSend: ['m.s.undoSend', 'm.s.undoSendSub'], mailto: ['m.s.mailto', 'm.s.mailtoSub'] },
+		write: { replyAll: ['m.s.replyAll', 'm.s.replyAllSub', 'm.a.replyAll'], textStyle: ['m.s.textStyle', 'm.s.textStyleSub', 'm.c.font', 'm.c.size'], undoSend: ['m.s.undoSend', 'm.s.undoSendSub'], mailto: ['m.s.mailto', 'm.s.mailtoSub'] },
 		notify: { notify: ['m.s.notify', 'm.s.notifySub'], push: ['m.s.push', 'm.s.pushSub'] },
 		calendar: { workHours: ['m.s.workHours', 'm.s.workHoursSub'], zone2: ['m.s.zone2', 'm.s.zone2Sub'] },
 		labels: { labels: ['m.s.labels', 'm.s.labelsSub'], highlights: ['m.hl.title', 'm.hl.sub'] },
@@ -341,6 +342,36 @@
 				{#if secs.has('write')}
 					<section aria-label={title('write')}>
 						{#if words.length}<h3 class="st-sec">{title('write')}</h3>{/if}
+						{#if rows.has('replyAll')}
+							<div class="s-row">
+								<div class="s-label">{t('m.s.replyAll')}</div>
+								<div class="seg" role="radiogroup" aria-label={t('m.s.replyAll')} data-testid="reply-all">
+									{#each [false, true] as v (v)}
+										<button class={{ on: !!store.prefs.replyAll === v }} role="radio" aria-checked={!!store.prefs.replyAll === v} onclick={() => set('replyAll', v)}>{t(v ? 'm.s.replyAll_all' : 'm.s.replyAll_one')}</button>
+									{/each}
+								</div>
+								<div class="s-hint">{t('m.s.replyAllSub')}</div>
+							</div>
+						{/if}
+						{#if rows.has('textStyle')}
+							<div class="s-row" data-testid="text-style">
+								<label class="swipe-pick"
+									><span class="s-label">{t('m.s.textStyle')}</span>
+									<select value={store.prefs.writeFont ?? ''} onchange={(e) => set('writeFont', (e.currentTarget.value || undefined) as WriteFont | undefined)}>
+										<option value="">{t('m.s.textStyle_own')}</option>
+										{#each ['sans', 'serif', 'mono'] as const as f (f)}<option value={f}>{t(`m.c.fonts.${f}`)}</option>{/each}
+									</select></label
+								>
+								<label class="swipe-pick"
+									><span class="s-label">{t('m.c.size')}</span>
+									<select value={store.prefs.writeSize ?? ''} onchange={(e) => set('writeSize', (e.currentTarget.value || undefined) as WriteSize | undefined)}>
+										{#each [['', 'normal'], ['small', 'small'], ['large', 'large']] as const as [v, k] (k)}<option value={v}>{t(`m.c.sizes.${k}`)}</option>{/each}
+									</select></label
+								>
+								<div class="sample" style={writeStyle(store.prefs)}>{t('m.s.textStyle_sample')}</div>
+								<div class="s-hint">{t('m.s.textStyleSub')}</div>
+							</div>
+						{/if}
 						{#if rows.has('undoSend')}
 							<div class="s-row">
 								<div class="s-label">{t('m.s.undoSend')}</div>
@@ -554,6 +585,7 @@
 </div>
 
 <style>
+	.sample { margin: 4px 0 8px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); font-size: 15px; }
 	.st-wrap { align-items: center; padding: 24px; z-index: 55; animation: fade .14s; }
 	@keyframes fade { from { opacity: 0; } }
 	.settings { display: grid; grid-template-columns: 236px minmax(0, 1fr); width: min(900px, 100%); height: min(680px, 100%); background: var(--surface); border: 1px solid var(--border); border-radius: 18px; box-shadow: 0 30px 80px rgb(0 0 0/.35); overflow: hidden; outline: none; }

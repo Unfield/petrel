@@ -1,5 +1,5 @@
 import { i18n, t } from '@ternkit/tern';
-import type { Address } from './types';
+import type { Address, Prefs } from './types';
 
 /** Monday first in most of the world, Sunday in the US. */
 export const weekStartsOn = (lang: string) => (lang === 'en' && !/GB|IE|AU|NZ/.test(typeof navigator === 'undefined' ? '' : navigator.language) ? 0 : 1);
@@ -100,6 +100,36 @@ export function accentFill(hex: string): string {
 	const contrast = () => 1.05 / (0.2126 * lin(rgb[0]) + 0.7152 * lin(rgb[1]) + 0.0722 * lin(rgb[2]) + 0.05);
 	while (contrast() < 4.55) rgb = rgb.map((v) => Math.floor(v * 0.98));
 	return '#' + rgb.map((v) => v.toString(16).padStart(2, '0')).join('');
+}
+
+/** The fonts to write in, as every mail program has them. */
+export const FONTS = { sans: 'Arial, Helvetica, sans-serif', serif: "Georgia, 'Times New Roman', serif", mono: "'Courier New', Courier, monospace" } as const;
+export const WRITE_SIZES = { small: 13, large: 18 } as const;
+
+/** The style messages are written in, as CSS; empty for the reader's own. */
+export function writeStyle(p: Pick<Prefs, 'writeFont' | 'writeSize'>): string {
+	return [p.writeFont && FONTS[p.writeFont] && `font-family:${FONTS[p.writeFont]}`, p.writeSize && WRITE_SIZES[p.writeSize] && `font-size:${WRITE_SIZES[p.writeSize]}px`].filter(Boolean).join(';');
+}
+
+/** A message in that style: what was written, not its signature or the
+ * message it quotes. */
+export function dressed(html: string, css: string): string {
+	if (!css) return html;
+	const body = new DOMParser().parseFromString(html, 'text/html').body;
+	let box: HTMLElement | null = null;
+	for (const n of [...body.childNodes]) {
+		if (n instanceof Element && (n.matches('blockquote, [data-signature]') || n.querySelector('[data-signature]'))) {
+			box = null;
+			continue;
+		}
+		if (!box) {
+			box = body.ownerDocument.createElement('div');
+			box.setAttribute('style', css);
+			n.before(box);
+		}
+		box.append(n);
+	}
+	return body.innerHTML;
 }
 
 export const isMac = () => typeof navigator !== 'undefined' && /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);

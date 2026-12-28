@@ -94,6 +94,9 @@ export type Prefs = {
 	lastCalendar?: string; // the calendar last given an event: new events start there
 	primary?: number; // the main mailbox: Petrel opens there, and it's listed first
 	favorites?: Favorite[]; // folders kept at the top of the sidebar, in order
+	replyAll?: boolean; // the reply buttons answer everyone, as Gmail's default reply behavior (default the sender)
+	writeFont?: WriteFont; // the text style new messages are written in, as Gmail's and Outlook's (default the reader's own)
+	writeSize?: WriteSize;
 	undoSend?: number; // seconds a sent message waits, so Undo can still stop it (default 5)
 	advance?: 'older' | 'newer' | 'list'; // where the reader goes after a conversation is archived or deleted (default older)
 	recentSearches?: string[]; // the last searches, newest first, shown under an empty search box
@@ -116,6 +119,9 @@ export type SettingsSection = 'look' | 'read' | 'write' | 'notify' | 'calendar' 
 
 /** A search kept in the sidebar, in one mailbox or all. */
 export type SavedSearch = { name: string; q: string; a: 'all' | number };
+
+export type WriteFont = 'sans' | 'serif' | 'mono';
+export type WriteSize = 'small' | 'large';
 
 export type SwipeAction = 'archive' | 'trash' | 'read' | 'star' | 'none';
 

@@ -2,7 +2,7 @@ import { formatAddresses } from './addresses';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
 import type { Contact, Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection } from './types';
-import { dataURL, display, escapeHTML, quoteHeader, signatureBlock } from './util';
+import { dataURL, display, escapeHTML, quoteHeader, signatureBlock, dressed, writeStyle } from './util';
 import { findWhen } from './when';
 import { holdTab, keep, takeOver, unkeep, TAB, type Kept } from './kept';
 import type { PushState } from '$lib/push';
@@ -1525,9 +1525,24 @@ export class MailStore {
 		this.refreshSoon(300);
 	}
 
+	/** What moving conversations moves. The one being read shows messages
+	 * the list doesn't have, as after a search: those in the same folders go
+	 * along, or half of it would stay behind. */
+	#moving(itemIds: string[], action: string): Summary[] {
+		const msgs = this.idsOf(itemIds);
+		if (itemIds.length !== 1 || itemIds[0] !== this.openId || !this.prefs.threads) return msgs;
+		const have = new Set(msgs.map((m) => m.id));
+		const boxes = new Set(msgs.map((m) => m.mailboxId));
+		const more = (this.#threads.get(itemIds[0]) ?? []).filter((m) => !have.has(m.id) && (boxes.has(m.mailboxId) || (action === 'archive' && m.mailboxRole === 'inbox')));
+		const all = [...msgs, ...more];
+		// Archiving takes it out of the inbox: an answer found in Sent stays there.
+		const rest = action === 'archive' && this.shown ? all.filter((m) => m.mailboxRole !== 'sent') : [];
+		return rest.length ? rest : all;
+	}
+
 	/** Removes items from the view, moves their messages, and offers undo. */
 	move(itemIds: string[], action: 'archive' | 'trash' | 'junk' | 'inbox' | 'delete' | 'move' | 'snooze', toast: MessageKey, mailbox?: string, extra: Record<string, unknown> = {}, alsoUndo?: () => void) {
-		const msgs = this.idsOf(itemIds);
+		const msgs = this.#moving(itemIds, action);
 		if (!msgs.length) return;
 		let ids = msgs.map((m) => m.id);
 		// A draft open in a window: the window closes, and its newest copy
@@ -1539,7 +1554,7 @@ export class MailStore {
 		const next = this.#neighbour(itemIds);
 		const before = this.messages;
 		const from = this.#listQuery;
-		const gone = new Set(ids);
+		const gone = new Set([...ids, ...this.idsOf(itemIds).map((m) => m.id)]);
 		this.messages = this.messages.filter((m) => !gone.has(m.id));
 		this.checked.clear();
 		// A window of its own closes once the server has done it.
@@ -1992,7 +2007,7 @@ export class MailStore {
 		const c = this.composes.findLast((x) => (x.at && ids.has(x.at)) || (x.replyTo && ids.has(x.replyTo)));
 		// In a box of its own: the whole message below folds, this part doesn't.
 		const box = (head = '') => `<div><blockquote>${head}${part}</blockquote></div><div><br></div>`;
-		if (!c) return this.reply(m, 'reply', box());
+		if (!c) return this.reply(m, this.prefs.replyAll ? 'replyAll' : 'reply', box());
 		if (c.min) this.updateCompose(c.key, { min: false });
 		const head = c.replyTo === m.id ? '' : escapeHTML(quoteHeader(m.date, display(m.from[0]))) + '<br>';
 		requestAnimationFrame(() => dispatchEvent(new CustomEvent('petrel:quote', { detail: { key: c.key, html: box(head) } })));
@@ -2225,7 +2240,7 @@ export class MailStore {
 		try {
 			// Sending deletes the draft: the one the last save made.
 			const draftId = await this.#settled(c);
-			const res = await post<{ copies?: number }>('/api/mail/send', { ...this.#payload({ ...c, draftId }, html, text), key: k.key });
+			const res = await post<{ copies?: number }>('/api/mail/send', { ...this.#payload({ ...c, draftId }, dressed(html, writeStyle(this.prefs)), text), key: k.key });
 			this.waiting = this.waiting.filter((x) => x.id !== k.id);
 			unkeep(k.id);
 			this.#saved.delete(c.key);
@@ -2470,7 +2485,7 @@ export class MailStore {
 		this.closeCompose(c.key);
 		try {
 			const draftId = await this.#settled(c);
-			const res = await post<{ id: number }>('/api/mail/schedule', { ...this.#payload({ ...c, draftId }, html, text), sendAt: at.toISOString() });
+			const res = await post<{ id: number }>('/api/mail/schedule', { ...this.#payload({ ...c, draftId }, dressed(html, writeStyle(this.prefs)), text), sendAt: at.toISOString() });
 			this.#saved.delete(c.key);
 			this.#used(c.accountId);
 			// Undo: back to Drafts, and the window opens again on it.

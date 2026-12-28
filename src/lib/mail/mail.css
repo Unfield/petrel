@@ -399,6 +399,8 @@ mark.hit { background: color-mix(in oklab, #f5b400 32%, transparent); color: inh
 .c-field input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font: inherit; font-size: 14.5px; color: var(--text); }
 .c-field .from { color: var(--text-2); font-size: 14px; }
 .c-body { flex: 1; padding: 14px 16px; overflow: auto; outline: none; font-size: 15px; line-height: 1.6; }
+/* The style set for writing isn't the signature's or the quoted message's. */
+.c-body > blockquote, .c-body [data-signature] { font-family: var(--font); font-size: 15px; }
 .c-body:empty::before { content: attr(data-placeholder); color: var(--text-3); pointer-events: none; }
 .c-body blockquote { margin: 12px 0 0; padding-inline-start: 12px; border-inline-start: 3px solid var(--border); color: var(--text-2); }
 .c-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 2px; padding: 10px 12px; border-top: 1px solid var(--border); }

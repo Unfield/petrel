@@ -268,3 +268,25 @@ test('a picture in the text gets a size and a description', async () => {
 	await expect(img).toHaveCount(0);
 	await expect(menu).toHaveCount(0);
 });
+
+test('a message goes out in the font set', async () => {
+	await page.goto('/mail');
+	await page.getByRole('button', { name: 'Settings', exact: true }).first().click();
+	await page.getByRole('dialog', { name: 'Settings' }).getByRole('button', { name: 'Writing', exact: true }).click();
+	const style = page.getByTestId('text-style');
+	await style.locator('select').first().selectOption('serif');
+	await style.locator('select').nth(1).selectOption('large');
+	await expect(style.locator('.sample')).toHaveCSS('font-size', '18px');
+	await shot('settings');
+	await page.waitForTimeout(900);
+	await compose();
+	await page.keyboard.type('sam.taylor@northwind.test,');
+	await page.locator('.compose:not(.min) input[placeholder="Subject"]').fill('In my font');
+	await body().click();
+	await page.keyboard.type('Hello there');
+	await expect(body()).toHaveCSS('font-size', '18px');
+	const sent = page.waitForRequest((r) => r.url().endsWith('/api/mail/send'), { timeout: 15_000 });
+	await page.locator('.compose:not(.min)').getByRole('button', { name: 'Send', exact: true }).click();
+	const html = (await sent).postDataJSON().html as string;
+	expect(html).toMatch(/^<div style="[^"]*Georgia[^"]*font-size: ?18px[^"]*">.*Hello there/s);
+});

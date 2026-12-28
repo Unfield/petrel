@@ -432,6 +432,8 @@
 		return store.shownImages.has(m.id) || store.prefs.images.includes(from);
 	}
 
+	/** The ways to answer a message, the usual one first. */
+	const ways = (m: Summary): ('reply' | 'replyAll')[] => (m.to.length + m.cc.length < 2 ? ['reply'] : store.prefs.replyAll ? ['replyAll', 'reply'] : ['reply', 'replyAll']);
 	const reply = (m: Summary, mode: 'reply' | 'replyAll' | 'forward') => store.reply(m, mode);
 
 	const items = $derived(it ? [it.id] : []);
@@ -614,7 +616,8 @@
 								</div>
 								<div class="mh-side">
 									<time datetime={m.date} title={new Date(m.date).toLocaleString()}>{fmtLong(m.date)}</time>
-									<button class="tb" onclick={() => reply(m, 'reply')} title={t('m.a.reply')}><Icon name="reply" /></button>
+									{const usual = $derived(ways(m)[0])}
+									<button class="tb" onclick={() => reply(m, usual)} title={t(`m.a.${usual}`)}><Icon name={usual} /></button>
 									<button class="tb" onclick={() => reply(m, 'forward')} title={t('m.a.forward')}><Icon name="forward" /></button>
 									{#if store.dark && full && !full.body.plain}
 										{const orig = $derived(original.has(m.id))}
@@ -829,8 +832,10 @@
 						</div>
 					{/if}
 					{#if inlined}{#key inlined.key}<Compose {store} c={inlined} inline />{/key}{:else}<div class="reply-bar">
-						<button class="btn" onclick={() => reply(a, 'reply')}><Icon name="reply" size={16} />{t('m.a.reply')}</button>
-						{#if a.to.length + a.cc.length > 1}<button class="btn" onclick={() => reply(a, 'replyAll')}><Icon name="replyAll" size={16} />{t('m.a.replyAll')}</button>{/if}
+						<!-- The one set to be usual comes first. -->
+						{#each ways(a) as mode (mode)}
+							<button class="btn" onclick={() => reply(a, mode)}><Icon name={mode} size={16} />{t(`m.a.${mode}`)}</button>
+						{/each}
 						<button class="btn" onclick={() => reply(a, 'forward')}><Icon name="forward" size={16} />{t('m.a.forward')}</button>
 					</div>{/if}
 				{/if}

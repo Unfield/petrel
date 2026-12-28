@@ -43,6 +43,11 @@ type Prefs struct {
 	// The main mailbox, and the folders kept at the top of the sidebar.
 	Primary   int64      `json:"primary,omitempty"`
 	Favorites []Favorite `json:"favorites,omitempty"`
+	// The reply buttons answer everyone; the text style messages are
+	// written in (sans, serif or mono; small or large).
+	ReplyAll  bool   `json:"replyAll,omitempty"`
+	WriteFont string `json:"writeFont,omitempty"`
+	WriteSize string `json:"writeSize,omitempty"`
 	// Seconds Undo can still stop a sent message; where the reader goes
 	// after a conversation is archived; the last searches.
 	UndoSend       *int     `json:"undoSend,omitempty"`

@@ -14,7 +14,7 @@
 	import Recipients from './Recipients.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Compose, OutFile } from './types';
-	import { escapeHTML, fmtSize, isMac, isPicture, pictureURL, signatureBlock } from './util';
+	import { FONTS as FONT_CSS, writeStyle, escapeHTML, fmtSize, isMac, isPicture, pictureURL, signatureBlock } from './util';
 
 	let { store, c, inline = false }: { store: MailStore; c: Compose; inline?: boolean } = $props();
 	// A begun answer whose conversation isn't open waits as a minimized window.
@@ -503,9 +503,9 @@
 		return () => window.removeEventListener('petrel:closemenus', close);
 	});
 	const FONTS = [
-		{ key: 'sans', css: 'Arial, Helvetica, sans-serif' },
-		{ key: 'serif', css: 'Georgia, "Times New Roman", serif' },
-		{ key: 'mono', css: '"Courier New", Courier, monospace' }
+		{ key: 'sans', css: FONT_CSS.sans },
+		{ key: 'serif', css: FONT_CSS.serif },
+		{ key: 'mono', css: FONT_CSS.mono }
 	] as const;
 	// execCommand's sizes: 2 is small, 3 medium, 5 x-large.
 	const SIZES = [
@@ -1005,7 +1005,7 @@
 			onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), body?.focus())}
 		/>
 	</div>{/if}
-	<div class={['c-body', { folded }]} contenteditable="true" bind:this={body} data-placeholder={t('m.c.body')} oninput={() => (changed(), mentionCheck())} onkeydown={bodyKeys} onkeyup={unfoldAt} onclick={bodyClick} onblur={() => setTimeout(() => ((mention = null), (mOptions = [])), 150)} onpaste={paste} role="textbox" aria-multiline="true" tabindex="0"></div>
+	<div class={['c-body', { folded }]} style={writeStyle(store.prefs)} contenteditable="true" bind:this={body} data-placeholder={t('m.c.body')} oninput={() => (changed(), mentionCheck())} onkeydown={bodyKeys} onkeyup={unfoldAt} onclick={bodyClick} onblur={() => setTimeout(() => ((mention = null), (mOptions = [])), 150)} onpaste={paste} role="textbox" aria-multiline="true" tabindex="0"></div>
 	{#if folded}
 		<button class="c-unfold" onclick={() => ((folded = false), body?.focus())} title={t('m.c.showQuoted')} aria-label={t('m.c.showQuoted')} data-testid="unfold"><Icon name="more" size={16} /></button>
 	{/if}

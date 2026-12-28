@@ -425,7 +425,15 @@
 				"filters": "Filters",
 				"sharing": "Sharing",
 				"shared": "Settings"
-			}
+			},
+			"replyAll": "Replies go to",
+			"replyAll_one": "Sender",
+			"replyAll_all": "Everyone",
+			"replyAllSub": "What the reply button on a message does. The keys stay: R answers the sender, A everyone.",
+			"textStyle": "Font for writing",
+			"textStyle_own": "The recipient's own",
+			"textStyle_sample": "This is how your messages look.",
+			"textStyleSub": "For the text you write, not for your signature or the messages you quote."
 		},
 		"p": {
 			"placeholder": "Type a command…",

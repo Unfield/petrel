@@ -10,6 +10,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - A conversation opened from a search shows all its messages, with the ones found open and the words you searched for marked.
 - A search that finds nothing offers to clear the filters, look in all folders, or look in Trash or Spam.
+- A setting for whether the reply buttons answer the sender or everyone, as in Gmail.
+- A setting for the font and size new messages are written in.
 
 ### Changed
 
@@ -18,6 +20,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - A conversation with older messages the list hadn't loaded yet left them out.
+- Archiving, deleting or moving a conversation opened from a search takes the messages the search didn't list along, instead of leaving them behind.
 - Search results no longer ask for a reply to conversations you've already answered.
 
 ## [0.7.0] - 2026-12-28
