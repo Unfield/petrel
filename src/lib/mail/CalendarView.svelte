@@ -9,6 +9,7 @@
 	import { birthdaysOn } from './birthday';
 	import CalendarPrint from './CalendarPrint.svelte';
 	import CalendarYear from './CalendarYear.svelte';
+	import PlaceField from './PlaceField.svelte';
 	import RepeatEditor from './RepeatEditor.svelte';
 	import { WORKDAYS, nthOf, weekdayOf, weekNumber } from './repeat';
 	import type { CalEvent, Contact, Proposal, RepeatRule, SeriesScope, Task } from './types';
@@ -1133,7 +1134,7 @@
 		{#if editing.exception}<p class="ev-note">{t('cal.exception')}</p>{/if}
 		{#if editing.focus}<p class="ev-note">{t('cal.focusNote')}</p>{/if}
 		{#if editing.away}<p class="ev-note">{t(editing.private ? 'cal.awayPrivate' : 'cal.awayNote')}</p>{/if}
-		<input bind:value={editing.location} placeholder={t('cal.location')} />
+		<PlaceField {store} bind:value={editing.location} guests={editing.attendees.map((a) => a.email)} />
 		{#if editing.url}
 			<div class="ev-call">
 				<Icon name="video" size={16} />

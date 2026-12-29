@@ -1334,7 +1334,7 @@ export class MailStore {
 	async addContact(c: { email: string; name: string; company?: string; phone?: string }): Promise<boolean> {
 		try {
 			await post('/api/mail/contacts', c);
-			for (const [key, p] of this.#cards) if (key.endsWith(' ' + c.email.toLowerCase())) this.#cards.set(key, p.then((x) => ({ ...x, saved: true })));
+			for (const [key, p] of this.#cards) if (key.endsWith(' ' + c.email.toLowerCase())) this.#cards.set(key, p.then((x) => ({ ...x, saved: true, contact: { email: c.email, name: c.name, phone: c.phone ?? '', company: c.company ?? '', notes: '', groups: [], saved: true, uses: 0 } })));
 			this.notify(t('card.added', { x: c.name || c.email }));
 			return true;
 		} catch (err) {

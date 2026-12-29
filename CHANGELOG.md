@@ -9,6 +9,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Contacts hold more than one phone number, a job title, an address with a link to the map, and a website. They are found by them, and come along from Gmail, Outlook and vCard files, where they were left out before.
+- The card over a name shows what is in your contacts about them: job title, company, phone numbers, address and notes.
+- The location of an event is suggested: the addresses of your guests and other contacts, and places of your other events.
 
 ### Changed
 

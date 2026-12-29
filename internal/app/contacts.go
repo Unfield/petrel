@@ -138,9 +138,35 @@ func (m *MailAccounts) Contacts(ctx context.Context, userID int64, saved bool, q
 	if saved {
 		order = "CASE WHEN name = '' THEN email ELSE lower(name) END"
 	}
-	rows, err := m.db.QueryContext(ctx, `SELECT email, name, phone, company, notes, groups, birthday, phones, title, address, website, saved, uses FROM contacts
+	out, err := m.readContacts(ctx, `
 		WHERE user_id = ? AND saved = ? AND main = '' AND (email IN (SELECT main FROM contacts WHERE user_id = ? AND main != '' AND email LIKE ?) OR email LIKE ? OR lower(name) LIKE ? OR lower(company) LIKE ? OR lower(groups) LIKE ? OR phone LIKE ? OR phones LIKE ? OR lower(title) LIKE ? OR lower(address) LIKE ?)
 		ORDER BY `+order+` LIMIT ?`, userID, saved, userID, like, like, like, like, like, like, like, like, like, limit)
+	if err != nil || !saved {
+		return out, err
+	}
+	others, err := m.otherAddresses(ctx, userID)
+	for i := range out {
+		out[i].Others = others[out[i].Email]
+	}
+	return out, err
+}
+
+// SavedContact is who an address, their main one or a further one, belongs
+// to in the address book; nil if nobody.
+func (m *MailAccounts) SavedContact(ctx context.Context, userID int64, email string) (*Contact, error) {
+	email = strings.ToLower(strings.TrimSpace(email))
+	list, err := m.readContacts(ctx, `
+		WHERE user_id = ? AND saved = 1 AND main = '' AND (email = ? OR email = (SELECT main FROM contacts WHERE user_id = ? AND email = ?))
+		ORDER BY email LIMIT ?`, userID, email, userID, email, 1)
+	if err != nil || len(list) == 0 {
+		return nil, err
+	}
+	return &list[0], nil
+}
+
+// readContacts reads the contacts a query's conditions leave.
+func (m *MailAccounts) readContacts(ctx context.Context, where string, args ...any) ([]Contact, error) {
+	rows, err := m.db.QueryContext(ctx, `SELECT email, name, phone, company, notes, groups, birthday, phones, title, address, website, saved, uses FROM contacts`+where, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -162,14 +188,7 @@ func (m *MailAccounts) Contacts(ctx context.Context, userID int64, saved bool, q
 		c.Groups = splitGroups(gs)
 		out = append(out, c)
 	}
-	if err := rows.Err(); err != nil || !saved {
-		return out, err
-	}
-	others, err := m.otherAddresses(ctx, userID)
-	for i := range out {
-		out[i].Others = others[out[i].Email]
-	}
-	return out, err
+	return out, rows.Err()
 }
 
 func clip(s string, n int) string {

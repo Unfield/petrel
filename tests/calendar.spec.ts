@@ -819,3 +819,49 @@ test('many events at once: as many as can be read, and a count of the rest', asy
 	await expect(more).toHaveText('+5');
 	await shot('rush-week');
 });
+
+test('an event’s location is suggested from guests, contacts and other events', async () => {
+	await page.setViewportSize({ width: 1280, height: 860 });
+	const who = `ina-${tag}@harbor.example`;
+	expect((await page.request.post('/api/contacts/list', { data: { was: '', email: who, name: `Ina ${tag}`, phone: '', company: 'Harbor', notes: '', groups: [], more: { phones: [], title: '', address: `Kai ${tag}\n20457 Hamburg`, website: '' } } })).ok()).toBe(true);
+	const calendars = (await (await page.request.get('/api/cal/calendars')).json()) as { id: string }[];
+	const start = new Date(Date.now() - 5 * 864e5);
+	for (const location of [`Studio ${tag}`, 'https://call.example/x'])
+		expect((await page.request.post('/api/cal/event', { data: { id: '', calendar: calendars[0].id, title: `Was ${tag}`, start, end: new Date(+start + 36e5), allDay: false, location, description: '', repeat: '' } })).ok()).toBe(true);
+	await page.goto('/mail?view=calendar');
+	await expect(page.locator('.cal-item').first()).toBeVisible();
+	await page.getByRole('button', { name: 'New event' }).click();
+	const field = dialog().getByRole('combobox', { name: 'Location' });
+	const options = dialog().getByRole('listbox', { name: 'Location' }).getByRole('option');
+	await field.fill(`studio ${tag}`.toUpperCase());
+	await expect(options).toHaveText([`Studio ${tag}`]);
+	await field.fill('call.example');
+	await expect(options).toHaveCount(0);
+	// By the name of who is there, from the keyboard.
+	await field.fill(`ina ${tag}`);
+	await expect(options).toHaveCount(1);
+	await shot('place');
+	await page.keyboard.press('ArrowDown');
+	await page.keyboard.press('Enter');
+	await expect(field).toHaveValue(`Kai ${tag}, 20457 Hamburg`);
+	await expect(options).toHaveCount(0);
+	await field.fill(`ina ${tag}`);
+	await expect(options).toHaveCount(1);
+	// Escape closes the suggestions, not the form.
+	await page.keyboard.press('Escape');
+	await expect(options).toHaveCount(0);
+	await expect(dialog()).toBeVisible();
+	// Invited, theirs comes first without a word typed.
+	await field.fill('');
+	await dialog().getByLabel('Invite people').fill(who);
+	await page.keyboard.press('Enter');
+	await field.click();
+	await expect(options.first()).toContainText(`Kai ${tag}`);
+	await options.first().click();
+	await expect(field).toHaveValue(`Kai ${tag}, 20457 Hamburg`);
+	await page.setViewportSize({ width: 390, height: 780 });
+	await field.fill('k');
+	await field.fill('');
+	await expect(options.first()).toBeVisible();
+	await shot('place-phone');
+});

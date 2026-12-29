@@ -16,9 +16,17 @@
 		if (card) return;
 		void store.card(accountId, person.email).then((c) => (card = c));
 	}
-	const name = $derived(card?.found && card.name ? card.name : display(person));
+	const name = $derived(card?.found && card.name ? card.name : card?.contact?.name || display(person));
+	const noted = $derived(card?.contact);
 	const email = $derived(card?.found && card.email ? card.email : person.email);
-	const role = $derived(card?.found ? [card.job_title, card.department].filter(Boolean).join(' · ') : '');
+	const role = $derived((card?.found ? [card.job_title, card.department].filter(Boolean).join(' · ') : '') || (noted?.more?.title ?? ''));
+	const company = $derived((card?.found && card.company) || noted?.company);
+	// The directory's numbers, then those of the address book it doesn't have.
+	const phones = $derived.by(() => {
+		const all = [...(card?.found ? [{ n: card.phone, mobile: false }, { n: card.mobile, mobile: true }] : []), ...[noted?.phone, ...(noted?.more?.phones ?? [])].map((n) => ({ n, mobile: false }))];
+		const bare = (n = '') => n.replace(/[^+\d]/g, '');
+		return all.filter((p, i): p is { n: string; mobile: boolean } => !!bare(p.n) && all.findIndex((o) => bare(o.n) === bare(p.n)) === i).slice(0, 4);
+	});
 	function copy() {
 		void navigator.clipboard?.writeText(email).then(() => store.notify(t('card.copied')));
 	}
@@ -46,26 +54,26 @@
 			<div class="pc-who">
 				<b title={name}>{name}</b>
 				{#if role}<div class="pc-role">{role}</div>{/if}
-				{#if card?.found && card.company}<div class="pc-muted">{card.company}</div>{/if}
+				{#if company}<div class="pc-muted">{company}</div>{/if}
 				{#if name !== email && !card?.found}<div class="pc-mail"><span title={email}>{email}</span>{@render copyButton()}</div>{/if}
 			</div>
 			{#if name === email && !card?.found}{@render copyButton()}{/if}
 		</div>
-		{#if card?.found}
+		{#if card?.found || phones.length || noted?.more?.address || noted?.notes}
 			<dl class="pc-facts">
-				<dt><Icon name="mail" size={14} /></dt>
-				<dd class="pc-mail"><span title={email}>{email}</span>{@render copyButton()}</dd>
-				{#if card.phone}<dt><Icon name="phone" size={14} /></dt><dd><a href={'tel:' + card.phone.replace(/[^+\d]/g, '')}>{card.phone}</a></dd>{/if}
-				{#if card.mobile}<dt><Icon name="phone" size={14} /></dt><dd><a href={'tel:' + card.mobile.replace(/[^+\d]/g, '')}>{card.mobile}</a> <span class="pc-muted">{t('card.mobile')}</span></dd>{/if}
-				{#if card.office}<dt><Icon name="pin" size={14} /></dt><dd>{card.office}</dd>{/if}
+				{#if card?.found}<dt><Icon name="mail" size={14} /></dt><dd class="pc-mail"><span title={email}>{email}</span>{@render copyButton()}</dd>{/if}
+				{#each phones as p (p.n)}<dt><Icon name="phone" size={14} /></dt><dd><a href={'tel:' + p.n.replace(/[^+\d]/g, '')}>{p.n}</a>{#if p.mobile} <span class="pc-muted">{t('card.mobile')}</span>{/if}</dd>{/each}
+				{#if card?.found && card.office}<dt><Icon name="pin" size={14} /></dt><dd>{card.office}</dd>{/if}
+				{#if noted?.more?.address}<dt><Icon name="pin" size={14} /></dt><dd class="pc-lines">{noted.more.address}</dd>{/if}
+				{#if noted?.notes}<dt><Icon name="list" size={14} /></dt><dd class="pc-lines">{noted.notes}</dd>{/if}
 			</dl>
-			{#if card.manager}
+			{#if card?.manager}
 				<div class="pc-section">
 					<div class="pc-label">{t('card.manager')}</div>
 					<div class="pc-row"><span class="av" style:--avatar="24px" style:--h={hue(card.manager.email)}>{initials(card.manager.name)}</span>{card.manager.name}</div>
 				</div>
 			{/if}
-			{#if card.direct_reports}<div class="pc-muted pc-section">{t('card.reports', { n: card.direct_reports })}</div>{/if}
+			{#if card?.direct_reports}<div class="pc-muted pc-section">{t('card.reports', { n: card.direct_reports })}</div>{/if}
 		{/if}
 		<div class="pc-actions">
 			<button class="btn primary" onclick={() => store.compose({ accountId, to: email })}><Icon name="pencil" size={16} />{t('card.mail')}</button>
@@ -172,6 +180,14 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	.pc-facts .pc-lines {
+		white-space: pre-line;
+		overflow-wrap: anywhere;
+		display: -webkit-box;
+		-webkit-box-orient: vertical;
+		-webkit-line-clamp: 4;
+		line-clamp: 4;
 	}
 	.pc-section {
 		border-top: 1px solid var(--tern-border);

@@ -305,6 +305,8 @@ export interface ProfileCard {
 	found: boolean;
 	/** In the user's address book. */
 	saved?: boolean;
+	/** What the user wrote down about them. */
+	contact?: Contact;
 	name?: string;
 	email?: string;
 	company?: string;

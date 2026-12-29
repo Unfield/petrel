@@ -988,6 +988,19 @@ func TestContactDetails(t *testing.T) {
 	api(t, c, "POST", "/api/contacts/change", map[string]any{"emails": []string{"grace@navy.example", "mary@science.example", "emmy@math.example"}, "remove": true}, nil)
 	importContacts(t, c, vcf, 200)
 	check("exported and back")
+	// Whoever an address belongs to is found by each of theirs.
+	saveContact(t, c, map[string]any{"email": "grace@navy.example", "name": "Grace", "phone": "+1 555 1", "others": []string{"g_h@home.example"}})
+	ctx, user := context.Background(), int64(1)
+	for _, a := range []string{"Grace@Navy.example", "g_h@home.example"} {
+		if p, err := app.Current.Mail.SavedContact(ctx, user, a); err != nil || p == nil || p.Email != "grace@navy.example" || p.More == nil || p.More.Title != "Rear Admiral" {
+			t.Errorf("by %s: %+v %v", a, p, err)
+		}
+	}
+	for _, a := range []string{"", "gxh@home.example"} {
+		if p, err := app.Current.Mail.SavedContact(ctx, user, a); err != nil || p != nil {
+			t.Errorf("by %q: %+v %v", a, p, err)
+		}
+	}
 	// An app that doesn't know of them, also when the address changes.
 	saveContact(t, c, map[string]any{"was": "emmy@math.example", "email": "en@math.example", "name": "Emmy", "phone": "0551 1"})
 	if p := saved("")["en@math.example"]; p.Phone != "0551 1" || p.More.Title != "Professorin" || len(p.More.Phones) != 0 {

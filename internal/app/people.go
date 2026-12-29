@@ -37,17 +37,19 @@ type Person struct {
 type Card struct {
 	Found bool `json:"found"`
 	// Saved: the address is in the user's address book.
-	Saved         bool    `json:"saved"`
-	Name          string  `json:"name,omitempty"`
-	Email         string  `json:"email,omitempty"`
-	Company       string  `json:"company,omitempty"`
-	JobTitle      string  `json:"job_title,omitempty"`
-	Department    string  `json:"department,omitempty"`
-	Office        string  `json:"office,omitempty"`
-	Phone         string  `json:"phone,omitempty"`
-	Mobile        string  `json:"mobile,omitempty"`
-	Manager       *Person `json:"manager,omitempty"`
-	DirectReports int     `json:"direct_reports,omitempty"`
+	Saved bool `json:"saved"`
+	// Contact is what the user wrote down about them.
+	Contact       *Contact `json:"contact,omitempty"`
+	Name          string   `json:"name,omitempty"`
+	Email         string   `json:"email,omitempty"`
+	Company       string   `json:"company,omitempty"`
+	JobTitle      string   `json:"job_title,omitempty"`
+	Department    string   `json:"department,omitempty"`
+	Office        string   `json:"office,omitempty"`
+	Phone         string   `json:"phone,omitempty"`
+	Mobile        string   `json:"mobile,omitempty"`
+	Manager       *Person  `json:"manager,omitempty"`
+	DirectReports int      `json:"direct_reports,omitempty"`
 }
 
 // People returns the card of in.Address as seen from one of the user's

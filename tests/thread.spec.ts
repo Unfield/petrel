@@ -1062,3 +1062,17 @@ test('files go to the provider’s picker from wherever they are shown', async (
 	await expect(page.locator('.fcard', { hasText: `bild-${tag}.md` }).getByTestId('files-edit')).toHaveCount(0);
 	await page.context().unroute('https://office.test/**');
 });
+
+test('the card over a name shows what the contacts say', async () => {
+	const data = { was: '', email: 'bookings@skyline-travel.test', name: 'Skyline Bookings', phone: '+49 40 555', company: 'Skyline', notes: 'Ask for Jo', groups: [], more: { phones: ['+49 170 556'], title: 'Travel desk', address: 'Am Kai 3\n20457 Hamburg', website: '' } };
+	expect((await page.request.post('/api/contacts/list', { data })).ok()).toBe(true);
+	await page.goto('/mail');
+	await page.locator('.row', { hasText: 'Skyline Travel' }).first().click();
+	await page.locator('.pc-trigger').first().hover();
+	const card = page.getByTestId('person-card');
+	for (const x of ['Skyline Bookings', 'Travel desk', 'Skyline', '+49 40 555', '+49 170 556', '20457 Hamburg', 'Ask for Jo', 'Show in contacts']) await expect(card).toContainText(x);
+	if (process.env.SHOTS) await (await page.waitForTimeout(300), page.screenshot({ path: `${process.env.SHOTS}/person-noted.png` }));
+	expect(await card.evaluate((e) => { const b = e.parentElement!; return [b.scrollWidth - b.clientWidth, b.scrollHeight - b.clientHeight]; })).toEqual([0, 0]);
+	await page.mouse.move(0, 0);
+	expect((await page.request.post('/api/contacts/list', { data: { email: data.email, remove: true } })).ok()).toBe(true);
+});
