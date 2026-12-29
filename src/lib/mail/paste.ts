@@ -121,20 +121,52 @@ export function cleanPaste(html: string): string {
 	return doc.body.textContent?.trim() || doc.body.querySelector('img, hr, table') ? doc.body.innerHTML.trim() : '';
 }
 
-const LOOK = /^(color|background-color|font-family|font-size|font-weight|font-style|text-align|text-decoration(-line)?|vertical-align|margin-left|margin-inline-start|padding-left|width|height|max-width|border(-.*)?|padding(-.*)?|white-space)$/;
+const LOOK = /^(color|background-color|font-family|font-size|font-weight|font-style|text-align|text-decoration(-line)?|vertical-align|margin-left|margin-inline-start|width|height|max-width|border-(collapse|spacing)|border(-(top|right|bottom|left))?(-(color|style|width))?|padding(-(top|right|bottom|left))?|white-space)$/;
+const LOADS = /url|image|src|expression|\\/i;
+const OWN = /^(alt|width|height|colspan|rowspan|start|align|dir|style|data-signature)$/i;
+
+function keepOwn(el: HTMLElement) {
+	const mention = el.tagName === 'A' && el.classList.contains('mention');
+	for (const { name, value } of [...el.attributes]) {
+		const keep =
+			OWN.test(name) ||
+			(name === 'href' && el.tagName === 'A' && /^(https?|mailto|tel):/i.test(value)) ||
+			(name === 'src' && el.tagName === 'IMG' && /^(https?:|data:image\/(png|jpe?g|gif|webp);)/i.test(value)) ||
+			// A picture of a quoted message that waits to be shown.
+			(name === 'data-held-src' && el.tagName === 'IMG' && /^(https?:)?\/\//i.test(value)) ||
+			(/^(color|face|size)$/.test(name) && el.tagName === 'FONT');
+		if (!keep) el.removeAttribute(name);
+	}
+	if (mention) el.className = 'mention';
+}
 
 /** Text copied from the message itself, in its own look. The browser writes
- * the page's whole style on it, which doesn't belong in a message. */
+ * the page's whole style on it, which doesn't belong in a message. That the
+ * text is the same doesn't prove where the HTML is from, so it's cleaned as
+ * strictly as any: only known elements, attributes and addresses. */
 export function ownPaste(html: string, base: CSSStyleDeclaration): string {
 	const doc = new DOMParser().parseFromString(html, 'text/html');
-	doc.querySelectorAll('meta, style, script').forEach((n) => n.remove());
-	for (const el of [...doc.body.querySelectorAll<HTMLElement>('[style]')].reverse()) {
+	doc.querySelectorAll(DROP).forEach((n) => n.remove());
+	const notes = doc.createTreeWalker(doc.body, NodeFilter.SHOW_COMMENT);
+	const gone: Node[] = [];
+	while (notes.nextNode()) gone.push(notes.currentNode);
+	gone.forEach((n) => n.parentNode?.removeChild(n));
+	// Children first: an element is unwrapped once its own are done.
+	for (const el of [...doc.body.querySelectorAll<HTMLElement>('*')].reverse()) {
+		if (!KEEP.test(el.tagName) && !/^(SPAN|FONT|BLOCKQUOTE)$/.test(el.tagName)) {
+			el.replaceWith(...el.childNodes);
+			continue;
+		}
+		keepOwn(el);
 		const cell = /^(TABLE|T[DHR])$/.test(el.tagName);
-		for (const p of [...el.style]) if (!LOOK.test(p) || (!cell && el.style.getPropertyValue(p) === base.getPropertyValue(p))) el.style.removeProperty(p);
+		for (const p of [...el.style]) {
+			const v = el.style.getPropertyValue(p);
+			if (!LOOK.test(p) || LOADS.test(v) || (!cell && v === base.getPropertyValue(p))) el.style.removeProperty(p);
+		}
 		if (!el.style.length) el.removeAttribute('style');
-		if (el.tagName === 'SPAN' && !el.attributes.length) el.replaceWith(...el.childNodes);
+		if ((el.tagName === 'SPAN' && !el.attributes.length) || (el.tagName === 'A' && !el.hasAttribute('href')) || (el.tagName === 'IMG' && !el.hasAttribute('src'))) el.replaceWith(...el.childNodes);
 	}
-	return doc.body.innerHTML.replace(/<!--(Start|End)Fragment-->/g, '').trim();
+	return doc.body.innerHTML.trim();
 }
 
 /** Whether there is text in it, not only a picture. */

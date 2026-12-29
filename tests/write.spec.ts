@@ -491,6 +491,41 @@ test('what was copied from the message keeps its colour', async () => {
 	expect(await body().innerHTML()).not.toMatch(/span style="color/);
 });
 
+test('pasted HTML is cleaned, whatever it says it is', async () => {
+	const evil =
+		'<p onclick="window.pwned=1">Hi<img src="x:" onerror="window.pwned=1"><img src="https://petrel.test/a.png" onerror="window.pwned=1" onload="window.pwned=1"></p>' +
+		'<iframe src="https://petrel.test"></iframe><form action="https://petrel.test"><input name="p"><button>Go</button></form><svg onload="window.pwned=1"><a href="javascript:window.pwned=1">s</a></svg>' +
+		'<math><mtext><table><mglyph><style><img src=x onerror=window.pwned=1></style></mglyph></table></mtext></math><!--<img src=x onerror=window.pwned=1>-->' +
+		'<a href="javascript:window.pwned=1">l</a><a href=" java\nscript:window.pwned=1">m</a><div id="x" class="modal-wrap" style="position:fixed;inset:0;background-image:url(https://petrel.test/b.png);border-image:url(https://petrel.test/c.png)">d</div>';
+	const clean = async () => {
+		const found = await body().evaluate((e) => {
+			const all = [...e.querySelectorAll('*')];
+			return {
+				tags: all.map((x) => x.tagName.toLowerCase()).filter((x) => /^(iframe|form|input|button|svg|math|style|script|mglyph|mtext)$/.test(x)),
+				attributes: all.flatMap((x) => [...x.attributes].map((a) => a.name)).filter((x) => /^on|^id$|^class$/.test(x)),
+				text: /javascript:|java\s*script|url\(|position|onerror/i.test(e.innerHTML)
+			};
+		});
+		expect(found).toEqual({ tags: [], attributes: [], text: false });
+		expect(await page.evaluate(() => (window as unknown as { pwned?: number }).pwned)).toBeUndefined();
+	};
+	await compose();
+	await body().click();
+	// HTML alone, without its text, before anything was copied here.
+	await pasteHTML(evil, '');
+	await expect(body()).toContainText('Hi');
+	await clean();
+	// The same text as was copied here, but not the same HTML.
+	await page.keyboard.press('ControlOrMeta+a');
+	await page.keyboard.type('Mine');
+	await page.keyboard.press('ControlOrMeta+a');
+	await page.evaluate(() => document.execCommand('copy'));
+	await pasteHTML(`<b>Mine</b>${evil}`, 'Mine');
+	await expect(body().locator('b').first()).toHaveText('Mine');
+	await expect(body()).toContainText('Hi');
+	await clean();
+});
+
 test('a mistyped provider is noticed and put right', async () => {
 	await compose();
 	await page.keyboard.type('mia@gmial.com, tom@mail.com, eva@outlook.dk, ben@web.de, jo@gmail.con,');

@@ -1089,7 +1089,7 @@
 		const url = e.clipboardData?.getData('text/plain').trim() ?? '';
 		const sel = getSelection();
 		if (!/^https?:\/\/\S+$/i.test(url)) {
-			const clean = !rich ? '' : squeeze(url) !== copied ? cleanPaste(rich) : body ? ownPaste(rich, getComputedStyle(body)) : '';
+			const clean = !rich ? '' : body && copied && squeeze(url) === copied ? ownPaste(rich, getComputedStyle(body)) : cleanPaste(rich);
 			if (!clean) return;
 			e.preventDefault();
 			// What's typed next looks as it did before, not like the end of this.
