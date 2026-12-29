@@ -1,6 +1,7 @@
 <script lang="ts">
 	// The slides of a PowerPoint file, one below the other.
 	import { t } from '@ternkit/tern';
+	import Chart from './Chart.svelte';
 	import type { Deck, SlideText } from './slides';
 
 	let { deck }: { deck: Deck } = $props();
@@ -38,7 +39,7 @@
 							<div class="pic" style:border-radius={x.round} style:clip-path={x.clip}><img src={x.img} alt={x.alt ?? ''} loading="lazy" style:width="{100 / (1 - c[1] - c[3])}%" style:height="{100 / (1 - c[0] - c[2])}%" style:left="{(-c[3] / (1 - c[1] - c[3])) * 100}%" style:top="{(-c[0] / (1 - c[0] - c[2])) * 100}%" /></div>
 						{/if}
 						{#if x.text}<div class={["text", { nowrap: x.text.nowrap }]} style:justify-content={x.text.anchor} style:padding={x.text.inset.map(cqw).join(' ')}>{@render words(x.text)}</div>{/if}
-						{#if x.chart}<div class="chart">{t('m.lb.chart')}</div>{/if}
+						{#if x.chart && x.pt}<Chart chart={x.chart} w={x.pt[0]} h={x.pt[1]} />{:else if x.pt}<div class="chart">{t('m.lb.chart')}</div>{/if}
 						{#if x.table}
 							<table>
 								<colgroup>{#each x.table.cols as c, j (j)}<col style:width="{c}%" />{/each}</colgroup>
@@ -64,7 +65,7 @@
 	.slide { position: relative; overflow: hidden; container-type: inline-size; color: #000; color-scheme: light; box-shadow: 0 0 0 1px var(--border), 0 2px 10px rgb(0 0 0 / 0.12); font-family: Arial, sans-serif; content-visibility: auto; }
 	.n { font-size: 12px; color: var(--text-2); text-align: center; }
 	.shape { position: absolute; }
-	.fill, .pic, svg { position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; }
+	.fill, .pic, .shape > svg { position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; }
 	svg { overflow: visible; }
 	.pic { overflow: hidden; }
 	.pic img { position: absolute; max-width: none; }

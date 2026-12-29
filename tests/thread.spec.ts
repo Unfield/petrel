@@ -812,16 +812,23 @@ function zip(files: Record<string, string | Buffer>): Buffer {
 	return Buffer.concat([...parts, dir, end]);
 }
 
+/** A chart as Office writes it, with the numbers it last showed. */
+function plot(kind: string, values: (string | number)[], more = '') {
+	const cache = (list: (string | number)[]) => `<c:ptCount val="${list.length}"/>${list.map((v, i) => `<c:pt idx="${i}"><c:v>${v}</c:v></c:pt>`).join('')}`;
+	return `<c:chartSpace xmlns:c="c" xmlns:a="a"><c:chart><c:title><c:tx><c:rich><a:p><a:r><a:t>Umsatz</a:t></a:r></a:p></c:rich></c:tx></c:title><c:plotArea><c:${kind}><c:barDir val="col"/><c:ser><c:idx val="0"/><c:tx><c:v>2026</c:v></c:tx><c:cat><c:strRef><c:strCache>${cache(values.map((_, i) => `Q${i + 1}`))}</c:strCache></c:strRef></c:cat><c:val><c:numRef><c:numCache>${cache(values)}</c:numCache></c:numRef></c:val></c:ser></c:${kind}>${more}</c:plotArea><c:legend><c:legendPos val="b"/></c:legend></c:chart></c:chartSpace>`;
+}
+
 test('Word and Excel files open in Petrel', async () => {
 	const w = (inner: string) => `<?xml version="1.0"?><w:document xmlns:w="w" xmlns:r="r" xmlns:a="a">${inner}</w:document>`;
 	const p = (text: string, props = '', run = '') => `<w:p><w:pPr>${props}</w:pPr><w:r><w:rPr>${run}</w:rPr><w:t>${text}</w:t></w:r></w:p>`;
 	const item = (text: string, id: number, depth = 0) => p(text, `<w:numPr><w:ilvl w:val="${depth}"/><w:numId w:val="${id}"/></w:numPr>`);
 	const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 	const docx = zip({
-		'word/document.xml': w(`<w:body>${p('Angebot', '<w:pStyle w:val="berschrift1"/>')}${p('Wichtig', '', '<w:b/>')}${item('Erstens', 1)}${item('Unterpunkt', 1, 1)}${item('Zweitens', 1)}${item('Punkt', 2)}${item('Riesig', 3)}${item('Negativ', 4)}<w:p><w:hyperlink r:id="ok"><w:r><w:t>Seite</w:t></w:r></w:hyperlink><w:hyperlink r:id="bad"><w:r><w:t>Falle</w:t></w:r></w:hyperlink><w:r><w:footnoteReference w:id="2"/></w:r><w:del><w:r><w:delText>weg</w:delText></w:r></w:del></w:p><w:p><w:r><w:drawing><a:extent cx="381000"/><a:blip r:embed="pic"/></w:drawing></w:r></w:p><w:tbl><w:tr><w:tc>${p('Preis')}</w:tc><w:tc>${p('900 &lt;b&gt;')}</w:tc></w:tr></w:tbl></w:body>`),
+		'word/document.xml': w(`<w:body>${p('Angebot', '<w:pStyle w:val="berschrift1"/>')}${p('Wichtig', '', '<w:b/>')}${item('Erstens', 1)}${item('Unterpunkt', 1, 1)}${item('Zweitens', 1)}${item('Punkt', 2)}${item('Riesig', 3)}${item('Negativ', 4)}<w:p><w:hyperlink r:id="ok"><w:r><w:t>Seite</w:t></w:r></w:hyperlink><w:hyperlink r:id="bad"><w:r><w:t>Falle</w:t></w:r></w:hyperlink><w:r><w:footnoteReference w:id="2"/></w:r><w:del><w:r><w:delText>weg</w:delText></w:r></w:del></w:p><w:p><w:r><w:drawing><a:extent cx="381000"/><a:blip r:embed="pic"/></w:drawing></w:r></w:p><w:p><w:r><w:drawing><a:extent cx="2540000" cy="1270000"/><c:chart xmlns:c="c" r:id="plot"/></w:drawing></w:r></w:p><w:tbl><w:tr><w:tc>${p('Preis')}</w:tc><w:tc>${p('900 &lt;b&gt;')}</w:tc></w:tr></w:tbl></w:body>`),
 		'word/styles.xml': w('<w:style w:styleId="berschrift1"><w:name w:val="heading 1"/></w:style>'),
 		'word/numbering.xml': w('<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl><w:lvl w:ilvl="1"><w:numFmt w:val="lowerLetter"/><w:lvlText w:val="%1%2)"/></w:lvl></w:abstractNum><w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/></w:lvl></w:abstractNum><w:abstractNum w:abstractNumId="2"><w:lvl w:ilvl="0"><w:start w:val="1000000000"/><w:numFmt w:val="lowerRoman"/></w:lvl></w:abstractNum><w:abstractNum w:abstractNumId="3"><w:lvl w:ilvl="0"><w:start w:val="-9"/><w:numFmt w:val="lowerLetter"/></w:lvl></w:abstractNum><w:num w:numId="3"><w:abstractNumId w:val="2"/></w:num><w:num w:numId="4"><w:abstractNumId w:val="3"/></w:num><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>'),
-		'word/_rels/document.xml.rels': '<Relationships><Relationship Id="ok" TargetMode="External" Target="https://office.test/x"/><Relationship Id="bad" TargetMode="External" Target="javascript:alert(1)"/><Relationship Id="pic" Target="media/a.png"/></Relationships>',
+		'word/_rels/document.xml.rels': '<Relationships><Relationship Id="ok" TargetMode="External" Target="https://office.test/x"/><Relationship Id="bad" TargetMode="External" Target="javascript:alert(1)"/><Relationship Id="pic" Target="media/a.png"/><Relationship Id="plot" Target="charts/chart1.xml"/></Relationships>',
+		'word/charts/chart1.xml': plot('lineChart', [3, 5, 4]),
 		'word/footnotes.xml': w(`<w:footnote w:id="0"/><w:footnote w:id="2">${p('Zzgl. MwSt.')}</w:footnote>`),
 		'word/media/a.png': pixel
 	});
@@ -856,6 +863,9 @@ test('Word and Excel files open in Petrel', async () => {
 	expect(await paper.locator('img').evaluate((i) => i.clientWidth)).toBe(40);
 	await expect(paper.locator('sup')).toHaveText('1');
 	await expect(paper.locator('.lb-notes')).toHaveText(/1\s*Zzgl\. MwSt\./);
+	const drawn = paper.getByRole('img', { name: 'Umsatz' });
+	await expect(drawn).toContainText('Q3');
+	expect(await drawn.evaluate((e) => Math.round((e.clientWidth / e.clientHeight) * 10))).toBe(20);
 	await shot('word');
 
 	await page.keyboard.press('ArrowRight');
@@ -904,21 +914,27 @@ test('PowerPoint files open in Petrel, slide by slide', async () => {
 	const tree = (inner: string) => `<p:cSld><p:spTree>${inner}</p:spTree></p:cSld>`;
 	const link = (list: Record<string, string>) => `<Relationships>${Object.entries(list).map(([id, to]) => `<Relationship Id="${id}" ${/^\w+:/.test(to) ? 'TargetMode="External" ' : ''}Target="${to}"/>`).join('')}</Relationships>`;
 	const title = '<p:ph type="title"/>';
-	const pptx = zip({
+	const parts: Record<string, string | Buffer> = {
 		'ppt/presentation.xml': root('presentation', '<p:sldIdLst><p:sldId id="1" r:id="a"/><p:sldId id="2" r:id="b"/><p:sldId id="3" r:id="c"/></p:sldIdLst><p:sldSz cx="1000" cy="500"/>'),
 		'ppt/_rels/presentation.xml.rels': link({ a: 'slides/slide1.xml', b: 'slides/slide2.xml', c: 'slides/slide3.xml' }),
 		'ppt/slides/slide1.xml': root('sld', tree(sp(title, '', say('Quartal') + say('Punkt', '', '<a:pPr><a:buChar char="§"/></a:pPr>') + say('Eins', '', '<a:pPr><a:buAutoNum type="arabicPeriod" startAt="999999999"/></a:pPr>')) + sp('', `${xfrm(500, 250, 100, 50)}<a:prstGeom prst="ellipse"/><a:solidFill><a:srgbClr val="ff0000"/></a:solidFill>`, say('Falle', '<a:hlinkClick r:id="bad"/>') + say('Seite', '<a:hlinkClick r:id="ok"/>')) + `<p:pic><p:nvPicPr><p:cNvPr id="2" descr="Ein Punkt"/></p:nvPicPr><p:blipFill><a:blip r:embed="pic"/></p:blipFill><p:spPr>${xfrm(0, 0, 100, 100)}</p:spPr></p:pic><p:pic><p:nvPicPr><p:cNvPr id="3" descr="Spion"/></p:nvPicPr><p:blipFill><a:blip r:embed="spy"/></p:blipFill><p:spPr>${xfrm(0, 0, 100, 100)}</p:spPr></p:pic>`)),
 		'ppt/slides/_rels/slide1.xml.rels': link({ l: '../slideLayouts/slideLayout1.xml', pic: '../media/a.png', bad: 'javascript:alert(1)', ok: 'https://office.test/x', spy: 'https://spy.test/a.png' }),
 		'ppt/slides/slide2.xml': `${root('sld', tree(sp(title, '', say('Versteckt')))).replace('<p:sld ', '<p:sld show="0" ')}`,
-		'ppt/slides/slide3.xml': root('sld', tree(`<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="4"/></p:nvGraphicFramePr><p:xfrm><a:off x="100" y="100"/><a:ext cx="800" cy="200"/></p:xfrm><a:graphic><a:graphicData uri="table"><a:tbl><a:tblGrid><a:gridCol w="600"/><a:gridCol w="200"/></a:tblGrid><a:tr h="50"><a:tc gridSpan="2"><a:txBody>${say('Preis')}</a:txBody></a:tc><a:tc hMerge="1"/></a:tr><a:tr h="50"><a:tc><a:txBody>${say('Netto')}</a:txBody></a:tc><a:tc><a:txBody>${say('900 &lt;b&gt;')}</a:txBody></a:tc></a:tr></a:tbl></a:graphicData></a:graphic></p:graphicFrame>`)),
-		'ppt/slides/_rels/slide3.xml.rels': link({ l: '../slideLayouts/slideLayout1.xml' }),
+		'ppt/slides/slide3.xml': root('sld', tree(`<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="4"/></p:nvGraphicFramePr><p:xfrm><a:off x="100" y="100"/><a:ext cx="800" cy="200"/></p:xfrm><a:graphic><a:graphicData uri="table"><a:tbl><a:tblGrid><a:gridCol w="600"/><a:gridCol w="200"/></a:tblGrid><a:tr h="50"><a:tc gridSpan="2"><a:txBody>${say('Preis')}</a:txBody></a:tc><a:tc hMerge="1"/></a:tr><a:tr h="50"><a:tc><a:txBody>${say('Netto')}</a:txBody></a:tc><a:tc><a:txBody>${say('900 &lt;b&gt;')}</a:txBody></a:tc></a:tr></a:tbl></a:graphicData></a:graphic></p:graphicFrame>${['bars', 'odd', 'radar', 'gone'].map((id, i) => `<p:graphicFrame><p:xfrm><a:off x="${i * 250}" y="320"/><a:ext cx="240" cy="160"/></p:xfrm><a:graphic><a:graphicData uri="x/chart"><c:chart xmlns:c="c" r:id="${id}"/></a:graphicData></a:graphic></p:graphicFrame>`).join('')}`)),
+		'ppt/slides/_rels/slide3.xml.rels': link({ l: '../slideLayouts/slideLayout1.xml', bars: '../charts/bars.xml', odd: '../charts/odd.xml', radar: '../charts/radar.xml', gone: '../charts/gone.xml' }),
+		'ppt/charts/bars.xml': plot('barChart', [10, -5, 20]),
+		'ppt/charts/odd.xml': plot('barChart', ['1e308', '-9e99', '9e99', 'NaN', '', 0], '<c:valAx><c:scaling><c:max val="-1e300"/><c:min val="5"/></c:scaling></c:valAx>'),
+		'ppt/charts/radar.xml': plot('radarChart', [1, 2]),
 		'ppt/slideLayouts/slideLayout1.xml': root('sldLayout', tree(sp(title, xfrm(100, 50, 800, 100), say('Titel hier')) + sp('', xfrm(900, 450, 100, 50), say('Firma')))),
 		'ppt/slideLayouts/_rels/slideLayout1.xml.rels': link({ m: '../slideMasters/slideMaster1.xml' }),
 		'ppt/slideMasters/slideMaster1.xml': root('sldMaster', `<p:cSld><p:bg><p:bgPr><a:solidFill><a:schemeClr val="bg1"/></a:solidFill></p:bgPr></p:bg><p:spTree/></p:cSld><p:clrMap bg1="lt1" tx1="dk1"/><p:txStyles><p:titleStyle><a:lvl1pPr algn="ctr"><a:defRPr sz="4000" b="1"/></a:lvl1pPr></p:titleStyle></p:txStyles>`),
 		'ppt/slideMasters/_rels/slideMaster1.xml.rels': link({ t: '../theme/theme1.xml' }),
 		'ppt/theme/theme1.xml': '<a:theme xmlns:a="a"><a:themeElements><a:clrScheme><a:dk1><a:srgbClr val="112233"/></a:dk1><a:lt1><a:srgbClr val="FFEEDD"/></a:lt1></a:clrScheme></a:themeElements></a:theme>',
 		'ppt/media/a.png': pixel
-	});
+	};
+	// Written above in thousandths of a slide ten inches wide.
+	for (const [name, x] of Object.entries(parts)) if (typeof x === 'string' && !name.includes('chart')) parts[name] = x.replace(/ (x|y|cx|cy|w|h)="(\d+)"/g, (_, k, n) => ` ${k}="${+n * 9144}"`);
+	const pptx = zip(parts);
 	const asked: string[] = [];
 	page.on('request', (r) => asked.push(r.url()));
 	await deliver(
@@ -947,6 +963,16 @@ test('PowerPoint files open in Petrel, slide by slide', async () => {
 	await expect(deck.getByRole('img', { name: 'Ein Punkt' })).toBeVisible();
 	await expect(slide.nth(1).locator('td')).toHaveText(['Preis', 'Netto', '900 <b>']);
 	await expect(slide.nth(1).locator('td').first()).toHaveAttribute('colspan', '2');
+	const charts = slide.nth(1).getByTestId('chart');
+	await expect(charts).toHaveCount(2); // the others are only named
+	await expect(slide.nth(1).locator('.chart')).toHaveText([/^Chart/, /^Chart/]);
+	const bars = charts.first().locator('path:has(title)');
+	await expect(bars).toHaveCount(3);
+	await expect(bars.nth(1).locator('title')).toHaveText('Q2, 2026: -5');
+	const tall = await bars.evaluateAll((list) => list.map((b) => (b as SVGPathElement).getBBox().height));
+	expect(tall[0] / tall[1]).toBeCloseTo(2, 1);
+	expect(tall[2] / tall[0]).toBeCloseTo(2, 1);
+	expect(await charts.nth(1).evaluate((e) => /NaN|Infinity/.test(e.innerHTML.replace(/<title>.*?<\/title>/g, '')))).toBe(false);
 	expect(asked.filter((u) => u.includes('spy.test'))).toEqual([]);
 	await page.keyboard.press('Escape');
 });

@@ -8,7 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- PowerPoint files (.pptx) open in Petrel too: every slide with its text, bullets, pictures, shapes and tables in place, in the colours of its design. Charts are only named so far.
+- PowerPoint files (.pptx) open in Petrel too: every slide with its text, bullets, pictures, shapes and tables in place, in the colours of its design.
+- Charts in PowerPoint and Word files are drawn too: columns, bars, lines, areas, pies and points, each saying its number under the pointer.
 
 ### Fixed
 

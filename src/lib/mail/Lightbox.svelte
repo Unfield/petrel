@@ -5,6 +5,7 @@
 	import { t } from '@ternkit/tern';
 	import Icon from './Icon.svelte';
 	import type { Attachment } from './types';
+	import Chart from './Chart.svelte';
 	import Slides from './Slides.svelte';
 	import type { Deck } from './slides';
 	import type { Block, Doc, Run, Sheet } from './office';
@@ -60,7 +61,7 @@
 					const office = await import('./office');
 					const keep = (b: Blob) => pictures[pictures.push(URL.createObjectURL(b)) - 1];
 					if (kind !== 'excel') {
-						const read = kind === 'word' ? { doc: await office.word(bytes, keep) } : { deck: await (await import('./slides')).slides(bytes, keep) };
+						const read = kind === 'word' ? { doc: await office.word(bytes, keep, locale()) } : { deck: await (await import('./slides')).slides(bytes, keep, locale()) };
 						if (stop.signal.aborted) return void pictures.forEach((p) => URL.revokeObjectURL(p));
 						got = { url: file.url, ...read };
 					} else {
@@ -177,7 +178,7 @@
 </div>
 
 {#snippet words(runs: Run[])}
-	{#each runs as r, i (i)}{#if r.img}<img class="lb-pic" src={r.img} alt="" width={r.wide} />{:else if r.note}<sup>{r.note}</sup>{:else if r.href}<a href={r.href} title={r.href} target="_blank" rel="noopener noreferrer" class={{ b: r.b, i: r.i }}>{r.text}</a>{:else}<span class={{ b: r.b, i: r.i, u: r.u, s: r.s }}>{r.text}</span>{/if}{/each}
+	{#each runs as r, i (i)}{#if r.img}<img class="lb-pic" src={r.img} alt="" width={r.wide} />{:else if r.chart}<span class="lb-chart" style:width="{r.wide}pt" style:aspect-ratio="{r.wide} / {r.high}"><Chart chart={r.chart} w={r.wide!} h={r.high!} /></span>{:else if r.note}<sup>{r.note}</sup>{:else if r.href}<a href={r.href} title={r.href} target="_blank" rel="noopener noreferrer" class={{ b: r.b, i: r.i }}>{r.text}</a>{:else}<span class={{ b: r.b, i: r.i, u: r.u, s: r.s }}>{r.text}</span>{/if}{/each}
 {/snippet}
 
 {#snippet written(blocks: Block[])}
@@ -228,6 +229,7 @@
 	.lb-mark { flex: none; min-width: 18px; }
 	.lb-notes { margin-top: 2em; padding-top: 1em; border-top: 1px solid var(--border); font-size: 13px; }
 	.lb-pic { max-width: 100%; height: auto; max-height: none; box-shadow: none; border-radius: 0; background: none; vertical-align: middle; }
+	.lb-chart { display: inline-block; max-width: 100%; background: #fff; }
 	.b, .strong { font-weight: 650; }
 	.i { font-style: italic; }
 	.u { text-decoration: underline; }

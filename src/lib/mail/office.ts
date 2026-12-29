@@ -3,7 +3,10 @@
 // taken from them, for Lightbox.svelte to show; nothing of the file runs
 // or is put into the page as it is.
 
-export type Run = { text?: string; b?: boolean; i?: boolean; u?: boolean; s?: boolean; href?: string; img?: string; wide?: number; note?: number };
+import { chart, type Chart } from './chart';
+import { colors, design, mixed } from './colors';
+
+export type Run = { text?: string; b?: boolean; i?: boolean; u?: boolean; s?: boolean; href?: string; img?: string; wide?: number; note?: number; chart?: Chart; high?: number };
 export type Para = { k: 'p'; level: number; mark?: string; depth: number; align?: string; runs: Run[] };
 export type Block = Para | { k: 'table'; rows: Block[][][] };
 export type Doc = { blocks: Block[]; notes: Block[][]; more: boolean };
@@ -100,13 +103,15 @@ export const letter = (n: number) => String.fromCharCode(97 + ((n - 1) % 26)).re
 export const PICTURE: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp' };
 
 /** A Word file. Its pictures are kept by keep, to be let go of later. */
-export async function word(bytes: ArrayBuffer, keep: (b: Blob) => string): Promise<Doc> {
+export async function word(bytes: ArrayBuffer, keep: (b: Blob) => string, locale: string): Promise<Doc> {
 	const files = unzip(bytes);
 	const part = await mainPart(files, 'word/document.xml');
 	const body = kid(await xml(files, part), 'body');
 	if (!body) throw new Error('no document');
 	const rels = await relations(files, part);
 	const beside = (type: string) => [...rels.values()].find((t) => t.endsWith(`/${type}.xml`)) ?? `word/${type}.xml`;
+
+	const scheme = design(await xml(files, [...rels.values()].find((t) => t.includes('/theme/')) ?? ''));
 
 	// Styles, whose ids are in the language of the author's Word; their
 	// names aren't.
@@ -187,7 +192,12 @@ export async function word(bytes: ArrayBuffer, keep: (b: Blob) => string): Promi
 						const data = type ? await files(file).catch(() => null) : null;
 						if (text) out.push({ ...look, text });
 						text = '';
-						if (data) out.push({ img: keep(new Blob([data], { type })), wide: Math.round(+attr(all(x, 'extent')[0], 'cx') / 9525) || undefined });
+						const plot = rels.get(attr(all(x, 'chart')[0], 'id'));
+						const drawn = plot && (await xml(files, plot).catch(() => null));
+						const c = drawn && chart(drawn, colors(scheme), (n) => mixed(scheme.get(`accent${(n % 6) + 1}`) ?? ''), locale);
+						const wide = (name: string) => Math.min(Math.max(+attr(all(x, 'extent')[0], name) / 12700 || 300, 20), 2000);
+						if (c) out.push({ chart: c, wide: wide('cx'), high: wide('cy') });
+						else if (data) out.push({ img: keep(new Blob([data], { type })), wide: Math.round(+attr(all(x, 'extent')[0], 'cx') / 9525) || undefined });
 						else for (const t of all(x, 'txbxContent').slice(0, 1)) for (const q of kids(t, 'p')) out.push(...(await runs(q)), { text: '\n' });
 					}
 				}

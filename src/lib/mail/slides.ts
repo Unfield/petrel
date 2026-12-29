@@ -1,6 +1,8 @@
 // PowerPoint files as something to look at: each slide with its text,
 // pictures, shapes and tables where they are on it. As in office.ts, only
 // data is taken from the file, for Slides.svelte to show.
+import { chart, type Chart } from './chart';
+import { colors, design, mixed } from './colors';
 import { all, attr, kid, kids, letter, mainPart, PICTURE, relations, roman, unzip, xml } from './office';
 
 /** Sizes are in hundredths of the slide's width (cqw), places in % of it. */
@@ -13,7 +15,7 @@ export type SlideShape = {
 	turn?: string; fill?: string; line?: string; width?: number; round?: string; clip?: string;
 	path?: { d: string; box: string; fill?: boolean };
 	img?: string; crop?: number[]; alt?: string;
-	text?: SlideText; table?: { cols: number[]; rows: { h: number; cells: SlideCell[] }[] }; chart?: boolean;
+	text?: SlideText; table?: { cols: number[]; rows: { h: number; cells: SlideCell[] }[] }; chart?: Chart | null; pt?: [number, number];
 };
 export type Slide = { back: string; shapes: SlideShape[] };
 export type Deck = { ratio: number; slides: Slide[]; more: boolean };
@@ -38,30 +40,8 @@ const num = (e: Element | null | undefined, name: string, or = 0) => {
 };
 const yes = (v: string) => v === '1' || v === 'true';
 
-/** A colour made lighter, darker or see-through, as the file says. */
-function mixed(hex: string, c: Element): string {
-	let [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255);
-	let alpha = 1;
-	for (const m of kids(c)) {
-		const v = num(m, 'val') / 100_000;
-		if (m.localName === 'alpha') alpha = v;
-		else if (m.localName === 'shade') [r, g, b] = [r * v, g * v, b * v];
-		else if (m.localName === 'tint') [r, g, b] = [r, g, b].map((x) => x * v + 1 - v);
-		else if (m.localName === 'lumMod' || m.localName === 'lumOff') {
-			const [max, min] = [Math.max(r, g, b), Math.min(r, g, b)];
-			const l = (max + min) / 2;
-			const to = Math.min(1, Math.max(0, m.localName === 'lumMod' ? l * v : l + v));
-			// The same hue and saturation at another lightness.
-			const s = max === min ? 0 : (max - min) / (1 - Math.abs(2 * l - 1));
-			const spread = s * (1 - Math.abs(2 * to - 1));
-			[r, g, b] = [r, g, b].map((x) => to + (max === min ? 0 : ((x - min) / (max - min) - 0.5) * spread));
-		}
-	}
-	return `rgb(${[r, g, b].map((x) => Math.round(Math.min(1, Math.max(0, x)) * 255)).join(' ')}${alpha < 1 ? ` / ${Math.max(0, alpha).toFixed(2)}` : ''})`;
-}
-
 /** A PowerPoint file. Its pictures are kept by keep, to be let go of later. */
-export async function slides(bytes: ArrayBuffer, keep: (b: Blob) => string): Promise<Deck> {
+export async function slides(bytes: ArrayBuffer, keep: (b: Blob) => string, locale: string): Promise<Deck> {
 	const files = unzip(bytes);
 	const part = await mainPart(files, 'ppt/presentation.xml');
 	const show = await xml(files, part);
@@ -106,20 +86,12 @@ export async function slides(bytes: ArrayBuffer, keep: (b: Blob) => string): Pro
 		const master = await open(beside(layout, 'slideMasters'));
 		const theme = (await open(beside(master, 'theme')))?.root;
 		const elements = kid(theme, 'themeElements');
-		const scheme = new Map(kids(kid(elements, 'clrScheme')).map((c) => [c.localName, attr(kids(c)[0], 'lastClr') || attr(kids(c)[0], 'val')]));
+		const scheme = design(theme);
 		const map = kid(kid(at.root, 'clrMapOvr'), 'overrideClrMapping') ?? kid(kid(layout?.root, 'clrMapOvr'), 'overrideClrMapping') ?? kid(master?.root, 'clrMap');
 		const typeface = (which: string) => attr(kid(kid(kid(elements, 'fontScheme'), which), 'latin'), 'typeface');
 
-		/** The colour in e, such as a solidFill. */
-		function color(e: Element | null | undefined, own?: string): string | undefined {
-			const c = kids(e).find((x) => x.localName.endsWith('Clr'));
-			if (!c) return;
-			const v = attr(c, 'val');
-			if (c.localName === 'prstClr') return /^[a-z]+$/i.test(v) ? v.toLowerCase() : undefined;
-			if (v === 'phClr') return own;
-			const hex = c.localName === 'srgbClr' ? v : c.localName === 'sysClr' ? attr(c, 'lastClr') : (scheme.get(attr(map, v) || v) ?? '');
-			return /^[0-9a-f]{6}$/i.test(hex) ? mixed(hex, c) : undefined;
-		}
+		const color = colors(scheme, map);
+		const accent = (n: number) => mixed(scheme.get(`accent${(n % 6) + 1}`) ?? '');
 		/** What fills a shape: 'none', a colour, a run of colours, or a picture. */
 		async function fill(e: Element | null | undefined, from: Part | null, own?: string): Promise<string | undefined> {
 			for (const f of kids(e)) {
@@ -279,8 +251,10 @@ export async function slides(bytes: ArrayBuffer, keep: (b: Blob) => string): Pro
 						// SmartArt keeps a drawing of itself beside its data.
 						const d = await open((from.rels.get(attr(kid(data, 'relIds'), 'dm')) ?? '').replace(/data(\d*)\.xml$/, 'drawing$1.xml'));
 						if (d) out.push(...(await shapes(kid(d.root, 'spTree'), d, { x: r.x, y: r.y, sx: frame.sx, sy: frame.sy }, deep + 1, true)));
-					} else if (/chart/.test(attr(data, 'uri'))) out.push({ ...on(r), chart: true });
-					else {
+					} else if (/chart/.test(attr(data, 'uri'))) {
+						const c = await xml(files, from.rels.get(attr(kids(data)[0], 'id')) ?? '').catch(() => null);
+						out.push({ ...on(r), chart: c && chart(c, color, accent, locale), pt: [Math.max(r.w / 12_700, 1), Math.max(r.h / 12_700, 1)] });
+					} else {
 						const pic = await picture(from.rels.get(attr(all(data, 'blip')[0], 'embed')) ?? '');
 						if (pic) out.push({ ...on(r), img: pic });
 					}
