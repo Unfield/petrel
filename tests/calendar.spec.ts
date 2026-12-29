@@ -614,6 +614,16 @@ test('the title is whole from phone to desktop, and the form keeps day and time 
 			expect(d!.width).toBeGreaterThan(118);
 		}
 		if (process.env.SHOTS) await (await p.waitForTimeout(300), p.screenshot({ path: `${process.env.SHOTS}/cal-form-${width}.png` }));
+		if (width === 390) {
+			// It fills the screen, and saving stays in reach however long it gets.
+			expect(await box.evaluate((e) => { const r = e.getBoundingClientRect(); return [r.left, r.top, r.width, r.height, e.scrollWidth - e.clientWidth]; })).toEqual([0, 0, 390, 780, 0]);
+			await box.getByLabel('Wiederholung').selectOption('rule');
+			await p.setViewportSize({ width, height: 480 });
+			await expect(box.getByRole('button', { name: 'Speichern' })).toBeInViewport({ ratio: 1 });
+			await box.locator('textarea').scrollIntoViewIfNeeded();
+			await expect(box.getByRole('button', { name: 'Speichern' })).toBeInViewport({ ratio: 1 });
+			if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/cal-form-short.png` });
+		}
 		await box.getByRole('button', { name: 'Abbrechen' }).click();
 	}
 	await ctx.close();

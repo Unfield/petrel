@@ -1105,6 +1105,20 @@
 	<div class="ev-scrim" onclick={closeEditor}></div>
 	<div class="ev-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-label={editing.id ? t('cal.edit') : t('cal.new')}>
 		<input class="ev-title" bind:value={editing.title} placeholder={t('cal.titlePlaceholder')} {@attach focus} onkeydown={(e) => e.key === 'Enter' && save()} />
+		<div class="f"><Icon name="clock" size={18} /><div>
+		<div class="ev-row">
+			<span class="ev-when">
+			<span class="ev-lbl" aria-hidden="true">{t('cal.starts')}</span>
+			<input type="date" bind:value={() => editing!.date, (date) => setStart({ date })} aria-label={t('cal.starts')} />
+			{#if !editing.allDay}<input type="time" bind:value={() => editing!.start, (start) => setStart({ start })} aria-label={t('cal.startTime')} />{/if}
+			</span>
+			<span class="ev-dash">–</span>
+			<span class="ev-when">
+			<span class="ev-lbl" aria-hidden="true">{t('cal.ends')}</span>
+			<input type="date" bind:value={editing.endDate} min={editing.date} aria-label={t('cal.ends')} />
+			{#if !editing.allDay}<input type="time" bind:value={editing.end} aria-label={t('cal.endTime')} />{/if}
+			</span>
+		</div>
 		<div class="ev-row">
 			<label class="check"><input type="checkbox" bind:checked={() => editing!.allDay, setAllDay} />{t('cal.allDay')}</label>
 			<select value={editing.repeat === 'custom' ? (editing.rule ? 'rule' : 'kept') : editing.repeat} onchange={(e) => setRepeat(e.currentTarget.value)} disabled={editing.exception} aria-label={t('cal.repeat')}>
@@ -1113,49 +1127,12 @@
 				<option value="rule">{t('cal.r.choose')}</option>
 				{#if editing.repeat === 'custom' && !editing.rule}<option value="kept">{t('cal.r.custom')}</option>{/if}
 			</select>
-			<select bind:value={editing.reminder} aria-label={t('cal.reminder')} data-testid="ev-reminder">
-				<option value={-1}>{t('cal.noReminder')}</option>
-				{#each REMINDERS as m (m)}<option value={m}>{reminderText(m)}</option>{/each}
-				{#if editing.reminder >= 0 && !REMINDERS.includes(editing.reminder)}<option value={editing.reminder}>{reminderText(editing.reminder)}</option>{/if}
-			</select>
-		</div>
-		<div class="ev-row">
-			<span class="ev-when">
-			<input type="date" bind:value={() => editing!.date, (date) => setStart({ date })} aria-label={t('cal.starts')} />
-			{#if !editing.allDay}<input type="time" bind:value={() => editing!.start, (start) => setStart({ start })} aria-label={t('cal.startTime')} />{/if}
-			</span>
-			<span class="ev-dash">–</span>
-			<span class="ev-when">
-			<input type="date" bind:value={editing.endDate} min={editing.date} aria-label={t('cal.ends')} />
-			{#if !editing.allDay}<input type="time" bind:value={editing.end} aria-label={t('cal.endTime')} />{/if}
-			</span>
 		</div>
 		{#if editing.repeat === 'custom' && editing.rule && !editing.exception}<RepeatEditor bind:rule={editing.rule} start={startOf(editing)} />{/if}
 		{#if editing.exception}<p class="ev-note">{t('cal.exception')}</p>{/if}
-		{#if editing.focus}<p class="ev-note">{t('cal.focusNote')}</p>{/if}
-		{#if editing.away}<p class="ev-note">{t(editing.private ? 'cal.awayPrivate' : 'cal.awayNote')}</p>{/if}
-		<PlaceField {store} bind:value={editing.location} guests={editing.attendees.map((a) => a.email)} />
-		{#if editing.url}
-			<div class="ev-call">
-				<Icon name="video" size={16} />
-				<a href={editing.url} target="_blank" rel="noopener noreferrer">{editing.url.includes('://chat.') ? t('cal.videoCall') : editing.url}</a>
-				<span class="spacer"></span>
-				<a class="btn sm" href={editing.url} target="_blank" rel="noopener noreferrer">{t('cal.join')}</a>
-				{#if mayInvite(editing)}<button type="button" class="tb" onclick={removeMeeting} title={t('cal.removeCall')} aria-label={t('cal.removeCall')}><Icon name="x" size={14} /></button>{/if}
-			</div>
-		{:else if calOf(editing.calendar)?.meetings && mayInvite(editing)}
-			<button type="button" class="btn ev-addcall" onclick={() => addMeeting()} disabled={meeting}><Icon name="video" size={16} />{t('cal.addCall')}</button>
-		{/if}
-		<textarea bind:value={editing.description} rows="3" placeholder={t('cal.description')}></textarea>
-		<div class="ev-row">
-			<select class="ev-in" bind:value={editing.calendar} disabled={!!editing.id} aria-label={t('cal.calendar')}>
-				{#each store.calendars as c (c.id)}<option value={c.id}>{c.name} · {c.email}</option>{/each}
-			</select>
-			<select value={editing.away ? 'away' : editing.focus ? 'focus' : (editing.show ?? 'busy')} onchange={(e) => setShow(e.currentTarget.value)} aria-label={t('cal.show.label')} title={t('cal.show.label')} data-testid="ev-show">
-				{#each ['busy', 'free', 'focus', 'away'] as const as s (s)}{#if s !== 'focus' || (!editing.allDay && !calOf(editing.calendar)?.shared) || editing.focus}<option value={s}>{t(`cal.show.${s}`)}</option>{/if}{/each}
-			</select>
-			{#if !calOf(editing.calendar)?.shared}<label class="check" title={t('cal.privateHint')}><input type="checkbox" bind:checked={editing.private} />{t('cal.private')}</label>{/if}
-		</div>
+		</div></div>
+		{#if mayInvite(editing) || editing.attendees.length || editing.organizer}
+		<div class="f"><Icon name="users" size={18} /><div>
 		{#if editing.organizer && !mayInvite(editing)}
 			<div class="people"><div><b>{t('cal.organizer')}</b> {editing.organizer.name || editing.organizer.email}</div></div>
 			{const me = $derived(myAttendee(editing))}
@@ -1171,14 +1148,57 @@
 		{#if mayInvite(editing) || editing.attendees.length}
 			<EventPeople {store} calendar={editing.calendar} start={startOf(editing)} end={endOf(editing)} allDay={editing.allDay} bind:attendees={editing.attendees} editable={mayInvite(editing)} was={editing.id && edited ? { start: new Date(edited.start), end: new Date(edited.end) } : undefined} onpick={(d) => setStart({ date: ymd(d), start: hm(d) })} />
 		{/if}
+		</div></div>
+		{/if}
+		<div class="f"><Icon name="pin" size={18} /><div>
+		<PlaceField {store} bind:value={editing.location} guests={editing.attendees.map((a) => a.email)} />
+		</div></div>
+		{#if editing.url || (calOf(editing.calendar)?.meetings && mayInvite(editing))}
+		<div class="f"><Icon name="video" size={18} /><div>
+		{#if editing.url}
+			<div class="ev-call">
+				<a href={editing.url} target="_blank" rel="noopener noreferrer">{editing.url.includes('://chat.') ? t('cal.videoCall') : editing.url}</a>
+				<span class="spacer"></span>
+				<a class="btn sm" href={editing.url} target="_blank" rel="noopener noreferrer">{t('cal.join')}</a>
+				{#if mayInvite(editing)}<button type="button" class="tb" onclick={removeMeeting} title={t('cal.removeCall')} aria-label={t('cal.removeCall')}><Icon name="x" size={14} /></button>{/if}
+			</div>
+		{:else if calOf(editing.calendar)?.meetings && mayInvite(editing)}
+			<button type="button" class="btn ev-addcall" onclick={() => addMeeting()} disabled={meeting}>{t('cal.addCall')}</button>
+		{/if}
+		</div></div>
+		{/if}
+		<div class="f"><Icon name="bell" size={18} /><div>
+		<div class="ev-row">
+			<select bind:value={editing.reminder} aria-label={t('cal.reminder')} data-testid="ev-reminder">
+				<option value={-1}>{t('cal.noReminder')}</option>
+				{#each REMINDERS as m (m)}<option value={m}>{reminderText(m)}</option>{/each}
+				{#if editing.reminder >= 0 && !REMINDERS.includes(editing.reminder)}<option value={editing.reminder}>{reminderText(editing.reminder)}</option>{/if}
+			</select>
+		</div>
+		</div></div>
+		<div class="f"><Icon name="list" size={18} /><div>
+		<textarea bind:value={editing.description} rows="3" placeholder={t('cal.description')}></textarea>
+		</div></div>
+		<div class="f"><span class="ev-cal" style:--c={calOf(editing.calendar)?.color}></span><div>
+		<div class="ev-row">
+			<select class="ev-in" bind:value={editing.calendar} disabled={!!editing.id} aria-label={t('cal.calendar')}>
+				{#each store.calendars as c (c.id)}<option value={c.id}>{c.name} · {c.email}</option>{/each}
+			</select>
+			<select value={editing.away ? 'away' : editing.focus ? 'focus' : (editing.show ?? 'busy')} onchange={(e) => setShow(e.currentTarget.value)} aria-label={t('cal.show.label')} title={t('cal.show.label')} data-testid="ev-show">
+				{#each ['busy', 'free', 'focus', 'away'] as const as s (s)}{#if s !== 'focus' || (!editing.allDay && !calOf(editing.calendar)?.shared) || editing.focus}<option value={s}>{t(`cal.show.${s}`)}</option>{/if}{/each}
+			</select>
+			{#if !calOf(editing.calendar)?.shared}<label class="check" title={t('cal.privateHint')}><input type="checkbox" bind:checked={editing.private} />{t('cal.private')}</label>{/if}
+		</div>
+		{#if editing.focus}<p class="ev-note">{t('cal.focusNote')}</p>{/if}
+		{#if editing.away}<p class="ev-note">{t(editing.private ? 'cal.awayPrivate' : 'cal.awayNote')}</p>{/if}
+		</div></div>
 		<div class="ev-foot">
-			{#if editing.id}<button class="btn" onclick={() => edited && remove(edited)}><Icon name="trash" size={16} />{t('cal.delete')}</button>{/if}
-			{#if editing.id}<button class="btn" onclick={() => editing && duplicate(editing)} data-testid="ev-duplicate"><Icon name="copy" size={16} />{t('cal.duplicate')}</button>{/if}
+			{#if editing.id}<button class="btn" onclick={() => edited && remove(edited)}><Icon name="trash" size={16} /><span>{t('cal.delete')}</span></button>{/if}
+			{#if editing.id}<button class="btn" onclick={() => editing && duplicate(editing)} data-testid="ev-duplicate"><Icon name="copy" size={16} /><span>{t('cal.duplicate')}</span></button>{/if}
 			<span class="spacer"></span>
 			<button class="btn" onclick={() => (editing = null)}>{t('acc.box.cancel')}</button>
 			<button class="btn primary" onclick={save} disabled={saving}>{t('acc.settings.save')}</button>
 		</div>
-		{#if calOf(editing.calendar)}<span class="ev-cal" style:--c={calOf(editing.calendar)?.color}></span>{/if}
 	</div>
 {/if}
 
@@ -1423,7 +1443,12 @@
 	.alist { min-width: 0; grid-template-columns: minmax(0, 1fr); }
 
 	.ev-scrim { position: fixed; inset: 0; background: rgb(0 0 0 / 0.25); z-index: 70; }
-	.ev-dialog { position: fixed; inset-inline-start: 50%; top: 12vh; transform: translateX(-50%); width: min(560px, 94vw); max-height: 84vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 20px 60px rgb(0 0 0 / 0.3); padding: 18px; display: grid; gap: 10px; z-index: 71; }
+	.ev-dialog { position: fixed; inset-inline-start: 50%; top: 12vh; transform: translateX(-50%); width: min(600px, 94vw); max-height: 84vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 20px 60px rgb(0 0 0 / 0.3); padding: 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; z-index: 71; }
+	/* What a line is about stands before it. */
+	.f { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 12px; color: var(--text-3); }
+	.f > :global(svg) { margin-top: 9px; }
+	.f > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; color: var(--text); }
+	.ev-lbl { display: none; }
 	:global([dir='rtl']) .ev-dialog { transform: translateX(50%); }
 	.ev-dialog input:not([type='checkbox']), .ev-dialog select, .ev-dialog textarea { font: inherit; font-size: 14px; height: 36px; padding-inline: 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); min-width: 0; }
 	.ev-dialog textarea { height: auto; padding-block: 8px; resize: vertical; }
@@ -1433,7 +1458,7 @@
 	.ev-when { display: flex; flex: 1 1 13rem; gap: 8px; min-width: 0; }
 	.ev-title:focus-visible { outline: none; }
 	.ev-row input[type='date'] { flex: 1 1 7.25rem; }
-	.ev-row input[type='time'] { flex: 0 0 7.25rem; }
+	.ev-row input[type='time'] { flex: 0 0 7.6rem; }
 	.check { display: flex; align-items: center; gap: 6px; font-size: 14px; margin-inline-end: auto; }
 	.ev-row .ev-in { flex: 1 1 12rem; min-width: 0; }
 	.ev-note { margin: -2px 0 0; font-size: 12.5px; color: var(--text-3); }
@@ -1443,15 +1468,23 @@
 	.ev-call { display: flex; align-items: center; gap: 8px; font-size: 14px; padding: 6px 8px; border-radius: 9px; background: var(--surface-2); }
 	.ev-call a:not(.btn) { color: var(--accent-ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 	.ev-addcall { justify-self: start; }
+	/* Saving is in reach however long the form. */
+	.ev-dialog:not(.ask) .ev-foot { position: sticky; bottom: -18px; z-index: 5; margin: 0 -18px -18px; padding: 12px 18px; border-top: 1px solid var(--border); background: var(--surface); }
 	.ev-foot { display: flex; gap: 8px; align-items: center; margin-top: 4px; flex-wrap: wrap; }
 	.cal-search { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text-3); }
 	.cal-search:focus-within { border-color: var(--accent); }
 	.cal-search input { border: 0; outline: 0; background: none; font: inherit; font-size: 13.5px; color: var(--text); width: 150px; }
-	.ev-cal { position: absolute; top: 18px; inset-inline-end: 18px; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
+	.ev-cal { width: 12px; height: 12px; margin: 12px 3px; border-radius: 4px; background: var(--c); }
 	@media (max-width: 720px) {
 		.mday { min-height: 64px; }
 		.ev-when { flex-basis: 100%; }
 		.ev-dash { display: none; }
+		/* The whole screen, as an app's form. */
+		.ev-dialog:not(.ask) { inset: 0; transform: none; width: auto; max-height: none; border: 0; border-radius: 0; padding: 12px 16px; padding-top: max(12px, env(safe-area-inset-top)); display: flex; flex-direction: column; align-items: stretch; gap: 14px; }
+		.ev-dialog:not(.ask) .ev-foot { bottom: -12px; margin: auto -16px -12px; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); }
+		.ev-lbl { display: block; flex: 0 0 3.4rem; align-self: center; font-size: 13.5px; color: var(--text-2); }
+		.ev-foot .btn:has(> :global(svg)) > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+		.ev-foot .btn.primary { padding-inline: 22px; }
 		.ev-row input[type='time'] { flex: 0 0 8rem; }
 		/* Its number alone fits beside the day's. */
 		.wk-long { display: none; }

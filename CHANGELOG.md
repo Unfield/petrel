@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.29.0] - 2026-12-29
+
 ### Added
 
 - Contacts hold more than one phone number, a job title, an address with a link to the map, and a website. They are found by them, and come along from Gmail, Outlook and vCard files, where they were left out before.
@@ -14,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The form of an event is in order: when, who, where, reminder, notes and calendar, each with its icon. On a phone it fills the screen, says which date is the start and which the end, and Save stays in reach.
 - Merging two contacts keeps the phone numbers of both as numbers, not one of them as a note, and importing someone again adds a new number instead of replacing the one there was.
 
 ### Fixed
@@ -869,7 +872,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.28.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.29.0...HEAD
+[0.29.0]: https://github.com/Unfield/petrel/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/Unfield/petrel/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/Unfield/petrel/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/Unfield/petrel/compare/v0.25.0...v0.26.0
