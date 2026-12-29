@@ -104,6 +104,8 @@ export type Prefs = {
 	undoSend?: number; // seconds a sent message waits, so Undo can still stop it (default 5)
 	advance?: 'older' | 'newer' | 'list'; // where the reader goes after a conversation is archived or deleted (default older)
 	recentSearches?: string[]; // the last searches, newest first, shown under an empty search box
+	vips?: Vip[]; // people whose mail stands out, as Outlook's favorite people and Apple Mail's VIPs
+	vipOnly?: boolean; // notify only of their mail
 	searches?: SavedSearch[]; // searches kept in the sidebar, in order
 	calendars?: Record<string, { name?: string; color?: string }>; // how calendars look here, by ID
 	apart?: string[]; // contacts looked alike but aren't one person: their addresses, joined
@@ -147,6 +149,7 @@ export type Subscription = { name: string; email: string; count: number; unread:
 export type Category = 'primary' | 'newsletters' | 'notifications';
 
 /** A folder kept in Favorites: a role, label or folder ID, in one mailbox or all. */
+export type Vip = { email: string; name?: string };
 export type Favorite = { f: string; a: 'all' | number };
 
 export type Label = { name: string; color: string };

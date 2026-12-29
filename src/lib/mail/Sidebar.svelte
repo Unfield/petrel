@@ -409,6 +409,22 @@
 		{/if}
 	{/if}
 
+	{#if store.prefs.vips?.length}
+		<div class="nav-sep"></div>
+		<div class="nav-section">{t('m.vip.section')}</div>
+		{#each store.prefs.vips as v (v.email)}
+			<div class="folder-row">
+				<button class={['nav-item', { active: store.view === 'mail' && store.shown === store.vipQuery(v) }]} title={[v.name, v.email].filter(Boolean).join(' · ')} onclick={() => store.go('inbox', 'all', store.vipQuery(v))} data-testid="vip">
+					<Icon name="crown" /><span class="label">{v.name || v.email}</span>
+				</button>
+				{@render more('vip:' + v.email, [
+					{ icon: 'pencil', label: t('card.mail'), run: () => store.compose({ to: v.email }) },
+					{ icon: 'trash', label: t('m.vip.remove'), run: () => store.toggleVip(v.email, v.name) }
+				])}
+			</div>
+		{/each}
+	{/if}
+
 	{#if store.prefs.searches?.length}
 		<div class="nav-sep"></div>
 		<div class="nav-section">{t('m.sv.section')}</div>

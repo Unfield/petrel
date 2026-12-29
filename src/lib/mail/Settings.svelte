@@ -48,7 +48,7 @@
 		look: { mode: ['m.s.mode', 'm.s.light', 'm.s.dark', 'm.s.system'], theme: ['m.s.theme', 'm.s.contrast'], accent: ['m.s.accent'], pane: ['m.s.pane', 'm.s.layout'], density: ['m.s.density', 'm.s.compact', 'm.s.spacious'], language: ['m.s.language'], rtl: ['m.s.rtl', 'm.s.rtlSub'] },
 		read: { threads: ['m.s.threads', 'm.s.threadsSub'], tabs: ['m.s.tabs', 'm.s.tabsSub'], markRead: ['m.s.markRead', 'm.s.markReadSub'], advance: ['m.s.advance', 'm.s.advanceSub'], nudges: ['m.s.nudges', 'm.s.nudgesSub'], swipes: ['m.s.swipeRight', 'm.s.swipeLeft', 'm.s.swipeSub'] },
 		write: { replyAll: ['m.s.replyAll', 'm.s.replyAllSub', 'm.a.replyAll'], textStyle: ['m.s.textStyle', 'm.s.textStyleSub', 'm.c.font', 'm.c.size'], undoSend: ['m.s.undoSend', 'm.s.undoSendSub'], mailto: ['m.s.mailto', 'm.s.mailtoSub'] },
-		notify: { notify: ['m.s.notify', 'm.s.notifySub'], push: ['m.s.push', 'm.s.pushSub'] },
+		notify: { notify: ['m.s.notify', 'm.s.notifySub'], push: ['m.s.push', 'm.s.pushSub'], vipOnly: ['m.vip.only', 'm.vip.onlySub'] },
 		calendar: { workHours: ['m.s.workHours', 'm.s.workHoursSub'], zone2: ['m.s.zone2', 'm.s.zone2Sub'] },
 		labels: { labels: ['m.s.labels', 'm.s.labelsSub'], highlights: ['m.hl.title', 'm.hl.sub'] },
 		steps: { steps: ['m.qs.title', 'm.qs.sub'] },
@@ -110,7 +110,7 @@
 			store.prefs = p;
 			store.setPref('mode', p.mode);
 		};
-		back({ ...before, mode, preset, accent, density, layout, threads, rtl, tabs: undefined, undoSend: undefined, markRead: undefined, nudges: undefined, advance: undefined, swipeRight: undefined, swipeLeft: undefined, workStart: undefined, workEnd: undefined, zone2: undefined });
+		back({ ...before, mode, preset, accent, density, layout, threads, rtl, tabs: undefined, undoSend: undefined, markRead: undefined, nudges: undefined, vipOnly: undefined, advance: undefined, swipeRight: undefined, swipeLeft: undefined, workStart: undefined, workEnd: undefined, zone2: undefined });
 		store.notify(t('m.s.resetDone'), () => back(before));
 	}
 
@@ -414,6 +414,14 @@
 								>
 									<div><div class="s-label" style="margin:0">{t('m.s.push')}</div><div class="s-hint">{pushHint}</div></div>
 									<span class={['switch', { on: store.push === 'on' }]}></span>
+								</button>
+							</div>
+						{/if}
+						{#if rows.has('vipOnly')}
+							<div class="s-row">
+								<button class="switch-row" onclick={() => set('vipOnly', !store.prefs.vipOnly)} role="switch" aria-checked={!!store.prefs.vipOnly} disabled={!store.prefs.vips?.length && !store.prefs.vipOnly} data-testid="vip-only">
+									<div><div class="s-label" style="margin:0">{t('m.vip.only')}</div><div class="s-hint">{store.prefs.vips?.length ? t('m.vip.onlySub') : t('m.vip.onlyNone')}</div></div>
+									<span class={['switch', { on: store.prefs.vipOnly }]}></span>
 								</button>
 							</div>
 						{/if}

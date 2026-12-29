@@ -319,6 +319,7 @@
 							{#if unread}<span class="udot"></span>{/if}
 							{#if it.latest.mailboxRole === 'drafts'}<span class="draft-tag">{t('m.draftTag')}</span>{/if}
 							<span class="name">{@render found(names(it))}</span>
+							{#if !outgoing && it.msgs.some((m) => store.isVip(m.from[0]?.email))}<span class="vip" title={t('m.vip.title')}>VIP</span>{/if}
 							{#if it.msgs.length > 1}<span class="r-count">{it.msgs.length}</span>{/if}
 						</div>
 						<div class="r-meta">

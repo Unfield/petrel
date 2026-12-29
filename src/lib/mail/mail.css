@@ -252,6 +252,7 @@ mark.hit { background: color-mix(in oklab, #f5b400 32%, transparent); color: inh
 
 .r-main { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 10px; row-gap: 1px; }
 .r-from { display: flex; align-items: center; gap: 6px; min-width: 0; color: var(--text); }
+.r-from .vip { flex: none; font-size: 10px; font-weight: 700; letter-spacing: .04em; line-height: 16px; padding-inline: 5px; border-radius: 5px; background: var(--accent-soft); color: var(--accent-ink); }
 .r-from .name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .r-count { color: var(--text-3); font-size: 11.5px; font-weight: 500; }
 .r-meta { grid-column: 2; grid-row: 1; display: flex; align-items: center; gap: 6px; color: var(--text-3); font-size: 12px; white-space: nowrap; }

@@ -438,7 +438,35 @@ func (p *Push) check(ctx context.Context, userID int64, known map[string]bool) (
 	if known == nil {
 		fresh = nil // no list to compare with yet: this one is the start
 	}
+	if len(fresh) > 0 {
+		fresh = onlyVIPs(fresh, p.mail.Prefs(ctx, userID))
+	}
 	return p.tell(ctx, userID, known, now, fresh, p.focusing)
+}
+
+// VIP is a person whose mail stands out.
+type VIP struct {
+	Email string `json:"email"`
+	Name  string `json:"name,omitempty"`
+}
+
+// onlyVIPs leaves the VIPs' messages when the user wants to hear of no
+// others. Without any VIPs that would be silence, so all are told of.
+func onlyVIPs(fresh []SummaryView, prefs string) []SummaryView {
+	var want struct {
+		VIPs []VIP `json:"vips"`
+		Only bool  `json:"vipOnly"`
+	}
+	if json.Unmarshal([]byte(prefs), &want) != nil || !want.Only || len(want.VIPs) == 0 {
+		return fresh
+	}
+	var out []SummaryView
+	for _, m := range fresh {
+		if len(m.From) > 0 && slices.ContainsFunc(want.VIPs, func(v VIP) bool { return strings.EqualFold(v.Email, m.From[0].Email) }) {
+			out = append(out, m)
+		}
+	}
+	return out
 }
 
 func (p *Push) tell(ctx context.Context, userID int64, known, now map[string]bool, fresh []SummaryView, focusing func(context.Context, int64) time.Time) (map[string]bool, time.Time) {

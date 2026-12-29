@@ -27,7 +27,7 @@
 	import Settings from './Settings.svelte';
 	import Sidebar from './Sidebar.svelte';
 	import { MailStore } from './store.svelte';
-	import type { Account, CalEvent, Prefs } from './types';
+	import type { Account, CalEvent, Prefs, Summary } from './types';
 	import { locale } from './util';
 	import { accentFill, accentFg, hue, initials, isMac, keepFiles } from './util';
 	import { filePicker } from './filepicker.svelte';
@@ -246,13 +246,21 @@
 
 	// A desktop notification, while Petrel is in the background, for the
 	// newest unread message when the inbox is open.
-	function desktop() {
+	let toldAt = Date.now();
+	async function desktop() {
 		// With push on, the service worker shows it already.
 		if (store.push === 'on' || !store.prefs.notify || typeof Notification === 'undefined' || Notification.permission !== 'granted' || !document.hidden) return;
 		focus();
 		if (store.focusUntil) return void (held = true);
 		held = false;
-		const m = store.folder === 'inbox' ? store.items.find((i) => !i.latest.seen)?.latest : undefined;
+		let m = store.folder === 'inbox' ? store.items.find((i) => !i.latest.seen)?.latest : undefined;
+		if (store.prefs.vipOnly && store.prefs.vips?.length) {
+			// The inbox may not be the folder shown, so it's asked for.
+			const res = await fetch('/api/mail/messages?account=all&mailbox=inbox&unread=true&limit=20').then((r) => (r.ok ? (r.json() as Promise<{ messages: Summary[] }>) : null), () => null);
+			m = res?.messages.find((x) => !x.seen && store.isVip(x.from[0]?.email) && +new Date(x.date) > toldAt);
+			if (!m) return;
+			toldAt = +new Date(m.date);
+		}
 		const from = m?.from[0];
 		const n = new Notification(m ? (from?.name || from?.email || t('m.t.newMail')) : t('m.t.newMail'), {
 			body: m ? `${m.subject || t('m.noSubject')}\n${m.preview}`.slice(0, 180) : undefined,

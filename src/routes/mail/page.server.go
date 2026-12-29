@@ -72,6 +72,9 @@ type Prefs struct {
 	MarkRead *int `json:"markRead,omitempty"`
 	// One-click actions, as Outlook's Quick Steps.
 	QuickSteps []QuickStep `json:"quickSteps,omitempty"`
+	// People whose mail stands out, and whether only theirs is notified of.
+	VIPs    []app.VIP `json:"vips,omitempty"`
+	VIPOnly bool      `json:"vipOnly,omitempty"`
 	// Gmail's nudges on unanswered mail (on unless turned off).
 	Nudges *bool `json:"nudges,omitempty"`
 	// Colours for mail in the list, as Outlook's conditional formatting.

@@ -70,6 +70,9 @@
 		<div class="pc-actions">
 			<button class="btn primary" onclick={() => store.compose({ accountId, to: email })}><Icon name="pencil" size={16} />{t('card.mail')}</button>
 			<button class="pc-act" onclick={() => store.mailFrom(email)} data-testid="card-from"><Icon name="search" size={16} />{t('card.from')}</button>
+			{#if !store.isMe(email)}
+				<button class="pc-act" aria-pressed={store.isVip(email)} onclick={() => store.toggleVip(email, name)} data-testid="card-vip"><Icon name="crown" size={16} />{store.isVip(email) ? t('m.vip.remove') : t('m.vip.add')}</button>
+			{/if}
 			{#if card?.saved}
 				<button class="pc-act" onclick={() => store.showContacts(email.toLowerCase())} data-testid="card-contact"><Icon name="user" size={16} />{t('card.inContacts')}</button>
 			{:else}

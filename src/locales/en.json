@@ -1077,6 +1077,17 @@
 			"marked": "Moved to Spam and marked as suspicious",
 			"told": "Moved to Spam and reported to the admins",
 			"moved": "Only moved to Spam: the mail server doesn’t take reports"
+		},
+		"vip": {
+			"title": "From a VIP",
+			"section": "VIPs",
+			"add": "Make a VIP",
+			"remove": "No longer a VIP",
+			"added": "{x} is a VIP now: their mail stands out in the list",
+			"removed": "{x} is no longer a VIP",
+			"only": "Only from VIPs",
+			"onlySub": "Notifications come only for mail from your VIPs. It applies to all your devices.",
+			"onlyNone": "First make someone a VIP: point at their name in an open message."
 		}
 	},
 	"e": {

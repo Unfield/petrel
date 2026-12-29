@@ -2,7 +2,7 @@ import { formatAddresses } from './addresses';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
 import { word } from './searchQuery';
-import type { Contact, Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule, Proposal, Feed } from './types';
+import type { Vip, Contact, Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule, Proposal, Feed } from './types';
 import { dataURL, display, escapeHTML, quoteHeader, signatureBlock, signatureOf, dressed, locale, writeStyle, ymd } from './util';
 import { findWhen } from './when';
 import { holdTab, keep, takeOver, unkeep, TAB, type Kept } from './kept';
@@ -285,6 +285,20 @@ export class MailStore {
 		const before = this.prefs.searches ?? [];
 		this.setPref('searches', before.filter((x) => !(x.q === s.q && x.a === s.a)));
 		this.notify(t('m.sv.removed', { x: s.name }), () => this.setPref('searches', before));
+	}
+
+	#vips = $derived(new Set((this.prefs.vips ?? []).map((v) => v.email.toLowerCase())));
+	isVip(email?: string): boolean {
+		return !!email && this.#vips.has(email.toLowerCase());
+	}
+	vipQuery = (v: Vip) => 'from:' + word(v.email);
+	/** Makes someone a VIP, whose mail stands out, or no longer. */
+	toggleVip(email: string, name = '') {
+		const before = this.prefs.vips ?? [];
+		const low = email.toLowerCase();
+		const on = !this.isVip(email);
+		this.setPref('vips', on ? [...before, { email: low, ...(name && name !== email ? { name } : {}) }] : before.filter((v) => v.email.toLowerCase() !== low));
+		this.notify(t(on ? 'm.vip.added' : 'm.vip.removed', { x: name || email }), () => this.setPref('vips', before));
 	}
 
 	/** Moves a saved search up or down. */
@@ -3072,7 +3086,7 @@ export class MailStore {
 	 * with the rest, so saving here doesn't lose them. */
 	otherPrefs: Record<string, unknown> = {};
 	savePrefs() {
-		const { images: _images, labels: _labels, lastAccount: _account, lastCalendar: _calendar, primary: _primary, favorites: _favorites, recentSearches: _searches, searches: _saved, unsubscribed: _left, apart: _apart, calendars: _calendars, highlights: _highlights, ...look } = this.prefs;
+		const { images: _images, labels: _labels, lastAccount: _account, lastCalendar: _calendar, primary: _primary, favorites: _favorites, vips: _vips, vipOnly: _vipOnly, recentSearches: _searches, searches: _saved, unsubscribed: _left, apart: _apart, calendars: _calendars, highlights: _highlights, ...look } = this.prefs;
 		document.cookie = `petrel_prefs=${encodeURIComponent(JSON.stringify(look))}; path=/; max-age=31536000; samesite=lax`;
 		clearTimeout(this.#prefsTimer);
 		this.#prefsTimer = setTimeout(() => post('/api/mail/prefs', { ...this.otherPrefs, ...this.prefs }).catch(() => {}), 800);

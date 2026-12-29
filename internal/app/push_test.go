@@ -34,6 +34,21 @@ func summary(id, name, email, subject string) SummaryView {
 	return SummaryView{ID: id, Summary: mail.Summary{From: []mail.Address{{Name: name, Email: email}}, Subject: subject, Date: time.Now()}}
 }
 
+func TestOnlyVIPs(t *testing.T) {
+	from := func(e string) SummaryView {
+		return SummaryView{Summary: mail.Summary{From: []mail.Address{{Email: e}}}}
+	}
+	list := []SummaryView{from("Lena@firma.de"), from("shop@example.com"), {}}
+	for prefs, want := range map[string]int{
+		"": 3, `{"vips":[{"email":"lena@firma.de"}]}`: 3, `{"vipOnly":true}`: 3,
+		`{"vipOnly":true,"vips":[{"email":"lena@firma.de"}]}`: 1, `{"vipOnly":true,"vips":[{"email":"x@y.de"}]}`: 0,
+	} {
+		if got := onlyVIPs(list, prefs); len(got) != want {
+			t.Errorf("%s: %d messages, want %d", prefs, len(got), want)
+		}
+	}
+}
+
 func TestPushMessages(t *testing.T) {
 	one := pushMessages([]SummaryView{summary("1:a", "Ada", "ada@example.com", "Hello")}, "de")
 	if len(one) != 1 || one[0].Title != "Ada" || one[0].Body != "Hello" || one[0].URL != "/mail?open=1%3Aa" {

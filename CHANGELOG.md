@@ -6,8 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-29
+
 ### Added
 
+- VIPs, as in Apple Mail and Outlook: make someone a VIP on the card over their name, and their mail is marked in the list and one click away in the sidebar. Notifications can be kept to VIPs in the settings.
 - A message that goes to colleagues and to someone outside your company says so while you write it, as Gmail and Outlook do, and takes them off with one click. In an answer it speaks up only for those you add; mail that only goes outside stays as it was.
 
 ### Changed
@@ -720,7 +723,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/Unfield/petrel/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/Unfield/petrel/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/Unfield/petrel/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/Unfield/petrel/compare/v0.16.0...v0.17.0

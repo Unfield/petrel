@@ -550,6 +550,41 @@ test('in focus time new mail makes no notification until it is over', async () =
 	await ctx.close();
 });
 
+test('a VIP’s mail stands out, and is one click away', async () => {
+	await page.goto('/mail');
+	const row = page.locator('.row', { hasText: 'Skyline Travel' }).first();
+	await expect(row.locator('.vip')).toHaveCount(0);
+	await row.click();
+	await page.locator('.pc-trigger').first().hover();
+	await page.getByTestId('card-vip').click();
+	await expect(row.locator('.vip')).toBeVisible();
+	const vip = page.getByTestId('vip');
+	await expect(vip).toHaveText('Skyline Travel');
+	await page.mouse.move(5, 500);
+	await expect(page.getByTestId('person-card')).toBeHidden();
+	await page.waitForResponse((r) => r.url().endsWith('/api/mail/prefs') && r.request().method() === 'POST');
+	await page.reload(); // kept
+	await expect(row.locator('.vip')).toBeVisible();
+	await vip.click();
+	await expect(vip).toHaveClass(/active/);
+	await expect(rows().first()).toContainText('Skyline Travel');
+	await expect(rows().filter({ hasNotText: 'Skyline Travel' })).toHaveCount(0);
+	await shot('vip');
+	await page.goto('/mail?settings=notify');
+	const only = page.getByTestId('vip-only');
+	if (!(await only.isVisible().catch(() => false))) {
+		await page.keyboard.press('Escape');
+		await page.getByRole('button', { name: 'Settings', exact: true }).first().click();
+		await page.getByRole('button', { name: 'Notifications', exact: true }).first().click();
+	}
+	await expect(only).toBeEnabled();
+	await only.click();
+	await expect(only).toHaveAttribute('aria-checked', 'true');
+	await shot('vip-settings');
+	await only.click();
+	await page.keyboard.press('Escape');
+});
+
 test('the card over a sender’s name fits what it holds', async () => {
 	for (const [scheme, locale] of [['light', 'en-US'], ['dark', 'de-DE']] as const) {
 		const ctx = await page.context().browser()!.newContext({ locale, colorScheme: scheme, viewport: { width: 1280, height: 860 }, storageState: await page.context().storageState() });

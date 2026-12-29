@@ -1077,6 +1077,17 @@
 			"marked": "In den Spam verschoben und als verdächtig gekennzeichnet",
 			"told": "In den Spam verschoben und den Admins gemeldet",
 			"moved": "Nur in den Spam verschoben: Der Mailserver nimmt keine Meldungen an"
+		},
+		"vip": {
+			"title": "Von einem VIP",
+			"section": "VIPs",
+			"add": "Zum VIP machen",
+			"remove": "Kein VIP mehr",
+			"added": "{x} ist jetzt VIP: E-Mails von dort fallen in der Liste auf",
+			"removed": "{x} ist kein VIP mehr",
+			"only": "Nur von VIPs",
+			"onlySub": "Mitteilungen kommen nur bei E-Mails von deinen VIPs. Das gilt für alle deine Geräte.",
+			"onlyNone": "Mach zuerst jemanden zum VIP: Zeig in einer geöffneten E-Mail auf den Namen."
 		}
 	},
 	"e": {
