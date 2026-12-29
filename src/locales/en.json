@@ -1606,6 +1606,8 @@
 		"edit": "Edit event",
 		"more": "{n} more",
 		"allDay": "All day",
+		"from": "from {x}",
+		"until": "until {x}",
 		"nothing": "Nothing in the next 30 days.",
 		"none": "No calendars found",
 		"noneSub": "Petrel looks for CalDAV calendars at your mail provider, signed in like your mail. Fastmail, iCloud, Nextcloud, Stalwart and most others have them.",

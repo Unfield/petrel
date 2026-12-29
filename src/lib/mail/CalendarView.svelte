@@ -17,6 +17,7 @@
 	let { store }: { store: MailStore } = $props();
 
 	const HOUR = 48; // px per hour in the week and day views
+	const LEAST = 18; // px of the shortest event there
 	const VIEWS = ['day', 'work', 'week', 'month', 'year', 'agenda'] as const;
 	type View = (typeof VIEWS)[number];
 	// Kept on this device: a phone shows less than a desk.
@@ -134,7 +135,7 @@
 		[...events, ...feedEvents]
 			.filter((e) => !store.hiddenCalendars.has(e.calendar) && !store.isRemoved(e))
 			.map((e) => ({ e, at: +new Date(e.start) }))
-			.sort((a, b) => a.at - b.at)
+			.sort((a, b) => a.at - b.at || (a.e.title < b.e.title ? -1 : a.e.title > b.e.title ? 1 : 0))
 			.map((x) => x.e)
 	);
 	const covers = (e: CalEvent, d: Date) => new Date(e.start) < addDays(d, 1) && new Date(e.end) > d && !(e.allDay && sameDay(new Date(e.end), d) && new Date(e.end).getHours() === 0 && !sameDay(new Date(e.start), d));
@@ -178,13 +179,23 @@
 	const long = (e: CalEvent) => e.allDay || new Date(e.end).getTime() - new Date(e.start).getTime() >= 24 * 3600e3;
 	const longs = $derived(shown.filter(long));
 	const timed = (d: Date) => on(d).filter((e) => !long(e));
+	/** When an event is, seen from one of its days: a trip from Wednesday
+	 * 15:00 to Saturday is all day on Thursday, and ends on Saturday. */
+	function when(e: CalEvent, d: Date, short = false): string {
+		const [from, to] = [new Date(e.start), new Date(e.end)];
+		const [before, after] = [from < d, to > addDays(d, 1)];
+		if (e.allDay || (before && to >= addDays(d, 1))) return t('cal.allDay');
+		if (before) return t('cal.until', { x: time(to) });
+		if (after && long(e)) return t('cal.from', { x: time(from) });
+		return short ? time(from) : `${time(from)} – ${time(to)}`;
+	}
 
 	/** Days in a row with what stands on them, line by line: an event of
 	 * several days is one bar across them, on the same line each day, and what
 	 * belongs to one day fills the lines between. */
 	type Bar = { e: CalEvent; i: number; span: number; before: boolean; after: boolean };
 	type Line = { bar: Bar } | { held: Bar } | { cake: { c: Contact; age?: number } } | { e: CalEvent } | { task: Task } | null;
-	function lines(row: Date[], month: boolean): { list: Line[]; more: number }[] {
+	function lines(row: Date[], month: boolean, most: number): { list: Line[]; more: number }[] {
 		const cells: Line[][] = row.map(() => []);
 		const bars = longs
 			.map((e) => {
@@ -204,15 +215,14 @@
 			});
 		}
 		row.forEach((d, i) => {
-			const own: Line[] = [...birthdays(d).map((cake) => ({ cake })), ...(month ? timed(d).map((e) => ({ e })) : []), ...tasksOn(d).map((task) => ({ task }))];
+			const own: Line[] = [...birthdays(d).map((cake) => ({ cake })), ...(month ? timed(d).filter((e) => new Date(e.start) >= d).map((e) => ({ e })) : []), ...tasksOn(d).map((task) => ({ task }))];
 			for (const x of own) {
 				const free = cells[i].indexOf(null);
 				if (free < 0) cells[i].push(x);
 				else cells[i][free] = x;
 			}
 		});
-		if (!month) return cells.map((list) => ({ list, more: 0 }));
-		// A month's day has room for four, or three and how many more. A bar
+		// A day has room for so many, or one less and how many more. A bar
 		// without room on one of its days is left out on all of them.
 		const barOf = (x: Line) => (x && 'bar' in x ? x.bar : x && 'held' in x ? x.held : undefined);
 		const out = new Set<Bar>();
@@ -235,10 +245,13 @@
 			return { list, more: c.filter(Boolean).length - list.filter(Boolean).length };
 		});
 	}
+	/** How many lines a day of the month has room for, by its height. */
+	let monthH = $state(0);
+	const room = $derived(monthH ? Math.max(3, Math.min(10, Math.floor((Math.max(96, (monthH - 28) / 6) - 28) / 22))) : 4);
 	const cells = $derived.by(() => {
 		if (view === 'agenda' || view === 'year') return [];
-		if (view !== 'month') return lines(days, false);
-		return Array.from({ length: days.length / 7 }, (_, w) => lines(days.slice(w * 7, w * 7 + 7), true)).flat();
+		if (view !== 'month') return lines(days, false, view === 'day' ? 6 : 4);
+		return Array.from({ length: days.length / 7 }, (_, w) => lines(days.slice(w * 7, w * 7 + 7), true, room)).flat();
 	});
 	/** For the year: what each day has, and in which colors. */
 	const busy = $derived.by(() => {
@@ -281,22 +294,30 @@
 	// Side by side when events overlap: each gets a column of its group.
 	function layoutDay(d: Date) {
 		const list = timed(d).sort((a, b) => +new Date(a.start) - +new Date(b.start));
-		const placed: { e: CalEvent; col: number; cols: number; top: number; height: number }[] = [];
+		const placed: { e: CalEvent; col: number; cols: number; span: number; top: number; height: number }[] = [];
 		let group: typeof placed = [];
 		let groupEnd = 0;
 		const close = () => {
 			const cols = Math.max(1, ...group.map((g) => g.col + 1));
-			for (const g of group) g.cols = cols;
+			for (const g of group) {
+				g.cols = cols;
+				// It takes the room beside it that no other needs.
+				const beside = group.filter((o) => o.col > g.col && o.top < g.top + g.height && g.top < o.top + o.height).map((o) => o.col);
+				g.span = Math.min(cols, ...beside) - g.col;
+			}
 			group = [];
 		};
 		for (const e of list) {
 			const s = Math.max(+new Date(e.start), +d);
-			const en = Math.min(+new Date(e.end), +addDays(d, 1));
+			// The shortest are drawn longer than they are: what follows at once
+			// stands beside them, not over them.
+			const en = Math.max(Math.min(+new Date(e.end), +addDays(d, 1)), s + (LEAST / HOUR) * 3600e3);
 			if (s >= groupEnd) close();
-			const used = new Set(group.filter((g) => +new Date(g.e.end) > s).map((g) => g.col));
+			const at = ((s - +d) / 3600e3) * HOUR;
+			const used = new Set(group.filter((g) => g.top + g.height > at + 0.5).map((g) => g.col));
 			let col = 0;
 			while (used.has(col)) col++;
-			const p = { e, col, cols: 1, top: ((s - +d) / 3600e3) * HOUR, height: Math.max(18, ((en - s) / 3600e3) * HOUR) };
+			const p = { e, col, cols: 1, span: 1, top: at, height: ((en - s) / 3600e3) * HOUR };
 			placed.push(p);
 			group.push(p);
 			groupEnd = Math.max(groupEnd, en);
@@ -881,6 +902,10 @@
 
 {#snippet lock(e: CalEvent)}{#if e.private}<span class="lock" title={t('cal.private')}><Icon name="lock" size={11} /></span>{/if}{#if e.focus}<span class="lock" title={t('cal.show.focus')}><Icon name="moon" size={11} /></span>{/if}{/snippet}
 
+{#snippet rest(d: Date, i: number)}
+	{#if cells[i]?.more}<button class="more-ev" data-n={cells[i].more} aria-haspopup="dialog" onclick={(ev) => (dayOpen = { d, at: ev.currentTarget.parentElement!.getBoundingClientRect() })}>{t('cal.more', { n: cells[i].more })}</button>{/if}
+{/snippet}
+
 {#snippet line(x: Line, d: Date)}
 	{#if !x || 'held' in x}
 		<div class="gap"></div>
@@ -948,7 +973,7 @@
 						<div class="alist">
 							<button class="aev" style:--c={e.color} onclick={(ev) => openFound(e, ev)}>
 								<span class="dot"></span>
-								<span class="atime">{e.allDay ? t('cal.allDay') : `${time(d)} – ${time(new Date(e.end))}`}</span>
+								<span class="atime">{e.allDay ? t('cal.allDay') : `${time(d)} – ${long(e) ? fmt({ weekday: 'short', hour: 'numeric', minute: '2-digit' }, new Date(e.end)) : time(new Date(e.end))}`}</span>
 								<b>{e.title || t('cal.untitled')}</b>{#if e.repeat}<span class="aloc" title={t('cal.repeats')}><Icon name="refresh" size={13} /></span>{/if}{#if e.location}<span class="aloc">{e.location}</span>{/if}
 							</button>
 						</div>
@@ -959,7 +984,7 @@
 	{:else if !store.calendars.length && !loading}
 		<div class="cal-empty"><Icon name="clock" size={28} /><b>{t('cal.none')}</b><span>{t('cal.noneSub')}</span></div>
 	{:else if view === 'month'}
-		<div class="month">
+		<div class="month" bind:clientHeight={monthH}>
 			{#each days.slice(0, 7) as d (+d)}<div class="dow">{fmt({ weekday: 'short' }, d)}</div>{/each}
 			{#each days as d, i (+d)}
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -967,7 +992,7 @@
 					<button class="dnum" onclick={() => show('day', d)}>{d.getDate()}</button>
 					{#if weekStart === 1 && i % 7 === 0}<button class="wk" title={t('cal.weekNo', { n: weekNumber(d) })} onclick={() => show('week', d)} aria-label={t('cal.weekShort', { n: weekNumber(d) })}><span class="wk-long">{t('cal.weekShort', { n: weekNumber(d) })}</span><span class="wk-n">{weekNumber(d)}</span></button>{/if}
 					{#each cells[i]?.list ?? [] as x, n (n)}{@render line(x, d)}{/each}
-					{#if cells[i]?.more}<button class="more-ev" aria-haspopup="dialog" onclick={(ev) => (dayOpen = { d, at: ev.currentTarget.closest('.mday')!.getBoundingClientRect() })}>{t('cal.more', { n: cells[i].more })}</button>{/if}
+					{@render rest(d, i)}
 				</div>
 			{/each}
 		</div>
@@ -987,8 +1012,8 @@
 							{#each list as e (e.id + e.start)}
 								<button class={['aev', look(e)]} title={tip(e)} style:--c={e.color} onclick={(ev) => open(e, ev)}>
 									<span class="dot"></span>
-									<span class="atime">{e.allDay ? t('cal.allDay') : `${time(new Date(e.start))} – ${time(new Date(e.end))}`}</span>
-									<b>{@render lock(e)}{e.title}</b>{#if e.location}<span class="aloc">{e.location}</span>{/if}
+									<span class="atime">{when(e, d)}</span>
+									<b>{@render lock(e)}{e.title || t('cal.untitled')}</b>{#if e.location}<span class="aloc">{e.location}</span>{/if}
 								</button>
 							{/each}
 							{#each todo as x (x.id)}{@render taskChip(x, d)}{/each}
@@ -1011,6 +1036,7 @@
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 				<div class={['allday', { over: carried?.over === +d }]} data-day={+d} onclick={(ev) => ev.target === ev.currentTarget && create(d, true)}>
 					{#each cells[i]?.list ?? [] as x, n (n)}{@render line(x, d)}{/each}
+					{@render rest(d, i)}
 				</div>
 			{/each}
 		</div>
@@ -1028,17 +1054,17 @@
 						{const movable = $derived(mayMove(p.e))}
 						<button
 							title={tip(p.e)}
-							class={['ev', look(p.e), { movable, dragging: !!g }]}
+							class={['ev', look(p.e), { movable, dragging: !!g, short: p.height + (g?.dh ?? 0) < 36, tight: p.cols > 3 && view !== 'day' }]}
 							style:--c={p.e.color}
 							style:top="{p.top + (g?.dy ?? 0)}px"
 							style:height="{Math.max(QUARTER, p.height + (g?.dh ?? 0))}px"
 							style:left="calc({(p.col / p.cols) * 100}% + 2px)"
-							style:width="calc({100 / p.cols}% - 4px)"
+							style:width="calc({(p.span / p.cols) * 100}% - {p.cols > 3 && view !== 'day' ? 2 : 4}px)"
 							style:translate={g?.px ? `${g.px}px 0` : undefined}
 							onpointerdown={(ev) => grab(ev, p.e, key, false)}
 							onclick={(ev) => open(p.e, ev)}
 						>
-							<b>{@render lock(p.e)}{p.e.title}</b><span>{g ? time(new Date(+new Date(p.e.start) + (g.dy / HOUR) * 3600e3)) + ' – ' + time(new Date(+new Date(p.e.end) + ((g.dy + g.dh) / HOUR) * 3600e3)) : time(new Date(p.e.start))}{p.e.location ? ' · ' + p.e.location : ''}</span>
+							<b>{@render lock(p.e)}{p.e.title || t('cal.untitled')}</b><span>{g ? time(new Date(+new Date(p.e.start) + (g.dy / HOUR) * 3600e3)) + ' – ' + time(new Date(+new Date(p.e.end) + ((g.dy + g.dh) / HOUR) * 3600e3)) : time(new Date(p.e.start))}{p.e.location ? ' · ' + p.e.location : ''}</span>
 							{#if movable}<span class="ev-resize" aria-hidden="true" onpointerdown={(ev) => (ev.stopPropagation(), grab(ev, p.e, key, true))}></span>{/if}
 						</button>
 					{/each}
@@ -1145,7 +1171,7 @@
 				{#each birthdays(d) as b (b.c.email)}{@render cake(b)}{/each}
 				{#each on(d) as e (e.id + e.start)}
 					<button class={['aev', look(e)]} title={tip(e)} style:--c={e.color} onclick={(ev) => open(e, ev)}>
-						<span class="dot"></span><span class="atime">{long(e) ? t('cal.allDay') : time(new Date(e.start))}</span><b>{@render lock(e)}{e.title || t('cal.untitled')}</b>
+						<span class="dot"></span><span class="atime">{when(e, d, true)}</span><b>{@render lock(e)}{e.title || t('cal.untitled')}</b>
 					</button>
 				{/each}
 				{#each tasksOn(d) as x (x.id)}{@render taskChip(x, d)}{/each}
@@ -1309,7 +1335,7 @@
 	.day-all .aev b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 	.more-ev { border-radius: 5px; }
 	.more-ev:hover { background: var(--surface-3); color: var(--text); }
-	.more-ev { border: 0; background: none; font: inherit; font-size: 11.5px; color: var(--text-3); text-align: start; padding: 0 6px; cursor: pointer; }
+	.more-ev { white-space: nowrap; overflow: hidden; border: 0; background: none; font: inherit; font-size: 11.5px; color: var(--text-3); text-align: start; padding: 0 6px; cursor: pointer; }
 
 	.tgrid-head { display: grid; grid-template-columns: 56px repeat(var(--n), minmax(0, 1fr)); border-bottom: 1px solid var(--border); }
 	.th { border: 0; background: none; font: inherit; display: grid; justify-items: center; padding: 6px 0 4px; color: var(--text-2); cursor: pointer; }
@@ -1327,6 +1353,17 @@
 	.col { position: relative; height: calc(24 * var(--hour)); border-inline-start: 1px solid var(--border); --off: color-mix(in oklab, var(--text) 3.5%, transparent); background-image: repeating-linear-gradient(to bottom, var(--border) 0 1px, transparent 1px var(--hour)), linear-gradient(to bottom, var(--off) calc(var(--ws) * var(--hour)), transparent 0 calc(var(--we) * var(--hour)), var(--off) 0); cursor: cell; }
 	.col.today { background-color: color-mix(in oklab, var(--accent) 4%, transparent); }
 	.ev { position: absolute; border: 0; border-radius: 6px; padding: 3px 6px; text-align: start; font: inherit; font-size: 12px; overflow: hidden; cursor: pointer; background: color-mix(in oklab, var(--c) 24%, var(--surface)); border-inline-start: 3px solid var(--c); color: var(--text); display: flex; flex-direction: column; line-height: 1.25; }
+	/* Half an hour has room for one line. */
+	.ev.short { flex-direction: row; align-items: center; gap: 6px; padding-block: 0; line-height: 1.2; }
+	.ev.short b { flex: 0 1 auto; min-width: 0; }
+	.ev.short span:not(.lock) { flex: 0 100 auto; min-width: 0; }
+	/* Many at once leave slivers: their titles run down them. */
+	.ev { container: ev / inline-size; }
+	.ev.tight { padding-inline: 1px; border-inline-start-width: 2px; }
+	@container ev (max-width: 30px) {
+		.ev:not(.short) b { writing-mode: vertical-rl; font-size: 11px; line-height: 12px; max-height: 100%; }
+		.ev:not(.short) span:not(.ev-resize, .lock) { display: none; }
+	}
 	.ev:hover { background: color-mix(in oklab, var(--c) 34%, var(--surface)); }
 	.ev.movable { touch-action: none; cursor: grab; }
 	.ev.dragging { z-index: 5; cursor: grabbing; box-shadow: 0 6px 18px rgb(0 0 0 / .18); opacity: .92; }
@@ -1338,8 +1375,8 @@
 	.now::before { content: ''; position: absolute; inset-inline-start: -5px; top: -4px; width: 10px; height: 10px; border-radius: 50%; background: var(--danger); }
 
 	.agenda { flex: 1; overflow-y: auto; padding: 8px 16px 40px; }
-	.aday { display: grid; grid-template-columns: 72px 1fr; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
-	.adate { display: grid; justify-items: start; }
+	.aday { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+	.adate { display: grid; justify-items: start; align-content: start; gap: 2px; }
 	.adate b { font-size: 22px; line-height: 1; }
 	.adate span { font-size: 12px; color: var(--text-3); text-transform: uppercase; }
 	.aday.today .adate b { color: var(--accent-ink); }
@@ -1350,7 +1387,7 @@
 	.atime { color: var(--text-2); font-size: 13px; min-width: 110px; white-space: nowrap; flex: none; }
 	.aloc { color: var(--text-3); font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.aev b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 0 1 auto; }
-	.alist { min-width: 0; }
+	.alist { min-width: 0; grid-template-columns: minmax(0, 1fr); }
 
 	.ev-scrim { position: fixed; inset: 0; background: rgb(0 0 0 / 0.25); z-index: 70; }
 	.ev-dialog { position: fixed; inset-inline-start: 50%; top: 12vh; transform: translateX(-50%); width: min(560px, 94vw); max-height: 84vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 20px 60px rgb(0 0 0 / 0.3); padding: 18px; display: grid; gap: 10px; z-index: 71; }
@@ -1392,6 +1429,14 @@
 		.chip-ev i { display: none; }
 		.aday { grid-template-columns: 56px minmax(0, 1fr); }
 		.aev { flex-wrap: wrap; column-gap: 8px; row-gap: 0; }
+		.agenda .atime { min-width: 96px; }
+		.agenda .dot { align-self: flex-start; margin-top: 6px; }
+		.agenda .aev b { flex: 1 1 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; white-space: normal; overflow-wrap: anywhere; }
 		.aev .aloc { flex-basis: 100%; padding-inline-start: 17px; }
+		.tgrid .ev { padding-inline: 3px 2px; }
+		.tgrid .ev.tight { padding-inline: 0; }
+		/* "+3": the words don't fit. */
+		.more-ev { font-size: 0; padding: 0 4px; }
+		.more-ev::before { content: '+' attr(data-n); font-size: 11.5px; font-weight: 600; }
 	}
 </style>

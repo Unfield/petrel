@@ -656,3 +656,59 @@ test('a whole year at a glance leads to its months and days', async () => {
 	await page.setViewportSize({ width: 1280, height: 860 });
 	await press('w');
 });
+
+test('short, crowded and long events stay readable', async () => {
+	await page.setViewportSize({ width: 1280, height: 860 });
+	const calendars = (await (await page.request.get('/api/cal/calendars')).json()) as { id: string }[];
+	const at = (n: number, h = 0, m = 0) => new Date(2027, 2, n, h, m);
+	const utc = (n: number) => new Date(Date.UTC(2027, 2, n));
+	await Promise.all(
+		([
+			[`Half ${tag}`, at(22, 9), at(22, 9, 30)],
+			[`Five ${tag}`, at(22, 11), at(22, 11, 5)],
+			[`Next ${tag}`, at(22, 11, 5), at(22, 12)],
+			...Array.from({ length: 8 }, (_, i) => [`Crowd ${i} ${tag}`, at(23, 9), at(23, 12)]),
+			[`Tour ${tag}`, at(24, 15), at(27, 11)],
+			[`Night ${tag}`, at(23, 22), at(24, 6)],
+			...Array.from({ length: 6 }, (_, i) => [`Whole ${i} ${tag}`, utc(22), utc(23), true])
+		] as [string, Date, Date, boolean?][]).map(async ([title, start, end, allDay = false]) => {
+			const res = await page.request.post('/api/cal/event', { data: { id: '', calendar: calendars[0].id, title, start, end, allDay, location: '', description: '', repeat: '' } });
+			expect(res.ok(), await res.text()).toBe(true);
+		})
+	);
+	await page.goto('/mail?view=calendar');
+	await expect(page.locator('.cal-item').first()).toBeVisible();
+	await press('m');
+	const head = page.locator('.cal-head h2');
+	for (let i = 0; i < 6 && !(await head.textContent())!.includes('March 2027'); i++) await page.locator('.cal-head').getByRole('button', { name: 'Later', exact: true }).click();
+	const mday = page.locator(`.mday[data-day="${+at(22)}"]`);
+	// Nothing of a day runs into the next week.
+	await expect(mday.locator('.more-ev')).toBeVisible();
+	expect(await mday.evaluate((e) => e.lastElementChild!.getBoundingClientRect().bottom - e.getBoundingClientRect().bottom)).toBeLessThanOrEqual(1);
+	await mday.locator('.dnum').click();
+	await press('w');
+	const half = ev(`Half ${tag}`);
+	await expect(half).toBeVisible();
+	const cut = (l: typeof half) => l.evaluate((e) => [...e.querySelectorAll('b, span:not(.ev-resize)')].some((x) => { const [a, b] = [x.getBoundingClientRect(), e.getBoundingClientRect()]; return a.height > 0 && (a.top < b.top - 0.5 || a.bottom > b.bottom + 0.5); }));
+	expect(await cut(half)).toBe(false);
+	await expect(half.locator('span').first()).toBeInViewport();
+	const [five, next] = [(await ev(`Five ${tag}`).boundingBox())!, (await ev(`Next ${tag}`).boundingBox())!];
+	expect(next.x).toBeGreaterThanOrEqual(five.x + five.width);
+	const crowd = page.locator('.ev', { hasText: /^Crowd/ });
+	await expect(crowd).toHaveCount(8);
+	expect(await crowd.first().locator('b').evaluate((b) => getComputedStyle(b).writingMode)).toBe('vertical-rl');
+	// Six on one day fold; all are a click away.
+	const day = page.locator(`.allday[data-day="${+at(22)}"]`);
+	await expect(day.locator('.chip-ev')).toHaveCount(3);
+	await expect(day.locator('.more-ev')).toHaveText(/^\d+ more$/);
+	await shot('crowded');
+	await day.locator('.more-ev').click();
+	await expect(page.getByTestId('day-all').locator('.aev', { hasText: /^\s*\S.*(Half|Five|Next|Whole \d) / })).toHaveCount(9);
+	await page.keyboard.press('Escape');
+	await expect(page.getByTestId('day-all')).toHaveCount(0);
+	// The list says what applies on each day.
+	await press('a');
+	await expect(page.locator('.agenda .aev', { hasText: `Tour ${tag}` }).locator('.atime')).toHaveText([/^from 3:00/, 'All day', 'All day', /^until 11:00/]);
+	await expect(page.locator('.agenda .aev', { hasText: `Night ${tag}` }).locator('.atime')).toHaveText([/^10:00.+ – 6:00/, /^until 6:00/]);
+	await press('w');
+});

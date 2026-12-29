@@ -1925,6 +1925,8 @@
 		"edit": "Termin bearbeiten",
 		"more": "{n} weitere",
 		"allDay": "Ganztägig",
+		"from": "ab {x}",
+		"until": "bis {x}",
 		"nothing": "Nichts in den nächsten 30 Tagen.",
 		"none": "Keine Kalender gefunden",
 		"noneSub": "Petrel sucht CalDAV-Kalender bei deinem Mail-Anbieter, mit derselben Anmeldung wie deine Mails. Fastmail, iCloud, Nextcloud, Stalwart und die meisten anderen haben welche.",

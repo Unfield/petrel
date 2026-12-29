@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Many events at once stay readable in the calendar's week: each takes the free room beside it, and where only slivers remain the titles run down them. More than four all-day events fold into “3 more” instead of pushing the hours out of view.
+- The month shows as many events a day as its height has room for: more on a large screen, and none that run into the next week on a small one.
+
+### Fixed
+
+- Half-hour events show their title and time on one line; both were cut in half. Very short events no longer lie over the next one.
+- An event of several days says on each of its days what applies there: “from 3 PM”, “All day”, “until 11 AM”. The list showed its first and last time on every day.
+- Long titles in the calendar's list end in “…” or wrap on the phone instead of being cut off, and “3 more” in the month no longer runs into the next week there.
+
 ## [0.21.0] - 2026-12-29
 
 ### Added
