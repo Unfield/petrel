@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The plain-text side of your messages, which text-only mail programs, ticket systems and mailing lists show, keeps bullets and numbers, the address behind each link, the rows of tables, and marks what is quoted with “>”. It used to be the bare words.
+- The list's preview leaves out the addresses behind links in plain-text messages, and an answer that only quotes shows what it quotes without the “>” signs.
+
+### Fixed
+
+- Events that are over are easy to read again: they are paler, but their text no longer is. The same goes for declined ones.
+- An address written into a message all at once, as phones' keyboards and dictation do, no longer stays in the field beside its chip.
+- Tables pasted from Word no longer have wide empty room in every cell.
+
 ## [0.22.0] - 2026-12-29
 
 ### Changed

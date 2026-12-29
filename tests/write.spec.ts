@@ -689,3 +689,51 @@ test('someone new on a reply is offered the files it leaves out', async () => {
 	expect(((await sent).postDataJSON().attachments as { part: string }[])[0].part).toBeTruthy();
 	await expect(page.locator('.compose')).toHaveCount(0);
 });
+
+test('the plain-text side keeps lists, links, tables and quotes', async () => {
+	await compose();
+	// Written all at once, as phones do.
+	await line('to').locator('input').fill('sam@petrel.test,');
+	await expect(line('to').locator('input')).toHaveValue('');
+	await expect(line('to').locator('.rcpt')).toHaveCount(1);
+	const subject = `Plain ${randomUUID().slice(0, 6)}`;
+	await page.locator('.compose').getByPlaceholder('Subject').fill(subject);
+	await body().click();
+	await page.keyboard.press('ControlOrMeta+a');
+	await page.keyboard.press('Backspace');
+	const k = (...keys: string[]) => keys.reduce((p, x) => p.then(() => page.keyboard.press(x)), Promise.resolve());
+	await page.keyboard.type('Hi,');
+	await k('Enter', 'Enter');
+	await page.keyboard.type('- one');
+	await k('Enter');
+	await page.keyboard.type('two');
+	await k('Enter', 'Tab');
+	await page.keyboard.type('under');
+	await k('Enter', 'Enter', 'Enter');
+	await page.keyboard.type('1. first');
+	await k('Enter');
+	await page.keyboard.type('then');
+	await k('Enter', 'Enter');
+	// Word's table, with a paragraph in every cell.
+	await pasteHTML('<p>See <a href="https://petrel.test/prices">Prices</a> or <a href="https://petrel.test/">petrel.test</a></p><table><tr><td><p>Pen</p></td><td><p align=right>2 €</p></td></tr><tr><td><p>Ink</p></td><td><p>9 €</p></td></tr></table><p>Bye</p>', 'x');
+	await expect(body().locator('td p')).toHaveCount(0);
+	await expect(body().locator('td').nth(1)).toHaveCSS('text-align', 'right');
+	await shot('plain');
+	const sent = page.waitForRequest('**/api/mail/send');
+	await page.keyboard.press('ControlOrMeta+Enter');
+	expect((await sent).postDataJSON().text).toBe('Hi,\n\n- one\n- two\n   - under\n1. first\n2. then\nSee Prices <https://petrel.test/prices> or petrel.test\n\nPen | 2 €\nInk | 9 €\n\nBye');
+	await expect(page.getByText('Message sent')).toBeVisible();
+	// An answer quotes it, and the list shows only what the answer says.
+	await expect(page.locator('.row', { hasText: subject }).first()).toBeVisible({ timeout: 10_000 });
+	await page.locator('.row', { hasText: subject }).first().click();
+	await expect(page.locator('.msg-body').first()).toBeVisible();
+	await page.keyboard.press('r');
+	await expect(body()).toBeFocused();
+	await page.keyboard.type('Thanks!');
+	const answer = page.waitForRequest('**/api/mail/send');
+	await page.keyboard.press('ControlOrMeta+Enter');
+	const text: string = (await answer).postDataJSON().text;
+	expect(text).toMatch(/^Thanks!\n\n+> On .* wrote:\n/);
+	expect(text).toContain('\n> - one\n> - two\n');
+	expect(text.split('\n').slice(2).every((l) => !l || l.startsWith('>'))).toBe(true);
+});

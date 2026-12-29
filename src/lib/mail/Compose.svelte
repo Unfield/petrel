@@ -19,6 +19,7 @@
 	import Recipients from './Recipients.svelte';
 	import type { MailStore } from './store.svelte';
 	import { serverSaid } from './store.svelte';
+	import { asPlainText } from './plain';
 	import type { Compose, OutFile, DraggedPart } from './types';
 	import { PART_TYPE } from './types';
 	import { FONTS as FONT_CSS, writeStyle, escapeHTML, fmtSize, isMac, isPicture, pictureURL, signatureBlock, signatureOf, fileExt } from './util';
@@ -50,7 +51,10 @@
 	/** Someone else's HTML, its pictures held until they may load. */
 	const guard = (h: string) => (c.images ? h : holdBack(h, store.identities.map((i) => i.signature + (i.replySignature ?? '')).join('')));
 	let held = $state(0);
+	/** What's written, to see whether anything is. */
 	const text = () => body?.innerText.trim() ?? '';
+	/** The message for programs that show text only. */
+	const plain = () => (body ? asPlainText(body) : '');
 
 	onMount(() => {
 		const el = body!;
@@ -130,7 +134,7 @@
 	}
 
 	/** Keeps the text in this browser until the server has it. */
-	const hold = () => ((c.to + c.subject).trim() || text()) && store.keepDraft(store.composes.find((x) => x.key === c.key) ?? c, html(), text());
+	const hold = () => ((c.to + c.subject).trim() || text()) && store.keepDraft(store.composes.find((x) => x.key === c.key) ?? c, html(), plain());
 
 	/** The last save didn't reach the server: it's tried again. */
 	let unsaved = $state(false);
@@ -142,7 +146,7 @@
 		dirty = false;
 		store.unsaved.delete(c.key);
 		const latest = store.composes.find((x) => x.key === c.key);
-		const how = latest ? await store.saveDraft(latest, html(), text()) : 'saved';
+		const how = latest ? await store.saveDraft(latest, html(), plain()) : 'saved';
 		saving = false;
 		if (!store.composes.some((x) => x.key === c.key)) return; // closed or sent meanwhile
 		unsaved = how === 'later';
@@ -295,14 +299,14 @@
 	function send() {
 		if (!ready(send)) return;
 		clearTimeout(saveTimer);
-		store.send({ ...c, attachments: c.attachments.filter((a) => !a.error) }, html(), text());
+		store.send({ ...c, attachments: c.attachments.filter((a) => !a.error) }, html(), plain());
 	}
 	/** A reply that's also the end of the conversation: off the inbox once sent. */
 	function sendArchive() {
 		if (!ready(sendArchive)) return;
 		laterOpen = false;
 		clearTimeout(saveTimer);
-		store.send({ ...c, attachments: c.attachments.filter((a) => !a.error) }, html(), text(), true);
+		store.send({ ...c, attachments: c.attachments.filter((a) => !a.error) }, html(), plain(), true);
 	}
 
 	// ─── Templates ────────────────────────────────────────
@@ -451,7 +455,7 @@
 		laterOpen = false; // it would lie over what is asked
 		if (!ready(() => later(when))) return;
 		clearTimeout(saveTimer);
-		store.schedule({ ...c, attachments: c.attachments.filter((a) => !a.error) }, html(), text(), when);
+		store.schedule({ ...c, attachments: c.attachments.filter((a) => !a.error) }, html(), plain(), when);
 	}
 	$effect(() => {
 		if (!laterOpen || !laterPop || !laterBtn) return;
@@ -769,7 +773,7 @@
 		store.closeCompose(c.key);
 		if (!hasContent) return;
 		const last = { ...c, html: html() };
-		const [h, x] = [html(), text()];
+		const [h, x] = [html(), plain()];
 		const held = store.keepDraft(last, h, x);
 		const how = await store.saveDraft(last, h, x);
 		if (how === 'saved') {

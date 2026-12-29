@@ -107,6 +107,12 @@ for (const dark of [true, false])
 		await page.keyboard.press('ControlOrMeta+k');
 		await look('palette');
 		await page.keyboard.press('Escape');
+		// One that's over, and one still to come.
+		const cal = ((await (await page.request.get('/api/cal/calendars')).json()) as { id: string }[])[0].id;
+		for (const [title, from] of [['Vorbei', -70], ['Kommt noch', 70]] as const) {
+			const start = new Date(Date.now() + from * 60e3);
+			expect((await page.request.post('/api/cal/event', { data: { id: '', calendar: cal, title: `${title} ${m}`, start, end: new Date(+start + 60 * 60e3), allDay: false, location: '', description: '', repeat: '' }, headers: { origin: new URL(page.url()).origin } })).ok()).toBe(true);
+		}
 		for (const v of ['calendar', 'contacts', 'files']) {
 			await page.goto('/mail?view=' + v);
 			await page.waitForTimeout(500);

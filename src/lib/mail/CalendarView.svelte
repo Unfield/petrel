@@ -1307,14 +1307,20 @@
 	.allday { --between: 5px; }
 	.bar.before { border-inline-start: 0; padding-inline-start: 9px; border-start-start-radius: 0; border-end-start-radius: 0; }
 	.bar.after { border-start-end-radius: 0; border-end-end-radius: 0; }
-	/* What's over steps back; what I haven't agreed to is only outlined,
+	/* What's over steps back but stays easy to read; what I haven't agreed to is only outlined,
 	   maybe is hatched, declined is struck through. */
-	.chip-ev.over, .ev.over, .aev.over { opacity: .62; }
 	.chip-ev.open, .ev.open { background: var(--surface); box-shadow: inset 0 0 0 1px var(--c); }
 	.chip-ev.maybe, .ev.maybe { background: repeating-linear-gradient(135deg, color-mix(in oklab, var(--c) 26%, var(--surface)) 0 5px, color-mix(in oklab, var(--c) 9%, var(--surface)) 5px 10px); }
 	.chip-ev.declined, .ev.declined b, .aev.declined b { text-decoration: line-through; }
 	.chip-ev.declined, .ev.declined { background: var(--surface); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--c) 45%, transparent); color: var(--text-2); }
-	.chip-ev.declined:not(.over), .ev.declined:not(.over), .aev.declined:not(.over) { opacity: .75; }
+	.aev.declined { color: var(--text-2); }
+	.chip-ev.over, .ev.over { color: var(--text-2); border-inline-start-color: color-mix(in oklab, var(--c) 45%, var(--surface)); }
+	.ev.over:not(.open, .maybe, .declined), .chip-ev.over:is(.solid, .bar):not(.open, .maybe, .declined) { background: color-mix(in oklab, var(--c) 13%, var(--surface)); }
+	.ev.over:not(.open, .maybe, .declined):hover, .chip-ev.over:is(.solid, .bar):not(.open, .maybe, .declined):hover { background: color-mix(in oklab, var(--c) 18%, var(--surface)); }
+	.ev.over b, .aev.over b { font-weight: 500; }
+	.chip-ev.over i, .aev.over .aloc { color: inherit; }
+	.aev.over, .aday.past { color: var(--text-2); }
+	.aev.over .dot, .aday.past .dot { opacity: .5; }
 	.aev.open .dot, .aev.declined .dot { background: none; box-shadow: inset 0 0 0 2px var(--c); }
 	.ev.dragging { opacity: .92; }
 	.chip-ev.carried { opacity: .45; }
@@ -1414,7 +1420,6 @@
 	.cal-search { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text-3); }
 	.cal-search:focus-within { border-color: var(--accent); }
 	.cal-search input { border: 0; outline: 0; background: none; font: inherit; font-size: 13.5px; color: var(--text); width: 150px; }
-	.aday.past { opacity: .6; }
 	.ev-cal { position: absolute; top: 18px; inset-inline-end: 18px; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
 	@media (max-width: 720px) {
 		.mday { min-height: 64px; }

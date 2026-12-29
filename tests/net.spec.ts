@@ -198,9 +198,15 @@ test('what fails says so in words, and can be tried again', async () => {
 	await broken('**/api/mail/message?*');
 	await rows().filter({ hasText: 'Karen Taylor' }).first().click();
 	await expect(page.locator('.msg-error')).toContainText('The server has a problem');
-	await page.unroute('**/api/mail/message?*');
+	// Clicked while it still fails: new mail in the meantime loads it by itself.
+	const tried = page.waitForRequest('**/api/mail/message?*');
 	await page.locator('.msg-error').getByRole('button', { name: 'Try again' }).click();
-	await expect(page.locator('.msg-body').first()).toBeVisible();
+	await tried;
+	await page.unroute('**/api/mail/message?*');
+	await expect(async () => {
+		if (await page.locator('.msg-error').isVisible()) await page.locator('.msg-error').getByRole('button', { name: 'Try again' }).click({ timeout: 500 });
+		await expect(page.locator('.msg-body').first()).toBeVisible({ timeout: 1000 });
+	}).toPass({ timeout: 8000 });
 	// The server restarts: nobody notices.
 	let n = 0;
 	await page.route('**/api/mail/messages*', (r) => (n++ ? r.continue() : r.fulfill({ status: 503, body: '' })));

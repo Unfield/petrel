@@ -76,7 +76,11 @@
 		if (/[,;]\s*$/.test(text) && splitAddresses(text + 'x').length > splitAddresses(text).length) {
 			clearTimeout(timer);
 			options = [];
-			return add(splitAddresses(text));
+			add(splitAddresses(text));
+			// All at once, as phones and dictation write it: the field hasn't
+			// changed for Svelte, and would keep the text.
+			if (input && !typing) input.value = '';
+			return;
 		}
 		set(chips, text);
 		clearTimeout(timer);

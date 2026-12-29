@@ -107,6 +107,12 @@ export function cleanPaste(html: string): string {
 				const align = c.style.textAlign;
 				c.style.cssText = CELL;
 				if (align) c.style.textAlign = align;
+				// Word puts a paragraph in every cell, with room around it.
+				const only = c.children.length === 1 && c.firstElementChild?.tagName === 'P' && c.textContent?.trim() === c.firstElementChild.textContent?.trim() ? (c.firstElementChild as HTMLElement) : null;
+				if (only) {
+					if (only.style.textAlign) c.style.textAlign = only.style.textAlign;
+					c.replaceChildren(...only.childNodes);
+				}
 				c.removeAttribute('width');
 				c.removeAttribute('height');
 				if (!c.childNodes.length) c.innerHTML = '<br>';

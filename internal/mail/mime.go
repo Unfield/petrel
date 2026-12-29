@@ -169,13 +169,27 @@ var (
 	reQuote  = regexp.MustCompile(`(?m)^>.*$`)
 )
 
+var (
+	reQuoteMark = regexp.MustCompile(`(?m)^[> ]*>[ ]?`)
+	reLinkTo    = regexp.MustCompile(`(\S)[ \t\r\n]*<(?:https?://|mailto:|tel:)[^>\s]*>`)
+)
+
 // preview is a message's first words, as plain text.
 func preview(text, htmlBody string, n int) string {
 	s := text
 	if strings.TrimSpace(s) == "" {
 		s = html.UnescapeString(reTags.ReplaceAllString(htmlBody, " "))
 	}
-	s = reQuote.ReplaceAllString(s, "")
+	// What the message quotes only when there's nothing else, and not the
+	// addresses behind the words of links.
+	if own := reQuote.ReplaceAllString(s, ""); strings.TrimSpace(own) != "" {
+		s = own
+	} else {
+		s = reQuoteMark.ReplaceAllString(s, "")
+	}
+	if bare := reLinkTo.ReplaceAllString(s, "$1"); strings.TrimSpace(bare) != "" {
+		s = bare
+	}
 	s = strings.TrimSpace(reSpaces.ReplaceAllString(s, " "))
 	if utf8.RuneCountInString(s) > n {
 		r := []rune(s)
