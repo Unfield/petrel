@@ -13,6 +13,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Emptying a message also takes away the heading, code block or indent it had. It used to stay unseen, and everything written or pasted next ended up inside it.
+- Lines joined with Backspace get one look: text pulled up into a heading becomes part of it instead of staying small.
+- Text typed after something pasted that ended in bold, italics or underline is plain again.
+- Lists within lists are sent as other mail programs expect them, so their numbers and indents stay right.
 - Events that are over are easy to read again: they are paler, but their text no longer is. The same goes for declined ones.
 - An address written into a message all at once, as phones' keyboards and dictation do, no longer stays in the field beside its chip.
 - Tables pasted from Word no longer have wide empty room in every cell.

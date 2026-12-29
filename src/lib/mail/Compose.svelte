@@ -20,6 +20,7 @@
 	import type { MailStore } from './store.svelte';
 	import { serverSaid } from './store.svelte';
 	import { asPlainText } from './plain';
+	import { afterDelete, nestLists } from './tidy';
 	import type { Compose, OutFile, DraggedPart } from './types';
 	import { PART_TYPE } from './types';
 	import { FONTS as FONT_CSS, writeStyle, escapeHTML, fmtSize, isMac, isPicture, pictureURL, signatureBlock, signatureOf, fileExt } from './util';
@@ -47,7 +48,7 @@
 	let seq = 0;
 
 	const update = (patch: Partial<Compose>) => store.updateCompose(c.key, patch);
-	const html = () => release(body?.innerHTML ?? '');
+	const html = () => nestLists(release(body?.innerHTML ?? ''));
 	/** Someone else's HTML, its pictures held until they may load. */
 	const guard = (h: string) => (c.images ? h : holdBack(h, store.identities.map((i) => i.signature + (i.replySignature ?? '')).join('')));
 	let held = $state(0);
@@ -923,7 +924,11 @@
 			const clean = rich && squeeze(url) !== copied ? cleanPaste(rich) : '';
 			if (!clean) return;
 			e.preventDefault();
+			// What's typed next looks as it did before, not like the end of this.
+			const looks = ['bold', 'italic', 'underline', 'strikeThrough', 'superscript', 'subscript'];
+			const before = looks.map((x) => document.queryCommandState(x));
 			document.execCommand('insertHTML', false, clean);
+			looks.forEach((x, i) => document.queryCommandState(x) && !before[i] && document.execCommand(x));
 			return changed();
 		}
 		if (!sel?.rangeCount || (sel.anchorNode instanceof Element ? sel.anchorNode : sel.anchorNode?.parentElement)?.closest('a')) return;
@@ -1111,6 +1116,9 @@
 		const n = getSelection()?.anchorNode;
 		if (folded && (n instanceof Element ? n : n?.parentElement)?.closest('.c-body > blockquote')) folded = false;
 	}
+	function tidyUp(e: InputEvent) {
+		if (body && /^(delete|historyRedo)/.test(e.inputType ?? '')) afterDelete(body);
+	}
 	function bodyKeys(e: KeyboardEvent) {
 		if (e.key === ' ' && !e.metaKey && !e.ctrlKey && !e.altKey && autoList(e)) return;
 		if (colon && eOptions.length && !e.isComposing) {
@@ -1258,7 +1266,7 @@
 			onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), body?.focus())}
 		/>
 	</div>{/if}
-	<div class={['c-body', { folded }]} style={writeStyle(store.prefs)} contenteditable="true" bind:this={body} data-placeholder={t('m.c.body')} oninput={(e) => (autoLink(e as unknown as InputEvent), changed(), mentionCheck(), emojiCheck(e as unknown as InputEvent), lookAt())} onkeydown={bodyKeys} onkeyup={unfoldAt} onclick={bodyClick} onblur={() => setTimeout(() => ((mention = null), (mOptions = [])), 150)} onpaste={paste} oncopy={() => (copied = squeeze(getSelection()?.toString() ?? ''))} oncut={() => (copied = squeeze(getSelection()?.toString() ?? ''))} role="textbox" aria-multiline="true" tabindex="0"></div>
+	<div class={['c-body', { folded }]} style={writeStyle(store.prefs)} contenteditable="true" bind:this={body} data-placeholder={t('m.c.body')} oninput={(e) => (tidyUp(e as unknown as InputEvent), autoLink(e as unknown as InputEvent), changed(), mentionCheck(), emojiCheck(e as unknown as InputEvent), lookAt())} onkeydown={bodyKeys} onkeyup={unfoldAt} onclick={bodyClick} onblur={() => setTimeout(() => ((mention = null), (mOptions = [])), 150)} onpaste={paste} oncopy={() => (copied = squeeze(getSelection()?.toString() ?? ''))} oncut={() => (copied = squeeze(getSelection()?.toString() ?? ''))} role="textbox" aria-multiline="true" tabindex="0"></div>
 	{#if held && !folded}
 		<div class="pgp-line held-line" role="status" data-testid="held">
 			<Icon name="shield" size={15} />

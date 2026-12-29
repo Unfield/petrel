@@ -737,3 +737,38 @@ test('the plain-text side keeps lists, links, tables and quotes', async () => {
 	expect(text).toContain('\n> - one\n> - two\n');
 	expect(text.split('\n').slice(2).every((l) => !l || l.startsWith('>'))).toBe(true);
 });
+
+test('joined lines, emptied messages, pasted bold and lists in lists stay clean', async () => {
+	const k = async (...keys: string[]) => { for (const x of keys) await page.keyboard.press(x); };
+	const empty = async () => { await body().click(); await k('ControlOrMeta+a', 'Backspace'); };
+	await compose();
+	await empty();
+	await pasteHTML('<h1>Head</h1><p>and <b>more</b></p>', 'x');
+	await k('Home', 'Backspace');
+	await expect(body().locator('h1')).toHaveText('Headand more');
+	await expect(body().locator('[style*="font-size"]')).toHaveCount(0);
+	await k('ControlOrMeta+z');
+	await expect(body().locator('h1')).toHaveText('Head');
+	await expect(body().locator('p')).toHaveText('and more');
+	await empty();
+	await page.keyboard.type('New');
+	await expect(body().locator('h1')).toHaveCount(0);
+	await empty();
+	await pasteHTML('<p>so <b><i>bold</i></b></p>', 'x');
+	await page.keyboard.type(' on');
+	await k('Enter');
+	await page.keyboard.type('End');
+	await expect(body().locator('i')).toHaveText('bold');
+	await expect(body().locator('p').last()).toHaveText('End');
+	await expect(body().locator('p').last()).toHaveCSS('font-weight', '400');
+	await empty();
+	await page.keyboard.type('- a');
+	await k('Enter', 'Tab');
+	await page.keyboard.type('b');
+	await line('to').locator('input').fill('sam@petrel.test,');
+	await page.locator('.compose').getByPlaceholder('Subject').fill('Clean');
+	const sent = page.waitForRequest('**/api/mail/send');
+	await k('ControlOrMeta+Enter');
+	expect((await sent).postDataJSON().html).toMatch(/<li>a<ul><li>b<\/li><\/ul><\/li>/);
+	await expect(page.getByText('Message sent')).toBeVisible();
+});
