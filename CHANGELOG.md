@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-29
+
 ### Added
 
 - Tracking pixels are taken out of messages: the invisible pictures that tell a sender when and where you read their mail never load, not even after “Show images”, and aren't passed on when you reply or forward. The message says how many there were.
@@ -738,7 +740,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/Unfield/petrel/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/Unfield/petrel/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/Unfield/petrel/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/Unfield/petrel/compare/v0.17.0...v0.18.0
