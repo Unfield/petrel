@@ -6,13 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-29
+
 ### Changed
 
+- The label menu starts with a field: a few letters find the label and Enter sets it, or makes a new one. With many labels the field for a new one used to be far below.
 - Many events at once stay readable in the calendar's week: each takes the free room beside it, and where only slivers remain the titles run down them. More than four all-day events fold into “3 more” instead of pushing the hours out of view.
 - The month shows as many events a day as its height has room for: more on a large screen, and none that run into the next week on a small one.
 
 ### Fixed
 
+- Contact groups with umlauts and other special letters are read correctly from vCard files; “Müller” became “MÃ¼ller”. Groups imported wrongly before can be renamed in Contacts.
+- Very long names no longer push a message sideways out of view, and wrap in menus, contacts and groups.
+- The title of an open task is shown in full, however long.
 - A message no longer goes out without a file that failed to upload: Petrel says so, and the file has a button to try again.
 - A search that fails no longer shows the last folder's messages as its results; while a search runs they are dimmed.
 - When something doesn't load there's a button to try again, and Petrel says what is wrong in your language instead of “Internal Server Error”. While the server restarts it tries once more by itself, and an answer that never comes ends after a minute.
@@ -756,7 +762,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/Unfield/petrel/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/Unfield/petrel/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/Unfield/petrel/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/Unfield/petrel/compare/v0.18.0...v0.19.0

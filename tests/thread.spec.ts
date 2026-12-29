@@ -719,3 +719,27 @@ test('a forwarded message says when it was sent and to whom', async () => {
 	await expect(body).toContainText(/To: .*sam@petrel\.test/);
 	await page.keyboard.press('Escape');
 });
+
+test('labels are found and made from the field in their menu', async () => {
+	await page.goto('/mail');
+	await page.locator('.row', { hasText: 'Omar Haddad' }).first().click();
+	const menu = page.getByTestId('label-menu');
+	const chips = page.locator('.subject-line .lchips');
+	await page.keyboard.press('l');
+	await expect(menu.getByPlaceholder('Find or create a label')).toBeFocused();
+	await page.keyboard.type('Bücher');
+	await expect(menu.getByRole('menuitemcheckbox')).toHaveCount(0);
+	await expect(menu.getByTestId('label-create')).toHaveText('Create “Bücher”');
+	await page.keyboard.press('Enter');
+	await expect(menu).toBeHidden();
+	await expect(chips).toContainText('Bücher');
+	// A few letters are enough to take it off again.
+	await page.locator('.reader-scroll').click({ position: { x: 5, y: 5 } });
+	await page.keyboard.press('l');
+	await expect(menu.getByPlaceholder('Find or create a label')).toBeFocused();
+	await page.keyboard.type('büc');
+	await expect(menu.getByRole('menuitemcheckbox')).toHaveCount(1);
+	await expect(menu.getByRole('menuitemcheckbox')).toHaveAttribute('aria-checked', 'true');
+	await page.keyboard.press('Enter');
+	await expect(page.locator('.subject-line')).not.toContainText('Bücher');
+});

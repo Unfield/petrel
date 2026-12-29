@@ -103,7 +103,7 @@
 		</button>
 		<div class="tk-main">
 			{#if active}
-				<input class="tk-title" value={x.title} aria-label={t('m.tk.title')} maxlength="500" onchange={(e) => e.currentTarget.value.trim() && store.saveTask(x, { title: e.currentTarget.value.trim() })} onkeydown={(e) => e.key === 'Enter' && (e.currentTarget.blur(), toggle(x))} {@attach reveal} />
+				<textarea class="tk-title" rows="1" value={x.title} aria-label={t('m.tk.title')} maxlength="500" enterkeyhint="done" onchange={(e) => { const v = e.currentTarget.value.replace(/\s+/g, ' ').trim(); if (v) store.saveTask(x, { title: v }); }} onkeydown={(e) => e.key === 'Enter' && !e.isComposing && (e.preventDefault(), e.currentTarget.blur(), toggle(x))} {@attach reveal}></textarea>
 				<textarea class="tk-note" rows="1" maxlength="10000" placeholder={t('m.tk.note')} aria-label={t('m.tk.note')} value={x.note ?? ''} onchange={(e) => store.saveTask(x, { note: e.currentTarget.value.trim() })} {@attach grow}></textarea>
 				<ul class="steps" aria-label={t('m.tk.steps')}>
 					{#each store.steps(x) as s (s.id)}
@@ -217,7 +217,8 @@
 	.tk-main { flex: 1; min-width: 0; display: grid; gap: 4px; }
 	.tk-open { border: 0; background: none; padding: 0; font: inherit; color: var(--text); text-align: start; cursor: pointer; display: grid; gap: 1px; min-width: 0; }
 	.tk-title { font: inherit; font-size: 14px; font-weight: 550; line-height: 1.4; overflow-wrap: anywhere; }
-	input.tk-title { border: 0; background: none; outline: none; padding: 0; color: var(--text); min-width: 0; width: 100%; }
+	textarea.tk-title { field-sizing: content; resize: none; display: block; max-height: 40vh; }
+	input.tk-title, textarea.tk-title { border: 0; background: none; outline: none; padding: 0; color: var(--text); min-width: 0; width: 100%; }
 	.done > .tk-main > .tk-title, .done > .tk-main > .tk-open .tk-title, .step.done .tk-title { text-decoration: line-through; color: var(--text-3); font-weight: 450; }
 	.tk-sum { font-size: 12.5px; color: var(--text-3); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.tk-note { font: inherit; font-size: 13px; line-height: 1.45; color: var(--text-2); border: 0; background: none; outline: none; resize: none; padding: 0; width: 100%; max-height: 240px; }

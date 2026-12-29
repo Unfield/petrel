@@ -407,7 +407,7 @@
 			<div class="chips" role="group" aria-label={t('acc.c.groups')}>
 				<button class={['chip', { on: !shownGroup }]} aria-pressed={!shownGroup} onclick={() => (group = '')}>{t('acc.c.all')}</button>
 				{#each groups as g (g.name)}
-					<button class={['chip', { on: g === shownGroup }]} aria-pressed={g === shownGroup} onclick={() => (group = g === shownGroup ? '' : g.name)}>{g.name} <span class="n">{g.n}</span></button>
+					<button class={['chip', { on: g === shownGroup }]} aria-pressed={g === shownGroup} onclick={() => (group = g === shownGroup ? '' : g.name)}><span class="g-name" title={g.name}>{g.name}</span> <span class="n">{g.n}</span></button>
 				{/each}
 			</div>
 		{/if}
@@ -605,7 +605,9 @@
 	.hero > div { min-width: 0; }
 	.av.huge { --avatar: 72px; }
 	h2 { margin: 0; font-size: 21px; font-weight: 680; letter-spacing: -.015em; overflow-wrap: anywhere; }
-	.hero p { margin: 3px 0 0; color: var(--text-2); }
+	.hero p { margin: 3px 0 0; color: var(--text-2); overflow-wrap: anywhere; }
+	.pills .chip, .form .chip { max-width: 100%; height: auto; min-height: 28px; padding-block: 3px; border-radius: 14px; white-space: normal; overflow-wrap: anywhere; text-align: start; }
+	.g-name { display: inline-block; max-width: 180px; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; }
 	.quiet, .hero p.quiet { color: var(--text-3); font-size: 13px; }
 	.acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 	.acts .btn { font-weight: 500; }

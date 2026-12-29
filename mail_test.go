@@ -905,6 +905,14 @@ func TestContactGroups(t *testing.T) {
 	c.PostForm("/signup", url.Values{"name": {"Ada"}, "email": {"ada@petrel.test"}, "password": {"a long enough password"}})
 	saveContact(t, c, map[string]any{"name": "Charles Babbage", "email": "cb@engine.example", "groups": []string{" Engine Team ", " family", "Engine team"}})
 	importContacts(t, c, "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Mary Somerville\r\nEMAIL:mary@science.example\r\nCATEGORIES:engine team,R\\, D\r\nEND:VCARD\r\n", 200)
+	// Letters outside ASCII, also where a long name is cut.
+	if got := app.CleanGroups([]string{strings.Repeat("ü", 70)}); got[0] != strings.Repeat("ü", 60) {
+		t.Errorf("long group: %q", got)
+	}
+	importContacts(t, c, "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Emmy Noether\r\nEMAIL:emmy@math.example\r\nCATEGORIES:Müller & Söhne,数学\r\nEND:VCARD\r\n", 200)
+	if out := c.Get("/api/contacts/export"); !strings.Contains(out.Body, "CATEGORIES:Müller & Söhne,数学\r\n") {
+		t.Errorf("groups with umlauts: %s", out.Body)
+	}
 
 	type sugg struct {
 		Name    string

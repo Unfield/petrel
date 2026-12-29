@@ -332,7 +332,7 @@ mark.hit { background: color-mix(in oklab, #f5b400 32%, transparent); color: var
 .msg.collapsed:hover { background: var(--surface-2); }
 .msg-head { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; padding: 14px 16px; align-items: center; }
 .msg-head.foldable { cursor: pointer; }
-.mh-who { min-width: 0; }
+.mh-who { min-width: 0; overflow-wrap: anywhere; }
 .mh-who b { font-weight: 650; }
 .reader-pane { position: relative; }
 .mh-email { display: inline-block; max-width: 100%; vertical-align: bottom; color: var(--text-3); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -619,7 +619,7 @@ mark.hit { background: color-mix(in oklab, #f5b400 32%, transparent); color: var
 .more { display: flex; justify-content: center; padding: 16px; }
 .pop-wrap { position: relative; }
 .pop {
-  position: absolute; top: calc(100% + 6px); inset-inline-start: 0; z-index: 30; min-width: 220px; max-height: 60vh; overflow-y: auto;
+  position: absolute; top: calc(100% + 6px); inset-inline-start: 0; z-index: 30; min-width: 220px; max-width: min(360px, calc(100vw - 16px)); max-height: 60vh; overflow-y: auto; overflow-wrap: anywhere;
   background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow), 0 16px 40px rgb(0 0 0/.14); padding: 6px; animation: pop .14s var(--ease);
 }
 .pop.end { inset-inline-start: auto; inset-inline-end: 0; }

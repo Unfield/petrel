@@ -53,8 +53,8 @@ func CleanGroups(in []string) []string {
 	seen := map[string]bool{}
 	for _, g := range in {
 		g = strings.Join(strings.Fields(strings.ReplaceAll(g, ",", " ")), " ")
-		if len(g) > maxGroupName {
-			g = strings.TrimSpace(g[:maxGroupName])
+		if r := []rune(g); len(r) > maxGroupName {
+			g = strings.TrimSpace(string(r[:maxGroupName]))
 		}
 		if g == "" || seen[strings.ToLower(g)] {
 			continue
@@ -345,7 +345,7 @@ func readVCards(data []byte) ([]Contact, error) {
 			// Commas separate the groups; an escaped one doesn't.
 			var parts []string
 			cur := ""
-			for i := 0; i < len(value); i++ {
+			for i := 0; i < len(value); i++ { // bytes: what's looked for is ASCII
 				switch {
 				case value[i] == '\\' && i+1 < len(value):
 					cur += string(value[i : i+2])
@@ -354,7 +354,7 @@ func readVCards(data []byte) ([]Contact, error) {
 					parts = append(parts, unescape.Replace(cur))
 					cur = ""
 				default:
-					cur += string(value[i])
+					cur += value[i : i+1]
 				}
 			}
 			c.Groups = append(c.Groups, append(parts, unescape.Replace(cur))...)
