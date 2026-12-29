@@ -1,14 +1,15 @@
 <script lang="ts">
 	// Files attached to a message, large, as Gmail shows them: pictures,
-	// PDFs, text, tables, videos and sound. Arrows and the arrow keys go
+	// PDFs, text, tables, Word and Excel files, videos and sound. Arrows and the arrow keys go
 	// through them, Esc closes.
 	import { t } from '@ternkit/tern';
 	import Icon from './Icon.svelte';
 	import type { Attachment } from './types';
-	import { fmtSize } from './util';
+	import type { Block, Doc, Run, Sheet } from './office';
+	import { fmtSize, locale } from './util';
 	import { csv, decode, safeType, shownAs } from './viewer';
 
-	let { files, index = $bindable(), close }: { files: Attachment[]; index: number; close: () => void } = $props();
+	let { files, index = $bindable(), close, edit }: { files: Attachment[]; index: number; close: () => void; edit?: { name: string; can: (a: Attachment) => boolean; open: (a: Attachment) => void } } = $props();
 	const a = $derived(files[index]);
 	const as = $derived(a ? shownAs(a) : null);
 	const url = $derived(a?.url ?? '');
@@ -34,7 +35,7 @@
 	// plain text is to be opened.
 	const TEXT = 500_000;
 	const ROWS = 1000;
-	type Got = { url: string; src?: string; text?: string; rows?: string[][]; more?: boolean; failed?: boolean };
+	type Got = { url: string; src?: string; text?: string; rows?: string[][]; more?: boolean; failed?: boolean; doc?: Doc; names?: string[]; sheet?: Sheet; read?: (i: number) => Promise<Sheet> };
 	let got = $state.raw<Got | null>(null);
 	const here = $derived(got?.url === url ? got : null);
 	$effect(() => {
@@ -42,6 +43,7 @@
 		if (!url || !file || !kind || kind === 'picture') return;
 		const stop = new AbortController();
 		let src = '';
+		const pictures: string[] = [];
 		void (async () => {
 			try {
 				const r = await fetch(file.url, { signal: stop.signal });
@@ -52,6 +54,17 @@
 					const all = decode(bytes);
 					if (kind === 'table') got = { url: file.url, ...csv(all, ROWS) };
 					else got = { url: file.url, text: all.slice(0, TEXT), more: all.length > TEXT };
+				} else if (kind === 'word' || kind === 'excel') {
+					const office = await import('./office');
+					if (kind === 'word') {
+						const doc = await office.word(bytes, (b) => pictures[pictures.push(URL.createObjectURL(b)) - 1]);
+						if (stop.signal.aborted) return void pictures.forEach((p) => URL.revokeObjectURL(p));
+						got = { url: file.url, doc };
+					} else {
+						const { names, read } = await office.excel(bytes, locale());
+						const sheet = await read(0);
+						if (!stop.signal.aborted) got = { url: file.url, names, sheet, read };
+					}
 				} else {
 					src = URL.createObjectURL(new Blob([bytes], { type: safeType(file, kind) }));
 					got = { url: file.url, src };
@@ -62,10 +75,28 @@
 		})();
 		return () => {
 			stop.abort();
-			if (src) URL.revokeObjectURL(src);
+			for (const s of [src, ...pictures]) if (s) URL.revokeObjectURL(s);
 			got = null;
 		};
 	});
+	let sheetAt = $state(0);
+	let sheetBox = $state<HTMLDivElement>();
+	$effect(() => {
+		void url;
+		sheetAt = 0;
+	});
+	async function turnTo(i: number) {
+		const was = here;
+		if (!was?.read) return;
+		sheetAt = i;
+		try {
+			const sheet = await was.read(i);
+			if (got?.url === was.url && sheetAt === i) got = { ...was, sheet };
+			sheetBox?.scrollTo(0, 0);
+		} catch {
+			got = { url: was.url, failed: true };
+		}
+	}
 	const failed = $derived(!!a && (here?.failed || (!as && !!(url || a.type))));
 	// The browser's own tab has its print and find.
 	const tab = $derived(url && a && /^(image\/(png|jpe?g|gif|webp)|application\/pdf|text\/plain)$/i.test(a.type));
@@ -74,6 +105,7 @@
 <div class="lb" role="dialog" aria-modal="true" aria-label={a?.name} tabindex="-1" bind:this={box} onclick={(e) => e.target === e.currentTarget && close()} onkeydown={() => {}} data-testid="lightbox">
 	<header>
 		<span class="lb-name">{a?.name}<small>{a?.size ? fmtSize(a.size) : ''}{files.length > 1 ? `${a?.size ? ' · ' : ''}${index + 1}/${files.length}` : ''}</small></span>
+		{#if a && url && edit?.can(a)}<button class="lb-btn lb-edit" onclick={() => edit.open(a)} data-testid="lightbox-edit"><Icon name="edit" size={16} /><span>{t('m.r.editCopy', { x: edit.name })}</span></button>{/if}
 		{#if tab}<a class="lb-btn" href={url} target="_blank" rel="noopener" title={t('m.lb.tab')} aria-label={t('m.lb.tab')}><Icon name="external" size={18} /></a>{/if}
 		<a class="lb-btn" href={url ? url + '&download=1' : undefined} download={a?.name} title={t('m.a.download')} aria-label={t('m.a.download')}><Icon name="download" size={18} /></a>
 		<button class="lb-btn" onclick={close} title={t('m.lb.close')} aria-label={t('m.lb.close')} data-testid="lightbox-close"><Icon name="x" size={18} /></button>
@@ -102,8 +134,52 @@
 			</table>
 			{#if here.more}<p class="lb-more">{t('m.lb.rows', { n: ROWS })}</p>{/if}
 		</div>
+	{:else if here?.doc}
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+		<div class="lb-sheet lb-desk" tabindex="0" role="document" aria-label={a?.name}>
+			<div class="lb-paper" data-testid="lightbox-word">{@render written(here.doc.blocks)}{#if here.doc.notes.length}<div class="lb-notes">{#each here.doc.notes as n, i (i)}<div class="lb-item"><span class="lb-mark">{i + 1}</span><div>{@render written(n)}</div></div>{/each}</div>{/if}{#if here.doc.more}<p class="lb-more">{t('m.lb.start')}</p>{/if}</div>
+			<p class="lb-more lb-simple">{t('m.lb.simple')}</p>
+		</div>
+	{:else if here?.sheet}
+		<div class="lb-sheet lb-book" data-testid="lightbox-excel">
+			<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+			<div class="lb-cells" tabindex="0" role="document" aria-label={here.sheet.name} bind:this={sheetBox}>
+				{#if here.sheet.rows.length}
+					<table>
+						<thead><tr><th></th>{#each here.sheet.cols as c (c)}<th scope="col">{c}</th>{/each}</tr></thead>
+						<tbody>
+							{#each here.sheet.rows as r (r.n)}
+								<tr><th scope="row">{r.n}</th>{#each here.sheet.cols as c, i (c)}{const x = $derived(r.cells[i])}<td dir="auto" class={{ num: x?.num, strong: x?.b }}>{x?.text ?? ''}</td>{/each}</tr>
+							{/each}
+						</tbody>
+					</table>
+				{:else}<p class="lb-more">{t('m.lb.empty')}</p>{/if}
+				{#if here.sheet.more}<p class="lb-more">{t('m.lb.part')}</p>{/if}
+			</div>
+			{#if (here.names?.length ?? 0) > 1}
+				<div class="lb-tabs" role="group" aria-label={t('m.lb.sheets')}>
+					{#each here.names as name, i (i)}<button aria-pressed={sheetAt === i} onclick={() => turnTo(i)}>{name}</button>{/each}
+				</div>
+			{/if}
+		</div>
 	{:else}<span class="spinner"></span>{/if}
 </div>
+
+{#snippet words(runs: Run[])}
+	{#each runs as r, i (i)}{#if r.img}<img class="lb-pic" src={r.img} alt="" width={r.wide} />{:else if r.note}<sup>{r.note}</sup>{:else if r.href}<a href={r.href} title={r.href} target="_blank" rel="noopener noreferrer" class={{ b: r.b, i: r.i }}>{r.text}</a>{:else}<span class={{ b: r.b, i: r.i, u: r.u, s: r.s }}>{r.text}</span>{/if}{/each}
+{/snippet}
+
+{#snippet written(blocks: Block[])}
+	{#each blocks as b, i (i)}
+		{#if b.k === 'table'}
+			<div class="lb-wide"><table><tbody>{#each b.rows as r, j (j)}<tr>{#each r as c, n (n)}<td>{@render written(c)}</td>{/each}</tr>{/each}</tbody></table></div>
+		{:else if b.level}
+			<svelte:element this={`h${b.level}`} dir="auto" style:text-align={b.align}>{#if b.mark}{b.mark}&nbsp;{/if}{@render words(b.runs)}</svelte:element>
+		{:else if b.mark}
+			<p class="lb-item" dir="auto" style:margin-inline-start="{b.depth * 24}px"><span class="lb-mark">{b.mark}</span><span>{@render words(b.runs)}</span></p>
+		{:else}<p dir="auto" style:text-align={b.align}>{@render words(b.runs)}</p>{/if}
+	{/each}
+{/snippet}
 
 <style>
 	.lb { position: fixed; inset: 0; z-index: 1000; background: rgb(0 0 0 / 0.86); display: grid; place-items: center; outline: none; }
@@ -124,12 +200,47 @@
 	th { position: sticky; top: 0; background: var(--surface-2); font-weight: 600; white-space: nowrap; }
 	.num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 	.lb-more { margin: 0; padding: 14px 12px; color: var(--text-2); font-size: 13px; }
+	.lb-edit { width: auto; padding-inline: 14px; grid-auto-flow: column; gap: 8px; border-radius: 20px; font: inherit; font-size: 13px; font-weight: 600; }
+	.lb-desk { background: var(--surface-2); padding: 24px 24px 8px; }
+	.lb-paper { box-sizing: border-box; max-width: 820px; min-height: calc(100% - 50px); margin: 0 auto; padding: clamp(20px, 7%, 64px); background: var(--surface); border: 1px solid var(--border); border-radius: 4px; font-size: 15px; line-height: 1.55; overflow-wrap: break-word; }
+	.lb-paper p { margin: 0 0 0.6em; min-height: 1em; white-space: pre-wrap; tab-size: 6; }
+	.lb-paper :is(h1, h2, h3, h4, h5, h6) { margin: 1.1em 0 0.4em; line-height: 1.25; font-size: 1.1em; }
+	.lb-paper h1 { font-size: 1.7em; }
+	.lb-paper h2 { font-size: 1.35em; }
+	.lb-paper > :first-child { margin-top: 0; }
+	:global(.pm) .lb-paper a, .lb-paper a { color: var(--accent-ink); }
+	.lb-paper td { border: 1px solid var(--border); white-space: normal; }
+	.lb-paper table { border-collapse: collapse; }
+	.lb-paper td :global(p:last-child) { margin: 0; }
+	.lb-wide { overflow-x: auto; margin-bottom: 1em; }
+	.lb-paper .lb-item { display: flex; gap: 8px; margin-bottom: 0.25em; }
+	.lb-mark { flex: none; min-width: 18px; }
+	.lb-notes { margin-top: 2em; padding-top: 1em; border-top: 1px solid var(--border); font-size: 13px; }
+	.lb-pic { max-width: 100%; height: auto; max-height: none; box-shadow: none; border-radius: 0; background: none; vertical-align: middle; }
+	.b, .strong { font-weight: 650; }
+	.i { font-style: italic; }
+	.u { text-decoration: underline; }
+	.s { text-decoration: line-through; }
+	.lb-simple { text-align: center; }
+	.lb-book { display: flex; flex-direction: column; overflow: hidden; }
+	.lb-cells { flex: 1; min-height: 0; overflow: auto; outline-offset: -2px; }
+	.lb-cells th { background: var(--surface-2); color: var(--text-2); font-weight: 500; text-align: center; z-index: 1; }
+	.lb-cells tbody th { position: sticky; top: auto; inset-inline-start: 0; }
+	.lb-cells thead th:first-child { inset-inline-start: 0; z-index: 2; }
+	.lb-cells td { min-width: 48px; }
+	.lb-tabs { display: flex; gap: 4px; padding: 6px 8px; border-top: 1px solid var(--border); background: var(--surface-2); overflow-x: auto; }
+	.lb-tabs button { flex: none; padding: 6px 14px; border: 0; border-radius: 6px; background: none; font: inherit; font-size: 13px; cursor: pointer; }
+	.lb-tabs button:hover { background: var(--surface-3); }
+	.lb-tabs button[aria-pressed='true'] { background: var(--surface); font-weight: 600; color: var(--accent-ink); box-shadow: 0 0 0 1px var(--border); }
 	.lb-none { display: grid; justify-items: center; gap: 12px; color: #fff; padding: 24px; text-align: center; }
 	.lb-none p { margin: 0; }
 	.lb-nav { position: absolute; top: 50%; translate: 0 -50%; width: 48px; height: 48px; border-radius: 50%; border: 0; background: rgb(255 255 255 / 0.08); color: #fff; display: grid; place-items: center; cursor: pointer; }
 	.lb-nav.prev { inset-inline-start: 11px; }
 	.lb-nav.next { inset-inline-end: 11px; }
 	@media (max-width: 720px) {
+		.lb-edit { width: 40px; padding: 0; }
+		.lb-edit span { display: none; }
+		.lb-desk { padding: 0; }
 		img, video { max-width: 100vw; }
 		.lb-sheet { width: 100vw; height: calc(100dvh - 140px); margin: 0; border-radius: 0; }
 		.lb-nav { top: auto; bottom: 12px; translate: none; }

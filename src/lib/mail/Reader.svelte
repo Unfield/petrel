@@ -887,7 +887,7 @@
 
 
 {#if attached}<AttachedMessage {...attached} dark={store.dark} close={() => (attached = null)} />{/if}
-{#if lightbox}<Lightbox files={lightbox.files} bind:index={lightbox.index} close={() => (lightbox = null)} />{/if}
+{#if lightbox}<Lightbox files={lightbox.files} bind:index={lightbox.index} close={() => (lightbox = null)} edit={filePicker.url ? { name: filePicker.name, can: (a) => OFFICE.test(a.name), open: (a) => void editInPicker(a) } : undefined} />{/if}
 
 {#if speech.id}
 	<div class="speak-bar" role="status" data-testid="speak-bar">

@@ -1,3 +1,4 @@
+import { deflateRawSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { connect } from 'node:net';
@@ -788,4 +789,85 @@ test('files open in Petrel: tables, text, PDFs and sound', async () => {
 	const saved = page.waitForEvent('download');
 	await page.locator('.att', { hasText: 'page.html' }).click();
 	expect((await saved).suggestedFilename()).toBe('page.html');
+});
+
+// A ZIP archive, which Word and Excel files are.
+function zip(files: Record<string, string | Buffer>): Buffer {
+	const parts: Buffer[] = [];
+	const index: Buffer[] = [];
+	let at = 0;
+	for (const [name, data] of Object.entries(files)) {
+		const raw = Buffer.from(data as string);
+		const packed = deflateRawSync(raw);
+		const head = Buffer.alloc(46);
+		head.writeUInt32LE(0x02014b50, 0); head.writeUInt16LE(20, 4); head.writeUInt16LE(20, 6); head.writeUInt16LE(8, 10); head.writeUInt32LE(packed.length, 20); head.writeUInt32LE(raw.length, 24); head.writeUInt16LE(name.length, 28); head.writeUInt32LE(at, 42);
+		const local = Buffer.concat([Buffer.from([0x50, 0x4b, 3, 4]), head.subarray(6, 32), Buffer.from(name), packed]);
+		parts.push(local);
+		index.push(head, Buffer.from(name));
+		at += local.length;
+	}
+	const dir = Buffer.concat(index);
+	const end = Buffer.alloc(22);
+	end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(parts.length, 8); end.writeUInt16LE(parts.length, 10); end.writeUInt32LE(dir.length, 12); end.writeUInt32LE(at, 16);
+	return Buffer.concat([...parts, dir, end]);
+}
+
+test('Word and Excel files open in Petrel', async () => {
+	const w = (inner: string) => `<?xml version="1.0"?><w:document xmlns:w="w" xmlns:r="r" xmlns:a="a">${inner}</w:document>`;
+	const p = (text: string, props = '', run = '') => `<w:p><w:pPr>${props}</w:pPr><w:r><w:rPr>${run}</w:rPr><w:t>${text}</w:t></w:r></w:p>`;
+	const item = (text: string, id: number, depth = 0) => p(text, `<w:numPr><w:ilvl w:val="${depth}"/><w:numId w:val="${id}"/></w:numPr>`);
+	const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+	const docx = zip({
+		'word/document.xml': w(`<w:body>${p('Angebot', '<w:pStyle w:val="berschrift1"/>')}${p('Wichtig', '', '<w:b/>')}${item('Erstens', 1)}${item('Unterpunkt', 1, 1)}${item('Zweitens', 1)}${item('Punkt', 2)}<w:p><w:hyperlink r:id="ok"><w:r><w:t>Seite</w:t></w:r></w:hyperlink><w:hyperlink r:id="bad"><w:r><w:t>Falle</w:t></w:r></w:hyperlink><w:r><w:footnoteReference w:id="2"/></w:r><w:del><w:r><w:delText>weg</w:delText></w:r></w:del></w:p><w:p><w:r><w:drawing><a:extent cx="381000"/><a:blip r:embed="pic"/></w:drawing></w:r></w:p><w:tbl><w:tr><w:tc>${p('Preis')}</w:tc><w:tc>${p('900 &lt;b&gt;')}</w:tc></w:tr></w:tbl></w:body>`),
+		'word/styles.xml': w('<w:style w:styleId="berschrift1"><w:name w:val="heading 1"/></w:style>'),
+		'word/numbering.xml': w('<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl><w:lvl w:ilvl="1"><w:numFmt w:val="lowerLetter"/><w:lvlText w:val="%1%2)"/></w:lvl></w:abstractNum><w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>'),
+		'word/_rels/document.xml.rels': '<Relationships><Relationship Id="ok" TargetMode="External" Target="https://office.test/x"/><Relationship Id="bad" TargetMode="External" Target="javascript:alert(1)"/><Relationship Id="pic" Target="media/a.png"/></Relationships>',
+		'word/footnotes.xml': w(`<w:footnote w:id="0"/><w:footnote w:id="2">${p('Zzgl. MwSt.')}</w:footnote>`),
+		'word/media/a.png': pixel
+	});
+	const cell = (ref: string, v: string | number, s = 0, t = '') => `<c r="${ref}" s="${s}"${t ? ` t="${t}"` : ''}><v>${v}</v></c>`;
+	const sheet = (rows: string) => `<worksheet><sheetData>${rows}</sheetData></worksheet>`;
+	const xlsx = zip({
+		'xl/workbook.xml': '<workbook xmlns:r="r"><sheets><sheet name="Umsatz" r:id="a"/><sheet name="Geheim" state="hidden" r:id="b"/><sheet name="Leer" r:id="c"/></sheets></workbook>',
+		'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="a" Target="worksheets/sheet1.xml"/><Relationship Id="b" Target="worksheets/sheet2.xml"/><Relationship Id="c" Target="worksheets/sheet3.xml"/></Relationships>',
+		'xl/sharedStrings.xml': '<sst><si><t>Datum</t></si><si><r><t>Be</t></r><r><t>trag</t></r></si></sst>',
+		'xl/styles.xml': '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="#,##0.00\\ [$€-407]"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/></numFmts><fonts><font/><font><b/></font></fonts><cellXfs><xf numFmtId="0" fontId="0"/><xf numFmtId="0" fontId="1"/><xf numFmtId="165" fontId="0"/><xf numFmtId="164" fontId="0"/><xf numFmtId="9" fontId="0"/><xf numFmtId="46" fontId="0"/></cellXfs></styleSheet>',
+		'xl/worksheets/sheet1.xml': sheet(`<row r="1">${cell('A1', 0, 1, 's')}${cell('C1', 1, 1, 's')}</row><row r="3">${cell('A3', 46385, 2)}${cell('B3', 0.19, 4)}${cell('C3', -1234.5, 3)}${cell('D3', 1.5, 5)}${cell('E3', 0.1 + 0.2)}</row>`),
+		'xl/worksheets/sheet2.xml': sheet(''),
+		'xl/worksheets/sheet3.xml': sheet('')
+	});
+	const part = (name: string, data: Buffer) => `--p\nContent-Type: application/octet-stream; name="${name}"\nContent-Disposition: attachment; filename="${name}"\nContent-Transfer-Encoding: base64\n\n${data.toString('base64').replace(/.{76}/g, '$&\n')}\n`;
+	await deliver(
+		{ From: 'Mira Vogel <mira@office.test>', To: 'sam@petrel.test', Subject: `Office ${tag}`, 'Message-ID': `<office-${tag}@office.test>`, Date: new Date().toUTCString(), 'MIME-Version': '1.0', 'Content-Type': 'multipart/mixed; boundary=p' },
+		`--p\nContent-Type: text/plain\n\nBoth files.\n${part('Angebot.docx', docx)}${part('Umsatz.xlsx', xlsx)}${part('kaputt.docx', Buffer.from('PK not a file'))}--p--\n`
+	);
+	await page.goto('/mail');
+	await rows().filter({ hasText: `Office ${tag}` }).click();
+	await page.locator('.att', { hasText: 'Angebot.docx' }).click();
+	const paper = page.getByTestId('lightbox-word');
+	await expect(paper.locator('h1')).toHaveText('Angebot');
+	await expect(paper.locator('p.lb-item')).toHaveText([/1\.\s*Erstens/, /1a\)\s*Unterpunkt/, /2\.\s*Zweitens/, /•\s*Punkt/]);
+	await expect(paper.locator('a')).toHaveCount(1);
+	await expect(paper.locator('a')).toHaveAttribute('href', 'https://office.test/x');
+	await expect(paper).toContainText('Falle');
+	await expect(paper).not.toContainText('weg');
+	await expect(paper.locator('td')).toHaveText(['Preis', '900 <b>']);
+	await expect.poll(() => paper.locator('img').evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBe(1);
+	expect(await paper.locator('img').evaluate((i) => i.clientWidth)).toBe(40);
+	await expect(paper.locator('sup')).toHaveText('1');
+	await expect(paper.locator('.lb-notes')).toHaveText(/1\s*Zzgl\. MwSt\./);
+	await shot('word');
+
+	await page.keyboard.press('ArrowRight');
+	const book = page.getByTestId('lightbox-excel');
+	await expect(book.locator('thead th')).toHaveText(['', 'A', 'B', 'C', 'D', 'E']);
+	await expect(book.locator('tbody tr').first().locator('td')).toHaveText(['Datum', '', 'Betrag', '', '']);
+	await expect(book.locator('tbody tr').nth(2).locator('td')).toHaveText(['12/29/2026', '19%', '-1,234.50 €', '36:00:00', '0.3']);
+	await expect(book.getByRole('button')).toHaveText(['Umsatz', 'Leer']);
+	await shot('excel');
+	await book.getByRole('button', { name: 'Leer' }).click();
+	await expect(book).toContainText('This sheet is empty.');
+	await page.keyboard.press('ArrowRight');
+	await expect(page.getByTestId('lightbox').getByRole('alert')).toContainText('can’t be shown');
+	await page.keyboard.press('Escape');
 });

@@ -915,6 +915,10 @@
 			"failed": "Das ging nicht. Versuch es anders zu formulieren."
 		},
 		"lb": {
+			"simple": "Das ist eine vereinfachte Ansicht. Lade die Datei herunter, um das genaue Layout zu sehen.",
+			"empty": "Dieses Blatt ist leer.",
+			"part": "Das ist nur ein Teil des Blatts. Lade die Datei herunter, um alles zu sehen.",
+			"sheets": "Blätter",
 			"tab": "In neuem Tab öffnen",
 			"failed": "Diese Datei lässt sich hier nicht anzeigen.",
 			"start": "Das ist nur der Anfang. Lade die Datei herunter, um alles zu sehen.",

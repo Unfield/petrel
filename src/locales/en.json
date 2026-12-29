@@ -915,6 +915,10 @@
 			"failed": "Couldn’t write it. Try saying it another way."
 		},
 		"lb": {
+			"simple": "This is a simple view. Download the file to see its exact layout.",
+			"empty": "This sheet is empty.",
+			"part": "This is only part of the sheet. Download the file to see all of it.",
+			"sheets": "Sheets",
 			"tab": "Open in a new tab",
 			"failed": "This file can’t be shown here.",
 			"start": "This is only the beginning. Download the file to see all of it.",
