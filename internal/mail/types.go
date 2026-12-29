@@ -199,9 +199,12 @@ type Unsubscribe struct {
 // Without is what a search leaves out: messages with any of these.
 type Without struct {
 	Text, From, To, Subject []string
+	Cc, Files, Labels       []string
 }
 
-func (w Without) empty() bool { return len(w.Text)+len(w.From)+len(w.To)+len(w.Subject) == 0 }
+func (w Without) empty() bool {
+	return len(w.Text)+len(w.From)+len(w.To)+len(w.Subject)+len(w.Cc)+len(w.Files)+len(w.Labels) == 0
+}
 
 // Query selects messages. MailboxID "" with Flagged set means flagged
 // messages in every mailbox but trash and junk ("Starred").
@@ -222,6 +225,13 @@ type Query struct {
 	Phrases           []string
 	// Not leaves out what has any of these (-word, -from:ada).
 	Not Without
+	// Cc is in Cc alone; Files, in the name of an attachment.
+	Cc, Files []string
+	// Unflagged and Unattached are -is:starred and -has:attachment.
+	Unflagged, Unattached bool
+	// Any has a list for each OR: a message meets one of every list. Their
+	// folders, order and pages don't count.
+	Any [][]Query
 	// Read is mail already read (is:read).
 	Read   bool
 	Before time.Time

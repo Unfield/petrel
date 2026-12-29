@@ -329,14 +329,11 @@ func (p *imapProvider) Query(ctx context.Context, q Query) (Page, error) {
 	return page, err
 }
 
-// queryBox returns the first n messages of a mailbox that match q, in its
-// order, after skipping the first skip; how many there are, and where the
-// next page starts.
-func (p *imapProvider) queryBox(cl *imapclient.Client, name string, q Query, skip, n int) ([]Summary, int, int, error) {
-	if err := p.selectBox(cl, name); err != nil {
-		return nil, 0, 0, err
-	}
-	crit := &imap.SearchCriteria{NotFlag: []imap.Flag{imap.FlagDeleted}}
+// imapCriteria is q as IMAP SEARCH criteria. One side of an OR (either)
+// can't be checked again once the message is here, so what files it has goes
+// by its type.
+func imapCriteria(q Query, either bool) *imap.SearchCriteria {
+	crit := &imap.SearchCriteria{}
 	if q.Unread {
 		crit.NotFlag = append(crit.NotFlag, imap.FlagSeen)
 	}
@@ -382,12 +379,50 @@ func (p *imapProvider) queryBox(cl *imapclient.Client, name string, q Query, ski
 	without("To", q.Not.To)
 	without("Cc", q.Not.To)
 	without("Subject", q.Not.Subject)
+	without("Cc", q.Not.Cc)
+	for _, c := range q.Cc {
+		crit.Header = append(crit.Header, imap.SearchCriteriaHeaderField{Key: "Cc", Value: c})
+	}
+	if q.Unflagged {
+		crit.NotFlag = append(crit.NotFlag, imap.FlagFlagged)
+	}
+	for _, l := range q.Not.Labels {
+		crit.NotFlag = append(crit.NotFlag, imap.Flag(l))
+	}
+	mixed := imap.SearchCriteriaHeaderField{Key: "Content-Type", Value: "multipart/mixed"}
+	switch {
+	case either && (q.HasAttachment || len(q.Files) > 0):
+		crit.Header = append(crit.Header, mixed)
+	case either && q.Unattached:
+		crit.Not = append(crit.Not, imap.SearchCriteria{Header: []imap.SearchCriteriaHeaderField{mixed}})
+	case len(q.Files) > 0: // which files it has is seen later; text alone has none
+		without("Content-Type", []string{"text/"})
+	}
+	for _, list := range q.Any {
+		alts := make([]imap.SearchCriteria, len(list))
+		for i, one := range list {
+			alts[i] = *imapCriteria(one, true)
+		}
+		crit.And(imapAny(alts))
+	}
 	for _, w := range q.Not.Text {
 		crit.Not = append(crit.Not, imap.SearchCriteria{Text: []string{w}})
 	}
 	if c := imapCategory(q.Category); c != nil {
 		crit.And(c)
 	}
+	return crit
+}
+
+// queryBox returns the first n messages of a mailbox that match q, in its
+// order, after skipping the first skip; how many there are, and where the
+// next page starts.
+func (p *imapProvider) queryBox(cl *imapclient.Client, name string, q Query, skip, n int) ([]Summary, int, int, error) {
+	if err := p.selectBox(cl, name); err != nil {
+		return nil, 0, 0, err
+	}
+	crit := imapCriteria(q, false)
+	crit.NotFlag = append(crit.NotFlag, imap.FlagDeleted)
 	uids, err := p.ordered(cl, name, crit, q.Sort)
 	if err != nil {
 		return nil, 0, 0, err
@@ -406,7 +441,7 @@ func (p *imapProvider) queryBox(cl *imapclient.Client, name string, q Query, ski
 		next += len(part)
 		for _, s := range list {
 			// The server searched substrings; the tab shows what Petrel sorted there.
-			if q.HasAttachment && !s.HasAttachment || !s.InCategory(q.Category) {
+			if !q.filesMatch(s) || !s.InCategory(q.Category) {
 				continue
 			}
 			out = append(out, s)

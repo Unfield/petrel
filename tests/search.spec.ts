@@ -183,3 +183,31 @@ test('searching on a phone', async () => {
 	expect(r.x + r.width).toBeLessThanOrEqual(390);
 	await page.setViewportSize({ width: 1280, height: 800 });
 });
+
+test('OR, groups, names of files and spaces after a colon', async () => {
+	await inbox();
+	const find = async (q: string) => {
+		const found = page.waitForResponse((r) => new URL(r.url()).searchParams.get('q') === q && r.ok());
+		await box().fill(q);
+		await page.keyboard.press('Enter');
+		await found;
+		await page.waitForTimeout(400);
+	};
+	await find('subject:(roadmap OR INV-2048)');
+	await expect(rows().filter({ hasText: 'Q4 roadmap' }).first()).toBeVisible();
+	await expect(rows().filter({ hasText: 'INV-2048' }).first()).toBeVisible();
+	await expect(rows().filter({ hasText: 'Flight' })).toHaveCount(0);
+	await expect(page.locator('.list mark', { hasText: 'INV-2048' }).first()).toBeVisible();
+	await shot('either');
+	await page.getByTestId('search-options').click();
+	await expect(page.getByTestId('search-options-panel').getByLabel('Has the words')).toHaveValue('subject:(roadmap OR INV-2048)');
+	await page.keyboard.press('Escape');
+	await find('filename:inv-2048');
+	await expect(rows()).toHaveCount(1);
+	await expect(rows().first()).toContainText('INV-2048');
+	await find('subject: roadmap');
+	await expect(rows().first()).toContainText('roadmap');
+	await find('roadmap -has:attachment');
+	await expect(rows().first()).toBeVisible();
+	await expect(rows().filter({ hasText: 'Roadmap-Q4.pdf' })).toHaveCount(0);
+});

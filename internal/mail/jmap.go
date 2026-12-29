@@ -433,32 +433,9 @@ func jmapPhrase(s string) string {
 	return s
 }
 
-func (p *jmapProvider) Query(ctx context.Context, q Query) (Page, error) {
-	acc, err := p.accountID(ctx)
-	if err != nil {
-		return Page{}, err
-	}
-	if q.Limit <= 0 {
-		q.Limit = 50
-	}
+// jmapConditions is what q looks for, but its folder, as Email/query filters.
+func jmapConditions(q Query) []any {
 	var conds []any
-	if q.MailboxID != "" {
-		conds = append(conds, map[string]any{"inMailbox": q.MailboxID})
-	} else {
-		boxes, err := p.mailboxes(ctx)
-		if err != nil {
-			return Page{}, err
-		}
-		var skip []string
-		for _, b := range boxes {
-			if b.Role == RoleTrash || b.Role == RoleJunk {
-				skip = append(skip, b.ID)
-			}
-		}
-		if len(skip) > 0 {
-			conds = append(conds, map[string]any{"inMailboxOtherThan": skip})
-		}
-	}
 	if q.Phrases != nil {
 		for _, w := range q.Phrases {
 			conds = append(conds, map[string]any{"text": jmapPhrase(w)})
@@ -467,9 +444,13 @@ func (p *jmapProvider) Query(ctx context.Context, q Query) (Page, error) {
 		conds = append(conds, map[string]any{"text": s})
 	}
 	var not []any // none of these
-	for key, values := range map[string][]string{"text": q.Not.Text, "from": q.Not.From, "to": q.Not.To, "cc": q.Not.To, "subject": q.Not.Subject} {
+	for key, values := range map[string][]string{"text": q.Not.Text, "from": q.Not.From, "to": q.Not.To, "cc": q.Not.To, "subject": q.Not.Subject, "cc ": q.Not.Cc, "hasKeyword": q.Not.Labels} {
 		for _, v := range values {
-			not = append(not, map[string]any{key: jmapPhrase(v)})
+			key = strings.TrimSpace(key)
+			if key != "hasKeyword" {
+				v = jmapPhrase(v)
+			}
+			not = append(not, map[string]any{key: v})
 		}
 	}
 	if len(not) > 0 {
@@ -514,6 +495,93 @@ func (p *jmapProvider) Query(ctx context.Context, q Query) (Page, error) {
 	if !q.Since.IsZero() {
 		conds = append(conds, map[string]any{"after": q.Since.UTC().Format(time.RFC3339)})
 	}
+	for _, c := range q.Cc {
+		conds = append(conds, map[string]any{"cc": c})
+	}
+	if q.Unflagged {
+		conds = append(conds, map[string]any{"notKeyword": "$flagged"})
+	}
+	if q.Unattached {
+		conds = append(conds, map[string]any{"hasAttachment": false})
+	}
+	if len(q.Files) > 0 && !q.HasAttachment { // which ones is seen later
+		conds = append(conds, map[string]any{"hasAttachment": true})
+	}
+	for _, list := range q.Any {
+		alts := make([]any, len(list))
+		for i, one := range list {
+			alts[i] = map[string]any{"operator": "AND", "conditions": jmapConditions(one)}
+		}
+		conds = append(conds, map[string]any{"operator": "OR", "conditions": alts})
+	}
+	return conds
+}
+
+// Query is one page of q's messages.
+func (p *jmapProvider) Query(ctx context.Context, q Query) (Page, error) {
+	if len(q.Files)+len(q.Not.Files) == 0 {
+		return p.query(ctx, q)
+	}
+	// JMAP can't search for the names of files: look on until the page is
+	// full, within reason.
+	if q.Limit <= 0 {
+		q.Limit = 50
+	}
+	want, start := q.Limit, q.Offset
+	var out Page
+	for q.Limit = 100; ; {
+		page, err := p.query(ctx, q)
+		if err != nil {
+			return Page{}, err
+		}
+		out.Total = page.Total
+		for i, s := range page.Messages {
+			if !q.filesMatch(s) {
+				continue
+			}
+			if out.Messages = append(out.Messages, s); len(out.Messages) == want {
+				out.Next = q.Offset + i + 1
+				return out, nil
+			}
+		}
+		done := page.Next <= q.Offset || page.Next >= page.Total
+		out.Next, q.Offset = page.Next, page.Next
+		if done || q.Offset-start >= 500 {
+			if out.Messages == nil {
+				out.Messages = []Summary{}
+			}
+			return out, nil
+		}
+	}
+}
+
+func (p *jmapProvider) query(ctx context.Context, q Query) (Page, error) {
+	acc, err := p.accountID(ctx)
+	if err != nil {
+		return Page{}, err
+	}
+	if q.Limit <= 0 {
+		q.Limit = 50
+	}
+	var conds []any
+	if q.MailboxID != "" {
+		conds = append(conds, map[string]any{"inMailbox": q.MailboxID})
+	} else {
+		boxes, err := p.mailboxes(ctx)
+		if err != nil {
+			return Page{}, err
+		}
+		var skip []string
+		for _, b := range boxes {
+			if b.Role == RoleTrash || b.Role == RoleJunk {
+				skip = append(skip, b.ID)
+			}
+		}
+		if len(skip) > 0 {
+			conds = append(conds, map[string]any{"inMailboxOtherThan": skip})
+		}
+	}
+	conds = append(conds, jmapConditions(q)...)
 	args := map[string]any{
 		"accountId": acc, "sort": jmapSort(q.Sort),
 		"position": q.Offset, "limit": q.Limit, "calculateTotal": true,

@@ -6,8 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.23.0] - 2026-12-29
+
+### Added
+
+- Search takes one or the other, as Gmail does: `anna OR ben`, `from:(anna OR ben)`, `{invoice receipt}`, and a minus before a group leaves all of it out.
+- Search by an attachment's name (`filename:pdf`), by Cc (`cc:`) and by day (`on:2026-12-24`, `after:yesterday`, `before:2026`). `from:me` finds what you sent.
+- A minus works before `has:attachment`, `is:starred`, `label:`, sizes and dates too. It used to look for those words in the text.
+
 ### Changed
 
+- Search understands a space after the colon (`from: anna`), the curly quotes phones type, and dates without leading zeros.
 - The plain-text side of your messages, which text-only mail programs, ticket systems and mailing lists show, keeps bullets and numbers, the address behind each link, the rows of tables, and marks what is quoted with “>”. It used to be the bare words.
 - The list's preview leaves out the addresses behind links in plain-text messages, and an answer that only quotes shows what it quotes without the “>” signs.
 
@@ -777,7 +786,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.22.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.23.0...HEAD
+[0.23.0]: https://github.com/Unfield/petrel/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/Unfield/petrel/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/Unfield/petrel/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/Unfield/petrel/compare/v0.19.0...v0.20.0

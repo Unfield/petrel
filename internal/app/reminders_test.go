@@ -1,7 +1,6 @@
 package app
 
 import (
-	"strings"
 	"testing"
 	"time"
 
@@ -40,16 +39,5 @@ func TestDueReminders(t *testing.T) {
 	next := []EventView{ev("standup", now.Add(7*24*time.Hour+10*time.Minute), min(15))}
 	if d := dueReminders(next, now.Add(7*24*time.Hour), seen); len(d) != 1 {
 		t.Fatalf("next week's occurrence: %v", d)
-	}
-}
-
-func TestToMe(t *testing.T) {
-	got := toMe([]string{"me", "lena@example.com", "Mich"}, true, "sam@petrel.test")
-	want := []string{"sam@petrel.test", "lena@example.com", "sam@petrel.test", "sam@petrel.test"}
-	if strings.Join(got, ",") != strings.Join(want, ",") {
-		t.Fatalf("toMe: %v", got)
-	}
-	if got := toMe(nil, false, "sam@petrel.test"); len(got) != 0 {
-		t.Fatalf("no filter: %v", got)
 	}
 }

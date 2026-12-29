@@ -193,7 +193,7 @@ func (p *pop3Provider) Query(ctx context.Context, q Query) (Page, error) {
 			uidls = append(uidls, id.UID)
 		}
 		flags, _ := p.flags(ctx, uidls)
-		filtered := q.Unread || q.Read || !q.Not.empty() || q.Flagged || q.HasAttachment || q.Category != "" || q.Search != "" || !q.Since.IsZero() || len(q.From)+len(q.To)+len(q.Subject) > 0 || !q.Before.IsZero()
+		filtered := q.Unread || q.Read || !q.Not.empty() || q.Flagged || q.HasAttachment || q.Category != "" || q.Search != "" || q.Unflagged || q.Unattached || q.Keyword != "" || len(q.Cc)+len(q.Files)+len(q.Any) > 0 || !q.Since.IsZero() || len(q.From)+len(q.To)+len(q.Subject) > 0 || !q.Before.IsZero()
 		for i, id := range ids {
 			f := flags[id.UID]
 			if (q.Unread && f[0]) || (q.Read && !f[0]) || (q.Flagged && !f[1]) {
@@ -211,7 +211,7 @@ func (p *pop3Provider) Query(ctx context.Context, q Query) (Page, error) {
 			_ = e.WriteTo(&raw)
 			pr, _ := parse(&raw, false)
 			s := p.summary(id.UID, pr, f)
-			if q.HasAttachment && !s.HasAttachment || !q.Since.IsZero() && s.Date.Before(q.Since) || !matchText(s, q.Search) || !q.Matches(s) {
+			if !q.meets(s) {
 				continue
 			}
 			page.Messages = append(page.Messages, s)

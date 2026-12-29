@@ -545,6 +545,8 @@
 			"sUnread": "Unread",
 			"sStarred": "Starred",
 			"sIn": "In one folder",
+			"sOr": "One or the other (also with |)",
+			"sFile": "By an attachment’s name",
 			"sNot": "Without a word (also -from:)",
 			"sNewer": "Last 7 days (d, w, m, y)",
 			"sBefore": "Before a date",

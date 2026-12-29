@@ -5,7 +5,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 )
 
 // Search is a search box's text read the way Gmail reads it: words to find
@@ -14,6 +13,7 @@ import (
 // newer_than:7d, older_than:1m, larger:10M and smaller:500K. German names work too (von:, an:,
 // betreff:, is:ungelesen, has:anhang, größer: …). Quotes keep a phrase together,
 // a minus leaves out (-word, -from:ada), in:sent looks in one folder.
+// OR and groups are read as ParseSearch says.
 type Search struct {
 	Text     []string // words and phrases to find anywhere
 	From     []string
@@ -31,6 +31,13 @@ type Search struct {
 	Read     bool
 	Not      Without // -word, -from:ada
 	In       string  // a folder's role, in:sent
+	Cc       []string
+	Files    []string // in an attachment's name, filename:pdf
+	// The opposites, from a minus: -is:starred, -has:attachment.
+	Unflagged  bool
+	Unattached bool
+	// Any is one list for each OR: a message meets one search of each.
+	Any [][]Search
 }
 
 // searchSize reads 10M, 500K, 2MB, 1G or plain bytes, as Gmail's larger:.
@@ -52,34 +59,19 @@ func searchSize(s string) (int64, bool) {
 	return int64(f * float64(mult)), true
 }
 
-// tokens splits on spaces, keeping quoted phrases, also after an operator
-// (subject:"a b").
-func tokens(s string) []string {
-	var out []string
-	var b strings.Builder
-	quoted := false
-	flush := func() {
-		if b.Len() > 0 {
-			out = append(out, b.String())
-			b.Reset()
-		}
+// searchDate reads a day: 2026-12-01, 1.12.2026, 12/01/2026, a year on its
+// own, today and yesterday.
+func searchDate(s string, now time.Time) (time.Time, bool) {
+	day := func(back int) time.Time {
+		return time.Date(now.Year(), now.Month(), now.Day()-back, 0, 0, 0, 0, now.Location())
 	}
-	for _, r := range s {
-		switch {
-		case r == '"':
-			quoted = !quoted
-		case unicode.IsSpace(r) && !quoted:
-			flush()
-		default:
-			b.WriteRune(r)
-		}
+	switch strings.ToLower(s) {
+	case "today", "heute":
+		return day(0), true
+	case "yesterday", "gestern":
+		return day(1), true
 	}
-	flush()
-	return out
-}
-
-func searchDate(s string) (time.Time, bool) {
-	for _, layout := range []string{"2006-01-02", "2006/01/02", "02.01.2006", "2.1.2006", "01/02/2006"} {
+	for _, layout := range []string{"2006-1-2", "2006/1/2", "2.1.2006", "2.1.06", "1/2/2006", "2006-1", "2006/1", "2006"} {
 		if t, err := time.ParseInLocation(layout, s, time.Local); err == nil {
 			return t, true
 		}
@@ -109,130 +101,146 @@ func searchAge(s string, now time.Time) (time.Time, bool) {
 	return time.Time{}, false
 }
 
-// ParseSearch reads a search box's text. Anything it doesn't know as an
-// operator is a word to find, so "re:" or "http://x" still searches.
-func ParseSearch(s string, now time.Time) Search {
-	var out Search
-	for _, tok := range tokens(s) {
-		if rest, minus := strings.CutPrefix(tok, "-"); minus && rest != "" && !strings.HasPrefix(rest, "-") {
-			out.leaveOut(rest)
-			continue
-		}
-		key, val, ok := strings.Cut(tok, ":")
-		if !ok || val == "" {
-			out.Text = append(out.Text, tok)
-			continue
-		}
-		known := true
-		switch strings.ToLower(key) {
-		case "from", "von":
-			out.From = append(out.From, val)
-		case "to", "an":
-			out.To = append(out.To, val)
-		case "subject", "betreff":
-			out.Subject = append(out.Subject, val)
-		case "has", "hat":
-			switch strings.ToLower(val) {
-			case "attachment", "attachments", "anhang", "anhänge":
-				out.Attached = true
-			default:
-				known = false
-			}
-		case "in":
-			if r := searchFolder(val); r != "" {
-				out.In = r
-			} else {
-				known = false
-			}
-		case "category", "kategorie":
-			if c := CategoryName(val); c != "" {
-				out.Category = c
-			} else {
-				known = false
-			}
-		case "label", "l":
-			if k := labelKeyword(val); k != "" {
-				out.Label = k
-			} else {
-				known = false
-			}
-		case "is", "ist":
-			switch strings.ToLower(val) {
-			case "unread", "ungelesen":
-				out.Unread = true
-			case "read", "gelesen":
-				out.Read = true
-			case "starred", "flagged", "markiert":
-				out.Flagged = true
-			default:
-				known = false
-			}
-		case "after", "since", "nach", "seit":
-			t, good := searchDate(val)
-			if known = good; good {
-				out.Since = t
-			}
-		case "before", "vor":
-			t, good := searchDate(val)
-			if known = good; good {
-				out.Before = t
-			}
-		case "larger", "size", "größer", "groesser":
-			n, good := searchSize(val)
-			if known = good; good {
-				out.Larger = n
-			}
-		case "smaller", "kleiner":
-			n, good := searchSize(val)
-			if known = good; good {
-				out.Smaller = n
-			}
-		case "newer_than", "newer":
-			t, good := searchAge(val, now)
-			if known = good; good {
-				out.Since = t
-			}
-		case "older_than", "older":
-			t, good := searchAge(val, now)
-			if known = good; good {
-				out.Before = t
-			}
-		default:
-			known = false
-		}
-		if !known {
-			out.Text = append(out.Text, tok)
-		}
+// searchKeys are the operators, in English and German.
+var searchKeys = map[string]bool{}
+
+func init() {
+	for _, k := range strings.Fields("from von to an cc subject betreff has hat filename datei in category kategorie label l is ist after since nach seit before vor on am larger size größer groesser smaller kleiner newer_than newer older_than older") {
+		searchKeys[k] = true
 	}
-	return out
 }
 
-// leaveOut reads what follows a minus.
-func (s *Search) leaveOut(tok string) {
-	key, val, ok := strings.Cut(tok, ":")
-	if ok && val != "" {
-		switch strings.ToLower(key) {
-		case "from", "von":
-			s.Not.From = append(s.Not.From, val)
-			return
-		case "to", "an":
-			s.Not.To = append(s.Not.To, val)
-			return
-		case "subject", "betreff":
-			s.Not.Subject = append(s.Not.Subject, val)
-			return
-		case "is", "ist":
-			switch strings.ToLower(val) {
-			case "unread", "ungelesen":
-				s.Read = true
-				return
-			case "read", "gelesen":
-				s.Unread = true
-				return
-			}
+// add reads one word or operator, or with a minus what to leave out.
+func (s *Search) add(n searchNode, now time.Time) {
+	key, val, ok := strings.Cut(n.tok, ":")
+	if n.literal || !ok || val == "" || !s.operator(strings.ToLower(key), val, n.minus, now) {
+		if n.minus {
+			s.Not.Text = append(s.Not.Text, n.tok)
+		} else {
+			s.Text = append(s.Text, n.tok)
 		}
 	}
-	s.Not.Text = append(s.Not.Text, tok)
+}
+
+// operator reads one, and says whether it is one.
+func (s *Search) operator(key, val string, minus bool, now time.Time) bool {
+	field := func(yes, no *[]string) bool {
+		if minus {
+			yes = no
+		}
+		*yes = append(*yes, val)
+		return true
+	}
+	flag := func(yes, no *bool) bool {
+		if minus {
+			yes = no
+		}
+		*yes = true
+		return true
+	}
+	// The later of two starts and the earlier of two ends.
+	since := func(t time.Time) {
+		if t.After(s.Since) {
+			s.Since = t
+		}
+	}
+	before := func(t time.Time) {
+		if s.Before.IsZero() || t.Before(s.Before) {
+			s.Before = t
+		}
+	}
+	span := func(t time.Time, good, from bool) bool {
+		if good && from != minus {
+			since(t)
+		} else if good {
+			before(t)
+		}
+		return good
+	}
+	switch key {
+	case "from", "von":
+		return field(&s.From, &s.Not.From)
+	case "to", "an":
+		return field(&s.To, &s.Not.To)
+	case "cc":
+		return field(&s.Cc, &s.Not.Cc)
+	case "subject", "betreff":
+		return field(&s.Subject, &s.Not.Subject)
+	case "filename", "datei":
+		return field(&s.Files, &s.Not.Files)
+	case "has", "hat":
+		switch strings.ToLower(val) {
+		case "attachment", "attachments", "anhang", "anhänge":
+			return flag(&s.Attached, &s.Unattached)
+		}
+	case "is", "ist":
+		switch strings.ToLower(val) {
+		case "unread", "ungelesen":
+			return flag(&s.Unread, &s.Read)
+		case "read", "gelesen":
+			return flag(&s.Read, &s.Unread)
+		case "starred", "flagged", "markiert":
+			return flag(&s.Flagged, &s.Unflagged)
+		}
+	case "in":
+		r := searchFolder(val)
+		if r != "" && !minus {
+			s.In = r
+		}
+		return r != ""
+	case "category", "kategorie":
+		if c := CategoryName(val); c != "" && !minus {
+			s.Category = c
+			return true
+		}
+	case "label", "l":
+		k := labelKeyword(val)
+		switch {
+		case k == "":
+			return false
+		case minus:
+			s.Not.Labels = append(s.Not.Labels, k)
+		default:
+			s.Label = k
+		}
+		return true
+	case "after", "since", "nach", "seit":
+		t, good := searchDate(val, now)
+		return span(t, good, true)
+	case "before", "vor":
+		t, good := searchDate(val, now)
+		return span(t, good, false)
+	case "on", "am":
+		t, good := searchDate(val, now)
+		if good && !minus {
+			since(t)
+			before(t.AddDate(0, 0, 1))
+		}
+		return good && !minus
+	case "newer_than", "newer":
+		t, good := searchAge(val, now)
+		return span(t, good, true)
+	case "older_than", "older":
+		t, good := searchAge(val, now)
+		return span(t, good, false)
+	case "larger", "size", "größer", "groesser":
+		n, good := searchSize(val)
+		if good && minus {
+			s.Smaller = n + 1
+		} else if good {
+			s.Larger = n
+		}
+		return good
+	case "smaller", "kleiner":
+		n, good := searchSize(val)
+		if good && minus {
+			s.Larger = max(n-1, 1)
+		} else if good {
+			s.Smaller = n
+		}
+		return good
+	}
+	return false
 }
 
 // searchFolder is the role of the folder in: names, in English or German.
@@ -259,6 +267,16 @@ func (s Search) Apply(q *Query) {
 	q.Search = strings.Join(s.Text, " ")
 	q.Phrases = s.Text
 	q.From, q.To, q.Subject = s.From, s.To, s.Subject
+	q.Cc, q.Files = s.Cc, s.Files
+	q.Unflagged, q.Unattached = s.Unflagged, s.Unattached
+	q.Any = nil
+	for _, list := range s.Any {
+		alts := make([]Query, len(list))
+		for i, one := range list {
+			one.Apply(&alts[i])
+		}
+		q.Any = append(q.Any, alts)
+	}
 	q.Not = s.Not
 	q.Unread = q.Unread || s.Unread
 	q.Read = q.Read || s.Read
@@ -324,6 +342,24 @@ func (q Query) Matches(s Summary) bool {
 			return false
 		}
 	}
+	for _, c := range q.Cc {
+		if !addressesMatch(s.Cc, c) {
+			return false
+		}
+	}
+	if !q.filesMatch(s) {
+		return false
+	}
+	for _, l := range q.Not.Labels {
+		if slices.Contains(s.Keywords, l) {
+			return false
+		}
+	}
+	for _, c := range q.Not.Cc {
+		if addressesMatch(s.Cc, c) {
+			return false
+		}
+	}
 	for _, w := range q.Subject {
 		if !containsFold(s.Subject, w) {
 			return false
@@ -357,3 +393,64 @@ func (q Query) Matches(s Summary) bool {
 
 // LabelKeyword is a label's keyword on the server, for a label's name.
 func LabelKeyword(name string) string { return labelKeyword(name) }
+
+// filesMatch checks what only a message's own parts tell: the names of its
+// attachments, and whether it has any.
+func (q Query) filesMatch(s Summary) bool {
+	named := func(w string) bool {
+		return slices.ContainsFunc(s.Files, func(f string) bool { return containsFold(f, w) })
+	}
+	for _, w := range q.Files {
+		if !named(w) {
+			return false
+		}
+	}
+	if slices.ContainsFunc(q.Not.Files, named) {
+		return false
+	}
+	return !(q.HasAttachment && !s.HasAttachment || q.Unattached && s.HasAttachment)
+}
+
+// byFiles says whether filesMatch has anything to check.
+func (q Query) byFiles() bool {
+	return q.HasAttachment || q.Unattached || len(q.Files)+len(q.Not.Files) > 0
+}
+
+// meets is all of q but its folder, for a provider that can't search.
+func (q Query) meets(s Summary) bool {
+	if q.Unread && s.Seen || q.Read && !s.Seen || q.Flagged && !s.Flagged || q.Unflagged && s.Flagged ||
+		!q.Since.IsZero() && s.Date.Before(q.Since) || !matchText(s, q.Search) || !q.Matches(s) ||
+		q.Larger > 0 && s.Size > 0 && s.Size <= q.Larger || q.Smaller > 0 && s.Size >= q.Smaller {
+		return false
+	}
+	for _, list := range q.Any {
+		if !slices.ContainsFunc(list, func(one Query) bool { return one.meets(s) }) {
+			return false
+		}
+	}
+	return true
+}
+
+// Me puts the mailbox's own address for "me" (or "mich"), as in Gmail's
+// from:me and to:me.
+func (q Query) Me(email string) Query {
+	own := func(list []string) []string {
+		out := slices.Clone(list)
+		for i, v := range out {
+			if strings.EqualFold(v, "me") || strings.EqualFold(v, "mich") || strings.EqualFold(v, "mir") {
+				out[i] = email
+			}
+		}
+		return out
+	}
+	q.From, q.To, q.Cc = own(q.From), own(q.To), own(q.Cc)
+	q.Not.From, q.Not.To, q.Not.Cc = own(q.Not.From), own(q.Not.To), own(q.Not.Cc)
+	groups := make([][]Query, len(q.Any))
+	for i, list := range q.Any {
+		for _, one := range list {
+			groups[i] = append(groups[i], one.Me(email))
+		}
+	}
+	q.Any = groups
+	return q
+}

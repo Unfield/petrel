@@ -239,22 +239,6 @@ func View(account int64, s mail.Summary, boxes []mail.Mailbox) SummaryView {
 	}
 }
 
-// toMe puts the mailbox's own address for "me" (or "mich") in a to:
-// search, as Gmail's to:me, and adds it for the To me filter.
-func toMe(to []string, filter bool, email string) []string {
-	out := make([]string, 0, len(to)+1)
-	for _, t := range to {
-		if strings.EqualFold(t, "me") || strings.EqualFold(t, "mich") {
-			t = email
-		}
-		out = append(out, t)
-	}
-	if filter {
-		out = append(out, email)
-	}
-	return out
-}
-
 // ListQuery is the message list's query.
 type ListQuery struct {
 	Account     string `query:"account"`
@@ -359,8 +343,10 @@ func (m *MailAccounts) Query(ctx context.Context, userID int64, in ListQuery) (L
 				fail(err)
 				return
 			}
-			tq := q
-			tq.To = toMe(q.To, in.ToMe, acc.Email)
+			tq := q.Me(acc.Email)
+			if in.ToMe {
+				tq.To = append(tq.To, acc.Email)
+			}
 			switch {
 			case t.box != "":
 				tq.MailboxID = t.box

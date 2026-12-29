@@ -545,6 +545,8 @@
 			"sUnread": "Ungelesen",
 			"sStarred": "Markiert",
 			"sIn": "In einem Ordner",
+			"sOr": "Das eine oder das andere (auch mit |)",
+			"sFile": "Nach dem Namen eines Anhangs",
 			"sNot": "Ohne ein Wort (auch -from:)",
 			"sNewer": "Letzte 7 Tage (d, w, m, y)",
 			"sBefore": "Vor einem Datum",

@@ -88,3 +88,68 @@ func TestSearchWithout(t *testing.T) {
 		t.Error("Matches ignores what to leave out")
 	}
 }
+
+func TestSearchEither(t *testing.T) {
+	now := time.Date(2026, 12, 29, 12, 0, 0, 0, time.Local)
+	mail := func(from, subject string) Summary {
+		return Summary{From: []Address{{Email: from}}, Subject: subject, Date: now}
+	}
+	ada, bob, eve := mail("ada@x.test", "Plan"), mail("bob@x.test", "Plan B"), mail("eve@x.test", "Lunch")
+	for q, want := range map[string][3]bool{
+		"from:ada OR from:bob":                     {true, true, false},
+		"from:(ada OR eve)":                        {true, false, true},
+		"from:{ada bob} subject:b":                 {false, true, false},
+		"plan from:ada | from:eve":                 {true, false, false},
+		"{from:eve (from:bob subject:plan)}":       {false, true, true},
+		"-(from:ada OR from:bob)":                  {false, false, true},
+		"-(from:bob subject:plan)":                 {true, false, true},
+		"from: ada":                                {true, false, false},
+		"von: (ada ODER eve)":                      {true, false, true},
+		"“Plan B”":                                 {false, true, false},
+		"subject:„Plan B“":                         {false, true, false},
+		"plan OR":                                  {true, true, false},
+		"(plan":                                    {true, true, false},
+		"from:(ada OR":                             {true, false, false},
+		"(from:ada OR from:eve) (plan OR nothing)": {true, false, false},
+		`"OR"`:                      {false, false, false},
+		"on:2026-12-29 from:ada":    {true, false, false},
+		"after:heute from:bob":      {false, true, false},
+		"before:2026/12/9":          {false, false, false},
+		"before:yesterday OR lunch": {false, false, true},
+		"in:sent OR from:ada":       {true, false, false},
+	} {
+		var qu Query
+		ParseSearch(q, now).Apply(&qu)
+		if got := [3]bool{qu.meets(ada), qu.meets(bob), qu.meets(eve)}; got != want {
+			t.Errorf("%s: %v, want %v (%+v)", q, got, want, qu)
+		}
+	}
+	if s := ParseSearch("|", now); !slices.Equal(s.Text, []string{"|"}) {
+		t.Errorf("a sign alone: %+v", s)
+	}
+	s := ParseSearch("smile :) foo(bar) a:b", now)
+	if !slices.Equal(s.Text, []string{"smile", ":)", "foo(bar)", "a:b"}) {
+		t.Errorf("signs in words: %q", s.Text)
+	}
+}
+
+func TestSearchOpposites(t *testing.T) {
+	s := ParseSearch("-has:attachment -is:starred -label:work -cc:bob -filename:pdf -larger:1K filename:plan", time.Now())
+	if !s.Unattached || !s.Unflagged || s.Smaller != 1025 || !slices.Equal(s.Not.Labels, []string{"work"}) || len(s.Text)+len(s.Not.Text) > 0 {
+		t.Errorf("%+v", s)
+	}
+	var q Query
+	s.Apply(&q)
+	if !q.filesMatch(Summary{Files: []string{"Plan.docx"}}) || q.filesMatch(Summary{Files: []string{"Plan.pdf"}}) || q.filesMatch(Summary{}) {
+		t.Error("names of files")
+	}
+}
+
+func TestSearchMe(t *testing.T) {
+	var q Query
+	ParseSearch("from:me to:(mich OR lena@x.test) -cc:me", time.Now()).Apply(&q)
+	got := q.Me("sam@x.test")
+	if got.From[0] != "sam@x.test" || got.Any[0][0].To[0] != "sam@x.test" || got.Any[0][1].To[0] != "lena@x.test" || got.Not.Cc[0] != "sam@x.test" || q.From[0] != "me" {
+		t.Errorf("%+v", got)
+	}
+}
