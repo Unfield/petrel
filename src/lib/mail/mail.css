@@ -546,6 +546,16 @@ mark.hit { background: color-mix(in oklab, #f5b400 32%, transparent); color: var
 .toast button:hover { background: color-mix(in oklab, var(--surface) 15%, transparent); }
 .toast button.x { color: var(--surface); opacity: .7; padding-inline: 8px; display: grid; place-items: center; }
 .toast .tmsg { padding-inline-end: 8px; }
+/* New mail: who wrote, and what about. */
+.toast.news .tmsg { display: grid; min-width: 0; max-width: 300px; line-height: 1.35; }
+.toast.news .tmsg > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toast.news .tmsg b ~ span { font-weight: 450; opacity: .85; font-size: 13px; }
+.toast.news button { flex: none; }
+/* On a phone it comes from the top: at the foot are Reply and Compose. */
+@media (max-width: 899px) {
+  .app:not(:has(.compose:not(.min, .inline))) .toast.news { bottom: auto; top: max(12px, env(safe-area-inset-top)); transform: translate(-50%, -30px); }
+  .app:not(:has(.compose:not(.min, .inline))) .toast.news.show { transform: translate(-50%, 0); }
+}
 
 .tip {
   position: fixed; inset-block-end: 22px; inset-inline-start: 22px; width: 340px; z-index: 45; background: var(--surface);

@@ -174,10 +174,12 @@
 				liveTimer = setTimeout(async () => {
 					await store.loadAccounts();
 					await store.loadList({ silent: true });
-					if (store.unread('inbox', 'all') > before) {
+					const n = store.unread('inbox', 'all') - before;
+					if (n > 0) {
+						const list = await arrived();
 						// Not over a note that is showing: its Undo would be gone.
-						if (!store.toast) store.notify(t('m.t.newMail'));
-						desktop();
+						if (!store.toast) store.notifyNews(n, list.slice(0, n));
+						desktop(list);
 					}
 				}, 400);
 			};
@@ -251,17 +253,20 @@
 	// A desktop notification, while Petrel is in the background, for the
 	// newest unread message when the inbox is open.
 	let toldAt = Date.now();
-	async function desktop() {
+	/** The unread mail in the inboxes, the newest first, whatever is shown. */
+	const arrived = () =>
+		fetch('/api/mail/messages?account=all&mailbox=inbox&unread=true&limit=20')
+			.then((r) => (r.ok ? (r.json() as Promise<{ messages: Summary[] }>) : null))
+			.then((r) => (r?.messages ?? []).filter((x) => !x.seen), () => [] as Summary[]);
+	function desktop(list: Summary[]) {
 		// With push on, the service worker shows it already.
 		if (store.push === 'on' || !store.prefs.notify || typeof Notification === 'undefined' || Notification.permission !== 'granted' || !document.hidden) return;
 		focus();
 		if (store.focusUntil) return void (held = true);
 		held = false;
-		let m = store.folder === 'inbox' ? store.items.find((i) => !i.latest.seen)?.latest : undefined;
+		let m: Summary | undefined = list[0];
 		if (store.prefs.vipOnly && store.prefs.vips?.length) {
-			// The inbox may not be the folder shown, so it's asked for.
-			const res = await fetch('/api/mail/messages?account=all&mailbox=inbox&unread=true&limit=20').then((r) => (r.ok ? (r.json() as Promise<{ messages: Summary[] }>) : null), () => null);
-			m = res?.messages.find((x) => !x.seen && store.isVip(x.from[0]?.email) && +new Date(x.date) > toldAt);
+			m = list.find((x) => store.isVip(x.from[0]?.email) && +new Date(x.date) > toldAt);
 			if (!m) return;
 			toldAt = +new Date(m.date);
 		}
@@ -273,7 +278,7 @@
 		});
 		n.onclick = () => {
 			window.focus();
-			if (m) store.open(store.items.find((i) => i.msgs.some((x) => x.id === m.id))?.id ?? m.id);
+			if (m) void store.showMessage(m);
 			n.close();
 		};
 	}
@@ -304,7 +309,7 @@
 		}
 		if (upcoming.some((e) => e.focus) && !store.calendars.length) await store.loadCalendars().catch(() => {});
 		focus();
-		if (held && !store.focusUntil) desktop();
+		if (held && !store.focusUntil) desktop(await arrived());
 		let seen: Record<string, number> = {};
 		try {
 			seen = JSON.parse(localStorage.getItem('petrel-reminded') ?? '{}');
@@ -664,9 +669,19 @@
 	</div>
 
 	<NetBar {store} />
-	<div class={['toast', { show: !!store.toast, error: store.toast?.error }]} role="status" aria-live="polite">
+	<div class={['toast', { show: !!store.toast, error: store.toast?.error, news: store.toast?.news }]} role="status" aria-live="polite">
 		{#if store.toast}
-			<span class="tmsg">{store.toast.msg}</span>
+			{#if store.toast.news}
+				{const news = $derived(store.toast.news)}
+				<span class="tmsg"><span class="sr">{t('m.t.newMail')}: </span>{#if news.who}<b>{news.who}</b>{/if}<span>{store.toast.msg}</span></span>
+				{#if news.who || store.view !== 'mail' || store.folder !== 'inbox' || store.shown || store.openId}
+					<button onclick={() => {
+							const go = news.open;
+							store.toast = null;
+							go();
+						}}>{t('m.t.openNew')}</button>
+				{/if}
+			{:else}<span class="tmsg">{store.toast.msg}</span>{/if}
 			{#if store.toast.undo}
 				<button
 					onclick={() => {

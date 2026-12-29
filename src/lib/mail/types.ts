@@ -265,7 +265,8 @@ export type Feed = { id: string; name: string; color: string; url: string };
 
 export type CalendarShare = { email: string; name?: string; write: boolean };
 
-export type Toast = { id: number; msg: string; undo?: () => void; error?: boolean };
+/** With news it is about mail that came: who wrote it, and what opens it. */
+export type Toast = { id: number; msg: string; undo?: () => void; error?: boolean; news?: { who: string; open: () => void } };
 
 /** A profile card from keel's company directory (found: false for everyone else). */
 /** Someone in the address book, saved by the user or learned from mail. */

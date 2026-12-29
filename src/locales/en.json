@@ -187,6 +187,8 @@
 			"sent": "Message sent",
 			"discarded": "Draft discarded",
 			"saved": "Draft saved on this device",
+			"newMails": "{n, plural, one {# new email} other {# new emails}}",
+			"openNew": "Open",
 			"newMail": "New mail",
 			"upToDate": "You’re up to date",
 			"error": "Something went wrong: {x}",

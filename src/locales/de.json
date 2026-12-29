@@ -187,6 +187,8 @@
 			"sent": "Nachricht gesendet",
 			"discarded": "Entwurf verworfen",
 			"saved": "Entwurf auf diesem Gerät gespeichert",
+			"newMails": "{n, plural, one {# neue E-Mail} other {# neue E-Mails}}",
+			"openNew": "Öffnen",
 			"newMail": "Neue E-Mail",
 			"upToDate": "Alles aktuell",
 			"error": "Etwas ist schiefgelaufen: {x}",

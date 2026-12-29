@@ -42,6 +42,7 @@ const audit = (where: string) => page.evaluate((where) => {
 	for (let n = w.nextNode(); n; n = w.nextNode()) {
 		const s = n.textContent!.trim(); const el = n.parentElement!;
 		if (!s || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue;
+		if (el.clientWidth === 1 && el.clientHeight === 1) continue; // for screen readers only
 		const r = document.createRange(); r.selectNodeContents(n); const b = r.getBoundingClientRect();
 		if (!b.width || b.bottom < 0 || b.top > innerHeight || b.right < 0 || b.left > innerWidth) continue;
 		if (moving.some((m) => m.contains(el))) continue; // still fading in

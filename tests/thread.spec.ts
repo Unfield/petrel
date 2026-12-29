@@ -1076,3 +1076,33 @@ test('the card over a name shows what the contacts say', async () => {
 	await page.mouse.move(0, 0);
 	expect((await page.request.post('/api/contacts/list', { data: { email: data.email, remove: true } })).ok()).toBe(true);
 });
+
+test('the note about new mail says whose it is, and opens it', async () => {
+	const tag = randomUUID().slice(0, 4);
+	const send = (n: string) => deliver({ From: `Nora ${tag} <nora@example.test>`, To: 'sam@petrel.test', Subject: `Lunch ${n} ${tag}`, Date: new Date().toUTCString(), 'Message-ID': `<${randomUUID()}@example.test>` }, 'At noon?');
+	const note = page.locator('.toast.show.news');
+	await page.setViewportSize({ width: 390, height: 780 });
+	// From another folder: the inbox isn't what is loaded.
+	await page.goto('/mail?folder=archive');
+	await expect(page.locator('.list .row:not(.skeleton)').first()).toBeVisible();
+	await page.waitForTimeout(1000);
+	await send('one');
+	await expect(note).toContainText(`Nora ${tag}`, { timeout: 8000 });
+	await expect(note).toContainText(`Lunch one ${tag}`);
+	if (process.env.SHOTS) await (await page.waitForTimeout(300), page.screenshot({ path: `${process.env.SHOTS}/thread-news-phone.png` }));
+	const b = (await note.boundingBox())!;
+	expect(b.y + b.height).toBeLessThan(120);
+	expect([b.x >= 0, b.x + b.width <= 390]).toEqual([true, true]);
+	await note.getByRole('button', { name: 'Open' }).click();
+	await expect(page.locator('.subject-line')).toContainText(`Lunch one ${tag}`);
+	await expect(note).toHaveCount(0);
+	await page.setViewportSize({ width: 1280, height: 860 });
+	await page.goto('/mail');
+	await expect(page.locator('.list .row:not(.skeleton)').first()).toBeVisible();
+	await page.waitForTimeout(1000);
+	await Promise.all([send('two'), send('three')]);
+	await expect(note).toContainText(/2 new emails|Lunch (two|three)/, { timeout: 8000 });
+	// Several, and the inbox is on screen: there is nothing to open.
+	await expect(note.getByRole('button', { name: 'Open' })).toHaveCount((await note.innerText()).includes('2 new emails') ? 0 : 1);
+	if (process.env.SHOTS) await (await page.waitForTimeout(300), page.screenshot({ path: `${process.env.SHOTS}/thread-news.png` }));
+});

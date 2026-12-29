@@ -1608,6 +1608,16 @@ export class MailStore {
 		this.#toastTimer = setTimeout(() => (this.toast = null), ms ?? (undo ? 6500 : error ? 7000 : 3500));
 	}
 
+	/** Says that mail came, n messages, the newest first in list. */
+	notifyNews(n: number, list: Summary[]) {
+		const m = list[0];
+		// It is being read already.
+		if (n === 1 && m && this.opened?.msgs.some((x) => x.id === m.id)) return;
+		if (n === 1 && m) this.notify(m.subject || t('m.noSubject'), undefined, false, 6500);
+		else this.notify(t('m.t.newMails', { n }), undefined, false, 6500);
+		if (this.toast) this.toast.news = n === 1 && m ? { who: display(m.from[0]), open: () => void this.showMessage(m) } : { who: '', open: () => this.go('inbox', 'all') };
+	}
+
 	idsOf(itemIds: string[]): Summary[] {
 		const out: Summary[] = [];
 		const byId = new Map(itemIds.length > 1 ? this.items.map((i) => [i.id, i]) : []);

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The note about new mail says who wrote and what about, and opens it. On a phone it comes from the top, no longer over Reply and Compose. Desktop notifications say so too when another folder than the inbox is shown.
+
 ## [0.29.0] - 2026-12-29
 
 ### Added
