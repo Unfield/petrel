@@ -3,6 +3,7 @@ package prefs
 
 import (
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 
@@ -22,12 +23,29 @@ func GET(ctx *kit.Ctx) error {
 	return ctx.JSON(http.StatusOK, json.RawMessage(prefs))
 }
 
+// POST replaces all settings.
 func POST(ctx *kit.Ctx) error {
-	body, err := io.ReadAll(io.LimitReader(ctx.Request.Body, 64<<10+1))
-	if err != nil || len(body) > 64<<10 || !json.Valid(body) {
+	body, err := io.ReadAll(io.LimitReader(ctx.Request.Body, app.MaxPrefs+1))
+	if err != nil || len(body) > app.MaxPrefs || !json.Valid(body) {
 		return kit.Error(http.StatusBadRequest, ctx.T("e.prefs"))
 	}
 	if err := app.Current.Mail.SavePrefs(ctx, app.UserID(ctx), string(body)); err != nil {
+		return err
+	}
+	return ctx.JSON(http.StatusOK, map[string]bool{"saved": true})
+}
+
+// PATCH changes only the settings sent, null taking one away: other devices'
+// changes to the rest stay.
+func PATCH(ctx *kit.Ctx) error {
+	body, err := io.ReadAll(io.LimitReader(ctx.Request.Body, app.MaxPrefs+1))
+	var changes map[string]json.RawMessage
+	if err != nil || len(body) > app.MaxPrefs || json.Unmarshal(body, &changes) != nil {
+		return kit.Error(http.StatusBadRequest, ctx.T("e.prefs"))
+	}
+	if err := app.Current.Mail.ChangePrefs(ctx, app.UserID(ctx), changes); errors.Is(err, app.ErrPrefsTooBig) {
+		return kit.Error(http.StatusBadRequest, ctx.T("e.prefs"))
+	} else if err != nil {
 		return err
 	}
 	return ctx.JSON(http.StatusOK, map[string]bool{"saved": true})

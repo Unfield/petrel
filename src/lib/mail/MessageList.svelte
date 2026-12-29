@@ -253,8 +253,8 @@
 			>
 		{/each}
 	</div>
-	{#each store.net === 'ok' ? [...new Set(store.errors)] : [] as e (e)}<div class="list-error"><Icon name="alert" size={16} />{e}</div>{/each}
-	<div class={['list', { selecting: n > 0 }]} {@attach swiping} {@attach (el) => (void store.listKey, (el.scrollTop = 0), undefined)} role="listbox" aria-label={store.folderName()}>
+	{#each store.net === 'ok' ? [...new Set(store.errors)] : [] as e (e)}<div class="list-error" role="alert"><Icon name="alert" size={16} /><span>{e}</span><button class="btn sm" onclick={() => store.loadList()} disabled={store.loading}>{t('m.net.retry')}</button></div>{/each}
+	<div class={['list', { selecting: n > 0, stale: store.stale }]} {@attach swiping} {@attach (el) => (void store.listKey, (el.scrollTop = 0), undefined)} role="listbox" aria-label={store.folderName()}>
 		{#if store.loading && !store.items.length}
 			{#each Array(8) as _, i (i)}
 				<div class="row skeleton"><span class="av"></span><div class="r-main"><i style:width="{40 + ((i * 17) % 30)}%"></i><i style:width="{60 + ((i * 13) % 35)}%"></i></div></div>
@@ -367,6 +367,12 @@
 {#each rowMenu ? [rowMenu] : [] as m (m)}<RowMenu {store} item={m.item} x={m.x} y={m.y} close={() => (rowMenu = null)} />{/each}
 
 <style>
+	/* The last list's messages, until this one's are here. */
+	.list.stale {
+		opacity: 0.45;
+		pointer-events: none;
+		transition: opacity 0.15s 0.12s;
+	}
 	.all-bar {
 		display: flex;
 		flex-wrap: wrap;

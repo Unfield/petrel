@@ -304,7 +304,7 @@
 			<button class={['chip', { on: kind === k }]} aria-pressed={kind === k} onclick={() => (kind = k)} data-testid="files-kind-{k}">{t(`m.files.k_${k}` as MessageKey)}</button>
 		{/each}
 	</div>
-	{#if failed}<div class="list-error"><Icon name="alert" size={16} />{failed}</div>{/if}
+	{#if failed}<div class="list-error" role="alert"><Icon name="alert" size={16} /><span>{failed}</span><button class="btn sm" onclick={() => load()}>{t('m.net.retry')}</button></div>{/if}
 	<div class={['files-grid', { rows: look.list }]} bind:this={grid} data-testid="files-grid">
 		{#each shown as e, i (keyOf(e))}
 			{const head = $derived(headOf(e))}

@@ -285,6 +285,7 @@
 			"ccBcc": "Cc/Bcc",
 			"attachDrop": "Dateien zum Anhängen ablegen",
 			"uploading": "Wird hochgeladen…",
+			"notUploaded": "„{x}“ wurde nicht hochgeladen. Versuch es noch einmal oder nimm die Datei heraus.",
 			"format": "Formatierung",
 			"font": "Schrift",
 			"fonts": {
@@ -1036,6 +1037,8 @@
 			"off": "Ausschalten"
 		},
 		"net": {
+			"server": "Der Server hat gerade ein Problem. Versuch es gleich noch einmal.",
+			"busy": "Das waren gerade zu viele Anfragen. Warte einen Moment.",
 			"offline": "Keine Verbindung.",
 			"signedOut": "Du wurdest abgemeldet.",
 			"signIn": "Anmelden",

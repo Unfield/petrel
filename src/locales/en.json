@@ -285,6 +285,7 @@
 			"ccBcc": "Cc/Bcc",
 			"attachDrop": "Drop files to attach",
 			"uploading": "Uploading…",
+			"notUploaded": "“{x}” wasn’t uploaded. Try again or take the file out.",
 			"format": "Formatting",
 			"font": "Font",
 			"fonts": {
@@ -1036,6 +1037,8 @@
 			"off": "Turn off"
 		},
 		"net": {
+			"server": "The server has a problem right now. Try again in a moment.",
+			"busy": "That was too many requests at once. Wait a moment.",
 			"offline": "No connection.",
 			"signedOut": "You’ve been signed out.",
 			"signIn": "Sign in",

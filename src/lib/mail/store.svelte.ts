@@ -54,11 +54,23 @@ let onTrouble: (net: 'offline' | 'signedout') => void = () => {};
 /** The server wasn't reached, or didn't know who asked: worth another try. */
 const unreached = (e: unknown) => [0, 401, 409].includes((e as { status?: number }).status ?? -1);
 
-async function api<T>(url: string, init?: RequestInit): Promise<T> {
+/** What went wrong, in words: the server's own, but not the bare name of an
+ * HTTP status. */
+export function serverSaid(status: number, own = ''): string {
+	const bare = !own || /^(internal (server )?error|bad gateway|service unavailable|gateway time-?out|too many requests)$/i.test(own.trim());
+	if (!bare) return own;
+	return status === 429 ? t('m.net.busy') : status >= 500 ? t('m.net.server') : own || t('m.net.server');
+}
+
+async function api<T>(url: string, init?: RequestInit, again = true): Promise<T> {
+	const reads = (init?.method ?? 'GET') === 'GET';
 	let res: Response;
 	try {
 		res = await fetch(url, {
 			...init,
+			// An answer that never comes counts as no connection. Changes are
+			// left to finish: nobody knows whether they went through.
+			...(reads && !init?.signal ? { signal: AbortSignal.timeout(60_000) } : {}),
 			headers: { accept: 'application/json', ...(init?.body ? { 'content-type': 'application/json' } : {}) }
 		});
 	} catch (e) {
@@ -67,6 +79,11 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 		throw Object.assign(new Error(t('m.net.offline')), { status: 0 });
 	}
 	if (res.status === 401) onTrouble('signedout');
+	// The server is being restarted: a moment later it's back.
+	if (reads && again && [502, 503, 504].includes(res.status)) {
+		await new Promise((r) => setTimeout(r, 1200));
+		return api<T>(url, init, false);
+	}
 	if (!res.ok) {
 		let msg = res.statusText;
 		try {
@@ -75,7 +92,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 		} catch {
 			/* not JSON */
 		}
-		throw Object.assign(new Error(msg), { status: res.status });
+		throw Object.assign(new Error(serverSaid(res.status, msg)), { status: res.status });
 	}
 	return res.status === 204 ? (undefined as T) : res.json();
 }
@@ -197,6 +214,7 @@ export class MailStore {
 
 	constructor(prefs: Prefs, accountsCount: number) {
 		this.prefs = { ...DEFAULT_PREFS, ...prefs };
+		this.#prefsSaved = this.#prefsNow();
 		this.accountsLoaded = accountsCount === 0;
 	}
 
@@ -440,6 +458,8 @@ export class MailStore {
 	}
 	/** The list shown is the query's own, not what stood there before. */
 	#arrived = false;
+	/** The messages shown are still the last list's, while this one comes. */
+	stale = $state(false);
 	/** Puts messages back in the list they were taken from, shown or not. */
 	#putBack(query: string, before: Summary[]) {
 		const kept = this.#lists.get(query);
@@ -477,6 +497,7 @@ export class MailStore {
 				this.hasMore = kept.hasMore;
 				this.#arrived = true;
 			}
+			this.stale = !kept && this.messages.length > 0;
 			this.#listQuery = query;
 		}
 		const same = query === this.#listQuery;
@@ -512,6 +533,7 @@ export class MailStore {
 				this.hasMore = reached < res.total && res.next > 0;
 			}
 			this.#arrived = true;
+			this.stale = false;
 			this.total = res.total;
 			this.errors = res.errors;
 			// An answer just sent joins the conversation it belongs to.
@@ -526,6 +548,13 @@ export class MailStore {
 			}
 		} catch (e) {
 			if (token === this.#listToken) {
+				// Another list's messages aren't an answer to this one.
+				if (this.stale) {
+					this.messages = [];
+					this.total = 0;
+					this.hasMore = false;
+					this.stale = false;
+				}
 				if (!unreached(e) || !this.messages.length) this.errors = [(e as Error).message];
 				this.#pendingOpen = null;
 			}
@@ -1171,7 +1200,7 @@ export class MailStore {
 		const look = patch && Object.fromEntries(Object.entries({ ...was, ...patch }).filter(([, v]) => v));
 		this.setPref('calendars', look && Object.keys(look).length ? { ...rest, [id]: look } : rest);
 		// The server gives events their calendar's colour, so it has to know.
-		return post('/api/mail/prefs', { ...this.otherPrefs, ...this.prefs });
+		return this.#sendPrefs();
 	}
 
 	/** Fixes the colours calendars have now, before their order changes. */
@@ -1179,7 +1208,7 @@ export class MailStore {
 		const looks = { ...this.prefs.calendars };
 		for (const [id, color] of [...this.calendars.filter((c) => !c.kept).map((c) => [c.id, c.color]), ...Object.entries(more)]) looks[id] = { ...looks[id], color };
 		this.setPref('calendars', looks);
-		return post('/api/mail/prefs', { ...this.otherPrefs, ...this.prefs });
+		return this.#sendPrefs();
 	}
 
 	async addCalendar(account: number, name: string) {
@@ -1551,6 +1580,11 @@ export class MailStore {
 		} catch (e) {
 			this.failed.set(id, (e as Error).message);
 		}
+	}
+	/** Another try at a message that didn't load. */
+	reload(id: string) {
+		this.failed.delete(id);
+		return this.load(id);
 	}
 
 	/** Closes the open conversation; a close the reader asked for adds a
@@ -3085,14 +3119,56 @@ export class MailStore {
 	#prefsTimer: ReturnType<typeof setTimeout> | undefined;
 	/** Keeps preferences in a cookie (for the first paint) and on the server
 	 * (to follow the user to other browsers). */
-	/** Saved settings a newer Petrel knows and this one doesn't: sent back
-	 * with the rest, so saving here doesn't lose them. */
-	otherPrefs: Record<string, unknown> = {};
 	savePrefs() {
 		const { images: _images, labels: _labels, lastAccount: _account, lastCalendar: _calendar, primary: _primary, favorites: _favorites, vips: _vips, vipOnly: _vipOnly, recentSearches: _searches, searches: _saved, unsubscribed: _left, apart: _apart, calendars: _calendars, highlights: _highlights, ...look } = this.prefs;
 		document.cookie = `petrel_prefs=${encodeURIComponent(JSON.stringify(look))}; path=/; max-age=31536000; samesite=lax`;
+		this.#prefsSoon(800);
+	}
+	/** The settings as the server has them, each as JSON. */
+	#prefsSaved: Record<string, string> = {};
+	#prefsNow(): Record<string, string> {
+		return Object.fromEntries(Object.entries(this.prefs).flatMap(([k, v]) => (v === undefined || v === null ? [] : [[k, JSON.stringify(v)]])));
+	}
+	/** Nothing is saved yet: the first change saves them all. */
+	prefsAreNew() {
+		this.#prefsSaved = {};
+	}
+	/** Sends what changed and nothing else, so what another device or tab
+	 * changed meanwhile stays. */
+	async #sendPrefs(closing = false) {
+		const now = this.#prefsNow();
+		const changed = [...new Set([...Object.keys(now), ...Object.keys(this.#prefsSaved)])].filter((k) => now[k] !== this.#prefsSaved[k]);
+		if (!changed.length) return;
+		const body = Object.fromEntries(changed.map((k) => [k, now[k] === undefined ? null : JSON.parse(now[k])]));
+		await api('/api/mail/prefs', { method: 'PATCH', body: JSON.stringify(body), keepalive: closing });
+		const saved = { ...this.#prefsSaved };
+		for (const k of changed) {
+			if (now[k] === undefined) delete saved[k];
+			else saved[k] = now[k];
+		}
+		this.#prefsSaved = saved;
+	}
+	/** Saved in a moment, and tried again until the server has them. */
+	#prefsSoon(wait: number) {
 		clearTimeout(this.#prefsTimer);
-		this.#prefsTimer = setTimeout(() => post('/api/mail/prefs', { ...this.otherPrefs, ...this.prefs }).catch(() => {}), 800);
+		this.#prefsDue = true;
+		this.#prefsTimer = setTimeout(async () => {
+			this.#prefsDue = false;
+			try {
+				await this.#sendPrefs();
+			} catch (e) {
+				const status = (e as { status?: number }).status ?? 0;
+				if ((unreached(e) || status >= 500) && !this.#prefsDue) this.#prefsSoon(Math.min(Math.max(wait, 2000) * 2, 60_000));
+			}
+		}, wait);
+	}
+	#prefsDue = false;
+	/** The page is closing: settings just changed go now. */
+	flushPrefs() {
+		if (!this.#prefsDue) return;
+		clearTimeout(this.#prefsTimer);
+		this.#prefsDue = false;
+		this.#sendPrefs(true).catch(() => {});
 	}
 
 	/** People and contact groups (with members, and no email of their own) matching q. */

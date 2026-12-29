@@ -958,7 +958,7 @@
 		<button class="btn primary sm new-ev" title={t('cal.new')} aria-label={t('cal.new')} onclick={() => create(nextFree())}><Icon name="plus" size={16} /><span>{t('cal.new')}</span></button>
 	</div>
 
-	{#if failed}<div class="list-error"><Icon name="alert" size={16} />{failed}</div>{/if}
+	{#if failed}<div class="list-error" role="alert"><Icon name="alert" size={16} /><span>{failed}</span><button class="btn sm" onclick={() => load()}>{t('m.net.retry')}</button></div>{/if}
 	{#if query.trim()}
 		<div class="agenda" data-testid="cal-results">
 			{#if searching || !pool}

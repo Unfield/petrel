@@ -6,6 +6,7 @@ import (
 	"crypto/rand"
 	"database/sql"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"io"
 	"mime"
@@ -13,6 +14,7 @@ import (
 	netmail "net/mail"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/Unfield/Tern/kit"
@@ -194,6 +196,47 @@ func (m *MailAccounts) SavePrefs(ctx context.Context, userID int64, prefs string
 		ON CONFLICT (user_id) DO UPDATE SET prefs = excluded.prefs, updated_at = excluded.updated_at`, userID, prefs, time.Now().UnixMilli())
 	return err
 }
+
+// prefsMu keeps two changes at the same time from losing one another.
+var prefsMu sync.Mutex
+
+// ChangePrefs changes some of the user's preferences, null taking one away,
+// and leaves the rest as another device may have saved them.
+func (m *MailAccounts) ChangePrefs(ctx context.Context, userID int64, changes map[string]json.RawMessage) error {
+	prefsMu.Lock()
+	defer prefsMu.Unlock()
+	saved := ""
+	if err := m.db.QueryRowContext(ctx, `SELECT prefs FROM user_prefs WHERE user_id = ?`, userID).Scan(&saved); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	all := map[string]json.RawMessage{}
+	if saved != "" {
+		if err := json.Unmarshal([]byte(saved), &all); err != nil || all == nil {
+			all = map[string]json.RawMessage{}
+		}
+	}
+	for k, v := range changes {
+		if string(v) == "null" {
+			delete(all, k)
+		} else {
+			all[k] = v
+		}
+	}
+	b, err := json.Marshal(all)
+	if err != nil {
+		return err
+	}
+	if len(b) > MaxPrefs {
+		return ErrPrefsTooBig
+	}
+	return m.SavePrefs(ctx, userID, string(b))
+}
+
+// MaxPrefs is the most a user's preferences may take.
+const MaxPrefs = 64 << 10
+
+// ErrPrefsTooBig says that they'd take more.
+var ErrPrefsTooBig = errors.New("preferences too big")
 
 // ─── Snooze ──────────────────────────────────────────────
 

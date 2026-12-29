@@ -847,7 +847,7 @@
 									</div>
 								{/if}
 							{:else if store.failed.get(m.id)}
-								<div class="msg-error"><Icon name="alert" size={16} />{store.failed.get(m.id)}</div>
+								<div class="msg-error" role="alert"><Icon name="alert" size={16} /><span>{store.failed.get(m.id)}</span><button class="btn sm" onclick={() => store.reload(m.id)}>{t('m.net.retry')}</button></div>
 							{:else}
 								<div class="msg-loading"><span class="spinner"></span>{t('m.reader.loading')}</div>
 							{/if}

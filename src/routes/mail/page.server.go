@@ -4,9 +4,7 @@ package mailapp
 import (
 	"encoding/json"
 	"net/url"
-	"reflect"
 	"regexp"
-	"strings"
 	"time"
 
 	"github.com/Unfield/Tern/accounts"
@@ -127,9 +125,8 @@ type Page struct {
 	User     User              `json:"user"`
 	Accounts []app.MailAccount `json:"accounts"`
 	Prefs    Prefs             `json:"prefs"`
-	// OtherPrefs are saved settings this version doesn't know, from a newer
-	// one: the page sends them back when it saves, so they aren't lost.
-	OtherPrefs map[string]json.RawMessage `json:"otherPrefs,omitempty"`
+	// NewPrefs: none are saved yet, so the first change saves them all.
+	NewPrefs bool `json:"newPrefs,omitempty"`
 	// Apps: the provider's other apps for the switcher (PETREL_APPS).
 	Apps []app.AppLink `json:"apps"`
 	// Files: the provider's file picker (PETREL_FILES), or nil.
@@ -201,30 +198,6 @@ func readPrefs(ctx *kit.Ctx, userID int64) Prefs {
 	return p
 }
 
-// knownPrefs are the names of the settings in Prefs.
-var knownPrefs = func() map[string]bool {
-	known := map[string]bool{}
-	for f := range reflect.TypeFor[Prefs]().Fields() {
-		name, _, _ := strings.Cut(f.Tag.Get("json"), ",")
-		known[name] = true
-	}
-	return known
-}()
-
-// otherPrefs are the saved settings that aren't in Prefs.
-func otherPrefs(saved string) map[string]json.RawMessage {
-	var all map[string]json.RawMessage
-	if json.Unmarshal([]byte(saved), &all) != nil {
-		return nil
-	}
-	for name := range all {
-		if knownPrefs[name] {
-			delete(all, name)
-		}
-	}
-	return all
-}
-
 func Load(ctx *kit.Ctx) (Page, error) {
 	u := accounts.Current(ctx)
 	// Mailboxes added or removed in keel show up here.
@@ -233,6 +206,6 @@ func Load(ctx *kit.Ctx) (Page, error) {
 	if err != nil {
 		return Page{}, err
 	}
-	return Page{User: User{Name: u.Name, Email: u.Email}, Accounts: list, Prefs: readPrefs(ctx, u.ID), OtherPrefs: otherPrefs(app.Current.Mail.Prefs(ctx, u.ID)), Apps: app.Current.Apps, Files: app.Current.Files,
+	return Page{User: User{Name: u.Name, Email: u.Email}, Accounts: list, Prefs: readPrefs(ctx, u.ID), NewPrefs: app.Current.Mail.Prefs(ctx, u.ID) == "", Apps: app.Current.Apps, Files: app.Current.Files,
 		Solo: len(list) > 0 && ctx.Request.URL.Query().Get("window") == "1"}, nil
 }

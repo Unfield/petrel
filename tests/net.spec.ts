@@ -174,3 +174,72 @@ test('mail that came while the connection was away shows by itself', async () =>
 	await page.context().setOffline(false);
 	await expect(rows().filter({ hasText: `Meanwhile ${tag}` })).toBeVisible();
 });
+
+test('what fails says so in words, and can be tried again', async () => {
+	await page.setViewportSize({ width: 1440, height: 860 });
+	await page.goto('/mail');
+	await expect(rows().filter({ hasText: 'Karen Taylor' }).first()).toBeVisible();
+	const broken = (url: string, status = 500) => page.route(url, (r) => r.fulfill({ status, contentType: 'text/plain', body: 'x' }));
+	const says = page.getByText('The server has a problem right now.');
+	// A search: not the inbox as its results.
+	await broken('**/api/mail/messages*');
+	await page.keyboard.press('/');
+	await page.keyboard.type('Taylor');
+	await page.keyboard.press('Enter');
+	await expect(says).toBeVisible();
+	await expect(rows()).toHaveCount(0);
+	await shot('failed-search');
+	await page.unroute('**/api/mail/messages*');
+	await page.locator('.list-error').getByRole('button', { name: 'Try again' }).click();
+	await expect(rows().filter({ hasText: 'Karen Taylor' }).first()).toBeVisible();
+	await expect(says).toHaveCount(0);
+	// A message.
+	await page.goto('/mail');
+	await broken('**/api/mail/message?*');
+	await rows().filter({ hasText: 'Karen Taylor' }).first().click();
+	await expect(page.locator('.msg-error')).toContainText('The server has a problem');
+	await page.unroute('**/api/mail/message?*');
+	await page.locator('.msg-error').getByRole('button', { name: 'Try again' }).click();
+	await expect(page.locator('.msg-body').first()).toBeVisible();
+	// The server restarts: nobody notices.
+	let n = 0;
+	await page.route('**/api/mail/messages*', (r) => (n++ ? r.continue() : r.fulfill({ status: 503, body: '' })));
+	await nav('Sent').click();
+	await expect.poll(() => n).toBeGreaterThan(1);
+	await expect(page.locator('.list-error')).toHaveCount(0);
+	await page.unroute('**/api/mail/messages*');
+});
+
+test('a file that did not upload holds the message back', async () => {
+	await write(`File ${tag}`, 'Here is the report.');
+	await page.route('**/api/mail/upload', (r) => r.abort('internetdisconnected'));
+	await box().locator('input[type=file]').first().setInputFiles({ name: 'report.txt', mimeType: 'text/plain', buffer: Buffer.from('numbers') });
+	const again = page.getByTestId('upload-again');
+	await expect(again).toBeVisible();
+	await page.keyboard.press('ControlOrMeta+Enter');
+	await expect(page.getByText('“report.txt” wasn’t uploaded.')).toBeVisible();
+	await expect(box()).toBeVisible();
+	await shot('upload');
+	await page.unroute('**/api/mail/upload');
+	await again.click();
+	await expect(again).toHaveCount(0);
+	await expect(box().locator('.c-file')).toContainText('7 B');
+	await box().locator('.c-body').click();
+	const sent = page.waitForRequest('**/api/mail/send');
+	await page.keyboard.press('ControlOrMeta+Enter');
+	expect((await sent).postDataJSON().attachments).toHaveLength(1);
+	await expect(page.getByText('Message sent')).toBeVisible();
+});
+
+test('a setting the server did not take is sent again', async () => {
+	let n = 0;
+	await page.route('**/api/mail/prefs', (r) => (n++ ? r.continue() : r.fulfill({ status: 500, body: '' })));
+	const saved = page.waitForResponse((r) => r.url().endsWith('/api/mail/prefs') && r.ok(), { timeout: 15_000 });
+	await nav('Inbox').click();
+	await rows().filter({ hasText: 'Karen Taylor' }).first().click();
+	await page.locator('.pc-trigger').first().hover();
+	await page.getByTestId('card-vip').click();
+	await saved;
+	expect(n).toBe(2);
+	await page.unroute('**/api/mail/prefs');
+});

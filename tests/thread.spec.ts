@@ -640,7 +640,7 @@ test('a VIP’s mail stands out, and is one click away', async () => {
 	await expect(row.locator('.vip')).toHaveCount(0);
 	await row.click();
 	await page.locator('.pc-trigger').first().hover();
-	const saved = page.waitForResponse((r) => r.url().endsWith('/api/mail/prefs') && r.request().method() === 'POST');
+	const saved = page.waitForResponse((r) => r.url().endsWith('/api/mail/prefs') && r.request().method() === 'PATCH');
 	await page.getByTestId('card-vip').click();
 	await expect(row.locator('.vip')).toBeVisible();
 	const vip = page.getByTestId('vip');

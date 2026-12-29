@@ -18,6 +18,7 @@
 	import TableMenu from './TableMenu.svelte';
 	import Recipients from './Recipients.svelte';
 	import type { MailStore } from './store.svelte';
+	import { serverSaid } from './store.svelte';
 	import type { Compose, OutFile, DraggedPart } from './types';
 	import { PART_TYPE } from './types';
 	import { FONTS as FONT_CSS, writeStyle, escapeHTML, fmtSize, isMac, isPicture, pictureURL, signatureBlock, signatureOf, fileExt } from './util';
@@ -272,6 +273,12 @@
 		}
 		if (c.attachments.some((a) => a.progress !== undefined)) {
 			store.notify(t('m.c.uploading'));
+			return false;
+		}
+		// Without it the message would say it's there when it isn't.
+		const lost = c.attachments.find((a) => a.error);
+		if (lost) {
+			store.notify(t('m.c.notUploaded', { x: lost.name }), undefined, true);
 			return false;
 		}
 		if (retry && !sendBare && !c.attachments.length && mentionsFile()) {
@@ -826,31 +833,45 @@
 			}
 			const key = Date.now() * 100 + seq++;
 			update({ attachments: [...(store.composes.find((x) => x.key === c.key)?.attachments ?? []), { key, name: f.name, size: f.size, type: f.type, progress: 0 }] });
-			const form = new FormData();
-			form.append('file', f);
-			const xhr = new XMLHttpRequest();
-			xhr.open('POST', '/api/mail/upload');
-			xhr.setRequestHeader('accept', 'application/json');
-			xhr.upload.onprogress = (e) => e.lengthComputable && patchFile(key, { progress: e.loaded / e.total });
-			xhr.onload = () => {
-				if (xhr.status === 200) {
-					const u = JSON.parse(xhr.responseText);
-					patchFile(key, { upload: u.id, type: u.type, progress: undefined });
-					changed();
-				} else {
-					let msg = xhr.statusText;
-					try {
-						msg = JSON.parse(xhr.responseText).message || msg;
-					} catch {
-						/* not JSON */
-					}
-					patchFile(key, { progress: undefined, error: msg });
-					store.notify(t('m.t.uploadFailed', { x: f.name, y: msg }), undefined, true);
-				}
-			};
-			xhr.onerror = () => patchFile(key, { progress: undefined, error: 'network' });
-			xhr.send(form);
+			sources.set(key, f);
+			upload(key, f);
 		}
+	}
+	// Kept to try again those that didn't arrive.
+	const sources = new Map<number, File>();
+	function upload(key: number, f: File) {
+		const form = new FormData();
+		form.append('file', f);
+		const xhr = new XMLHttpRequest();
+		xhr.open('POST', '/api/mail/upload');
+		xhr.setRequestHeader('accept', 'application/json');
+		xhr.upload.onprogress = (e) => e.lengthComputable && patchFile(key, { progress: e.loaded / e.total });
+		xhr.onload = () => {
+			if (xhr.status === 200) {
+				const u = JSON.parse(xhr.responseText);
+				sources.delete(key);
+				patchFile(key, { upload: u.id, type: u.type, progress: undefined });
+				changed();
+			} else {
+				let msg = xhr.statusText;
+				try {
+					msg = JSON.parse(xhr.responseText).message || msg;
+				} catch {
+					/* not JSON */
+				}
+				msg = serverSaid(xhr.status, msg);
+				patchFile(key, { progress: undefined, error: msg });
+				store.notify(t('m.t.uploadFailed', { x: f.name, y: msg }), undefined, true);
+			}
+		};
+		xhr.onerror = () => patchFile(key, { progress: undefined, error: t('m.net.offline') });
+		xhr.send(form);
+	}
+	function uploadAgain(key: number) {
+		const f = sources.get(key);
+		if (!f) return;
+		patchFile(key, { progress: 0, error: undefined });
+		upload(key, f);
 	}
 
 	// ─── The files of the message being answered ──────────
@@ -872,6 +893,7 @@
 		changed();
 	}
 	function removeFile(key: number) {
+		sources.delete(key);
 		update({ attachments: c.attachments.filter((a) => a.key !== key) });
 		changed();
 	}
@@ -1266,6 +1288,7 @@
 					<span class={['att-ic', { img: a.type.startsWith('image/'), doc: !a.type.startsWith('image/') && a.type !== 'application/pdf' }]}>{#if fileExt(a.name)}{fileExt(a.name)}{:else}<Icon name="file" size={16} />{/if}</span>
 					<span class="c-file-meta"><b>{a.name}</b><span>{a.error ?? (a.progress !== undefined ? `${Math.round(a.progress * 100)} %` : (a.type === 'message/rfc822' && !a.size ? t('m.fwdAtt.kind') : fmtSize(a.size)))}</span></span>
 					{#if a.progress !== undefined}<i class="c-progress" style:width="{a.progress * 100}%"></i>{/if}
+					{#if a.error && sources.has(a.key)}<button class="tb" onclick={() => uploadAgain(a.key)} title={t('m.net.retry')} aria-label={t('m.net.retry')} data-testid="upload-again"><Icon name="refresh" size={14} /></button>{/if}
 					<button class="tb" onclick={() => removeFile(a.key)} aria-label={t('m.s.remove')}><Icon name="x" size={14} /></button>
 				</div>
 			{/each}

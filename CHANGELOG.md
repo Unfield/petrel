@@ -13,6 +13,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- A message no longer goes out without a file that failed to upload: Petrel says so, and the file has a button to try again.
+- A search that fails no longer shows the last folder's messages as its results; while a search runs they are dimmed.
+- When something doesn't load there's a button to try again, and Petrel says what is wrong in your language instead of “Internal Server Error”. While the server restarts it tries once more by itself, and an answer that never comes ends after a minute.
+- Settings changed without a connection, or just before closing the tab, are saved after all.
+- A setting changed on one device no longer undoes what another device or an older tab changed meanwhile.
 - Half-hour events show their title and time on one line; both were cut in half. Very short events no longer lie over the next one.
 - An event of several days says on each of its days what applies there: “from 3 PM”, “All day”, “until 11 AM”. The list showed its first and last time on every day.
 - Long titles in the calendar's list end in “…” or wrap on the phone instead of being cut off, and “3 more” in the month no longer runs into the next week there.

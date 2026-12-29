@@ -317,6 +317,14 @@ func TestMailEndToEnd(t *testing.T) {
 	if !strings.Contains(page.Body, `"primary":7,"favorites":[{"f":"sent","a":7},{"f":"inbox","a":"all"}]`) {
 		t.Error("the page drops the main mailbox or the favorites")
 	}
+	// A change leaves the rest alone, also what this version doesn't know.
+	api(t, c, "PATCH", "/api/mail/prefs", map[string]any{"fromTomorrow": map[string]int{"a": 1}}, nil)
+	api(t, c, "PATCH", "/api/mail/prefs", map[string]any{"mode": "light", "notify": nil}, nil)
+	var prefs map[string]any
+	api(t, c, "GET", "/api/mail/prefs", nil, &prefs)
+	if _, on := prefs["notify"]; on || prefs["mode"] != "light" || prefs["primary"] != 7.0 || prefs["fromTomorrow"] == nil {
+		t.Errorf("after changing two: %v", prefs)
+	}
 }
 
 func TestDirectSignIn(t *testing.T) {

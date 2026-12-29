@@ -38,7 +38,7 @@
 		user,
 		accounts,
 		prefs,
-		otherPrefs = {},
+		newPrefs = false,
 		apps = [],
 		files = null,
 		solo = false
@@ -46,7 +46,7 @@
 		user: { name: string; email: string };
 		accounts: Omit<Account, 'mailboxes'>[];
 		prefs: Prefs;
-		otherPrefs?: Record<string, unknown>;
+		newPrefs?: boolean;
 		apps?: { name: string; url: string; icon?: string; self?: boolean }[];
 		files?: { name: string; url: string; invoices?: boolean } | null;
 		/** A window with one conversation (?window=1). */
@@ -65,7 +65,7 @@
 	// svelte-ignore state_referenced_locally
 	store.solo = solo;
 	// svelte-ignore state_referenced_locally
-	store.otherPrefs = otherPrefs;
+	if (newPrefs) store.prefsAreNew();
 	// svelte-ignore state_referenced_locally
 	store.accounts = accounts.map((a) => ({ ...a, mailboxes: [] }));
 
@@ -207,8 +207,12 @@
 			e.preventDefault();
 		};
 		addEventListener('beforeunload', onLeave);
+		const onHide = () => store.flushPrefs();
+		addEventListener('pagehide', onHide);
 		return () => {
 			removeEventListener('beforeunload', onLeave);
+			removeEventListener('pagehide', onHide);
+			store.flushPrefs();
 			removeEventListener('popstate', onPop, true);
 			navigator.serviceWorker?.removeEventListener('message', onWorker);
 			mq.removeEventListener('change', onMq);

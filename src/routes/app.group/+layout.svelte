@@ -30,8 +30,7 @@
 		}
 		document.cookie = `petrel_prefs=${encodeURIComponent(JSON.stringify({ ...look, mode: v }))}; path=/; max-age=31536000; samesite=lax`;
 		try {
-			const saved = await (await fetch('/api/mail/prefs')).json();
-			await fetch('/api/mail/prefs', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...saved, mode: v }) });
+			await fetch('/api/mail/prefs', { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ mode: v }) });
 		} catch {
 			// The cookie keeps it in this browser.
 		}
