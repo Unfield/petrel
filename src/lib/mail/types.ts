@@ -181,6 +181,8 @@ export type Compose = {
 	/** The message this answers or forwards, while it's written under it. */
 	at?: string;
 	mode?: 'reply' | 'replyAll' | 'forward';
+	/** The pictures of the message quoted may load. */
+	images?: boolean;
 	draftId?: string;
 	identityId?: number;
 	encrypt?: boolean; // OpenPGP

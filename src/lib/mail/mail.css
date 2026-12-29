@@ -418,6 +418,11 @@ mark.hit { background: color-mix(in oklab, #f5b400 32%, transparent); color: var
 .c-field input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font: inherit; font-size: 14.5px; color: var(--text); }
 .c-field .from { color: var(--text-2); font-size: 14px; }
 .c-body { flex: 1; padding: 14px 16px; overflow: auto; outline: none; font-size: 15px; line-height: 1.6; }
+/* A quoted message stays in here, however it is laid out: nothing of it may
+   lie over Petrel's own buttons. */
+.c-body { contain: layout paint; }
+.c-body img[data-held-src] { outline: 1px dashed var(--border); outline-offset: -1px; }
+.held-line { font-size: 13px; color: var(--text-2); }
 /* The style set for writing isn't the signature's or the quoted message's. */
 .c-body > blockquote, .c-body [data-signature] { font-family: var(--font); font-size: 15px; }
 .c-body:empty::before { content: attr(data-placeholder); color: var(--text-3); pointer-events: none; }
@@ -778,7 +783,7 @@ button.lchip:hover { filter: brightness(1.08); }
 .compose.inline:focus-within { border-color: color-mix(in oklab, var(--accent) 45%, var(--border)); }
 .compose.inline .c-head { padding: 4px 6px 4px 16px; border-radius: 13px 13px 0 0; background: none; }
 .compose.inline .c-title { display: flex; align-items: center; gap: 8px; color: var(--text-2); }
-.compose.inline .c-body { flex: none; min-height: 150px; overflow: visible; }
+.compose.inline .c-body { flex: none; min-height: 150px; overflow: auto hidden; }
 .compose.inline .c-foot { position: sticky; bottom: 0; z-index: 2; background: var(--surface); border-radius: 0 0 13px 13px; }
 /* Folded, not gone: the text sent takes the quote along. */
 .c-body.folded > blockquote { height: 0; margin: 0; padding: 0; border: 0; overflow: hidden; }

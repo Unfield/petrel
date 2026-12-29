@@ -370,7 +370,9 @@
 			"date": "Datum",
 			"outsideOne": "{x} ist nicht aus deiner Firma, andere hier schon.",
 			"outside": "{n} Empfänger sind nicht aus deiner Firma, andere hier schon.",
-			"outsideFine": "Das ist so gewollt"
+			"outsideFine": "Das ist so gewollt",
+			"held": "Externe Bilder sind hier ausgeblendet, werden aber mitgeschickt.",
+			"heldShow": "Anzeigen"
 		},
 		"s": {
 			"title": "Einstellungen",

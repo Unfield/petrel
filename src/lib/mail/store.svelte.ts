@@ -4,6 +4,7 @@ import { goto, t, type MessageKey } from '@ternkit/tern';
 import { word } from './searchQuery';
 import type { Vip, Contact, Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule, Proposal, Feed } from './types';
 import { dataURL, display, escapeHTML, quoteHeader, signatureBlock, signatureOf, dressed, locale, writeStyle, ymd } from './util';
+import { unnamed } from './held';
 import { findWhen } from './when';
 import { holdTab, keep, takeOver, unkeep, TAB, type Kept } from './kept';
 import type { PushState } from '$lib/push';
@@ -2284,7 +2285,8 @@ export class MailStore {
 		const at = this.inline && this.conversation()?.msgs.some((x) => x.id === m.id) ? m.id : undefined;
 		await this.load(m.id);
 		const full = this.full.get(m.id);
-		const body = full ? await this.#withImages(m.id, full.body.html, full.attachments) : escapeHTML(m.preview);
+		const body = full ? unnamed(await this.#withImages(m.id, full.body.html, full.attachments)) : escapeHTML(m.preview);
+		const images = this.shownImages.has(m.id) || this.prefs.images.includes(m.from[0]?.email ?? '');
 		const subj = (m.subject || '').replace(/^((re|fwd?|aw|wg)\s*:\s*)+/i, '');
 		const from = m.from[0];
 		if (mode === 'forward') {
@@ -2298,7 +2300,7 @@ export class MailStore {
 				...(m.cc.length ? [`${escapeHTML(t('m.c.cc'))}: ${people(m.cc)}`] : [])
 			].join('<br>');
 			const attachments = (full?.attachments ?? []).filter((a) => !a.inline || !a.cid).map((a) => ({ key: ++this.#seq, name: a.name, size: a.size, type: a.type, message: m.id, part: a.id }));
-			this.compose({ at, mode, accountId: m.accountId, subject: 'Fwd: ' + subj, html: `<br><br><div>${head}<br><br>${body}</div>`, attachments });
+			this.compose({ at, mode, images, accountId: m.accountId, subject: 'Fwd: ' + subj, html: `<br><br><div>${head}<br><br>${body}</div>`, attachments });
 			return;
 		}
 		const replyTo = full?.replyTo?.length ? full.replyTo : m.from;
@@ -2309,6 +2311,7 @@ export class MailStore {
 		this.compose({
 			at,
 			mode,
+			images,
 			accountId: m.accountId,
 			to: formatAddresses(to),
 			cc: formatAddresses(cc),

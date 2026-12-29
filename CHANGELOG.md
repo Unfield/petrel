@@ -9,9 +9,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Tracking pixels are taken out of messages: the invisible pictures that tell a sender when and where you read their mail never load, not even after “Show images”, and aren't passed on when you reply or forward. The message says how many there were.
+- Links in messages lose the parameters that only tell advertisers who followed them, such as `utm_source` and `fbclid`. Links to unsubscribe and signed links stay as they are.
 
 ### Fixed
 
+- Answering or forwarding a message no longer loads its remote pictures, which told the sender it was opened although they were blocked. They are hidden while you write, with a button to show them, and still go along.
+- A quoted message can no longer lie over Petrel's own buttons while you answer it, take on the looks of Petrel's page, or spread a wide table beyond the answer.
 - Dark newsletters stay dark in dark mode; they were turned into glaring light ones.
 - A message to very many people shows its preview in the list and stays in its conversation and tab, as does a newsletter that begins with a lot of styling: the list read too little of them.
 - Long words in a subject wrap instead of being cut off, and a message laid out as high as the window no longer becomes endlessly long.

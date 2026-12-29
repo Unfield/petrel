@@ -370,7 +370,9 @@
 			"date": "Date",
 			"outsideOne": "{x} is outside your company, unlike others here.",
 			"outside": "{n} recipients are outside your company, unlike others here.",
-			"outsideFine": "That is intended"
+			"outsideFine": "That is intended",
+			"held": "Remote images are hidden here, but are sent along.",
+			"heldShow": "Show"
 		},
 		"s": {
 			"title": "Settings",

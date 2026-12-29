@@ -585,6 +585,55 @@ test('a dark newsletter stays dark in dark mode, and a long subject wraps', asyn
 	await ctx.close();
 });
 
+test('a quoted message loads nothing and stays in its box', async () => {
+	const at = 'https://spy.test';
+	await deliver({ From: 'Spy <spy@spy.test>', To: 'sam@petrel.test', Subject: `Spy ${tag}`, 'Message-ID': `<spy-${tag}@spy.test>`, Date: new Date().toUTCString(), 'MIME-Version': '1.0', 'Content-Type': 'text/html; charset=utf-8' },
+		`<p>Quoted words</p><img src="${at}/a.png" width="200" height="50"><table background="${at}/b.png"><tr><td style="color:red;background-image:url(${at}/c.png)">cell</td></tr></table>` +
+		`<table width="1400"><tr><td width="1400">wide</td></tr></table><div class="compose" id="over" style="position:fixed;inset:0;z-index:9999;background:red"><a href="${at}/">Sign in again</a></div>`);
+	const asked: string[] = [];
+	await page.route(`${at}/**`, (r) => (asked.push(r.request().url()), r.abort()));
+	await page.goto('/mail');
+	await page.locator('.row', { hasText: `Spy ${tag}` }).click();
+	await expect(page.locator('.msg-body iframe').first()).toBeVisible();
+	for (const key of ['r', 'f']) {
+		await page.locator('.subject-line h1').click();
+		await page.keyboard.press(key);
+		const body = page.locator('.compose .c-body');
+		await expect(body).toBeVisible();
+		if (key === 'r') await page.getByTestId('unfold').click();
+		const over = body.getByText('Sign in again');
+		await expect(over).toBeVisible();
+		await expect(body.locator('.compose, #over')).toHaveCount(0);
+		// Petrel's own buttons stay on top, and the page doesn't get wider.
+		const mine = page.locator('.compose .c-foot button').first();
+		await mine.click({ trial: true });
+		await page.getByTestId('refresh').or(page.locator('.app-bar button, header button')).first().click({ trial: true });
+		const [b, o] = [(await body.boundingBox())!, (await page.locator('.compose').boundingBox())!];
+		expect(b.x + b.width).toBeLessThanOrEqual(o.x + o.width + 1);
+		await page.waitForTimeout(300);
+		expect(asked).toEqual([]);
+		await expect(page.getByTestId('held')).toBeVisible();
+		if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/thread-held-${key}.png` });
+		if (key === 'r') {
+			// What is saved has the pictures' own addresses.
+			const saved = page.waitForRequest((r) => r.method() === 'POST' && (r.postData() ?? '').includes('Quoted words'));
+			await body.click({ position: { x: 30, y: 20 } });
+			await page.keyboard.type('My answer');
+			const sent = (await saved).postData()!;
+			for (const x of ['a', 'b', 'c']) expect(sent).toContain(`${at}/${x}.png`);
+			expect(sent).not.toContain('data-held');
+			expect(asked).toEqual([]);
+		} else {
+			await page.getByTestId('held').getByRole('button').click();
+			await expect.poll(() => new Set(asked).size).toBe(3);
+			await expect(page.getByTestId('held')).toHaveCount(0);
+		}
+		await page.locator('.compose .c-foot button').last().click();
+		await expect(page.locator('.compose')).toHaveCount(0);
+	}
+	await page.unroute(`${at}/**`);
+});
+
 test('a VIP’s mail stands out, and is one click away', async () => {
 	await page.goto('/mail');
 	const row = page.locator('.row', { hasText: 'Skyline Travel' }).first();

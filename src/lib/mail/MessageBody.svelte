@@ -159,8 +159,10 @@
 	function picked(): string {
 		const sel = frame?.contentDocument?.getSelection();
 		if (!sel?.rangeCount) return '';
-		const part = document.createElement('div');
-		part.append(document.importNode(sel.getRangeAt(0).cloneContents(), true));
+		// Made in a document of its own, where pictures don't load.
+		const apart = document.implementation.createHTMLDocument('');
+		const part = apart.createElement('div');
+		part.append(apart.importNode(sel.getRangeAt(0).cloneContents(), true));
 		// Tables are layout or columns: their text reads better line by line.
 		if (part.querySelector('table, tr, td')) return escapeHTML(sel.toString().trim()).replace(/\s*\n\s*/g, '<br>');
 		for (const el of part.querySelectorAll('.petrel-dots, .petrel-quote-hidden, img, style, script')) el.remove();

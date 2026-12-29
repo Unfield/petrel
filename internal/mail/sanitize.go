@@ -96,7 +96,7 @@ func tiny(tag string) bool {
 func Clean(m *Message) Body {
 	if strings.TrimSpace(m.HTML) != "" {
 		out := htmlPolicy().Sanitize(m.HTML)
-		out, trackers := dropTrackers(out)
+		out, trackers := dropTrackers(cleanLinks(out))
 		return Body{HTML: out, HasRemote: reRemote.MatchString(out), Trackers: trackers}
 	}
 	return Body{HTML: textToHTML(m.Text), Plain: true}
@@ -123,7 +123,7 @@ func textToHTML(s string) string {
 		}
 		esc := html.EscapeString(line)
 		esc = reLink.ReplaceAllStringFunc(esc, func(u string) string {
-			return `<a href="` + u + `" target="_blank" rel="noopener noreferrer nofollow">` + u + `</a>`
+			return `<a href="` + cleanURL(u) + `" target="_blank" rel="noopener noreferrer nofollow">` + u + `</a>`
 		})
 		b.WriteString(esc)
 		b.WriteString("<br>")

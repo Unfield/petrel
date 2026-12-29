@@ -9,6 +9,7 @@
 	import { findEmoji, usedEmoji } from './emoji';
 	import { plainText } from './translate';
 	import { emailsOn, formatAddress, isEmail, outsiders, parseAddress, splitAddresses } from './addresses';
+	import { countHeld, hold as holdBack, release, showHeld } from './held';
 	import Icon from './Icon.svelte';
 	import LinkEditor from './LinkEditor.svelte';
 	import { cleanPaste, hasText } from './paste';
@@ -44,13 +45,17 @@
 	let seq = 0;
 
 	const update = (patch: Partial<Compose>) => store.updateCompose(c.key, patch);
-	const html = () => body?.innerHTML ?? '';
+	const html = () => release(body?.innerHTML ?? '');
+	/** Someone else's HTML, its pictures held until they may load. */
+	const guard = (h: string) => (c.images ? h : holdBack(h, store.identities.map((i) => i.signature + (i.replySignature ?? '')).join('')));
+	let held = $state(0);
 	const text = () => body?.innerText.trim() ?? '';
 
 	onMount(() => {
 		const el = body!;
-		el.innerHTML = store.editors.get(c.key)?.() ?? c.html;
-		const mine = () => el.innerHTML;
+		el.innerHTML = guard(store.editors.get(c.key)?.() ?? c.html);
+		held = countHeld(el);
+		const mine = () => release(el.innerHTML);
 		store.editors.set(c.key, mine);
 		if (store.unsaved.delete(c.key)) changed();
 		const focus = (e: Event) => (e as CustomEvent<number>).detail === c.key && (writeOn(), root?.scrollIntoView({ block: 'nearest' }));
@@ -59,7 +64,7 @@
 			const d = (e as CustomEvent<{ key: number; html: string }>).detail;
 			if (d.key !== c.key) return;
 			writeOn();
-			document.execCommand('insertHTML', false, d.html);
+			document.execCommand('insertHTML', false, guard(d.html));
 			writeOn();
 			changed();
 			getSelection()?.anchorNode?.parentElement?.scrollIntoView({ block: 'nearest' });
@@ -1228,6 +1233,13 @@
 		/>
 	</div>{/if}
 	<div class={['c-body', { folded }]} style={writeStyle(store.prefs)} contenteditable="true" bind:this={body} data-placeholder={t('m.c.body')} oninput={(e) => (autoLink(e as unknown as InputEvent), changed(), mentionCheck(), emojiCheck(e as unknown as InputEvent), lookAt())} onkeydown={bodyKeys} onkeyup={unfoldAt} onclick={bodyClick} onblur={() => setTimeout(() => ((mention = null), (mOptions = [])), 150)} onpaste={paste} oncopy={() => (copied = squeeze(getSelection()?.toString() ?? ''))} oncut={() => (copied = squeeze(getSelection()?.toString() ?? ''))} role="textbox" aria-multiline="true" tabindex="0"></div>
+	{#if held && !folded}
+		<div class="pgp-line held-line" role="status" data-testid="held">
+			<Icon name="shield" size={15} />
+			<span style="flex:1">{t('m.c.held')}</span>
+			<button class="btn sm" onclick={() => (body && showHeld(body), (held = 0), update({ images: true }))}>{t('m.c.heldShow')}</button>
+		</div>
+	{/if}
 	{#if folded}
 		<button class="c-unfold" onclick={() => ((folded = false), body?.focus())} title={t('m.c.showQuoted')} aria-label={t('m.c.showQuoted')} data-testid="unfold"><Icon name="more" size={16} /></button>
 	{/if}
