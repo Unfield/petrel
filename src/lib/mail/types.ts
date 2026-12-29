@@ -229,6 +229,8 @@ export type CalEvent = {
 	exception?: boolean;
 	/** Out of office: on keel the mailbox answers automatically meanwhile. */
 	away?: boolean;
+	/** Focus time: notifications of new mail wait until its end. */
+	focus?: boolean;
 	/** Whether its time counts as taken; without it the event doesn't say. */
 	show?: 'busy' | 'free';
 	/** Others who see the calendar only learn when it is. */

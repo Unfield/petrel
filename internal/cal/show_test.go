@@ -27,7 +27,7 @@ func TestShowAndPrivate(t *testing.T) {
 	home := cals[0].ID
 	start := time.Date(2027, 1, 4, 9, 0, 0, 0, time.UTC)
 	yes, no := true, false
-	in := Input{Calendar: home, Title: "Arzt", Start: start, End: start.Add(time.Hour), Repeat: "daily", Show: ShowFree, Private: &yes}
+	in := Input{Calendar: home, Title: "Arzt", Start: start, End: start.Add(time.Hour), Repeat: "daily", Show: ShowFree, Private: &yes, Focus: &yes}
 	href, err := c.Save(ctx, in)
 	if err != nil {
 		t.Fatal(err)
@@ -49,17 +49,17 @@ func TestShowAndPrivate(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, e := range get() {
-		if e.Show != ShowFree || !e.Private {
+		if e.Show != ShowFree || !e.Private || !e.Focus {
 			t.Fatalf("after another app %+v", e)
 		}
 	}
 	// Changed for the series, it holds for the dates changed on their own.
-	in = Input{Href: href, Calendar: home, Title: "Arzt", Start: start, End: start.Add(time.Hour), Occurrence: start, Repeat: "daily", Show: ShowBusy, Private: &no}
+	in = Input{Href: href, Calendar: home, Title: "Arzt", Start: start, End: start.Add(time.Hour), Occurrence: start, Repeat: "daily", Show: ShowBusy, Private: &no, Focus: &no}
 	if _, err := c.Save(ctx, in); err != nil {
 		t.Fatal(err)
 	}
 	for _, e := range get() {
-		if e.Private {
+		if e.Private || e.Focus {
 			t.Fatalf("still private %+v", e)
 		}
 	}

@@ -312,6 +312,16 @@ func (p *Push) run(ctx context.Context, userID int64) {
 			}
 			continue
 		}
+		var debounce, held <-chan time.Time
+		// Mail that came in focus time is told of at its end.
+		look := func() {
+			var until time.Time
+			known, until = p.check(round, userID, known)
+			held = nil
+			if !until.IsZero() {
+				held = time.After(time.Until(until) + time.Second)
+			}
+		}
 		if known == nil {
 			known = p.loadKnown(round, userID)
 		}
@@ -319,9 +329,8 @@ func (p *Push) run(ctx context.Context, userID int64) {
 			known = p.unread(round, userID) // what's there already isn't news
 			p.saveKnown(round, userID, known)
 		} else {
-			known = p.check(round, userID, known) // mail that came between rounds, or while no server ran
+			look() // mail that came between rounds, or while no server ran
 		}
-		var debounce <-chan time.Time
 	loop:
 		for {
 			select {
@@ -342,7 +351,9 @@ func (p *Push) run(ctx context.Context, userID int64) {
 				}
 			case <-debounce:
 				debounce = nil
-				known = p.check(round, userID, known)
+				look()
+			case <-held:
+				look()
 			}
 		}
 	}
@@ -408,18 +419,12 @@ func (p *Push) unreadList(ctx context.Context, userID int64) (map[string]bool, [
 const maxSingle = 3
 
 // check notifies of unread inbox messages that weren't there before, and
-// returns the new list.
-func (p *Push) check(ctx context.Context, userID int64, known map[string]bool) map[string]bool {
+// returns the new list. In focus time it says nothing, and returns the old
+// list with when to look again.
+func (p *Push) check(ctx context.Context, userID int64, known map[string]bool) (map[string]bool, time.Time) {
 	now, list := p.unreadList(ctx, userID)
 	if now == nil {
-		return known // the server failed: compare with the old list next time
-	}
-	if !maps.Equal(known, now) {
-		// Kept first: rather no notification than the same one twice.
-		p.saveKnown(ctx, userID, now)
-	}
-	if known == nil {
-		return now // no list to compare with yet: this one is the start
+		return known, time.Time{} // the server failed: compare with the old list next time
 	}
 	var fresh []SummaryView
 	muted := p.mail.mutedSet(ctx, userID)
@@ -430,10 +435,26 @@ func (p *Push) check(ctx context.Context, userID int64, known map[string]bool) m
 			fresh = append(fresh, m)
 		}
 	}
+	if known == nil {
+		fresh = nil // no list to compare with yet: this one is the start
+	}
+	return p.tell(ctx, userID, known, now, fresh, p.focusing)
+}
+
+func (p *Push) tell(ctx context.Context, userID int64, known, now map[string]bool, fresh []SummaryView, focusing func(context.Context, int64) time.Time) (map[string]bool, time.Time) {
+	if len(fresh) > 0 {
+		if until := focusing(ctx, userID); !until.IsZero() {
+			return known, until
+		}
+	}
+	if !maps.Equal(known, now) {
+		// Kept first: rather no notification than the same one twice.
+		p.saveKnown(ctx, userID, now)
+	}
 	if len(fresh) > 0 {
 		p.notify(ctx, userID, fresh)
 	}
-	return now
+	return now, time.Time{}
 }
 
 // PushMessage is a notification's content, which the service worker shows.

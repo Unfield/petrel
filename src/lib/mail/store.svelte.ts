@@ -1358,10 +1358,16 @@ export class MailStore {
 		return list.map((e) => (e.allDay ? { ...e, start: local(e.start), end: local(e.end) } : e));
 	}
 
-	async saveEvent(e: { id: string; calendar: string; title: string; start: string; end: string; allDay: boolean; location: string; description: string; repeat: string; rule?: RepeatRule; away: boolean; show?: 'busy' | 'free'; private?: boolean; reminder?: number; uid?: string; url?: string; invite?: boolean; attendees?: Person[]; occurrence?: string; scope?: SeriesScope }, undo?: () => void): Promise<boolean> {
+	/** Counts what this window changed in the calendars. */
+	eventsChanged = $state(0);
+	/** When the focus time that is on now ends, or 0. */
+	focusUntil = $state(0);
+
+	async saveEvent(e: { id: string; calendar: string; title: string; start: string; end: string; allDay: boolean; location: string; description: string; repeat: string; rule?: RepeatRule; away: boolean; focus?: boolean; show?: 'busy' | 'free'; private?: boolean; reminder?: number; uid?: string; url?: string; invite?: boolean; attendees?: Person[]; occurrence?: string; scope?: SeriesScope }, undo?: () => void): Promise<boolean> {
 		try {
 			await post('/api/cal/event', { ...e, zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
 			this.notify(t('cal.saved'), undo);
+			this.eventsChanged++;
 			// A colleague's calendar says nothing about which mailbox is mine.
 			const cal = this.calendars.find((c) => c.id === e.calendar);
 			if (cal) this.#used(cal.shared ? this.defaultAccount() : cal.account, cal.id);
@@ -1398,6 +1404,7 @@ export class MailStore {
 				const rest = Promise.allSettled(steps.map((id) => post('/api/cal/delete', { id }, true)));
 				await post('/api/cal/delete', { id: r.id, occurrence: r.occurrence, scope }, true);
 				await rest;
+				this.eventsChanged++;
 				const mine = this.removing.find(same);
 				if (mine) mine.done = true;
 			},

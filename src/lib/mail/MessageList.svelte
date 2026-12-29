@@ -140,6 +140,9 @@
 
 <section class="pane list-pane" aria-label={store.folderName()}>
 	<AwayBanner {store} />
+	{#if store.focusUntil}
+		<div class="focus-line" role="status" data-testid="focus-line"><Icon name="moon" size={15} /><span>{t('m.focus.until', { x: new Date(store.focusUntil).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' }) })}</span></div>
+	{/if}
 	{#if n}
 		<div class="list-head bulk">
 			<button class="icon-btn sm" onclick={toggleAll} title={t('m.a.selectAll')}><Icon name={allChecked ? 'checkSquare' : 'square'} size={20} /></button>

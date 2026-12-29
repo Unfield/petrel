@@ -5,7 +5,7 @@
 	import { AppBar, type AppBarApp } from '@ternkit/tern/ui';
 	import type { MenuItem } from '@ternkit/tern/ui';
 	import { icon } from './iconSnippet';
-	import { onMount } from 'svelte';
+	import { onMount, untrack } from 'svelte';
 	import { pushState, signOut } from '$lib/push';
 	import CalendarView from './CalendarView.svelte';
 	import ContactsView from './ContactsView.svelte';
@@ -249,6 +249,9 @@
 	function desktop() {
 		// With push on, the service worker shows it already.
 		if (store.push === 'on' || !store.prefs.notify || typeof Notification === 'undefined' || Notification.permission !== 'granted' || !document.hidden) return;
+		focus();
+		if (store.focusUntil) return void (held = true);
+		held = false;
 		const m = store.folder === 'inbox' ? store.items.find((i) => !i.latest.seen)?.latest : undefined;
 		const from = m?.from[0];
 		const n = new Notification(m ? (from?.name || from?.email || t('m.t.newMail')) : t('m.t.newMail'), {
@@ -267,6 +270,18 @@
 	// the next day's events every ten minutes, checked each minute. Each
 	// reminder shows once, in this tab or another (kept in localStorage).
 	let upcoming: CalEvent[] = [];
+	// Focus time in my own calendars: mail's notifications wait for its end.
+	let held = false;
+	function focus() {
+		const now = Date.now();
+		const theirs = new Set(store.calendars.filter((c) => c.shared).map((c) => c.id));
+		store.focusUntil = Math.max(0, ...upcoming.filter((e) => e.focus && !e.allDay && !theirs.has(e.calendar) && +new Date(e.start) <= now && +new Date(e.end) > now).map((e) => +new Date(e.end)));
+	}
+	$effect(() => {
+		if (!store.eventsChanged) return;
+		upcomingAt = 0;
+		untrack(() => void remind());
+	});
 	let upcomingAt = 0;
 	async function remind() {
 		if (!hasAccounts) return;
@@ -275,6 +290,9 @@
 			upcomingAt = now;
 			upcoming = await store.loadEvents(new Date(now - 3600e3), new Date(now + 8 * 86400e3)).catch(() => upcoming);
 		}
+		if (upcoming.some((e) => e.focus) && !store.calendars.length) await store.loadCalendars().catch(() => {});
+		focus();
+		if (held && !store.focusUntil) desktop();
 		let seen: Record<string, number> = {};
 		try {
 			seen = JSON.parse(localStorage.getItem('petrel-reminded') ?? '{}');

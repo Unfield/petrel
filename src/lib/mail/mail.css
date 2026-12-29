@@ -651,6 +651,9 @@ mark.hit { background: color-mix(in oklab, #f5b400 32%, transparent); color: inh
   .subject-line h1 { font-size: 19px; }
 }
 
+/* Focus time is on: notifications wait. */
+.focus-line { display: flex; align-items: center; gap: 8px; flex: none; padding: 8px 14px; font-size: 13px; color: var(--text-2); background: var(--accent-soft); border-bottom: 1px solid var(--border); }
+
 /* ───────────── Compose: attachments and suggestions ───────────── */
 .ac { position: relative; flex: 1; min-width: 0; display: flex; }
 .ac input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font: inherit; font-size: 14.5px; color: var(--text); }

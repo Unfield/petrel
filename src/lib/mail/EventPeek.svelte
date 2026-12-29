@@ -117,7 +117,7 @@
 		{/if}
 		{#if e.description}<div class="line"><Icon name="list" size={17} /><p class="desc">{#each parts(e.description) as p, i (i)}{#if p.link}<a href={p.x} target="_blank" rel="noopener noreferrer">{p.x}</a>{:else}{p.x}{/if}{/each}</p></div>{/if}
 		{#if e.private}<div class="line dim"><Icon name="lock" size={17} /><p>{e.locked ? t('cal.privateLocked') : t('cal.private')}</p></div>{/if}
-		{#if e.away || e.show === 'free'}<div class="line dim"><Icon name="clock" size={17} /><p>{e.away ? t('cal.show.away') : t('cal.show.free')}</p></div>{/if}
+		{#if e.away || e.focus || e.show === 'free'}<div class="line dim"><Icon name={e.focus ? 'moon' : 'clock'} size={17} /><p>{e.away ? t('cal.show.away') : e.focus ? t('cal.show.focus') : t('cal.show.free')}</p></div>{/if}
 		{#if calendar}<div class="line dim"><Icon name="calendar" size={17} /><p>{calendar.name}{#if calendar.email}{' · '}{calendar.email}{/if}</p></div>{/if}
 		{#if !mine && me}
 			<div class="answer" data-testid="ev-answer">

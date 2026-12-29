@@ -264,6 +264,9 @@ type EventInput struct {
 	// Show and Private: left out, the event keeps what it has.
 	Show    string `json:"show" validate:"omitempty,oneof=busy|free"`
 	Private *bool  `json:"private"`
+	// Focus: notifications of new mail wait during the event; left out, the
+	// event keeps what it has.
+	Focus *bool `json:"focus"`
 	// Reminder is minutes before the start (up to a week), -1 for none;
 	// left out, the event keeps its reminder.
 	Reminder *int `json:"reminder" validate:"omitempty,min=-1,max=10080"`
@@ -329,7 +332,7 @@ func (m *MailAccounts) SaveEvent(ctx context.Context, userID int64, in EventInpu
 	}
 	ci := cal.Input{Href: href, Calendar: path, Title: in.Title, Start: in.Start, End: in.End, AllDay: in.AllDay,
 		Location: in.Location, Description: in.Description, Repeat: in.Repeat, Rule: in.Rule, Away: in.Away, UID: in.UID, URL: in.URL, Reminder: in.Reminder,
-		Scope: in.Scope, Zone: in.Zone, Show: in.Show, Private: in.Private}
+		Scope: in.Scope, Zone: in.Zone, Show: in.Show, Private: in.Private, Focus: in.Focus}
 	if in.Away {
 		ci.Show = cal.ShowBusy
 	}

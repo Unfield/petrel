@@ -482,3 +482,70 @@ test('one message is reported as suspicious, not its conversation', async () => 
 	await expect(lone).toHaveCount(1);
 	await expect.poll(async () => [await inBox('inbox'), await inBox('junk')]).toEqual([3, 0]);
 });
+
+test('in focus time new mail makes no notification until it is over', async () => {
+	const ctx = await page.context().browser()!.newContext({ locale: 'en-US', viewport: { width: 1280, height: 860 }, storageState: await page.context().storageState() });
+	await ctx.addInitScript(() => {
+		const w = window as unknown as { shown: string[]; Notification: unknown };
+		w.shown = [];
+		w.Notification = class { static permission = 'granted'; static requestPermission = async () => 'granted'; constructor(title: string) { w.shown.push(title); } close() {} };
+	});
+	const p = await ctx.newPage();
+	const mail = (n: number) => deliver({ From: `Mira ${n} <mira${n}@office.test>`, To: 'sam@petrel.test', Subject: `Focus ${n} ${tag}`, 'Message-ID': `<focus-${tag}-${n}@office.test>`, Date: new Date().toUTCString(), 'MIME-Version': '1.0', 'Content-Type': 'text/plain; charset=utf-8' }, 'Hello');
+	const shown = () => p.evaluate(() => (window as unknown as { shown: string[] }).shown);
+	const hide = () => p.evaluate(() => Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }));
+	const desktop = async (on: boolean) => {
+		await p.getByRole('button', { name: 'Settings', exact: true }).first().click();
+		await p.getByRole('dialog').getByRole('button', { name: 'Notifications' }).click();
+		await p.getByRole('switch', { name: 'Desktop notifications' }).setChecked(on);
+		await p.keyboard.press('Escape');
+		await expect(p.getByRole('switch', { name: 'Desktop notifications' })).toHaveCount(0);
+	};
+	const row = (n: number) => p.locator('.row', { hasText: `Focus ${n} ${tag}` });
+	await p.goto('/mail?view=calendar');
+	await desktop(true);
+	await p.locator('.new-ev').click();
+	const form = p.locator('.ev-dialog');
+	const show = form.getByTestId('ev-show');
+	// A whole day has no hours to hold mail back for.
+	await form.getByRole('checkbox', { name: 'All day' }).check();
+	await expect(show.locator('option[value=focus]')).toHaveCount(0);
+	await form.getByRole('checkbox', { name: 'All day' }).uncheck();
+	await show.selectOption('focus');
+	await expect(form.locator('.ev-title')).toHaveValue('Focus time');
+	await expect(form.locator('.ev-note')).toContainText('wait until the event is over');
+	const at = (min: number) => new Date(Date.now() + min * 60e3);
+	const two = (n: number) => String(n).padStart(2, '0');
+	const day = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`;
+	const hour = (d: Date) => `${two(d.getHours())}:${two(d.getMinutes())}`;
+	await form.getByLabel('Starts').fill(day(at(-5)));
+	await form.getByLabel('Start time').fill(hour(at(-5)));
+	await form.getByLabel('Ends').fill(day(at(60)));
+	await form.getByLabel('End time').fill(hour(at(60)));
+	if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/focus-form.png` });
+	await form.getByRole('button', { name: 'Save' }).click();
+	const mine = p.locator('.cal button', { hasText: 'Focus time' }).first();
+	await expect(mine).toBeVisible();
+	await p.locator('.sidebar').getByText('Inbox', { exact: true }).first().click();
+	const line = p.getByTestId('focus-line');
+	await expect(line).toContainText('Focus time until');
+	if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/focus-line.png` });
+	await hide();
+	await mail(1);
+	await expect(row(1)).toBeVisible({ timeout: 10_000 });
+	await p.waitForTimeout(600);
+	expect(await shown()).toEqual([]);
+	// It is called off: what came meanwhile is told of.
+	await p.locator('.sidebar').getByText('Calendar', { exact: true }).first().click();
+	await mine.click();
+	await expect(p.getByTestId('event-peek')).toContainText('Focus time');
+	if (process.env.SHOTS) await (await p.waitForTimeout(300), p.screenshot({ path: `${process.env.SHOTS}/focus-peek.png` }));
+	await p.getByTestId('peek-delete').click();
+	await p.locator('.sidebar').getByText('Inbox', { exact: true }).first().click();
+	await expect(line).toBeHidden({ timeout: 15_000 });
+	await expect.poll(shown).toEqual(['Mira 1']);
+	await mail(2);
+	await expect.poll(shown, { timeout: 10_000 }).toEqual(['Mira 1', 'Mira 2']);
+	await desktop(false);
+	await ctx.close();
+});

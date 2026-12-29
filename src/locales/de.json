@@ -985,6 +985,9 @@
 			"add": "Regel hinzufügen"
 		},
 		"sharedFrom": "Geteilt von {owner}",
+		"focus": {
+			"until": "Fokuszeit bis {x}. Neue E-Mails bleiben still."
+		},
 		"away": {
 			"until": "Deine Abwesenheitsnotiz ist an bis {x}.",
 			"on": "Deine Abwesenheitsnotiz ist an.",
@@ -2074,8 +2077,10 @@
 			"label": "Anzeigen als",
 			"busy": "Beschäftigt",
 			"free": "Frei",
+			"focus": "Fokuszeit",
 			"away": "Abwesend"
 		},
+		"focusNote": "Mitteilungen über neue E-Mails warten, bis der Termin vorbei ist. Andere sehen dich als beschäftigt.",
 		"awayPrivate": "Während des Termins beantwortet dein Postfach Mails automatisch, wenn der Server das kann (keel). Weil der Termin privat ist, bleibt seine Beschreibung außen vor: Es geht ein kurzer Hinweis mit dem Tag deiner Rückkehr raus.",
 		"ft": {
 			"title": "Passt allen",

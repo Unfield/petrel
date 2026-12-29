@@ -58,6 +58,7 @@
 		repeat: string;
 		rule?: RepeatRule;
 		away: boolean;
+		focus: boolean;
 		show?: 'busy' | 'free';
 		private: boolean;
 		/** Minutes before the start, -1 for none. */
@@ -350,7 +351,7 @@
 		if (!cal) return store.notify(t('cal.noCalendars'), undefined, true);
 		const end = until ?? (allDay ? start : new Date(+start + 3600e3));
 		peek = null;
-		edit({ id: '', calendar: cal.id, title: '', date: ymd(start), start: hm(start), endDate: ymd(end), end: hm(end), allDay, location: '', description: '', repeat: '', away: false, show: allDay ? 'free' : 'busy', private: false, reminder: allDay ? -1 : 15, uid: crypto.randomUUID(), url: '', attendees: [] });
+		edit({ id: '', calendar: cal.id, title: '', date: ymd(start), start: hm(start), endDate: ymd(end), end: hm(end), allDay, location: '', description: '', repeat: '', away: false, focus: false, show: allDay ? 'free' : 'busy', private: false, reminder: allDay ? -1 : 15, uid: crypto.randomUUID(), url: '', attendees: [] });
 	}
 
 	function open(e: CalEvent, ev: MouseEvent) {
@@ -387,6 +388,7 @@
 	function setAllDay(on: boolean) {
 		if (!editing) return;
 		editing.allDay = on;
+		if (on) editing.focus = false; // it has hours
 		// As in Gmail and Outlook: a birthday or a trip doesn't take the day.
 		if (!editing.id) editing.show = on ? 'free' : 'busy';
 		// Days have no times to go back to: the morning, then.
@@ -410,10 +412,15 @@
 		const s = new Date(e.start);
 		// All-day events end at the start of the day after.
 		const en = e.allDay ? addDays(new Date(e.end), -1) : new Date(e.end);
-		return { id: e.id, occurrence: e.occurrence, exception: e.exception, calendar: e.calendar, title: e.title, date: ymd(s), start: hm(s), endDate: ymd(en), end: hm(en), allDay: e.allDay, location: e.location ?? '', description: e.description ?? '', repeat: e.repeat ?? '', rule: e.rule && $state.snapshot(e.rule), away: !!e.away, show: e.show, private: !!e.private, reminder: e.reminder ?? -1, uid: e.uid, url: e.url ?? '', organizer: e.organizer, attendees: e.attendees ?? [] };
+		return { id: e.id, occurrence: e.occurrence, exception: e.exception, calendar: e.calendar, title: e.title, date: ymd(s), start: hm(s), endDate: ymd(en), end: hm(en), allDay: e.allDay, location: e.location ?? '', description: e.description ?? '', repeat: e.repeat ?? '', rule: e.rule && $state.snapshot(e.rule), away: !!e.away, focus: !!e.focus, show: e.show, private: !!e.private, reminder: e.reminder ?? -1, uid: e.uid, url: e.url ?? '', organizer: e.organizer, attendees: e.attendees ?? [] };
 	}
 
-	const setShow = (s: string) => editing && Object.assign(editing, { away: s === 'away', show: s === 'free' ? 'free' : 'busy' });
+	function setShow(s: string) {
+		if (!editing) return;
+		const focus = s === 'focus';
+		Object.assign(editing, { away: s === 'away', focus, show: s === 'free' ? 'free' : 'busy' });
+		if (focus && !editing.title.trim()) editing.title = t('cal.show.focus');
+	}
 
 	const REPEATS = ['daily', 'weekly', 'monthly', 'yearly'];
 	function setRepeat(to: string) {
@@ -456,7 +463,7 @@
 		let end = ed.allDay ? addDays(new Date(`${ed.endDate}T00:00`), 1) : new Date(`${ed.endDate}T${ed.end}`);
 		if (end <= start) end = ed.allDay ? addDays(start, 1) : new Date(+start + 3600e3);
 		const invite = mayInvite(ed);
-		const ok = await store.saveEvent({ id: ed.id, calendar: ed.calendar, title: ed.title, start: start.toISOString(), end: end.toISOString(), allDay: ed.allDay, location: ed.location, description: ed.description, repeat: ed.repeat, rule: ed.repeat === 'custom' ? ed.rule : undefined, away: ed.away, show: ed.show, private: ed.private, reminder: ed.reminder, uid: ed.id ? undefined : ed.uid, url: ed.url, invite, attendees: invite ? ed.attendees : undefined, occurrence: ed.occurrence, scope }, undo);
+		const ok = await store.saveEvent({ id: ed.id, calendar: ed.calendar, title: ed.title, start: start.toISOString(), end: end.toISOString(), allDay: ed.allDay, location: ed.location, description: ed.description, repeat: ed.repeat, rule: ed.repeat === 'custom' ? ed.rule : undefined, away: ed.away, focus: ed.focus, show: ed.show, private: ed.private, reminder: ed.reminder, uid: ed.id ? undefined : ed.uid, url: ed.url, invite, attendees: invite ? ed.attendees : undefined, occurrence: ed.occurrence, scope }, undo);
 		// New colleagues on the list join the event's chat room too.
 		if (ok && invite && ed.url && calOf(ed.calendar)?.meetings) {
 			void store.meeting({ calendar: ed.calendar, uid: ed.uid, title: ed.title, start: start.toISOString(), end: end.toISOString(), attendees: ed.attendees.filter((a) => !a.kind).map((a) => a.email) });
@@ -818,7 +825,7 @@
 	<button class="chip-ev cake" title="{t('acc.c.birthday')}: {text}" onclick={() => store.showContacts(b.c.email)} data-testid="cal-birthday"><Icon name="cake" size={14} /><span>{text}</span></button>
 {/snippet}
 
-{#snippet lock(e: CalEvent)}{#if e.private}<span class="lock" title={t('cal.private')}><Icon name="lock" size={11} /></span>{/if}{/snippet}
+{#snippet lock(e: CalEvent)}{#if e.private}<span class="lock" title={t('cal.private')}><Icon name="lock" size={11} /></span>{/if}{#if e.focus}<span class="lock" title={t('cal.show.focus')}><Icon name="moon" size={11} /></span>{/if}{/snippet}
 
 {#snippet line(x: Line, d: Date)}
 	{#if !x || 'held' in x}
@@ -1018,6 +1025,7 @@
 		</div>
 		{#if editing.repeat === 'custom' && editing.rule && !editing.exception}<RepeatEditor bind:rule={editing.rule} start={startOf(editing)} />{/if}
 		{#if editing.exception}<p class="ev-note">{t('cal.exception')}</p>{/if}
+		{#if editing.focus}<p class="ev-note">{t('cal.focusNote')}</p>{/if}
 		{#if editing.away}<p class="ev-note">{t(editing.private ? 'cal.awayPrivate' : 'cal.awayNote')}</p>{/if}
 		<input bind:value={editing.location} placeholder={t('cal.location')} />
 		{#if editing.url}
@@ -1036,8 +1044,8 @@
 			<select class="ev-in" bind:value={editing.calendar} disabled={!!editing.id} aria-label={t('cal.calendar')}>
 				{#each store.calendars as c (c.id)}<option value={c.id}>{c.name} · {c.email}</option>{/each}
 			</select>
-			<select value={editing.away ? 'away' : (editing.show ?? 'busy')} onchange={(e) => setShow(e.currentTarget.value)} aria-label={t('cal.show.label')} title={t('cal.show.label')} data-testid="ev-show">
-				{#each ['busy', 'free', 'away'] as const as s (s)}<option value={s}>{t(`cal.show.${s}`)}</option>{/each}
+			<select value={editing.away ? 'away' : editing.focus ? 'focus' : (editing.show ?? 'busy')} onchange={(e) => setShow(e.currentTarget.value)} aria-label={t('cal.show.label')} title={t('cal.show.label')} data-testid="ev-show">
+				{#each ['busy', 'free', 'focus', 'away'] as const as s (s)}{#if s !== 'focus' || (!editing.allDay && !calOf(editing.calendar)?.shared) || editing.focus}<option value={s}>{t(`cal.show.${s}`)}</option>{/if}{/each}
 			</select>
 			{#if !calOf(editing.calendar)?.shared}<label class="check" title={t('cal.privateHint')}><input type="checkbox" bind:checked={editing.private} />{t('cal.private')}</label>{/if}
 		</div>

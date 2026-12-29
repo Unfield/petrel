@@ -67,6 +67,8 @@ type Event struct {
 	// Away marks an absence (out of office); on keel it turns on the
 	// mailbox's vacation reply for the event's time.
 	Away bool `json:"away,omitempty"`
+	// Focus marks focus time: notifications of new mail wait until its end.
+	Focus bool `json:"focus,omitempty"`
 	// Show is ShowBusy or ShowFree, or "" where the event doesn't say.
 	Show string `json:"show,omitempty"`
 	// Private: others who see the calendar only learn when it is.
@@ -189,7 +191,7 @@ func read(comp *ical.Component) Event {
 	e.Title, _ = comp.Props.Text(ical.PropSummary)
 	e.Location, _ = comp.Props.Text(ical.PropLocation)
 	e.Description, _ = comp.Props.Text(ical.PropDescription)
-	e.Away = IsAway(comp)
+	e.Away, e.Focus = IsAway(comp), IsFocus(comp)
 	e.Show, e.Private = Show(comp), IsPrivate(comp)
 	e.Reminder = Reminder(comp)
 	if p := comp.Props.Get(ical.PropURL); p != nil {
@@ -361,6 +363,7 @@ type Input struct {
 	Repeat      string // "", daily, weekly, monthly, yearly; "custom" keeps the rule, or sets Rule
 	Rule        *Rule
 	Away        bool   // out of office
+	Focus       *bool  // focus time; nil keeps what the event has
 	Show        string // ShowBusy or ShowFree; "" keeps what the event has
 	Private     *bool  // nil keeps what the event has
 	UID         string // for a new event: its UID ("" makes one)
@@ -492,6 +495,14 @@ func (c *Client) Save(ctx context.Context, in Input) (string, error) {
 		comp.Props.Set(up)
 	}
 	SetAway(comp, in.Away)
+	if in.Focus != nil {
+		SetFocus(comp, *in.Focus)
+		if !one {
+			for _, ch := range exceptions {
+				SetFocus(ch, *in.Focus)
+			}
+		}
+	}
 	if in.Show != "" {
 		SetShow(comp, in.Show)
 	}

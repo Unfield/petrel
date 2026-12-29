@@ -6,8 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-29
+
 ### Added
 
+- Focus time in the calendar, as in Google Calendar and Outlook: choose it under “Show as”, and notifications of new mail wait until the event is over. Others see you as busy, and reminders of events still come.
 - Emoji by name while writing, as in Gmail: “:smi” offers the ones that fit, Enter takes one, and “:smile:” becomes one at once. German and English words both work.
 - The emoji panel has a search.
 - Add someone to a reply who wasn't on the original message, and Petrel offers to attach its files, which a reply leaves out. The menu with more options attaches them any time.
@@ -689,7 +692,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/Unfield/petrel/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/Unfield/petrel/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/Unfield/petrel/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/Unfield/petrel/compare/v0.14.0...v0.15.0

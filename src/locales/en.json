@@ -985,6 +985,9 @@
 			"add": "Add rule"
 		},
 		"sharedFrom": "Shared by {owner}",
+		"focus": {
+			"until": "Focus time until {x}. New mail stays quiet."
+		},
 		"away": {
 			"until": "Your vacation reply is on until {x}.",
 			"on": "Your vacation reply is on.",
@@ -1755,8 +1758,10 @@
 			"label": "Show as",
 			"busy": "Busy",
 			"free": "Free",
+			"focus": "Focus time",
 			"away": "Out of office"
 		},
+		"focusNote": "Notifications of new mail wait until the event is over. Others see you as busy.",
 		"awayPrivate": "During the event your mailbox answers mail automatically where the server can (keel). As the event is private, its description stays out of it: a short note goes out with the day you’re back.",
 		"ft": {
 			"title": "Works for everyone",
