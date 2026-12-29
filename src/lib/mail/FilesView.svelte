@@ -7,6 +7,7 @@
 	import { t, type MessageKey } from '@ternkit/tern';
 	import Icon from './Icon.svelte';
 	import Lightbox from './Lightbox.svelte';
+	import { embedsPDF, shownAs } from './viewer';
 	import AttachedMessage from './AttachedMessage.svelte';
 	import { filePicker, openPicker } from './filepicker.svelte';
 	import type { MailStore } from './store.svelte';
@@ -172,13 +173,27 @@
 		return a && a.size < 6 << 20 ? a.url : '';
 	};
 
-	// Looking at one goes on to the next picture of the list.
+	// Looking at one goes on to the next of the list that can be shown.
+	const viewable = (e: Entry) => {
+		const as = shownAs({ name: e.name, type: '' });
+		return !!as && (as !== 'pdf' || embedsPDF());
+	};
+	const looked = new SvelteMap<string, Attachment>();
+	async function fetchFor(e: Entry) {
+		const k = keyOf(e);
+		if (looked.has(k)) return;
+		try {
+			looked.set(k, pics.get(k) ?? (await attachment(e)));
+		} catch {
+			looked.set(k, { ...none(e.name), type: 'gone' });
+		}
+	}
 	let lightbox = $state<{ list: Entry[]; index: number } | null>(null);
-	const boxed = $derived((lightbox?.list ?? []).map((e) => pics.get(keyOf(e)) ?? none(e.name)));
+	const boxed = $derived((lightbox?.list ?? []).map((e) => looked.get(keyOf(e)) ?? none(e.name)));
 	$effect(() => {
 		if (!lightbox) return;
 		const { list, index } = lightbox;
-		for (const i of [index, index + 1, index - 1]) if (list[i]) void picture(list[i]);
+		for (const i of [index, index + 1, index - 1]) if (list[i]) void fetchFor(list[i]);
 	});
 
 	/** The file itself, from its message. */
@@ -190,12 +205,12 @@
 	}
 
 	async function open(e: Entry) {
-		if (SHOWN.test(e.name)) {
-			const list = shown.filter((x) => SHOWN.test(x.name) && pics.get(keyOf(x)) !== null);
-			if (list.includes(e)) return void (lightbox = { list, index: list.indexOf(e) });
+		if (viewable(e)) {
+			const list = shown.filter(viewable);
+			return void (lightbox = { list, index: list.indexOf(e) });
 		}
 		// A tab can only open on the click itself: open it now, fill it later.
-		const tab = /\.(pdf|txt)$/i.test(e.name) ? window.open('about:blank', '_blank') : null;
+		const tab = /\.pdf$/i.test(e.name) ? window.open('about:blank', '_blank') : null;
 		busy = keyOf(e);
 		try {
 			const a = await attachment(e);

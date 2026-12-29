@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Attachments open in Petrel instead of a new tab or a download: PDFs, text and code, CSV files as a table, videos and sound. The arrows go through all of a message's files, and a button still opens the browser's own tab. On phones PDFs keep opening in a tab.
+- The files of an attached message open the same way, and so do those in Files.
 - Search in your own folders by name (`in:clients`, `in:"Work/Clients"`), leave folders out (`-in:archive`), and look in Trash and Spam too (`in:anywhere`). After `in:` the search box offers your folders.
 
 ### Fixed

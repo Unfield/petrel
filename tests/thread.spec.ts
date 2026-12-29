@@ -743,3 +743,49 @@ test('labels are found and made from the field in their menu', async () => {
 	await page.keyboard.press('Enter');
 	await expect(page.locator('.subject-line')).not.toContainText('Bücher');
 });
+
+test('files open in Petrel: tables, text, PDFs and sound', async () => {
+	const b64 = (s: string | Buffer) => Buffer.from(s as string).toString('base64').replace(/.{76}/g, '$&\n');
+	const part = (name: string, type: string, data: string | Buffer) => `--p\nContent-Type: ${type}; name="${name}"\nContent-Disposition: attachment; filename="${name}"\nContent-Transfer-Encoding: base64\n\n${b64(data)}\n`;
+	const wav = Buffer.alloc(44 + 8000, 128);
+	wav.write('RIFF', 0); wav.writeUInt32LE(8036, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22); wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(8000, 28); wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34); wav.write('data', 36); wav.writeUInt32LE(8000, 40);
+	const table = Buffer.from('Monat;Umsatz;Notiz\nM\xe4rz;1.200,50;"gut; sehr ""gut"""\nApril;900;\n', 'latin1');
+	await deliver(
+		{ From: 'Mira Vogel <mira@office.test>', To: 'sam@petrel.test', Subject: `Files ${tag}`, 'Message-ID': `<files-${tag}@office.test>`, Date: new Date().toUTCString(), 'MIME-Version': '1.0', 'Content-Type': 'multipart/mixed; boundary=p' },
+		`--p\nContent-Type: text/plain; charset=utf-8\n\nHere they are.\n${part('Umsatz.csv', 'application/octet-stream', table)}${part('notes.md', 'text/markdown', '# Notes\n<b>not bold</b>\n')}${part('plan.pdf', 'application/pdf', '%PDF-1.4\n%%EOF')}${part('memo.wav', 'audio/wav', wav)}${part('page.html', 'text/html', '<script>top.ran=1</script>')}--p--\n`
+	);
+	// The tests' browser has no PDF viewer; people's have.
+	await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'pdfViewerEnabled', { get: () => true }));
+	await page.goto('/mail');
+	await rows().filter({ hasText: `Files ${tag}` }).click();
+	// What the page's own rules keep from being shown.
+	await page.evaluate(() => {
+		const w = window as unknown as { refused: string[] };
+		w.refused = [];
+		document.addEventListener('securitypolicyviolation', (e) => w.refused.push(e.violatedDirective));
+	});
+	const refused = () => page.evaluate(() => (window as unknown as { refused: string[] }).refused);
+	await page.locator('.att', { hasText: 'Umsatz.csv' }).click();
+	const box = page.getByTestId('lightbox');
+	await expect(box.locator('th')).toHaveText(['Monat', 'Umsatz', 'Notiz']);
+	await expect(box.locator('tbody tr').first().locator('td')).toHaveText(['März', '1.200,50', 'gut; sehr "gut"']);
+	await expect(box).toContainText('1/4'); // the page isn't among them
+	await shot('table');
+	await page.keyboard.press('ArrowRight');
+	await expect(box.locator('pre')).toHaveText('# Notes\n<b>not bold</b>\n');
+	await page.keyboard.press('e'); // not Archive
+	await shot('text');
+	await page.keyboard.press('ArrowRight');
+	await expect(box.locator('iframe')).toHaveAttribute('src', /^blob:/);
+	expect(await refused()).toEqual([]);
+	await box.getByRole('button', { name: 'Next' }).click();
+	await expect.poll(() => box.locator('audio').evaluate((a) => (a as HTMLAudioElement).duration)).toBeCloseTo(1, 1);
+	expect(await refused()).toEqual([]);
+	await page.keyboard.press('Escape');
+	await expect(box).toHaveCount(0);
+	await expect(page.locator('.reader-inner h1')).toContainText(`Files ${tag}`);
+	// A page is only ever downloaded.
+	const saved = page.waitForEvent('download');
+	await page.locator('.att', { hasText: 'page.html' }).click();
+	expect((await saved).suggestedFilename()).toBe('page.html');
+});

@@ -915,6 +915,10 @@
 			"failed": "Couldn’t write it. Try saying it another way."
 		},
 		"lb": {
+			"tab": "Open in a new tab",
+			"failed": "This file can’t be shown here.",
+			"start": "This is only the beginning. Download the file to see all of it.",
+			"rows": "These are the first {n} rows. Download the file to see all of them.",
 			"close": "Close",
 			"prev": "Previous",
 			"next": "Next",

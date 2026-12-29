@@ -10,6 +10,7 @@
 	import Icon from './Icon.svelte';
 	import InviteCard from './InviteCard.svelte';
 	import Lightbox from './Lightbox.svelte';
+	import { embedsPDF, shownAs } from './viewer';
 	import AttachedMessage from './AttachedMessage.svelte';
 	import { canSpeak, pauseSpeaking, readableText, speak, speech, stopSpeaking } from './speak.svelte';
 	import LabelMenu from './LabelMenu.svelte';
@@ -120,8 +121,8 @@
 	const EMOJI = ['👍', '❤️', '😂', '😮', '😢', '🙏'];
 	let pass = $state('');
 	let savingAtts = $state(false);
-	// Pictures large in the lightbox; PDFs and text in a tab of their own,
-	// as the browser shows them; anything else is downloaded.
+	// What can be shown opens in the lightbox, PDFs on phones in a tab of
+	// their own; anything else is downloaded.
 	let lightbox = $state<{ files: Attachment[]; index: number } | null>(null);
 	/** The pictures in the text of a message, large. */
 	function enlarge(m: Message, cids: string[], index: number) {
@@ -131,21 +132,23 @@
 		const known = [...new Set(files.filter((a) => !!a))];
 		lightbox = { files: known, index: known.indexOf(at) };
 	}
-	const PICTURE = /^image\/(png|jpe?g|gif|webp)$/;
-	const TAB = /^(application\/pdf|text\/plain)$/;
+	const viewable = (a: Attachment) => {
+		const as = shownAs(a);
+		return !!as && (as !== 'pdf' || embedsPDF());
+	};
 	// An attached message (.eml) opens in Petrel, as Gmail does.
 	let attached = $state<{ messageId: string; part: string; name: string } | null>(null);
 	function show(a: Attachment, files: Attachment[], e?: MouseEvent) {
 		if (e && (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0)) return;
-		const pics = files.filter((f) => PICTURE.test(f.type));
 		const q = new URL(a.url, location.href).searchParams;
 		if ((a.type === 'message/rfc822' || /\.eml$/i.test(a.name)) && !q.has('pgp') && q.get('id') && q.get('part')) {
 			e?.preventDefault();
 			attached = { messageId: q.get('id')!, part: q.get('part')!, name: a.name };
-		} else if (PICTURE.test(a.type)) {
+		} else if (viewable(a)) {
 			e?.preventDefault();
-			lightbox = { files: pics, index: pics.indexOf(a) };
-		} else if (TAB.test(a.type)) {
+			const list = files.filter(viewable);
+			lightbox = { files: list, index: list.indexOf(a) };
+		} else if (a.type === 'application/pdf') {
 			e?.preventDefault();
 			window.open(a.url, '_blank', 'noopener');
 		}
@@ -162,7 +165,7 @@
 			if (!a) continue;
 			store.wantFile = null;
 			// A tab can only open on a click: other files are shown in place.
-			if (PICTURE.test(a.type)) show(a, files);
+			if (viewable(a)) show(a, files);
 			else
 				requestAnimationFrame(() => {
 					const el = document.querySelector<HTMLElement>(`[data-att="${CSS.escape(a.id)}"]`);
@@ -827,7 +830,7 @@
 									<div class="atts">
 										{#each files as a (a.id)}
 											{const ext = $derived(fileExt(a.name))}
-											<a class="att" href={a.url + '&download=1'} download={a.name} title={PICTURE.test(a.type) || TAB.test(a.type) || a.type === 'message/rfc822' ? a.name : `${t('m.a.download')} ${a.name}`} onclick={(e) => show(a, files, e)} ondragstart={(e) => dragPart(e, m.id, a)} data-att={a.id}>
+											<a class="att" href={a.url + '&download=1'} download={a.name} title={shownAs(a) || a.type === 'message/rfc822' ? a.name : `${t('m.a.download')} ${a.name}`} onclick={(e) => show(a, files, e)} ondragstart={(e) => dragPart(e, m.id, a)} data-att={a.id}>
 												<span class={['att-ic', { img: a.type.startsWith('image/'), doc: !a.type.startsWith('image/') && a.type !== 'application/pdf' }]}>{#if ext}{ext}{:else}<Icon name="file" size={16} />{/if}</span>
 												<span style="min-width:0"><div class="att-name">{a.name}</div><div class="att-size">{fmtSize(a.size)}</div></span>
 											</a>

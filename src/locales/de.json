@@ -915,6 +915,10 @@
 			"failed": "Das ging nicht. Versuch es anders zu formulieren."
 		},
 		"lb": {
+			"tab": "In neuem Tab öffnen",
+			"failed": "Diese Datei lässt sich hier nicht anzeigen.",
+			"start": "Das ist nur der Anfang. Lade die Datei herunter, um alles zu sehen.",
+			"rows": "Das sind die ersten {n} Zeilen. Lade die Datei herunter, um alle zu sehen.",
 			"close": "Schließen",
 			"prev": "Zurück",
 			"next": "Weiter",

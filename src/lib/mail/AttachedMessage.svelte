@@ -4,7 +4,9 @@
 	// instead of downloading it.
 	import { t } from '@ternkit/tern';
 	import Icon from './Icon.svelte';
+	import Lightbox from './Lightbox.svelte';
 	import MessageBody from './MessageBody.svelte';
+	import { embedsPDF, shownAs } from './viewer';
 	import type { Address, Attachment } from './types';
 	import { fmtLong, fmtSize, fileExt } from './util';
 
@@ -14,6 +16,17 @@
 	let v = $state<View | null>(null);
 	let failed = $state(false);
 	let images = $state(false);
+	let lightbox = $state<{ files: Attachment[]; index: number } | null>(null);
+	const viewable = (a: Attachment) => {
+		const as = shownAs(a);
+		return !!as && (as !== 'pdf' || embedsPDF());
+	};
+	function show(e: MouseEvent, a: Attachment) {
+		if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0 || !viewable(a)) return;
+		e.preventDefault();
+		const files = (v?.attachments ?? []).filter(viewable);
+		lightbox = { files, index: files.indexOf(a) };
+	}
 	const people = (as: Address[]) => as.map((a) => (a.name ? `${a.name} <${a.email}>` : a.email)).join(', ');
 
 	$effect(() => {
@@ -22,7 +35,7 @@
 			.then((r) => (r.ok ? r.json() : Promise.reject()))
 			.then((x: View) => (v = x))
 			.catch(() => (failed = true));
-		const key = (e: KeyboardEvent) => e.key === 'Escape' && (e.stopPropagation(), close());
+		const key = (e: KeyboardEvent) => e.key === 'Escape' && !lightbox && (e.stopPropagation(), close());
 		addEventListener('keydown', key, true);
 		return () => removeEventListener('keydown', key, true);
 	});
@@ -59,7 +72,7 @@
 				<div class="atts am-atts">
 					{#each v.attachments as a (a.id)}
 						{const ext = $derived(fileExt(a.name))}
-						<a class="att" href={a.url + '&download=1'} download={a.name} title={`${t('m.a.download')} ${a.name}`}>
+						<a class="att" href={a.url + '&download=1'} download={a.name} title={viewable(a) ? a.name : `${t('m.a.download')} ${a.name}`} onclick={(e) => show(e, a)}>
 							<span class={['att-ic', { img: a.type.startsWith('image/'), doc: !a.type.startsWith('image/') && a.type !== 'application/pdf' }]}>{#if ext}{ext}{:else}<Icon name="file" size={16} />{/if}</span>
 							<span style="min-width:0"><div class="att-name">{a.name}</div><div class="att-size">{fmtSize(a.size)}</div></span>
 						</a>
@@ -69,6 +82,7 @@
 		{/if}
 	</div>
 </div>
+{#if lightbox}<Lightbox files={lightbox.files} bind:index={lightbox.index} close={() => (lightbox = null)} />{/if}
 
 <style>
 	.am-wrap {

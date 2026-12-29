@@ -64,6 +64,10 @@ func newServer(logger *slog.Logger) (*kit.App, error) {
 		// the devices list see visitors' own addresses.
 		kit.WithTrustedProxies(proxies...),
 		kit.WithPlugins(plugins...),
+		// Attached PDFs, videos and sound are shown from the page's own
+		// memory (Lightbox.svelte), never as pages.
+		kit.WithCSPSources("frame-src", "blob:"),
+		kit.WithCSPSources("media-src", "blob:"),
 		// Routes with `var Access = kit.SignedIn` send signed-out visitors to
 		// the sign-in page.
 		a.Accounts.Guard(),
