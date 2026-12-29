@@ -465,6 +465,8 @@
 			"mailtoAsked": "Confirm in your browser’s address bar to use Petrel for email links.",
 			"mailtoNone": "This browser can’t hand email links to a website.",
 			"workDays": "Working days",
+			"monthWork": "Only working days in the month",
+			"monthWorkSub": "Leaves out the other days, such as the weekend. Events on them show in the other views.",
 			"workDaysSub": "The work week in the calendar shows these days, and free times are only offered on them.",
 			"workHours": "Working hours",
 			"workFrom": "From",

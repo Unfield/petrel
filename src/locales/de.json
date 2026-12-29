@@ -465,6 +465,8 @@
 			"mailtoAsked": "Bestätige in der Adressleiste deines Browsers, dass Petrel E-Mail-Links öffnen soll.",
 			"mailtoNone": "Dieser Browser kann E-Mail-Links nicht an eine Website übergeben.",
 			"workDays": "Arbeitstage",
+			"monthWork": "Im Monat nur Arbeitstage zeigen",
+			"monthWorkSub": "Lässt die anderen Tage weg, etwa das Wochenende. Termine an ihnen zeigen die übrigen Ansichten.",
 			"workDaysSub": "Die Arbeitswoche im Kalender zeigt diese Tage, und freie Zeiten werden nur an ihnen angeboten.",
 			"workHours": "Arbeitszeit",
 			"workFrom": "Von",

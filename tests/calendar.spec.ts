@@ -780,6 +780,46 @@ test('the work week has the days worked, and so do free times', async () => {
 	await expect(cols()).toHaveCount(7);
 	expect(await cols().evaluateAll((l) => l.map((c) => (c as HTMLElement).style.getPropertyValue('--ws')))).toEqual(['24', '24', '9', '24', '9', '24', '9']);
 	await shot('work-week-shaded');
+	// The month, with those days only.
+	await set();
+	const kept = page.waitForResponse((r) => r.url().includes('/api/mail/prefs') && r.request().method() !== 'GET');
+	await settings.getByTestId('month-work').click();
+	await kept;
+	await shot('month-work-setting');
+	await page.keyboard.press('Escape');
+	await expect(settings).toHaveCount(0);
+	await press('m');
+	const mdays = page.locator('.mday');
+	const shown = () => mdays.evaluateAll((l) => l.map((c) => new Date(+(c as HTMLElement).dataset.day!)).map((d) => [d.getDay(), d.getMonth()]));
+	await expect(page.locator('.month .dow')).toHaveText(['Tue', 'Thu', 'Sat']);
+	for (let i = 0; i < 12; i++) {
+		const l = await shown();
+		expect(l.map((x) => x[0])).toEqual(Array.from({ length: l.length / 3 }, () => [2, 4, 6]).flat());
+		// Every week shown has a day of the month.
+		const month = l[Math.floor(l.length / 2)][1];
+		for (let w = 0; w < l.length; w += 3) expect(l.slice(w, w + 3).some((x) => x[1] === month)).toBe(true);
+		if (i < 11) await press('j');
+	}
+	await page.reload(); // back to today
+	await expect(mdays.first()).toBeVisible();
+	// A bar over days left out: held on its second column, it goes on from there.
+	const own = ((await (await page.request.get('/api/cal/calendars')).json()) as { id: string }[])[0].id;
+	const tue = await mdays.nth(3).getAttribute('data-day').then((x) => new Date(+x!));
+	const day = (n: number) => { const d = new Date(tue); d.setDate(d.getDate() + n); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}T00:00:00Z`; };
+	const made = await page.request.post('/api/cal/event', { data: { calendar: own, title: `Fair ${tag}`, allDay: true, start: day(0), end: day(5) } });
+	expect(made.ok(), await made.text()).toBe(true);
+	await page.reload();
+	const bar = mdays.nth(3).getByText(`Fair ${tag}`);
+	await expect(bar).toBeVisible();
+	await shot('month-work');
+	const from = (await mdays.nth(5).boundingBox())!, at = (await bar.boundingBox())!, to = (await mdays.nth(8).boundingBox())!;
+	await page.mouse.move(from.x + 20, at.y + at.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(to.x + 20, to.y + 40, { steps: 6 });
+	await page.mouse.up();
+	// Saturday to Saturday: a week on, the same columns.
+	await expect(mdays.nth(6).getByText(`Fair ${tag}`)).toBeVisible();
+	await expect(mdays.nth(3).getByText(`Fair ${tag}`)).toHaveCount(0);
 	// Free times to share are on those days.
 	await page.goto('/mail');
 	await page.getByRole('button', { name: 'Compose' }).first().click();
@@ -792,6 +832,8 @@ test('the work week has the days worked, and so do free times', async () => {
 	await page.goto('/mail?view=calendar');
 	await set('Monday', 'Wednesday', 'Friday', 'Saturday');
 	await expect(days.locator('[aria-pressed=true]')).toHaveCount(5);
+	await settings.getByTestId('month-work').click();
+	await expect(settings.getByTestId('month-work')).toHaveAttribute('aria-checked', 'false');
 	await page.keyboard.press('Escape');
 });
 

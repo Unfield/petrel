@@ -233,7 +233,8 @@
 		const last = untrack(() => it?.msgs.at(-1));
 		const came = !!newestAt && !!last && last.id !== newestAt && !last.seen && !untrack(() => isMe(last.from[0]?.email));
 		newestAt = last?.id ?? '';
-		if (came) return;
+		// From then on what's being read stays put, whatever else comes.
+		if (came) startAt = -Infinity;
 		if (scroller && Math.abs(scroller.scrollTop - startAt) < 2) toStart();
 	});
 	let startAt = 0;
@@ -291,12 +292,22 @@
 			fresh = [...fresh, ...news.map((m) => m.id)];
 		});
 	});
-	const arrived = $derived((it?.msgs ?? []).filter((m) => fresh.includes(m.id)));
-	/** On an article: once it's on screen, in a window that's looked at, it's no longer new. */
+	/** Of those, the ones on screen just now: no button has to lead to them. */
+	let inView = $state.raw<string[]>([]);
+	const arrived = $derived((it?.msgs ?? []).filter((m) => fresh.includes(m.id) && !inView.includes(m.id)));
+	/** On an article: once it's been on screen for a moment, in a window that's
+	 * looked at, it's no longer new. Only passing by, as while the texts above
+	 * it still load and push it down, isn't seeing it. */
 	const untilSeen = (id: string) => (el: HTMLElement) => {
 		let on = false;
+		let timer: ReturnType<typeof setTimeout> | undefined;
 		const check = () => {
-			if (!on || document.hidden) return;
+			clearTimeout(timer);
+			const others = inView.filter((x) => x !== id);
+			inView = on ? [...others, id] : others;
+			if (on && !document.hidden) timer = setTimeout(seen, 500);
+		};
+		const seen = () => {
 			fresh = fresh.filter((x) => x !== id);
 			const wait = store.prefs.markRead ?? 0;
 			const open = store.openId;
@@ -306,7 +317,12 @@
 		const io = new IntersectionObserver(([e]) => ((on = e.isIntersecting), check()), { root: scroller, rootMargin: '0px 0px -70px' });
 		io.observe(el);
 		document.addEventListener('visibilitychange', check);
-		return () => (io.disconnect(), document.removeEventListener('visibilitychange', check));
+		return () => {
+			clearTimeout(timer);
+			inView = untrack(() => inView).filter((x) => x !== id);
+			io.disconnect();
+			document.removeEventListener('visibilitychange', check);
+		};
 	};
 	const articleOf = (id: string) => scroller?.querySelector<HTMLElement>(`.msg[data-mid="${CSS.escape(id)}"]`);
 	function goTo(id: string) {

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import { t } from '@ternkit/tern';
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
@@ -16,7 +17,8 @@
 	const later = new Date(now.getTime() + 3 * 3600_000);
 	later.setMinutes(0, 0, 0);
 	const saturday = at((6 - now.getDay() + 7) % 7 || 7, 9);
-	const monday = at((8 - now.getDay()) % 7 || 7, 8);
+	// The first day worked next week.
+	const monday = at(((8 - now.getDay()) % 7 || 7) + untrack(() => store.prefs.workDays?.[0] ?? 0), 8);
 	const options = [
 		{ label: t('m.a.later'), when: later, show: later.getDate() === now.getDate() },
 		{ label: t('m.a.tomorrow'), when: at(1, 8), show: true },

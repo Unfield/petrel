@@ -50,7 +50,7 @@
 		read: { threads: ['m.s.threads', 'm.s.threadsSub'], tabs: ['m.s.tabs', 'm.s.tabsSub'], markRead: ['m.s.markRead', 'm.s.markReadSub'], advance: ['m.s.advance', 'm.s.advanceSub'], nudges: ['m.s.nudges', 'm.s.nudgesSub'], swipes: ['m.s.swipeRight', 'm.s.swipeLeft', 'm.s.swipeSub'] },
 		write: { replyAll: ['m.s.replyAll', 'm.s.replyAllSub', 'm.a.replyAll'], textStyle: ['m.s.textStyle', 'm.s.textStyleSub', 'm.c.font', 'm.c.size'], undoSend: ['m.s.undoSend', 'm.s.undoSendSub'], mailto: ['m.s.mailto', 'm.s.mailtoSub'] },
 		notify: { notify: ['m.s.notify', 'm.s.notifySub'], push: ['m.s.push', 'm.s.pushSub'], vipOnly: ['m.vip.only', 'm.vip.onlySub'] },
-		calendar: { workDays: ['m.s.workDays', 'm.s.workDaysSub'], workHours: ['m.s.workHours', 'm.s.workHoursSub'], zone2: ['m.s.zone2', 'm.s.zone2Sub'] },
+		calendar: { workDays: ['m.s.workDays', 'm.s.workDaysSub'], monthWorkDays: ['m.s.monthWork', 'm.s.monthWorkSub'], workHours: ['m.s.workHours', 'm.s.workHoursSub'], zone2: ['m.s.zone2', 'm.s.zone2Sub'] },
 		labels: { labels: ['m.s.labels', 'm.s.labelsSub'], highlights: ['m.hl.title', 'm.hl.sub'] },
 		steps: { steps: ['m.qs.title', 'm.qs.sub'] },
 		boxes: { boxes: ['m.a.mailboxes', 'm.s.boxesSub'], blocked: ['m.s.blocked', 'm.s.blockedNone'], io: ['m.io.title', 'm.io.sub'] },
@@ -111,7 +111,7 @@
 			store.prefs = p;
 			store.setPref('mode', p.mode);
 		};
-		back({ ...before, mode, preset, accent, density, layout, threads, rtl, tabs: undefined, undoSend: undefined, markRead: undefined, nudges: undefined, vipOnly: undefined, advance: undefined, swipeRight: undefined, swipeLeft: undefined, workStart: undefined, workEnd: undefined, workDays: undefined, zone2: undefined });
+		back({ ...before, mode, preset, accent, density, layout, threads, rtl, tabs: undefined, undoSend: undefined, markRead: undefined, nudges: undefined, vipOnly: undefined, advance: undefined, swipeRight: undefined, swipeLeft: undefined, workStart: undefined, workEnd: undefined, workDays: undefined, monthWorkDays: undefined, zone2: undefined });
 		store.notify(t('m.s.resetDone'), () => back(before));
 	}
 
@@ -445,6 +445,14 @@
 									{#each week as d (d)}<button class={{ on: workDays.includes(d) }} aria-pressed={workDays.includes(d)} aria-label={weekdayName(d, 'long')} title={weekdayName(d, 'long')} onclick={() => toggleDay(d)}>{weekdayName(d, 'short').slice(0, 2)}</button>{/each}
 								</div>
 								<div class="s-hint">{t('m.s.workDaysSub')}</div>
+							</div>
+						{/if}
+						{#if rows.has('monthWorkDays')}
+							<div class="s-row">
+								<button class="switch-row" onclick={() => set('monthWorkDays', !store.prefs.monthWorkDays)} role="switch" aria-checked={!!store.prefs.monthWorkDays} data-testid="month-work">
+									<div><div class="s-label" style="margin:0">{t('m.s.monthWork')}</div><div class="s-hint">{t('m.s.monthWorkSub')}</div></div>
+									<span class={['switch', { on: store.prefs.monthWorkDays }]}></span>
+								</button>
 							</div>
 						{/if}
 						{#if rows.has('workHours')}

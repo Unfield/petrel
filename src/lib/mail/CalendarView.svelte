@@ -105,6 +105,9 @@
 
 	const workDays = $derived(store.prefs.workDays?.length ? store.prefs.workDays : WORKDAYS);
 
+	/** How many days a row of the month has. */
+	const perRow = $derived(store.prefs.monthWorkDays ? workDays.length : 7);
+
 	// The days the view shows.
 	const range = $derived.by(() => {
 		if (view === 'day') return { from: cursor, to: addDays(cursor, 1) };
@@ -121,7 +124,9 @@
 	});
 	const days = $derived.by(() => {
 		const out: Date[] = [];
-		for (let d = range.from; d < range.to; d = addDays(d, 1)) if (view !== 'work' || workDays.includes(weekdayOf(d))) out.push(d);
+		for (let d = range.from; d < range.to; d = addDays(d, 1)) if ((view !== 'work' && !(view === 'month' && perRow < 7)) || workDays.includes(weekdayOf(d))) out.push(d);
+		// Without the weekend a week at either end may have no day of the month.
+		if (view === 'month' && perRow < 7) return out.filter((_, i) => out.slice(i - (i % perRow), i - (i % perRow) + perRow).some((d) => d.getMonth() === cursor.getMonth()));
 		return out;
 	});
 	const title = $derived.by(() => {
@@ -250,11 +255,11 @@
 	}
 	/** How many lines a day of the month has room for, by its height. */
 	let monthH = $state(0);
-	const room = $derived(monthH ? Math.max(3, Math.min(10, Math.floor((Math.max(96, (monthH - 28) / 6) - 28) / 22))) : 4);
+	const room = $derived(monthH ? Math.max(3, Math.min(10, Math.floor((Math.max(96, (monthH - 28) / Math.max(1, days.length / perRow)) - 28) / 22))) : 4);
 	const cells = $derived.by(() => {
 		if (view === 'agenda' || view === 'year') return [];
 		if (view !== 'month') return lines(days, false, view === 'day' ? 6 : 4);
-		return Array.from({ length: days.length / 7 }, (_, w) => lines(days.slice(w * 7, w * 7 + 7), true, room)).flat();
+		return Array.from({ length: days.length / perRow }, (_, w) => lines(days.slice(w * perRow, (w + 1) * perRow), true, room)).flat();
 	});
 	/** For the year: what each day has, and in which colors. */
 	const busy = $derived.by(() => {
@@ -276,7 +281,8 @@
 	function heldDay(ev: PointerEvent, d: Date, span: number): Date {
 		const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
 		const part = (getComputedStyle(ev.currentTarget as HTMLElement).direction === 'rtl' ? r.right - ev.clientX : ev.clientX - r.left) / r.width;
-		return addDays(d, Math.min(span - 1, Math.max(0, Math.floor(part * span))));
+		// Counted in the days shown: some may be left out between them.
+		return days[days.findIndex((x) => +x === +d) + Math.min(span - 1, Math.max(0, Math.floor(part * span)))] ?? d;
 	}
 
 	/** My answer to someone's invitation, where it isn't yes. */
@@ -944,7 +950,7 @@
 
 {#if printing}
 	{const grid = $derived(view === 'month' || view === 'week' || view === 'work')}
-	<CalendarPrint {title} columns={grid ? (view === 'work' ? days.length : 7) : 1} month={view === 'month' ? cursor.getMonth() : undefined} weeks={weekStart === 1} days={days.map((d) => ({ d, events: on(d), tasks: tasksOn(d), birthdays: birthdays(d) }))} />
+	<CalendarPrint {title} columns={grid ? (view === 'work' ? days.length : view === 'month' ? perRow : 7) : 1} month={view === 'month' ? cursor.getMonth() : undefined} weeks={weekStart === 1} days={days.map((d) => ({ d, events: on(d), tasks: tasksOn(d), birthdays: birthdays(d) }))} />
 {/if}
 
 <section
@@ -1005,13 +1011,13 @@
 	{:else if !store.calendars.length && !loading}
 		<div class="cal-empty"><Icon name="clock" size={28} /><b>{t('cal.none')}</b><span>{t('cal.noneSub')}</span></div>
 	{:else if view === 'month'}
-		<div class="month" bind:clientHeight={monthH}>
-			{#each days.slice(0, 7) as d (+d)}<div class="dow">{fmt({ weekday: 'short' }, d)}</div>{/each}
+		<div class="month" style:--n={perRow} bind:clientHeight={monthH}>
+			{#each days.slice(0, perRow) as d (+d)}<div class="dow">{fmt({ weekday: 'short' }, d)}</div>{/each}
 			{#each days as d, i (+d)}
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 				<div class={['mday', { other: d.getMonth() !== cursor.getMonth(), today: sameDay(d, today), over: carried?.over === +d }]} data-day={+d} ondblclick={(ev) => ev.target === ev.currentTarget && create(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9))}>
 					<button class="dnum" onclick={() => show('day', d)}>{d.getDate()}</button>
-					{#if weekStart === 1 && i % 7 === 0}<button class="wk" title={t('cal.weekNo', { n: weekNumber(d) })} onclick={() => show('week', d)} aria-label={t('cal.weekShort', { n: weekNumber(d) })}><span class="wk-long">{t('cal.weekShort', { n: weekNumber(d) })}</span><span class="wk-n">{weekNumber(d)}</span></button>{/if}
+					{#if weekStart === 1 && i % perRow === 0}<button class="wk" title={t('cal.weekNo', { n: weekNumber(d) })} onclick={() => show('week', d)} aria-label={t('cal.weekShort', { n: weekNumber(d) })}><span class="wk-long">{t('cal.weekShort', { n: weekNumber(d) })}</span><span class="wk-n">{weekNumber(d)}</span></button>{/if}
 					{#each cells[i]?.list ?? [] as x, n (n)}{@render line(x, d)}{/each}
 					{@render rest(d, i)}
 				</div>
@@ -1326,7 +1332,7 @@
 	.cal-empty { display: grid; justify-items: center; gap: 6px; padding: 60px 20px; color: var(--text-3); text-align: center; }
 	.cal-empty b { color: var(--text); }
 
-	.month { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); grid-template-rows: auto; flex: 1; min-height: 0; overflow: auto; }
+	.month { display: grid; grid-template-columns: repeat(var(--n, 7), minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); grid-template-rows: auto; flex: 1; min-height: 0; overflow: auto; }
 	.dow { padding: 6px 8px; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-3); border-bottom: 1px solid var(--border); }
 	.cal { position: relative; }
 	.drop { position: absolute; inset: 8px; z-index: 30; display: grid; place-content: center; justify-items: center; gap: 10px; border: 2px dashed var(--accent); border-radius: 14px; background: color-mix(in oklab, var(--surface) 88%, transparent); color: var(--accent-ink); pointer-events: none; }

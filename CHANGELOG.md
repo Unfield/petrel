@@ -6,9 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- The month in the calendar can leave out the weekend, or whichever days you don't work: Settings → Calendar. It prints that way too.
+
 ### Changed
 
+- Snoozing until next week brings a message back on the first day you work, not always on Monday.
 - The note about new mail says who wrote and what about, and opens it. On a phone it comes from the top, no longer over Reply and Compose. Desktop notifications say so too when another folder than the inbox is shown.
+
+### Fixed
+
+- A message that arrives in the conversation being read no longer makes the view jump to it in a full inbox, and isn't marked as read before it was seen.
+- Dragging an event of several days in the work week moves it by the right number of days when days are left out between.
 
 ## [0.29.0] - 2026-12-29
 

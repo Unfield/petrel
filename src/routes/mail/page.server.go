@@ -69,6 +69,8 @@ type Prefs struct {
 	WorkEnd   *int `json:"workEnd,omitempty"`
 	// The days worked, 0 Monday to 6 Sunday.
 	WorkDays []int `json:"workDays,omitempty"`
+	// The month in the calendar shows these days only.
+	MonthWorkDays bool `json:"monthWorkDays,omitempty"`
 	// Seconds an open message waits before it's read; -1 never.
 	MarkRead *int `json:"markRead,omitempty"`
 	// One-click actions, as Outlook's Quick Steps.
