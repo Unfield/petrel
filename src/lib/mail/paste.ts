@@ -121,5 +121,21 @@ export function cleanPaste(html: string): string {
 	return doc.body.textContent?.trim() || doc.body.querySelector('img, hr, table') ? doc.body.innerHTML.trim() : '';
 }
 
+const LOOK = /^(color|background-color|font-family|font-size|font-weight|font-style|text-align|text-decoration(-line)?|vertical-align|margin-left|margin-inline-start|padding-left|width|height|max-width|border(-.*)?|padding(-.*)?|white-space)$/;
+
+/** Text copied from the message itself, in its own look. The browser writes
+ * the page's whole style on it, which doesn't belong in a message. */
+export function ownPaste(html: string, base: CSSStyleDeclaration): string {
+	const doc = new DOMParser().parseFromString(html, 'text/html');
+	doc.querySelectorAll('meta, style, script').forEach((n) => n.remove());
+	for (const el of [...doc.body.querySelectorAll<HTMLElement>('[style]')].reverse()) {
+		const cell = /^(TABLE|T[DHR])$/.test(el.tagName);
+		for (const p of [...el.style]) if (!LOOK.test(p) || (!cell && el.style.getPropertyValue(p) === base.getPropertyValue(p))) el.style.removeProperty(p);
+		if (!el.style.length) el.removeAttribute('style');
+		if (el.tagName === 'SPAN' && !el.attributes.length) el.replaceWith(...el.childNodes);
+	}
+	return doc.body.innerHTML.replace(/<!--(Start|End)Fragment-->/g, '').trim();
+}
+
 /** Whether there is text in it, not only a picture. */
 export const hasText = (html: string) => !!new DOMParser().parseFromString(html.replace(/<style[\s\S]*?<\/style>/gi, ''), 'text/html').body.textContent?.trim();

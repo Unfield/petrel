@@ -209,3 +209,44 @@ test('keys and menus go on working after a click into the text of a message', as
 	await expect(inline().locator('.c-body')).not.toContainText(/^r/);
 	await inline().getByRole('button', { name: /discard|delete/i }).first().click();
 });
+
+test('what is done to an answer leaves the folded quote alone', async () => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto('/mail');
+	await page.locator('.row', { hasText: 'API rate limits' }).click();
+	await page.keyboard.press('r');
+	await expect(body()).toBeFocused();
+	const own = () => body().evaluate((e) => [...e.childNodes].filter((n) => (n as Element).tagName !== 'BLOCKQUOTE').map((n) => (n as Element).outerHTML ?? n.textContent).join(''));
+	const quote = body().locator(':scope > blockquote');
+	const whole = await quote.innerHTML();
+	const kept = async () => {
+		expect(await quote.innerHTML()).toBe(whole);
+		await expect(page.getByTestId('unfold')).toBeVisible();
+	};
+	// Deleting forward stops at the end of the text.
+	await page.keyboard.type('One two');
+	for (let i = 0; i < 4; i++) await page.keyboard.press('Delete');
+	await kept();
+	expect(await own()).toContain('One two');
+	// Within the text it deletes as ever.
+	await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowLeft' : 'Home');
+	await page.keyboard.press('Delete');
+	await expect(body()).toContainText('ne two');
+	await expect(body()).not.toContainText('One two');
+	// So does a selection.
+	for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowDown');
+	await page.waitForTimeout(100);
+	await page.keyboard.type('New');
+	await kept();
+	expect((await own()).replace(/<[^>]+>/g, '').trim()).toBe('New');
+	// Cut and pasted, it comes back as it was, without the page's styles.
+	await page.keyboard.press('ControlOrMeta+a');
+	await page.keyboard.press('ControlOrMeta+b');
+	await page.keyboard.press('ControlOrMeta+x');
+	expect((await own()).replace(/<[^>]+>/g, '').trim()).toBe('');
+	await page.keyboard.press('ControlOrMeta+v');
+	await kept();
+	const back = await own();
+	expect(back).toMatch(/<b>New<\/b>/);
+	expect(back).not.toContain('style=');
+});

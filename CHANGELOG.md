@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-30
+
 ### Added
 
 - Drag a task from the list onto a day in the calendar or its small month to set when it's due, or onto Today, Tomorrow or No date in the list. Undo puts it back.
@@ -19,6 +21,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Writing an answer under its conversation, the line being written stays above the buttons instead of behind them.
 - Pressing Enter in an answer no longer makes the quoted message that is folded away show up below the text.
+- In an answer, Delete at the end of the text, or a selection that goes down past it, no longer takes in the quoted message that is folded away.
+- Text cut or copied while writing and pasted again no longer carries the page's own styles into the message.
 - Selecting everything in an answer and typing over it no longer deletes the quoted message that is folded away below.
 - The label at the pointer while dragging messages has its background again.
 - On a phone the note about new mail no longer covers an event being filled in.
@@ -906,7 +910,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.30.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.31.0...HEAD
+[0.31.0]: https://github.com/Unfield/petrel/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/Unfield/petrel/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/Unfield/petrel/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/Unfield/petrel/compare/v0.27.0...v0.28.0

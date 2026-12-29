@@ -11,9 +11,10 @@
 	import { emailsOn, formatAddress, isEmail, outsiders, parseAddress, splitAddresses, strangers } from './addresses';
 	import { countHeld, hold as holdBack, release, showHeld } from './held';
 	import { aboveBar } from './caret';
+	import { guardQuote } from './quoteguard';
 	import Icon from './Icon.svelte';
 	import LinkEditor from './LinkEditor.svelte';
-	import { cleanPaste, hasText } from './paste';
+	import { cleanPaste, hasText, ownPaste } from './paste';
 	import PictureMenu from './PictureMenu.svelte';
 	import { cellAt, putCursor, step, tableHTML } from './table';
 	import TableMenu from './TableMenu.svelte';
@@ -1088,7 +1089,7 @@
 		const url = e.clipboardData?.getData('text/plain').trim() ?? '';
 		const sel = getSelection();
 		if (!/^https?:\/\/\S+$/i.test(url)) {
-			const clean = rich && squeeze(url) !== copied ? cleanPaste(rich) : '';
+			const clean = !rich ? '' : squeeze(url) !== copied ? cleanPaste(rich) : body ? ownPaste(rich, getComputedStyle(body)) : '';
 			if (!clean) return;
 			e.preventDefault();
 			// What's typed next looks as it did before, not like the end of this.
@@ -1462,7 +1463,7 @@
 			onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), body?.focus())}
 		/>
 	</div>{/if}
-	<div class={['c-body', { folded }]} style={writeStyle(store.prefs)} contenteditable="true" bind:this={body} {@attach inline && aboveBar(() => root?.querySelector<HTMLElement>('.c-foot'), () => root?.closest<HTMLElement>('.reader-scroll'))} data-placeholder={t('m.c.body')} oninput={(e) => (tidyUp(e as unknown as InputEvent), autoLink(e as unknown as InputEvent), changed(), mentionCheck(), emojiCheck(e as unknown as InputEvent), lookAt())} onkeydown={bodyKeys} onkeyup={unfoldAt} onclick={bodyClick} onblur={() => setTimeout(() => ((mention = null), (mOptions = [])), 150)} onpaste={paste} oncopy={() => (copied = squeeze(getSelection()?.toString() ?? ''))} oncut={() => (copied = squeeze(getSelection()?.toString() ?? ''))} role="textbox" aria-multiline="true" tabindex="0"></div>
+	<div class={['c-body', { folded }]} style={writeStyle(store.prefs)} contenteditable="true" bind:this={body} {@attach guardQuote(() => folded)} {@attach inline && aboveBar(() => root?.querySelector<HTMLElement>('.c-foot'), () => root?.closest<HTMLElement>('.reader-scroll'))} data-placeholder={t('m.c.body')} oninput={(e) => (tidyUp(e as unknown as InputEvent), autoLink(e as unknown as InputEvent), changed(), mentionCheck(), emojiCheck(e as unknown as InputEvent), lookAt())} onkeydown={bodyKeys} onkeyup={unfoldAt} onclick={bodyClick} onblur={() => setTimeout(() => ((mention = null), (mOptions = [])), 150)} onpaste={paste} oncopy={() => (copied = squeeze(getSelection()?.toString() ?? ''))} oncut={() => (copied = squeeze(getSelection()?.toString() ?? ''))} role="textbox" aria-multiline="true" tabindex="0"></div>
 	{#if held && !folded}
 		<div class="pgp-line held-line" role="status" data-testid="held">
 			<Icon name="shield" size={15} />
