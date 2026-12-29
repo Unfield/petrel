@@ -367,7 +367,10 @@
 			"meant": "Did you mean {x}?",
 			"forget": "Don’t suggest again (Shift+Delete)",
 			"forgetX": "Don’t suggest {x} again",
-			"date": "Date"
+			"date": "Date",
+			"outsideOne": "{x} is outside your company, unlike others here.",
+			"outside": "{n} recipients are outside your company, unlike others here.",
+			"outsideFine": "That is intended"
 		},
 		"s": {
 			"title": "Settings",

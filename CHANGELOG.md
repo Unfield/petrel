@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- A message that goes to colleagues and to someone outside your company says so while you write it, as Gmail and Outlook do, and takes them off with one click. In an answer it speaks up only for those you add; mail that only goes outside stays as it was.
+
 ### Changed
 
 - “3 more” on a day of the calendar's month shows all its events in a small window over it, as in Google Calendar and Outlook, instead of leaving the month. The date in it opens the day.

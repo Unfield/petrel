@@ -410,6 +410,7 @@ mark.hit { background: color-mix(in oklab, #f5b400 32%, transparent); color: inh
 .compose.min .c-head { cursor: pointer; border-bottom: 0; }
 .c-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .c-field { display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--border); padding-inline: 16px; height: 44px; flex: none; }
+.pm .outside-line { background: color-mix(in oklab, #d97706 12%, var(--surface)); color: var(--text); }
 .c-field.c-rcpts { height: auto; min-height: 44px; align-items: flex-start; box-sizing: border-box; }
 .c-field.c-rcpts > label, .c-field.c-rcpts > .cc-toggle { height: 43px; padding-block: 0; display: grid; align-items: center; flex: none; }
 .c-field label { color: var(--text-3); font-size: 13.5px; min-width: 44px; }

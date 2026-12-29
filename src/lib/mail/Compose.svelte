@@ -8,7 +8,7 @@
 	import EmojiPicker from './EmojiPicker.svelte';
 	import { findEmoji, usedEmoji } from './emoji';
 	import { plainText } from './translate';
-	import { emailsOn, formatAddress, isEmail, parseAddress, splitAddresses } from './addresses';
+	import { emailsOn, formatAddress, isEmail, outsiders, parseAddress, splitAddresses } from './addresses';
 	import Icon from './Icon.svelte';
 	import LinkEditor from './LinkEditor.svelte';
 	import { cleanPaste, hasText } from './paste';
@@ -163,6 +163,21 @@
 	let pass = $state('');
 	let keyTimer: ReturnType<typeof setTimeout>;
 	const everyone = $derived([c.to, c.cc, c.bcc].flatMap(emailsOn).filter((x) => x.includes('@')));
+	// Colleagues and people outside on one message: said, before something
+	// internal gets out. In an answer only of those added to it.
+	const outside = $derived(outsiders(everyone, [...store.accounts.map((a) => a.email), ...store.identities.map((i) => i.email)]));
+	const were = untrack(() => new Set(c.mode && c.mode !== 'forward' ? everyone : []));
+	let fine = $state<string[]>([]);
+	const news = $derived(outside.filter((x) => !were.has(x) && !fine.includes(x)));
+	function keepInside() {
+		const drop = new Set(news);
+		const inside = (line: string) => {
+			const list = splitAddresses(line).filter((x) => !drop.has(parseAddress(x).email.toLowerCase()));
+			return list.length ? list.join(', ') + ', ' : '';
+		};
+		update({ to: inside(c.to), cc: inside(c.cc), bcc: inside(c.bcc) });
+		changed();
+	}
 	// With encryption on, check (and look up) every recipient's key as the
 	// list changes.
 	$effect(() => {
@@ -1125,9 +1140,9 @@
 	<div class="c-field c-rcpts">
 		<label for="{f}{c.key}">{label}</label>
 		{#if f === 'to'}
-			<Recipients bind:this={toLine} {store} id="to{c.key}" {label} value={c.to} onchange={(v) => (update({ to: v }), changed())} ontake={take} />
+			<Recipients bind:this={toLine} {store} id="to{c.key}" {label} {outside} value={c.to} onchange={(v) => (update({ to: v }), changed())} ontake={take} />
 		{:else}
-			<Recipients {store} id="{f}{c.key}" {label} value={c[f]} onchange={(v) => (update({ [f]: v }), changed())} ontake={take} />
+			<Recipients {store} id="{f}{c.key}" {label} {outside} value={c[f]} onchange={(v) => (update({ [f]: v }), changed())} ontake={take} />
 		{/if}
 		{#if f === 'to' && !c.showCc}<button class="cc-toggle" onclick={() => update({ showCc: true })}>{t('m.c.ccBcc')}</button>{/if}
 	</div>
@@ -1172,6 +1187,14 @@
 	{#if c.showCc}
 		{@render address('cc', t('m.c.cc'))}
 		{@render address('bcc', t('m.c.bcc'))}
+	{/if}
+	{#if news.length}
+		<div class="pgp-line outside-line" role="status" data-testid="outside">
+			<Icon name="alert" size={15} />
+			<span>{news.length === 1 ? t('m.c.outsideOne', { x: news[0] }) : t('m.c.outside', { n: news.length })}</span>
+			<button class="btn sm" onclick={keepInside} title={news.join(', ')}>{t('m.s.remove')}</button>
+			<button class="tb" onclick={() => (fine = [...fine, ...news])} title={t('m.c.outsideFine')} aria-label={t('m.c.outsideFine')}><Icon name="x" size={14} /></button>
+		</div>
 	{/if}
 	{#if c.vote !== undefined}
 		<div class="pgp-line vote-line" data-testid="vote-line">

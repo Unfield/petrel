@@ -54,6 +54,21 @@ const BIG = ['gmail.com', 'googlemail.com', 'outlook.com', 'outlook.de', 'hotmai
 const REAL = /^(mail|email|ymail|cloud|gmail|googlemail|outlook|hotmail|yahoo|icloud|protonmail|t-online|freenet|posteo|mailbox)$/;
 const ENDS = /^(con|cmo|ocm|vom|cim|cm|om|co|comm|coom|xom)$/;
 
+const domainOf = (email: string) => email.slice(email.lastIndexOf('@') + 1).toLowerCase();
+/** Anyone can have an address there: it says nothing of who works together. */
+const isPublic = (domain: string) => BIG.includes(domain) || REAL.test(domain.split('.')[0]) || /^(gmx|web|live|msn|aol|me|mac|proton|zoho|pm)\.[a-z.]+$/.test(domain);
+
+/** Who on a message is outside my company, when colleagues are on it too: that
+ * is when something internal gets out. Mail that only goes outside is just
+ * mail. `mine` are my own addresses. */
+export function outsiders(to: string[], mine: string[]): string[] {
+	const homes = [...new Set(mine.map(domainOf))].filter((d) => d && !isPublic(d));
+	const home = (email: string) => homes.some((h) => domainOf(email) === h || domainOf(email).endsWith('.' + h));
+	const own = new Set(mine.map((x) => x.toLowerCase()));
+	if (!to.some((x) => home(x) && !own.has(x.toLowerCase()))) return [];
+	return [...new Set(to)].filter((x) => isEmail(x) && !home(x) && !own.has(x.toLowerCase()));
+}
+
 /** One letter wrong, missing, too many, or two swapped. */
 function near(a: string, b: string): boolean {
 	if (a === b || Math.abs(a.length - b.length) > 1) return false;

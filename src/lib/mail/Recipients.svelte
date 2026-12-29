@@ -14,6 +14,7 @@
 		id,
 		label,
 		value,
+		outside = [],
 		onchange,
 		ontake
 	}: {
@@ -21,6 +22,8 @@
 		id: string;
 		label: string;
 		value: string;
+		/** Those outside my company, while colleagues are on it too. */
+		outside?: string[];
 		onchange: (value: string) => void;
 		/** A chip from another line was dropped here: that line gives it up. */
 		ontake?: (from: string, address: string) => void;
@@ -201,11 +204,12 @@
 		{const a = $derived(parseAddress(c))}
 		{const bad = $derived(!isEmail(a.email))}
 		{const right = $derived(meant(a.email))}
+		{const out = $derived(outside.includes(a.email.toLowerCase()))}
 		<span
-			class={['rcpt', { bad }]}
+			class={['rcpt', { bad, out }]}
 			role="button"
 			tabindex="-1"
-			title={bad ? t('m.c.badAddress', { x: a.email }) : a.name ? `${a.name} <${a.email}>` : a.email}
+			title={bad ? t('m.c.badAddress', { x: a.email }) : (a.name ? `${a.name} <${a.email}>` : a.email) + (out ? ' · ' + t('card.external') : '')}
 			draggable="true"
 			ondragstart={(e) => (e.dataTransfer?.setData(DRAG, JSON.stringify({ from: id, address: c })), e.dataTransfer?.setData('text/plain', c))}
 			onkeydown={(e) => chipKeys(e, i)}
@@ -307,6 +311,10 @@
 		outline: none;
 		background: var(--accent-soft);
 		border-color: var(--accent);
+	}
+	.rcpt.out {
+		border-color: color-mix(in oklab, #d97706 55%, var(--border));
+		background: color-mix(in oklab, #d97706 12%, var(--surface));
 	}
 	.rcpt.bad {
 		color: var(--danger);

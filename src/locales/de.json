@@ -367,7 +367,10 @@
 			"meant": "Meintest du {x}?",
 			"forget": "Nicht mehr vorschlagen (Umschalt+Entf)",
 			"forgetX": "{x} nicht mehr vorschlagen",
-			"date": "Datum"
+			"date": "Datum",
+			"outsideOne": "{x} ist nicht aus deiner Firma, andere hier schon.",
+			"outside": "{n} Empfänger sind nicht aus deiner Firma, andere hier schon.",
+			"outsideFine": "Das ist so gewollt"
 		},
 		"s": {
 			"title": "Einstellungen",

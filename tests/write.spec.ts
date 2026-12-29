@@ -144,6 +144,35 @@ test('asks about a missing subject and a wrong address before sending', async ()
 	await expect(page.locator('.compose')).toHaveCount(0);
 });
 
+test('says when colleagues and someone outside are on one message', async () => {
+	await compose();
+	const note = page.getByTestId('outside');
+	await page.keyboard.type('anna@firma.de,');
+	await expect(chips('to')).toHaveCount(1);
+	await expect(note).toHaveCount(0); // only outside: just mail
+	await page.keyboard.type('mia@petrel.test,');
+	await expect(note).toContainText('anna@firma.de is outside your company');
+	await expect(line('to').locator('.rcpt.out .who')).toHaveText(['anna@firma.de']);
+	await shot('outside');
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await page.setViewportSize({ width: 390, height: 780 });
+	await shot('outside-phone');
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.emulateMedia({ colorScheme: null });
+	await note.getByRole('button', { name: 'Remove' }).click();
+	await expect(chips('to')).toHaveText(['mia@petrel.test']);
+	await expect(note).toHaveCount(0);
+	// Meant so: not said again for those, but for the next.
+	await line('to').locator('input').click();
+	await page.keyboard.type('bob@firma.de,');
+	await note.getByRole('button', { name: 'That is intended' }).click();
+	await expect(note).toHaveCount(0);
+	await expect(line('to').locator('.rcpt.out')).toHaveCount(1);
+	await line('to').locator('input').click();
+	await page.keyboard.type('carl@firma.de,');
+	await expect(note).toContainText('carl@firma.de');
+});
+
 test('a draft to a name with a comma opens and saves again', async () => {
 	await compose();
 	const to = line('to').locator('input');
