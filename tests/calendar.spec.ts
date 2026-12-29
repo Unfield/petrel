@@ -723,3 +723,60 @@ test('short, crowded and long events stay readable', async () => {
 	await expect(page.locator('.agenda .aev', { hasText: `Night ${tag}` }).locator('.atime')).toHaveText([/^10:00.+ – 6:00/, /^until 6:00/]);
 	await press('w');
 });
+
+test('the work week has the days worked, and so do free times', async () => {
+	await page.setViewportSize({ width: 1280, height: 860 });
+	await page.goto('/mail?view=calendar');
+	const settings = page.getByRole('dialog', { name: 'Settings' });
+	const days = settings.getByTestId('work-days');
+	const set = async (...names: string[]) => {
+		await page.getByRole('button', { name: 'Settings', exact: true }).first().click();
+		await settings.getByRole('button', { name: 'Calendar', exact: true }).click();
+		for (const n of names) {
+			const saved = page.waitForResponse((r) => r.url().includes('/api/mail/prefs') && r.request().method() !== 'GET');
+			await days.getByRole('button', { name: n }).click();
+			await saved;
+		}
+	};
+	// Tuesday, Thursday and Saturday.
+	await set('Monday', 'Wednesday', 'Friday', 'Saturday');
+	await expect(days.locator('[aria-pressed=true]')).toHaveText(['Tu', 'Th', 'Sa']);
+	await shot('work-days');
+	await page.keyboard.press('Escape');
+	await expect(settings).toHaveCount(0);
+	await page.reload(); // kept
+	await press('x');
+	await expect(cols()).toHaveCount(3);
+	const weekday = () => cols().evaluateAll((l) => l.map((c) => new Date(+(c as HTMLElement).dataset.day!).getDay()));
+	expect(await weekday()).toEqual([2, 4, 6]);
+	await press('j');
+	await expect.poll(weekday).toEqual([2, 4, 6]);
+	// One column on is two days later.
+	const t = `Shift ${tag}`;
+	await draw(0, 10, 11);
+	await dialog().locator('.ev-title').fill(t);
+	await dialog().getByRole('button', { name: 'Save' }).click();
+	await expect(cols().nth(0).locator('.ev', { hasText: t })).toBeVisible();
+	await drag(t, 1, 0);
+	await expect(cols().nth(1).locator('.ev', { hasText: t })).toBeVisible();
+	await expect(cols().nth(0).locator('.ev', { hasText: t })).toHaveCount(0);
+	await shot('work-week');
+	// In the whole week the other days are shaded all day.
+	await press('w');
+	await expect(cols()).toHaveCount(7);
+	expect(await cols().evaluateAll((l) => l.map((c) => (c as HTMLElement).style.getPropertyValue('--ws')))).toEqual(['24', '24', '9', '24', '9', '24', '9']);
+	await shot('work-week-shaded');
+	// Free times to share are on those days.
+	await page.goto('/mail');
+	await page.getByRole('button', { name: 'Compose' }).first().click();
+	await page.getByTestId('availability').click();
+	const free = page.locator('.av-day');
+	await expect(free.first()).toBeVisible();
+	for (const d of await free.allTextContents()) expect(d).toMatch(/^(Tue|Thu|Sat)/);
+	expect(await free.count()).toBeGreaterThanOrEqual(4);
+	await page.keyboard.press('Escape');
+	await page.goto('/mail?view=calendar');
+	await set('Monday', 'Wednesday', 'Friday', 'Saturday');
+	await expect(days.locator('[aria-pressed=true]')).toHaveCount(5);
+	await page.keyboard.press('Escape');
+});

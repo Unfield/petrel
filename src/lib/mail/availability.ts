@@ -1,17 +1,19 @@
 // Share availability, as Outlook: free times from the user's calendars.
 
+import { WORKDAYS, weekdayOf } from './repeat';
+
 export type Free = { start: Date; end: Date };
 type Busy = { start: string; end: string; allDay: boolean; away?: boolean; show?: 'busy' | 'free' };
 
 /** Free stretches of at least min minutes within working hours (9–17) on
- * the next workdays, from now on, rounded to quarter hours. */
-export function freeTimes(events: Busy[], now: Date, days = 5, min = 30, fromHour = 9, toHour = 17): Free[][] {
+ * the next workdays, from now on, rounded to quarter hours. It looks two
+ * weeks ahead: events has to reach as far. */
+export function freeTimes(events: Busy[], now: Date, days = 5, min = 30, fromHour = 9, toHour = 17, workDays = WORKDAYS): Free[][] {
 	const out: Free[][] = [];
 	const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
 	const q = 15 * 60000;
-	for (let i = 0; out.length < days && i < days * 3; i++, day.setDate(day.getDate() + 1)) {
-		const wd = day.getDay();
-		if (wd === 0 || wd === 6) continue;
+	for (let i = 0; out.length < days && i < 14; i++, day.setDate(day.getDate() + 1)) {
+		if (!workDays.includes(weekdayOf(day))) continue;
 		let start = new Date(day.getFullYear(), day.getMonth(), day.getDate(), fromHour).getTime();
 		const end = new Date(day.getFullYear(), day.getMonth(), day.getDate(), toHour).getTime();
 		start = Math.max(start, Math.ceil(now.getTime() / q) * q);

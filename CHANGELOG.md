@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - A copy of an Office file can be opened in keel Office from Files and from an attached message too, and any file saved to it while looking at it.
+- Working days in Settings, for anyone who doesn’t work Monday to Friday: the work week in the calendar shows just these days, the others are shaded, and free times are only offered on them.
 
 ### Fixed
 

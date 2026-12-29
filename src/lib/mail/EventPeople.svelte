@@ -66,7 +66,7 @@
 	$effect(() => {
 		if (!suggest) return void (times = null);
 		const c = calendar, list = guests.split(',').slice(0, 50), at = new Date(wanted), min = minutes, from = new Date(Math.max(Date.now(), +day));
-		const { workStart = 9, workEnd = 17 } = store.prefs;
+		const { workStart = 9, workEnd = 17, workDays } = store.prefs;
 		let stale = false;
 		const h = setTimeout(async () => {
 			const to = new Date(+from + 15 * 864e5);
@@ -75,7 +75,7 @@
 				if (stale) return;
 				const taken = Object.values(others(all)).flat().map((b) => ({ ...b, allDay: false }));
 				const own = mine.filter((e) => !was || +new Date(e.start) !== +was.start || +new Date(e.end) !== +was.end);
-				times = suggestTimes(freeTimes([...own, ...taken], from, 4, min, workStart, workEnd), at, min);
+				times = suggestTimes(freeTimes([...own, ...taken], from, 4, min, workStart, workEnd, workDays), at, min);
 			} catch {
 				if (!stale) times = [];
 			}

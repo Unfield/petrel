@@ -6,6 +6,8 @@ import { locale } from './util';
 
 /** Monday is 0, as in the rules. */
 export const weekdayOf = (d: Date) => (d.getDay() + 6) % 7;
+/** The days worked, unless set in Settings: Monday to Friday. */
+export const WORKDAYS = [0, 1, 2, 3, 4];
 /** A weekday's name; 4 January 2027 is a Monday. */
 export const weekdayName = (n: number, weekday: 'long' | 'short' | 'narrow') => new Intl.DateTimeFormat(locale(), { weekday }).format(new Date(2027, 0, 4 + n));
 /** Which such weekday of its month a day is, and whether it is the last. */

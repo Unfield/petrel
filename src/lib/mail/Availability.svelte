@@ -27,15 +27,15 @@
 		for (const k of Object.keys(picked)) delete picked[k];
 		try {
 			const now = new Date();
-			events = await store.myEvents(now, new Date(now.getTime() + 14 * 86400000));
-			days = freeTimes(events, now, 5, min, from, to);
+			events = await store.myEvents(now, new Date(now.getTime() + 15 * 86400000));
+			days = freeTimes(events, now, 5, min, from, to, store.prefs.workDays);
 		} catch {
 			failed = true;
 		}
 	}
 	function setMin(m: number) {
 		min = m;
-		days = freeTimes(events, new Date(), 5, min, from, to);
+		days = freeTimes(events, new Date(), 5, min, from, to, store.prefs.workDays);
 		for (const k of Object.keys(picked)) delete picked[k];
 	}
 	function add() {

@@ -10,7 +10,7 @@
 	import CalendarPrint from './CalendarPrint.svelte';
 	import CalendarYear from './CalendarYear.svelte';
 	import RepeatEditor from './RepeatEditor.svelte';
-	import { nthOf, weekdayOf, weekNumber } from './repeat';
+	import { WORKDAYS, nthOf, weekdayOf, weekNumber } from './repeat';
 	import type { CalEvent, Contact, Proposal, RepeatRule, SeriesScope, Task } from './types';
 	import { locale, weekStartsOn, ymd } from './util';
 
@@ -102,12 +102,14 @@
 	const sameDay = (a: Date, b: Date) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 	const hm = (d: Date) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 
+	const workDays = $derived(store.prefs.workDays?.length ? store.prefs.workDays : WORKDAYS);
+
 	// The days the view shows.
 	const range = $derived.by(() => {
 		if (view === 'day') return { from: cursor, to: addDays(cursor, 1) };
 		if (view === 'work') {
-			const mon = addDays(startOfWeek(cursor), (8 - weekStart) % 7);
-			return { from: mon, to: addDays(mon, 5) };
+			const week = Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(cursor), i)).filter((d) => workDays.includes(weekdayOf(d)));
+			return { from: week[0], to: addDays(week.at(-1)!, 1) };
 		}
 		if (view === 'week') return { from: startOfWeek(cursor), to: addDays(startOfWeek(cursor), 7) };
 		if (view === 'agenda') return { from: cursor, to: addDays(cursor, 30) };
@@ -118,7 +120,7 @@
 	});
 	const days = $derived.by(() => {
 		const out: Date[] = [];
-		for (let d = range.from; d < range.to; d = addDays(d, 1)) out.push(d);
+		for (let d = range.from; d < range.to; d = addDays(d, 1)) if (view !== 'work' || workDays.includes(weekdayOf(d))) out.push(d);
 		return out;
 	});
 	const title = $derived.by(() => {
@@ -638,8 +640,10 @@
 			if (u.type === 'pointercancel') return;
 			if (!d || (!d.dy && !d.dh && !d.dx)) return;
 			const by = (d.dy / HOUR) * 3600e3;
-			const s = new Date(+addDays(new Date(e.start), d.dx) + by);
-			let en = new Date(+addDays(new Date(e.end), d.dx) + by + (d.dh / HOUR) * 3600e3);
+			// The next column may be days later: the work week leaves some out.
+			const days = d.dx ? Math.round((+cols[from + d.dx].dataset.day! - +cols[from].dataset.day!) / 864e5) : 0;
+			const s = new Date(+addDays(new Date(e.start), days) + by);
+			let en = new Date(+addDays(new Date(e.end), days) + by + (d.dh / HOUR) * 3600e3);
 			if (en <= s) en = new Date(+s + 15 * 60e3);
 			void move(e, s, en);
 		};
@@ -923,7 +927,7 @@
 
 {#if printing}
 	{const grid = $derived(view === 'month' || view === 'week' || view === 'work')}
-	<CalendarPrint {title} columns={grid ? (view === 'work' ? 5 : 7) : 1} month={view === 'month' ? cursor.getMonth() : undefined} weeks={weekStart === 1} days={days.map((d) => ({ d, events: on(d), tasks: tasksOn(d), birthdays: birthdays(d) }))} />
+	<CalendarPrint {title} columns={grid ? (view === 'work' ? days.length : 7) : 1} month={view === 'month' ? cursor.getMonth() : undefined} weeks={weekStart === 1} days={days.map((d) => ({ d, events: on(d), tasks: tasksOn(d), birthdays: birthdays(d) }))} />
 {/if}
 
 <section
@@ -1046,7 +1050,7 @@
 			</div>
 			{#each days as d (+d)}
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-				<div class={['col', { today: sameDay(d, today) }]} data-day={+d} style:--ws={d.getDay() % 6 ? (store.prefs.workStart ?? 9) : 24} style:--we={d.getDay() % 6 ? (store.prefs.workEnd ?? 17) : 24} onpointerdown={(ev) => draw(ev, d)} onclick={(e) => { if (e.target === e.currentTarget && !moved) create(quarter(Math.floor(e.offsetY / (HOUR / 2)) * 2, d)); }}>
+				<div class={['col', { today: sameDay(d, today) }]} data-day={+d} style:--ws={workDays.includes(weekdayOf(d)) ? (store.prefs.workStart ?? 9) : 24} style:--we={workDays.includes(weekdayOf(d)) ? (store.prefs.workEnd ?? 17) : 24} onpointerdown={(ev) => draw(ev, d)} onclick={(e) => { if (e.target === e.currentTarget && !moved) create(quarter(Math.floor(e.offsetY / (HOUR / 2)) * 2, d)); }}>
 					{#if drawn?.day === +d}<div class="drawn" style:top="{drawn.from * QUARTER}px" style:height="{(drawn.to - drawn.from) * QUARTER}px">{time(quarter(drawn.from, d))} – {time(quarter(drawn.to, d))}</div>{/if}
 					{#each layoutDay(d) as p (p.e.id + p.e.start)}
 						{const key = $derived(p.e.id + p.e.start)}

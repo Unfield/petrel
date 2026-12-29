@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/url"
 	"regexp"
+	"slices"
 	"time"
 
 	"github.com/Unfield/Tern/accounts"
@@ -66,6 +67,8 @@ type Prefs struct {
 	// Working hours, for Share availability.
 	WorkStart *int `json:"workStart,omitempty"`
 	WorkEnd   *int `json:"workEnd,omitempty"`
+	// The days worked, 0 Monday to 6 Sunday.
+	WorkDays []int `json:"workDays,omitempty"`
 	// Seconds an open message waits before it's read; -1 never.
 	MarkRead *int `json:"markRead,omitempty"`
 	// One-click actions, as Outlook's Quick Steps.
@@ -185,6 +188,8 @@ func readPrefs(ctx *kit.Ctx, userID int64) Prefs {
 		}
 	}
 	p.Highlights = hl
+	slices.Sort(p.WorkDays)
+	p.WorkDays = slices.Compact(slices.DeleteFunc(p.WorkDays, func(d int) bool { return d < 0 || d > 6 }))
 	if p.Zone2 != "" {
 		if _, err := time.LoadLocation(p.Zone2); err != nil || len(p.Zone2) > 64 || p.Zone2 == "Local" {
 			p.Zone2 = ""

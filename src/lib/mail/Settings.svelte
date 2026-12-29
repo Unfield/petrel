@@ -4,7 +4,8 @@
 	import { chooseLocale } from '$lib/shared.svelte';
 	import Icon from './Icon.svelte';
 	import { DEFAULT_PREFS, keywordOf, ROLE_FOLDERS, type MailStore } from './store.svelte';
-	import { writeStyle } from './util';
+	import { WORKDAYS, weekdayName } from './repeat';
+	import { weekStartsOn, writeStyle } from './util';
 	import type { Highlight, Prefs, QuickStep, SettingsSection, SwipeAction, WriteFont, WriteSize } from './types';
 	import { disablePush, enablePush } from '$lib/push';
 	import { registerMailto } from './mailto';
@@ -49,7 +50,7 @@
 		read: { threads: ['m.s.threads', 'm.s.threadsSub'], tabs: ['m.s.tabs', 'm.s.tabsSub'], markRead: ['m.s.markRead', 'm.s.markReadSub'], advance: ['m.s.advance', 'm.s.advanceSub'], nudges: ['m.s.nudges', 'm.s.nudgesSub'], swipes: ['m.s.swipeRight', 'm.s.swipeLeft', 'm.s.swipeSub'] },
 		write: { replyAll: ['m.s.replyAll', 'm.s.replyAllSub', 'm.a.replyAll'], textStyle: ['m.s.textStyle', 'm.s.textStyleSub', 'm.c.font', 'm.c.size'], undoSend: ['m.s.undoSend', 'm.s.undoSendSub'], mailto: ['m.s.mailto', 'm.s.mailtoSub'] },
 		notify: { notify: ['m.s.notify', 'm.s.notifySub'], push: ['m.s.push', 'm.s.pushSub'], vipOnly: ['m.vip.only', 'm.vip.onlySub'] },
-		calendar: { workHours: ['m.s.workHours', 'm.s.workHoursSub'], zone2: ['m.s.zone2', 'm.s.zone2Sub'] },
+		calendar: { workDays: ['m.s.workDays', 'm.s.workDaysSub'], workHours: ['m.s.workHours', 'm.s.workHoursSub'], zone2: ['m.s.zone2', 'm.s.zone2Sub'] },
 		labels: { labels: ['m.s.labels', 'm.s.labelsSub'], highlights: ['m.hl.title', 'm.hl.sub'] },
 		steps: { steps: ['m.qs.title', 'm.qs.sub'] },
 		boxes: { boxes: ['m.a.mailboxes', 'm.s.boxesSub'], blocked: ['m.s.blocked', 'm.s.blockedNone'], io: ['m.io.title', 'm.io.sub'] },
@@ -110,7 +111,7 @@
 			store.prefs = p;
 			store.setPref('mode', p.mode);
 		};
-		back({ ...before, mode, preset, accent, density, layout, threads, rtl, tabs: undefined, undoSend: undefined, markRead: undefined, nudges: undefined, vipOnly: undefined, advance: undefined, swipeRight: undefined, swipeLeft: undefined, workStart: undefined, workEnd: undefined, zone2: undefined });
+		back({ ...before, mode, preset, accent, density, layout, threads, rtl, tabs: undefined, undoSend: undefined, markRead: undefined, nudges: undefined, vipOnly: undefined, advance: undefined, swipeRight: undefined, swipeLeft: undefined, workStart: undefined, workEnd: undefined, workDays: undefined, zone2: undefined });
 		store.notify(t('m.s.resetDone'), () => back(before));
 	}
 
@@ -126,6 +127,13 @@
 	// Time zones the browser knows, for the calendar's second one.
 	const zones: string[] = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
 	const set = <K extends keyof Prefs>(k: K, v: Prefs[K]) => store.setPref(k, v);
+	const workDays = $derived(store.prefs.workDays?.length ? store.prefs.workDays : WORKDAYS);
+	const week = $derived(Array.from({ length: 7 }, (_, i) => (i + weekStartsOn(i18n.locale) + 6) % 7));
+	function toggleDay(d: number) {
+		const next = workDays.includes(d) ? workDays.filter((x) => x !== d) : [...workDays, d].sort();
+		// One stays, or there would be no work week to show.
+		if (next.length) set('workDays', next);
+	}
 	const steps = $derived(store.prefs.quickSteps ?? []);
 	const setStep = (i: number, p: Partial<QuickStep>) => set('quickSteps', steps.map((x, j) => (j === i ? { ...x, ...p } : x)));
 	// The mailboxes' own folders a step can move to, named with their mailbox when there are several.
@@ -430,6 +438,15 @@
 				{#if secs.has('calendar')}
 					<section aria-label={title('calendar')}>
 						{#if words.length}<h3 class="st-sec">{title('calendar')}</h3>{/if}
+						{#if rows.has('workDays')}
+							<div class="s-row">
+								<div class="s-label">{t('m.s.workDays')}</div>
+								<div class="work-days" role="group" aria-label={t('m.s.workDays')} data-testid="work-days">
+									{#each week as d (d)}<button class={{ on: workDays.includes(d) }} aria-pressed={workDays.includes(d)} aria-label={weekdayName(d, 'long')} title={weekdayName(d, 'long')} onclick={() => toggleDay(d)}>{weekdayName(d, 'short').slice(0, 2)}</button>{/each}
+								</div>
+								<div class="s-hint">{t('m.s.workDaysSub')}</div>
+							</div>
+						{/if}
 						{#if rows.has('workHours')}
 							<div class="s-row">
 								<div class="s-label">{t('m.s.workHours')}</div>
@@ -615,7 +632,7 @@
 	.s-row { margin-bottom: 24px; max-width: 560px; }
 	.st-sec { margin: 8px 0 14px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
 	.settings .btn { font-weight: 500; }
-	.seg + .s-hint, .work-hours + .s-hint, .zone2 + .s-hint { margin-top: 7px; }
+	.seg + .s-hint, .work-hours + .s-hint, .work-days + .s-hint, .zone2 + .s-hint { margin-top: 7px; }
 	.st-none { padding: 40px 0; text-align: center; color: var(--text-3); }
 	.st-box { display: flex; align-items: center; gap: 12px; padding: 11px 14px; margin-bottom: 8px; border: 1px solid var(--border); border-radius: 12px; color: var(--text-2); }
 	.st-box span { flex: 1; min-width: 0; display: grid; gap: 2px; }
@@ -638,6 +655,10 @@
 		nav button { min-height: 48px; font-size: 15px; }
 		nav button.on { background: none; color: var(--text-2); font-weight: 400; }
 	}
+	.work-days { display: flex; gap: 6px; flex-wrap: wrap; }
+	.work-days button { width: 36px; height: 36px; padding: 0; border: 1px solid var(--border); border-radius: 50%; background: var(--surface); color: var(--text-2); font: inherit; font-size: 13px; cursor: pointer; }
+	.work-days button:hover { background: var(--surface-2); }
+	.work-days button.on { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--accent-fg); font-weight: 600; }
 	.work-hours { display: flex; align-items: center; gap: 8px; }
 	.work-hours select, .zone2 { height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 	.qs-step { margin-bottom: 12px; }
