@@ -24,11 +24,12 @@
 	let view = $state<View>(VIEWS.includes(kept) ? kept : typeof innerWidth !== 'undefined' && innerWidth < 720 ? 'day' : 'week');
 	function show(v: View, at?: Date) {
 		view = v;
+		dayOpen = null;
 		if (at) store.calDate = at;
 		localStorage.setItem('petrel-cal-view', v);
 	}
 	const cursor = $derived(store.calDate);
-	const go = (d: Date) => (store.calDate = startOfDay(d));
+	const go = (d: Date) => ((dayOpen = null), (store.calDate = startOfDay(d)));
 	let events = $state<CalEvent[]>([]);
 	/** Of the calendars subscribed to: only read, and fetched on their own,
 	 * so a slow one doesn't hold up mine. */
@@ -41,6 +42,15 @@
 	let grid = $state<HTMLElement>();
 	/** The event shown at a glance, beside where it was clicked. */
 	let peek = $state<{ e: CalEvent; at: DOMRect } | null>(null);
+
+	/** A day of the month whose events don't all fit: all of them, over it. */
+	let dayOpen = $state<{ d: Date; at: DOMRect } | null>(null);
+	const overDay = (el: HTMLElement) => {
+		const r = el.getBoundingClientRect(), at = dayOpen!.at, gap = 8;
+		el.style.left = Math.round(Math.max(gap, Math.min(at.left + at.width / 2 - r.width / 2, innerWidth - r.width - gap))) + 'px';
+		el.style.top = Math.round(Math.max(gap, Math.min(at.top - gap, innerHeight - r.height - gap))) + 'px';
+		el.focus({ preventScroll: true });
+	};
 
 	type Edit = {
 		id: string;
@@ -118,9 +128,31 @@
 		return `${fmt({ day: 'numeric', month: 'short' }, range.from)} – ${fmt({ day: 'numeric', month: 'short', year: 'numeric' }, last)}`;
 	});
 
-	const shown = $derived([...events, ...feedEvents].sort((a, b) => +new Date(a.start) - +new Date(b.start)).filter((e) => !store.hiddenCalendars.has(e.calendar) && !store.isRemoved(e)));
+	// Reading a time from its text is slow for the thousands a year can have:
+	// once for each event, not each time two are compared.
+	const shown = $derived(
+		[...events, ...feedEvents]
+			.filter((e) => !store.hiddenCalendars.has(e.calendar) && !store.isRemoved(e))
+			.map((e) => ({ e, at: +new Date(e.start) }))
+			.sort((a, b) => a.at - b.at)
+			.map((x) => x.e)
+	);
 	const covers = (e: CalEvent, d: Date) => new Date(e.start) < addDays(d, 1) && new Date(e.end) > d && !(e.allDay && sameDay(new Date(e.end), d) && new Date(e.end).getHours() === 0 && !sameDay(new Date(e.start), d));
-	const on = (d: Date) => shown.filter((e) => covers(e, d));
+	/** The days shown with their events, put there event by event: asking each
+	 * day about every event took a second for a full year. */
+	const byDay = $derived.by(() => {
+		const out = new Map<string, CalEvent[]>();
+		for (const e of shown) {
+			for (let d = startOfDay(new Date(Math.max(+new Date(e.start), +range.from))); d < range.to && covers(e, d); d = addDays(d, 1)) {
+				const key = ymd(d);
+				const list = out.get(key);
+				if (list) list.push(e);
+				else out.set(key, [e]);
+			}
+		}
+		return out;
+	});
+	const on = (d: Date) => byDay.get(ymd(d)) ?? [];
 	// Tasks stand on the day they're due.
 	const tasks = $derived(store.hiddenCalendars.has('tasks') ? [] : store.tasks.filter((x) => x.due && !store.isRemoved(x)));
 	const tasksOn = (d: Date) => tasks.filter((x) => x.due!.slice(0, 10) === ymd(d));
@@ -144,6 +176,7 @@
 		store.ui.tasks = true;
 	}
 	const long = (e: CalEvent) => e.allDay || new Date(e.end).getTime() - new Date(e.start).getTime() >= 24 * 3600e3;
+	const longs = $derived(shown.filter(long));
 	const timed = (d: Date) => on(d).filter((e) => !long(e));
 
 	/** Days in a row with what stands on them, line by line: an event of
@@ -153,8 +186,7 @@
 	type Line = { bar: Bar } | { held: Bar } | { cake: { c: Contact; age?: number } } | { e: CalEvent } | { task: Task } | null;
 	function lines(row: Date[], month: boolean): { list: Line[]; more: number }[] {
 		const cells: Line[][] = row.map(() => []);
-		const bars = shown
-			.filter(long)
+		const bars = longs
 			.map((e) => {
 				const at = row.map((d) => covers(e, d));
 				const i = at.indexOf(true);
@@ -219,10 +251,7 @@
 			if (!b.colors.includes(color)) b.colors.push(color);
 			b.names.push(name);
 		};
-		for (const e of shown) {
-			const at = startOfDay(new Date(Math.max(+new Date(e.start), +range.from)));
-			for (let d = at; d < range.to && covers(e, d); d = addDays(d, 1)) add(d, e.color, e.title || t('cal.untitled'));
-		}
+		for (const d of days) for (const e of on(d)) add(d, e.color, e.title || t('cal.untitled'));
 		for (const x of tasks) add(new Date(x.due!.slice(0, 10) + 'T00:00'), 'var(--text-3)', x.title);
 		if (born.length) for (const d of days) for (const b of birthdays(d)) add(d, '#ec4899', '🎂 ' + (b.c.name || b.c.email));
 		return out;
@@ -702,6 +731,7 @@
 			if (asking) asking.done(null);
 			else if (editing) closeEditor();
 			else if (peek) peek = null;
+			else dayOpen = null;
 			return;
 		}
 		if (editing || asking) return;
@@ -937,7 +967,7 @@
 					<button class="dnum" onclick={() => show('day', d)}>{d.getDate()}</button>
 					{#if weekStart === 1 && i % 7 === 0}<button class="wk" title={t('cal.weekNo', { n: weekNumber(d) })} onclick={() => show('week', d)} aria-label={t('cal.weekShort', { n: weekNumber(d) })}><span class="wk-long">{t('cal.weekShort', { n: weekNumber(d) })}</span><span class="wk-n">{weekNumber(d)}</span></button>{/if}
 					{#each cells[i]?.list ?? [] as x, n (n)}{@render line(x, d)}{/each}
-					{#if cells[i]?.more}<button class="more-ev" onclick={() => show('day', d)}>{t('cal.more', { n: cells[i].more })}</button>{/if}
+					{#if cells[i]?.more}<button class="more-ev" aria-haspopup="dialog" onclick={(ev) => (dayOpen = { d, at: ev.currentTarget.closest('.mday')!.getBoundingClientRect() })}>{t('cal.more', { n: cells[i].more })}</button>{/if}
 				</div>
 			{/each}
 		</div>
@@ -1101,6 +1131,29 @@
 	</div>
 {/if}
 
+{#if dayOpen}
+	{const d = $derived(dayOpen.d)}
+	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+	<div class="day-scrim" onclick={() => (dayOpen = null)}></div>
+	{#key +d}
+		<div class="day-all" role="dialog" tabindex="-1" aria-label={fmt({ dateStyle: 'full' }, d)} {@attach overDay} data-testid="day-all">
+			<div class="day-all-head">
+				<button class={['day-all-date', { today: sameDay(d, today) }]} onclick={() => show('day', d)} title={t('cal.openDay')}><span>{fmt({ weekday: 'long' }, d)}</span><b>{fmt({ day: 'numeric', month: 'long' }, d)}</b></button>
+				<button class="tb" onclick={() => (dayOpen = null)} aria-label={t('cal.share.close')}><Icon name="x" /></button>
+			</div>
+			<div class="alist">
+				{#each birthdays(d) as b (b.c.email)}{@render cake(b)}{/each}
+				{#each on(d) as e (e.id + e.start)}
+					<button class={['aev', look(e)]} title={tip(e)} style:--c={e.color} onclick={(ev) => open(e, ev)}>
+						<span class="dot"></span><span class="atime">{long(e) ? t('cal.allDay') : time(new Date(e.start))}</span><b>{@render lock(e)}{e.title || t('cal.untitled')}</b>
+					</button>
+				{/each}
+				{#each tasksOn(d) as x (x.id)}{@render taskChip(x, d)}{/each}
+			</div>
+		</div>
+	{/key}
+{/if}
+
 {#if peek}
 	{const e = $derived(peek.e)}
 	<EventPeek
@@ -1244,6 +1297,18 @@
 	.cake span { overflow: hidden; text-overflow: ellipsis; color: var(--text); }
 	.cake :global(.ic) { flex: none; }
 	.alist .cake { font-size: 14px; padding: 5px; gap: 8px; }
+	.day-scrim { position: fixed; inset: 0; z-index: 58; }
+	.day-all { position: fixed; z-index: 59; width: min(300px, calc(100vw - 16px)); max-height: min(440px, calc(100dvh - 16px)); overflow-y: auto; box-sizing: border-box; padding: 8px 10px 12px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 16px 50px rgb(0 0 0 / .24); outline: none; }
+	.day-all-head { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 4px; }
+	.day-all-date { border: 0; background: none; color: inherit; font: inherit; text-align: start; padding: 4px 8px; border-radius: 10px; cursor: pointer; display: grid; gap: 1px; }
+	.day-all-date:hover { background: var(--surface-2); }
+	.day-all-date span { font-size: 12px; color: var(--text-3); }
+	.day-all-date b { font-size: 16px; font-weight: 650; }
+	.day-all-date.today b { color: var(--accent-ink); }
+	.day-all .atime { min-width: 4.2rem; }
+	.day-all .aev b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+	.more-ev { border-radius: 5px; }
+	.more-ev:hover { background: var(--surface-3); color: var(--text); }
 	.more-ev { border: 0; background: none; font: inherit; font-size: 11.5px; color: var(--text-3); text-align: start; padding: 0 6px; cursor: pointer; }
 
 	.tgrid-head { display: grid; grid-template-columns: 56px repeat(var(--n), minmax(0, 1fr)); border-bottom: 1px solid var(--border); }

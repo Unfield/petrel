@@ -1803,7 +1803,8 @@
 			"unknown": "Free times not known for: {x}"
 		},
 		"map": "Map",
-		"writeGuests": "Email everyone"
+		"writeGuests": "Email everyone",
+		"openDay": "Open the day"
 	},
 	"native": {
 		"title": "Signed in. Back to the app…",

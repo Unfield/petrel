@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- “3 more” on a day of the calendar's month shows all its events in a small window over it, as in Google Calendar and Outlook, instead of leaving the month. The date in it opens the day.
+- A calendar with thousands of events is quicker: going from the year to a month took over a second on a slow computer.
+
 ## [0.19.0] - 2026-12-29
 
 ### Added

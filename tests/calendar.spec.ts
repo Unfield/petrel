@@ -442,6 +442,20 @@ test('an event of several days is one bar, week by week', async () => {
 	expect(friday).toBeGreaterThanOrEqual(6);
 	await expect(cell(12).locator('.chip-ev:not(.bar)')).toHaveCount(1);
 	await expect(cell(12).locator('.more-ev')).toHaveText(`${friday - 3} more`);
+	// All of them over the day, without leaving the month.
+	await cell(12).locator('.more-ev').click();
+	const all = page.getByTestId('day-all');
+	await expect(all.locator('.aev')).toHaveCount(friday);
+	await expect(all).toContainText('Friday');
+	await shot('day-all');
+	await all.locator('.aev').first().click();
+	await expect(peek()).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(peek()).toBeHidden();
+	await expect(all).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(all).toBeHidden();
+	await expect(page.locator('.month')).toBeVisible();
 	// Held at its Friday and dropped a day later.
 	await page.mouse.move(wed.x + wed.width * 2.5, a.y + a.height / 2);
 	await page.mouse.down();

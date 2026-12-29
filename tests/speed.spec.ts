@@ -129,19 +129,24 @@ test('opening says nothing of new mail when none came', async () => {
 	test.setTimeout(40_000);
 	// The counts come late: until then there is nothing to compare with.
 	await page.route('**/api/mail/accounts', async (r) => (await new Promise((d) => setTimeout(d, 700)), r.continue().catch(() => {})));
-	const unread = async () => {
-		const list = (await (await page.request.get('/api/mail/accounts')).json()) as { mailboxes: { role: string; unread: number }[] }[];
-		return list.flatMap((a) => a.mailboxes).filter((b) => b.role === 'inbox').reduce((n, b) => n + b.unread, 0);
-	};
+	type Counts = { mailboxes: { role: string; unread: number }[] }[];
+	const unread = (list: Counts) => list.flatMap((a) => a.mailboxes).filter((b) => b.role === 'inbox').reduce((n, b) => n + b.unread, 0);
+	// What the page itself was told, one after the other.
+	let counts: Promise<number>[] = [];
+	page.on('response', (r) => {
+		if (r.url().endsWith('/api/mail/accounts') && r.ok()) counts.push(r.json().then(unread, () => NaN));
+	});
 	for (let i = 0; ; i++) {
 		await page.goto('about:blank'); // no page listens for a moment, so Petrel starts to anew
 		await page.waitForTimeout(500);
-		const before = await unread();
+		counts = [];
 		await page.goto('/mail');
 		await expect(page.locator('.list .row:not(.skeleton)').first()).toBeVisible();
 		const told = await page.locator('.toast', { hasText: 'New mail' }).waitFor({ timeout: 3000 }).then(() => true, () => false);
-		// Another test may have written to this mailbox meanwhile: once more.
-		if (told && i < 3 && (await unread()) > before) continue;
+		// Another test may have written to this mailbox meanwhile, and even
+		// read it again: then the notice was right, and this says nothing.
+		const seen = await Promise.all(counts);
+		if (told && i < 3 && seen.some((n, k) => k > 0 && n > seen[k - 1])) continue;
 		expect(told).toBe(false);
 		break;
 	}

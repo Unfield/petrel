@@ -2122,7 +2122,8 @@
 			"unknown": "Nicht bekannt ist, wann frei ist: {x}"
 		},
 		"map": "Karte",
-		"writeGuests": "E-Mail an alle"
+		"writeGuests": "E-Mail an alle",
+		"openDay": "Tag öffnen"
 	},
 	"native": {
 		"title": "Angemeldet. Zurück zur App …",
