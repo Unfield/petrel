@@ -551,3 +551,23 @@ test('buttons show the format where the cursor is', async () => {
 	await page.keyboard.press('Escape');
 	await shot('format-list');
 });
+
+test('sending later can be looked at without a recipient, who is then asked for', async () => {
+	await page.setViewportSize({ width: 390, height: 780 });
+	await page.goto('/mail');
+	await page.locator('.fab').click();
+	const menu = page.locator('.later-pop');
+	await page.locator('.compose .btn.later').click();
+	await expect(menu).toBeVisible();
+	await expect(page.locator('.toast')).not.toHaveClass(/show/);
+	await menu.locator('button[role=menuitem]').first().click();
+	await expect(menu).toBeHidden();
+	const toast = page.locator('.toast.show');
+	await expect(toast).toContainText('recipient');
+	await expect(line('to').locator('input')).toBeFocused();
+	await shot('later-asked');
+	await page.waitForTimeout(300);
+	const [a, b] = [await toast.boundingBox(), await page.locator('.compose .c-foot').boundingBox()];
+	expect(a!.y + a!.height).toBeLessThanOrEqual(b!.y + 1);
+	await page.setViewportSize({ width: 1280, height: 800 });
+});

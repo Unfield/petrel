@@ -179,7 +179,7 @@
 				<h2>{t('m.s.title')}</h2>
 				<button class="icon-btn st-phone" onclick={close} aria-label={t('m.s.close')}><Icon name="x" /></button>
 			</div>
-			<label class="st-search"><Icon name="search" size={16} /><input type="search" bind:value={q} placeholder={t('m.s.search')} aria-label={t('m.s.search')} /></label>
+			<label class="st-search"><Icon name="search" size={16} /><input type="search" bind:value={q} placeholder={t('m.h.search')} aria-label={t('m.s.search')} /></label>
 			<nav>
 				{#each SECTIONS as s (s)}
 					<button class={{ on: !words.length && at === s, none: words.length && !secs.has(s) }} aria-current={!words.length && at === s ? 'page' : undefined} onclick={() => show(s)}

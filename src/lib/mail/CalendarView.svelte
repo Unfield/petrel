@@ -852,7 +852,7 @@
 		<button class="btn sm" onclick={() => go(new Date())}>{t('cal.today')}</button>
 		<button class="tb" onclick={() => step(-1)} title={t('cal.prev')} aria-label={t('cal.prev')}><Icon name="back" /></button>
 		<button class="tb flip" onclick={() => step(1)} title={t('cal.next')} aria-label={t('cal.next')}><Icon name="back" /></button>
-		<h2>{title}</h2>
+		<h2 aria-label={title}>{#if view === 'day'}<span class="t-long">{title}</span><span class="t-short">{fmt({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }, cursor)}</span>{:else}{title}{/if}</h2>
 		{#if weekStart === 1 && view !== 'month' && view !== 'agenda'}<span class="week-no">{t('cal.weekNo', { n: weekNumber(range.from) })}</span>{/if}
 		{#if loading}<span class="spinner"></span>{/if}
 		<span class="spacer"></span>
@@ -1006,11 +1006,15 @@
 			</select>
 		</div>
 		<div class="ev-row">
+			<span class="ev-when">
 			<input type="date" bind:value={() => editing!.date, (date) => setStart({ date })} aria-label={t('cal.starts')} />
 			{#if !editing.allDay}<input type="time" bind:value={() => editing!.start, (start) => setStart({ start })} aria-label={t('cal.startTime')} />{/if}
-			<span>–</span>
+			</span>
+			<span class="ev-dash">–</span>
+			<span class="ev-when">
 			<input type="date" bind:value={editing.endDate} min={editing.date} aria-label={t('cal.ends')} />
 			{#if !editing.allDay}<input type="time" bind:value={editing.end} aria-label={t('cal.endTime')} />{/if}
+			</span>
 		</div>
 		{#if editing.repeat === 'custom' && editing.rule && !editing.exception}<RepeatEditor bind:rule={editing.rule} start={startOf(editing)} />{/if}
 		{#if editing.exception}<p class="ev-note">{t('cal.exception')}</p>{/if}
@@ -1126,6 +1130,19 @@
 		.cal-head .cal-search { flex: 0 1000 auto; min-width: 110px; }
 		.cal-search input { min-width: 0; }
 	}
+	.t-short { display: none; }
+	@container cal (min-width: 641px) and (max-width: 760px) {
+		.week-no, .print-cal { display: none; }
+	}
+	/* The title needs the room: the search is its symbol until it's used. */
+	@container cal (min-width: 641px) and (max-width: 960px) {
+		.t-long { display: none; }
+		.t-short { display: inline; }
+		.new-ev span { display: none; }
+		.new-ev { width: 34px; padding: 0; justify-content: center; }
+		.cal-head .cal-search { flex: 0 0 34px; min-width: 0; padding: 0 9px; overflow: hidden; }
+		.cal-head .cal-search:focus-within, .cal-head .cal-search:has(input:not(:placeholder-shown)) { flex: 0 0 190px; }
+	}
 	@container cal (max-width: 640px) {
 		.new-ev span, .cal-head .spacer, .print-cal { display: none; }
 		.new-ev { width: 34px; padding: 0; justify-content: center; }
@@ -1237,14 +1254,17 @@
 	.alist { min-width: 0; }
 
 	.ev-scrim { position: fixed; inset: 0; background: rgb(0 0 0 / 0.25); z-index: 70; }
-	.ev-dialog { position: fixed; inset-inline-start: 50%; top: 12vh; transform: translateX(-50%); width: min(520px, 94vw); max-height: 84vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 20px 60px rgb(0 0 0 / 0.3); padding: 18px; display: grid; gap: 10px; z-index: 71; }
+	.ev-dialog { position: fixed; inset-inline-start: 50%; top: 12vh; transform: translateX(-50%); width: min(560px, 94vw); max-height: 84vh; overflow-y: auto; background: var(--surface); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 20px 60px rgb(0 0 0 / 0.3); padding: 18px; display: grid; gap: 10px; z-index: 71; }
 	:global([dir='rtl']) .ev-dialog { transform: translateX(50%); }
 	.ev-dialog input:not([type='checkbox']), .ev-dialog select, .ev-dialog textarea { font: inherit; font-size: 14px; height: 36px; padding-inline: 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface-2); color: var(--text); min-width: 0; }
 	.ev-dialog textarea { height: auto; padding-block: 8px; resize: vertical; }
 	.ev-title { font-size: 18px !important; font-weight: 600; height: 42px !important; background: transparent !important; border-color: transparent !important; border-bottom: 2px solid var(--accent) !important; border-radius: 0 !important; padding-inline: 2px !important; }
 	.ev-row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+	/* The day and its time stay together. */
+	.ev-when { display: flex; flex: 1 1 13rem; gap: 8px; min-width: 0; }
+	.ev-title:focus-visible { outline: none; }
 	.ev-row input[type='date'] { flex: 1 1 7.25rem; }
-	.ev-row input[type='time'] { flex: 0 1 6rem; }
+	.ev-row input[type='time'] { flex: 0 0 7.25rem; }
 	.check { display: flex; align-items: center; gap: 6px; font-size: 14px; margin-inline-end: auto; }
 	.ev-row .ev-in { flex: 1 1 12rem; min-width: 0; }
 	.ev-note { margin: -2px 0 0; font-size: 12.5px; color: var(--text-3); }
@@ -1262,6 +1282,9 @@
 	.ev-cal { position: absolute; top: 18px; inset-inline-end: 18px; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
 	@media (max-width: 720px) {
 		.mday { min-height: 64px; }
+		.ev-when { flex-basis: 100%; }
+		.ev-dash { display: none; }
+		.ev-row input[type='time'] { flex: 0 0 8rem; }
 		/* Its number alone fits beside the day's. */
 		.wk-long { display: none; }
 		.wk { inset-inline-end: 2px; }

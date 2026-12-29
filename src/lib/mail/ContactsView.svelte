@@ -479,7 +479,7 @@
 					<div class="born">
 						<input inputmode="numeric" maxlength="2" bind:value={born.day} oninput={setBorn} placeholder={t('acc.c.day')} aria-label={t('acc.c.day')} />
 						<select bind:value={born.month} onchange={setBorn} aria-label={t('acc.c.month')}><option value="">{t('acc.c.month')}</option>{#each MONTHS as m, i (i)}<option value={String(i + 1)}>{m}</option>{/each}</select>
-						<input inputmode="numeric" maxlength="4" bind:value={born.year} oninput={setBorn} placeholder={t('acc.c.year')} aria-label={t('acc.c.year')} />
+						<input inputmode="numeric" maxlength="4" bind:value={born.year} oninput={setBorn} placeholder={t('acc.c.yearShort')} aria-label={t('acc.c.year')} />
 					</div>
 				</fieldset>
 				{#if wrongDay}<p class="wrong" role="alert">{wrong}</p>{/if}

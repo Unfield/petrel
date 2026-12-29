@@ -6,8 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The menu to send later opens before you have named a recipient; the address is asked for once you pick a time.
+- In the form of an event the day and its time stay side by side, one line for the start and one for the end on a phone.
+
 ### Fixed
 
+- The calendar shows its whole title on tablets and in narrow windows, rather than its first letters.
+- The times in the form of an event show their AM and PM.
+- On a phone a notice no longer covers the buttons of the message being written.
 - “Not spam” also takes the mark as fraud off a message reported as suspicious, so it can be reported again.
 
 ## [0.17.0] - 2026-12-29

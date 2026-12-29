@@ -563,3 +563,33 @@ test('everyone in an event is written to, and its place found on a map', async (
 	await expect(page.locator('.compose').getByRole('textbox', { name: 'Subject' })).toHaveValue(title);
 	await shot('written');
 });
+
+test('the title is whole from phone to desktop, and the form keeps day and time together', async () => {
+	const ctx = await page.context().browser()!.newContext({ locale: 'de-DE', viewport: { width: 820, height: 900 }, storageState: await page.context().storageState() });
+	const p = await ctx.newPage();
+	await p.goto('/mail?view=calendar');
+	const cut = () => p.locator('.cal-head h2').evaluate((e) => e.scrollWidth - e.clientWidth);
+	for (const width of [390, 700, 740, 820, 900, 1024, 1100, 1280]) {
+		await p.setViewportSize({ width, height: 900 });
+		for (const v of ['day', 'work', 'week', 'month']) {
+			const pick = p.locator('.view-pick');
+			if (await pick.isVisible()) await pick.selectOption(v);
+			await p.waitForTimeout(150);
+			await expect.poll(cut, { message: `${width} ${v}` }).toBeLessThanOrEqual(0);
+		}
+	}
+	for (const width of [820, 390]) {
+		await p.setViewportSize({ width, height: 780 });
+		await p.locator('.new-ev').click();
+		const box = p.locator('.ev-dialog');
+		for (const i of [0, 1]) {
+			const [d, h] = [await box.locator('input[type=date]').nth(i).boundingBox(), await box.locator('input[type=time]').nth(i).boundingBox()];
+			expect(Math.abs(d!.y - h!.y), `${width}: line ${i}`).toBeLessThan(2);
+			expect(h!.width, 'room for AM and PM').toBeGreaterThan(112);
+			expect(d!.width).toBeGreaterThan(118);
+		}
+		if (process.env.SHOTS) await (await p.waitForTimeout(300), p.screenshot({ path: `${process.env.SHOTS}/cal-form-${width}.png` }));
+		await box.getByRole('button', { name: 'Abbrechen' }).click();
+	}
+	await ctx.close();
+});

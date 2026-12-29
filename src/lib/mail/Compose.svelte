@@ -415,13 +415,13 @@
 	}
 	function openLater() {
 		if (laterOpen) return void (laterOpen = false);
-		if (!ready(openLater)) return;
 		pickAt = local(at(1, 8));
 		laterOpen = true;
 	}
 	function later(when: Date) {
-		if (!(when > new Date()) || !ready(() => later(when))) return;
-		laterOpen = false;
+		if (!(when > new Date())) return;
+		laterOpen = false; // it would lie over what is asked
+		if (!ready(() => later(when))) return;
 		clearTimeout(saveTimer);
 		store.schedule({ ...c, attachments: c.attachments.filter((a) => !a.error) }, html(), text(), when);
 	}
