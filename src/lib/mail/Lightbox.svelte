@@ -1,10 +1,12 @@
 <script lang="ts">
 	// Files attached to a message, large, as Gmail shows them: pictures,
-	// PDFs, text, tables, Word and Excel files, videos and sound. Arrows and the arrow keys go
+	// PDFs, text, tables, Word, Excel and PowerPoint files, videos and sound. Arrows and the arrow keys go
 	// through them, Esc closes.
 	import { t } from '@ternkit/tern';
 	import Icon from './Icon.svelte';
 	import type { Attachment } from './types';
+	import Slides from './Slides.svelte';
+	import type { Deck } from './slides';
 	import type { Block, Doc, Run, Sheet } from './office';
 	import { fmtSize, locale } from './util';
 	import { csv, decode, safeType, shownAs } from './viewer';
@@ -35,7 +37,7 @@
 	// plain text is to be opened.
 	const TEXT = 500_000;
 	const ROWS = 1000;
-	type Got = { url: string; src?: string; text?: string; rows?: string[][]; more?: boolean; failed?: boolean; doc?: Doc; names?: string[]; sheet?: Sheet; read?: (i: number) => Promise<Sheet> };
+	type Got = { url: string; src?: string; text?: string; rows?: string[][]; more?: boolean; failed?: boolean; doc?: Doc; deck?: Deck; names?: string[]; sheet?: Sheet; read?: (i: number) => Promise<Sheet> };
 	let got = $state.raw<Got | null>(null);
 	const here = $derived(got?.url === url ? got : null);
 	$effect(() => {
@@ -54,12 +56,13 @@
 					const all = decode(bytes);
 					if (kind === 'table') got = { url: file.url, ...csv(all, ROWS) };
 					else got = { url: file.url, text: all.slice(0, TEXT), more: all.length > TEXT };
-				} else if (kind === 'word' || kind === 'excel') {
+				} else if (kind === 'word' || kind === 'excel' || kind === 'slides') {
 					const office = await import('./office');
-					if (kind === 'word') {
-						const doc = await office.word(bytes, (b) => pictures[pictures.push(URL.createObjectURL(b)) - 1]);
+					const keep = (b: Blob) => pictures[pictures.push(URL.createObjectURL(b)) - 1];
+					if (kind !== 'excel') {
+						const read = kind === 'word' ? { doc: await office.word(bytes, keep) } : { deck: await (await import('./slides')).slides(bytes, keep) };
 						if (stop.signal.aborted) return void pictures.forEach((p) => URL.revokeObjectURL(p));
-						got = { url: file.url, doc };
+						got = { url: file.url, ...read };
 					} else {
 						const { names, read } = await office.excel(bytes, locale());
 						const sheet = await read(0);
@@ -139,6 +142,13 @@
 		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 		<div class="lb-sheet lb-desk" tabindex="0" role="document" aria-label={a?.name}>
 			<div class="lb-paper" data-testid="lightbox-word">{@render written(here.doc.blocks)}{#if here.doc.notes.length}<div class="lb-notes">{#each here.doc.notes as n, i (i)}<div class="lb-item"><span class="lb-mark">{i + 1}</span><div>{@render written(n)}</div></div>{/each}</div>{/if}{#if here.doc.more}<p class="lb-more">{t('m.lb.start')}</p>{/if}</div>
+			<p class="lb-more lb-simple">{t('m.lb.simple')}</p>
+		</div>
+	{:else if here?.deck}
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
+		<div class="lb-sheet lb-desk" tabindex="0" role="document" aria-label={a?.name}>
+			{#if here.deck.slides.length}<Slides deck={here.deck} />{:else}<p class="lb-more lb-simple">{t('m.lb.noSlides')}</p>{/if}
+			{#if here.deck.more}<p class="lb-more lb-simple">{t('m.lb.start')}</p>{/if}
 			<p class="lb-more lb-simple">{t('m.lb.simple')}</p>
 		</div>
 	{:else if here?.sheet}

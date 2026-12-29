@@ -18,7 +18,7 @@ const COLS = 100;
 // ─── ZIP ─────────────────────────────────────────────────────────────────
 
 /** The files of a ZIP archive, unpacked when asked for. */
-function unzip(b: ArrayBuffer): (name: string) => Promise<Uint8Array<ArrayBuffer> | null> {
+export function unzip(b: ArrayBuffer): (name: string) => Promise<Uint8Array<ArrayBuffer> | null> {
 	const v = new DataView(b);
 	let end = b.byteLength - 22;
 	while (end >= 0 && v.getUint32(end, true) !== 0x06054b50) end--;
@@ -55,7 +55,7 @@ function unzip(b: ArrayBuffer): (name: string) => Promise<Uint8Array<ArrayBuffer
 
 type Files = ReturnType<typeof unzip>;
 
-async function xml(files: Files, name: string): Promise<Element | null> {
+export async function xml(files: Files, name: string): Promise<Element | null> {
 	const b = await files(name);
 	if (!b) return null;
 	const d = new DOMParser().parseFromString(new TextDecoder(b[0] === 0xff ? 'utf-16le' : 'utf-8').decode(b), 'application/xml').documentElement;
@@ -63,15 +63,15 @@ async function xml(files: Files, name: string): Promise<Element | null> {
 }
 
 // Prefixes differ between programs; the names behind them don't.
-const kids = (e: Element | null | undefined, name?: string) => [...(e?.children ?? [])].filter((c) => !name || c.localName === name);
-const kid = (e: Element | null | undefined, name: string) => kids(e, name)[0] as Element | undefined;
-const attr = (e: Element | null | undefined, name: string) => [...(e?.attributes ?? [])].find((a) => a.localName === name)?.value ?? '';
+export const kids = (e: Element | null | undefined, name?: string) => [...(e?.children ?? [])].filter((c) => !name || c.localName === name);
+export const kid = (e: Element | null | undefined, name: string) => kids(e, name)[0] as Element | undefined;
+export const attr = (e: Element | null | undefined, name: string) => [...(e?.attributes ?? [])].find((a) => a.localName === name)?.value ?? '';
 const val = (e: Element | null | undefined, name: string) => attr(kid(e, name), 'val');
-const all = (e: Element | null | undefined, name: string) => [...(e?.getElementsByTagNameNS('*', name) ?? [])];
+export const all = (e: Element | null | undefined, name: string) => [...(e?.getElementsByTagNameNS('*', name) ?? [])];
 const on = (e: Element | null | undefined, name: string) => !!kid(e, name) && !/^(0|false|none|off)$/.test(val(e, name));
 
 /** What a part of the file refers to, by id. */
-async function relations(files: Files, part: string): Promise<Map<string, string>> {
+export async function relations(files: Files, part: string): Promise<Map<string, string>> {
 	const [, dir, name] = /^(.*\/)?([^/]+)$/.exec(part)!;
 	const out = new Map<string, string>();
 	for (const r of kids(await xml(files, `${dir ?? ''}_rels/${name}.rels`))) {
@@ -82,15 +82,22 @@ async function relations(files: Files, part: string): Promise<Map<string, string
 }
 
 /** The main part, which programs may name as they like. */
-async function mainPart(files: Files, usual: string): Promise<string> {
+export async function mainPart(files: Files, usual: string): Promise<string> {
 	const rels = await xml(files, '_rels/.rels');
 	const r = kids(rels).find((x) => attr(x, 'Type').endsWith('/officeDocument'));
 	return r ? attr(r, 'Target').replace(/^\//, '') : usual;
 }
 
+// How lists count.
+export const roman = (n: number) => ([[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']] as [number, string][]).reduce((o, [v, c]) => {
+	while (n >= v) (o += c), (n -= v);
+	return o;
+}, '');
+export const letter = (n: number) => String.fromCharCode(97 + ((n - 1) % 26)).repeat(Math.ceil(n / 26));
+
 // ─── Word ────────────────────────────────────────────────────────────────
 
-const PICTURE: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp' };
+export const PICTURE: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', bmp: 'image/bmp' };
 
 /** A Word file. Its pictures are kept by keep, to be let go of later. */
 export async function word(bytes: ArrayBuffer, keep: (b: Blob) => string): Promise<Doc> {
@@ -125,11 +132,6 @@ export async function word(bytes: ArrayBuffer, keep: (b: Blob) => string): Promi
 	const abstract = new Map(kids(numbering, 'abstractNum').map((a) => [attr(a, 'abstractNumId'), a]));
 	const lists = new Map(kids(numbering, 'num').map((n) => [attr(n, 'numId'), abstract.get(val(n, 'abstractNumId'))]));
 	const counts = new Map<Element, number[]>();
-	const roman = (n: number) => ([[1000, 'm'], [900, 'cm'], [500, 'd'], [400, 'cd'], [100, 'c'], [90, 'xc'], [50, 'l'], [40, 'xl'], [10, 'x'], [9, 'ix'], [5, 'v'], [4, 'iv'], [1, 'i']] as [number, string][]).reduce((o, [v, c]) => {
-		while (n >= v) (o += c), (n -= v);
-		return o;
-	}, '');
-	const letter = (n: number) => String.fromCharCode(97 + ((n - 1) % 26)).repeat(Math.ceil(n / 26));
 	const written = (n: number, fmt: string) => fmt === 'lowerLetter' ? letter(n) : fmt === 'upperLetter' ? letter(n).toUpperCase() : fmt === 'lowerRoman' ? roman(n) : fmt === 'upperRoman' ? roman(n).toUpperCase() : String(n);
 	// Word counts no further, and a file may claim any start.
 	const LAST = 32767;

@@ -3,7 +3,7 @@
 
 import type { Attachment } from './types';
 
-export type Shown = 'picture' | 'pdf' | 'text' | 'table' | 'word' | 'excel' | 'video' | 'audio';
+export type Shown = 'picture' | 'pdf' | 'text' | 'table' | 'word' | 'excel' | 'slides' | 'video' | 'audio';
 
 const MEDIA: Record<string, string> = {
 	mp4: 'video/mp4', m4v: 'video/mp4', mov: 'video/quicktime', webm: 'video/webm',
@@ -24,6 +24,7 @@ export function shownAs(a: Pick<Attachment, 'name' | 'type'>): Shown | null {
 	if (e === 'csv' || e === 'tsv' || type === 'text/csv' || type === 'text/tab-separated-values') return 'table';
 	if (/^do[ct][xm]$/.test(e) || type.endsWith('wordprocessingml.document')) return 'word';
 	if (/^xl[st][xm]$/.test(e) || type.endsWith('spreadsheetml.sheet')) return 'excel';
+	if (/^(pp[ts]|pot)[xm]$/.test(e) || /presentationml\.(presentation|slideshow)$/.test(type)) return 'slides';
 	const media = MEDIA[e] ?? type;
 	if (media.startsWith('video/')) return 'video';
 	if (media.startsWith('audio/')) return 'audio';

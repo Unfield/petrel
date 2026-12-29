@@ -894,3 +894,59 @@ test('answers of the same second are in order, and one to many people says so', 
 	await expect(note).toHaveCount(0);
 	await expect(page.locator('.rcpt .who')).toHaveText(['Mira Vogel']);
 });
+
+test('PowerPoint files open in Petrel, slide by slide', async () => {
+	const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
+	const root = (tag: string, inner: string) => `<?xml version="1.0"?><p:${tag} xmlns:p="p" xmlns:a="a" xmlns:r="r">${inner}</p:${tag}>`;
+	const xfrm = (x: number, y: number, w: number, h: number) => `<a:xfrm><a:off x="${x}" y="${y}"/><a:ext cx="${w}" cy="${h}"/></a:xfrm>`;
+	const sp = (ph: string, props: string, paras: string) => `<p:sp><p:nvSpPr><p:cNvPr id="1"/><p:nvPr>${ph}</p:nvPr></p:nvSpPr><p:spPr>${props}</p:spPr><p:txBody><a:bodyPr/>${paras}</p:txBody></p:sp>`;
+	const say = (text: string, run = '', props = '') => `<a:p>${props}<a:r><a:rPr ${run.startsWith('<') ? '>' + run : run + '>'}</a:rPr><a:t>${text}</a:t></a:r></a:p>`;
+	const tree = (inner: string) => `<p:cSld><p:spTree>${inner}</p:spTree></p:cSld>`;
+	const link = (list: Record<string, string>) => `<Relationships>${Object.entries(list).map(([id, to]) => `<Relationship Id="${id}" ${/^\w+:/.test(to) ? 'TargetMode="External" ' : ''}Target="${to}"/>`).join('')}</Relationships>`;
+	const title = '<p:ph type="title"/>';
+	const pptx = zip({
+		'ppt/presentation.xml': root('presentation', '<p:sldIdLst><p:sldId id="1" r:id="a"/><p:sldId id="2" r:id="b"/><p:sldId id="3" r:id="c"/></p:sldIdLst><p:sldSz cx="1000" cy="500"/>'),
+		'ppt/_rels/presentation.xml.rels': link({ a: 'slides/slide1.xml', b: 'slides/slide2.xml', c: 'slides/slide3.xml' }),
+		'ppt/slides/slide1.xml': root('sld', tree(sp(title, '', say('Quartal') + say('Punkt', '', '<a:pPr><a:buChar char="§"/></a:pPr>') + say('Eins', '', '<a:pPr><a:buAutoNum type="arabicPeriod" startAt="999999999"/></a:pPr>')) + sp('', `${xfrm(500, 250, 100, 50)}<a:prstGeom prst="ellipse"/><a:solidFill><a:srgbClr val="ff0000"/></a:solidFill>`, say('Falle', '<a:hlinkClick r:id="bad"/>') + say('Seite', '<a:hlinkClick r:id="ok"/>')) + `<p:pic><p:nvPicPr><p:cNvPr id="2" descr="Ein Punkt"/></p:nvPicPr><p:blipFill><a:blip r:embed="pic"/></p:blipFill><p:spPr>${xfrm(0, 0, 100, 100)}</p:spPr></p:pic><p:pic><p:nvPicPr><p:cNvPr id="3" descr="Spion"/></p:nvPicPr><p:blipFill><a:blip r:embed="spy"/></p:blipFill><p:spPr>${xfrm(0, 0, 100, 100)}</p:spPr></p:pic>`)),
+		'ppt/slides/_rels/slide1.xml.rels': link({ l: '../slideLayouts/slideLayout1.xml', pic: '../media/a.png', bad: 'javascript:alert(1)', ok: 'https://office.test/x', spy: 'https://spy.test/a.png' }),
+		'ppt/slides/slide2.xml': `${root('sld', tree(sp(title, '', say('Versteckt')))).replace('<p:sld ', '<p:sld show="0" ')}`,
+		'ppt/slides/slide3.xml': root('sld', tree(`<p:graphicFrame><p:nvGraphicFramePr><p:cNvPr id="4"/></p:nvGraphicFramePr><p:xfrm><a:off x="100" y="100"/><a:ext cx="800" cy="200"/></p:xfrm><a:graphic><a:graphicData uri="table"><a:tbl><a:tblGrid><a:gridCol w="600"/><a:gridCol w="200"/></a:tblGrid><a:tr h="50"><a:tc gridSpan="2"><a:txBody>${say('Preis')}</a:txBody></a:tc><a:tc hMerge="1"/></a:tr><a:tr h="50"><a:tc><a:txBody>${say('Netto')}</a:txBody></a:tc><a:tc><a:txBody>${say('900 &lt;b&gt;')}</a:txBody></a:tc></a:tr></a:tbl></a:graphicData></a:graphic></p:graphicFrame>`)),
+		'ppt/slides/_rels/slide3.xml.rels': link({ l: '../slideLayouts/slideLayout1.xml' }),
+		'ppt/slideLayouts/slideLayout1.xml': root('sldLayout', tree(sp(title, xfrm(100, 50, 800, 100), say('Titel hier')) + sp('', xfrm(900, 450, 100, 50), say('Firma')))),
+		'ppt/slideLayouts/_rels/slideLayout1.xml.rels': link({ m: '../slideMasters/slideMaster1.xml' }),
+		'ppt/slideMasters/slideMaster1.xml': root('sldMaster', `<p:cSld><p:bg><p:bgPr><a:solidFill><a:schemeClr val="bg1"/></a:solidFill></p:bgPr></p:bg><p:spTree/></p:cSld><p:clrMap bg1="lt1" tx1="dk1"/><p:txStyles><p:titleStyle><a:lvl1pPr algn="ctr"><a:defRPr sz="4000" b="1"/></a:lvl1pPr></p:titleStyle></p:txStyles>`),
+		'ppt/slideMasters/_rels/slideMaster1.xml.rels': link({ t: '../theme/theme1.xml' }),
+		'ppt/theme/theme1.xml': '<a:theme xmlns:a="a"><a:themeElements><a:clrScheme><a:dk1><a:srgbClr val="112233"/></a:dk1><a:lt1><a:srgbClr val="FFEEDD"/></a:lt1></a:clrScheme></a:themeElements></a:theme>',
+		'ppt/media/a.png': pixel
+	});
+	const asked: string[] = [];
+	page.on('request', (r) => asked.push(r.url()));
+	await deliver(
+		{ From: 'Mira Vogel <mira@office.test>', To: 'sam@petrel.test', Subject: `Slides ${tag}`, 'Message-ID': `<slides-${tag}@office.test>`, Date: new Date().toUTCString(), 'MIME-Version': '1.0', 'Content-Type': 'multipart/mixed; boundary=p' },
+		`--p\nContent-Type: text/plain\n\nThe slides.\n--p\nContent-Type: application/octet-stream; name="Quartal.pptx"\nContent-Disposition: attachment; filename="Quartal.pptx"\nContent-Transfer-Encoding: base64\n\n${pptx.toString('base64').replace(/.{76}/g, '$&\n')}\n--p--\n`
+	);
+	await page.goto('/mail');
+	await rows().filter({ hasText: `Slides ${tag}` }).click();
+	await page.locator('.att', { hasText: 'Quartal.pptx' }).click();
+	const deck = page.getByTestId('lightbox-slides');
+	const slide = deck.locator('.slide');
+	await expect(slide).toHaveCount(2); // one is hidden
+	await expect(slide.first()).toHaveCSS('background-color', 'rgb(255, 238, 221)');
+	const p = slide.first().locator('p');
+	await expect(p).toHaveText(['Firma', 'Quartal', '•Punkt', '32767.Eins', 'Falle', 'Seite']);
+	await expect(p.nth(1)).toHaveCSS('text-align', 'center');
+	await expect(p.nth(1).locator('span')).toHaveCSS('color', 'rgb(17, 34, 51)');
+	await expect(p.nth(1).locator('span')).toHaveCSS('font-weight', '700');
+	// Its place comes from the layout.
+	const [at, all] = [await slide.first().locator('.shape').nth(1).boundingBox(), await slide.first().boundingBox()];
+	expect(Math.round(((at!.x - all!.x) / all!.width) * 100)).toBe(10);
+	expect(Math.round(all!.width / all!.height)).toBe(2);
+	await expect(deck.locator('a')).toHaveCount(1);
+	await expect(deck.locator('a')).toHaveAttribute('href', 'https://office.test/x');
+	await expect(deck.locator('img')).toHaveCount(1);
+	await expect(deck.getByRole('img', { name: 'Ein Punkt' })).toBeVisible();
+	await expect(slide.nth(1).locator('td')).toHaveText(['Preis', 'Netto', '900 <b>']);
+	await expect(slide.nth(1).locator('td').first()).toHaveAttribute('colspan', '2');
+	expect(asked.filter((u) => u.includes('spy.test'))).toEqual([]);
+	await page.keyboard.press('Escape');
+});

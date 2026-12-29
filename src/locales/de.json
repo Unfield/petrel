@@ -933,6 +933,9 @@
 			"failed": "Das ging nicht. Versuch es anders zu formulieren."
 		},
 		"lb": {
+			"slide": "Folie {n}",
+			"chart": "Diagramm: in der Datei zu sehen",
+			"noSlides": "Diese Präsentation hat keine Folien.",
 			"simple": "Das ist eine vereinfachte Ansicht. Lade die Datei herunter, um das genaue Layout zu sehen.",
 			"empty": "Dieses Blatt ist leer.",
 			"part": "Das ist nur ein Teil des Blatts. Lade die Datei herunter, um alles zu sehen.",

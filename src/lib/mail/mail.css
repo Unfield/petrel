@@ -797,6 +797,8 @@ button.lchip:hover { filter: brightness(1.08); }
 /* Above the buttons of the message being written. */
 @media (max-width: 720px) { .pop.later-pop { max-width: calc(100vw - 24px); } }
 @media (max-width: 720px) { .app:has(.compose:not(.min, .inline)) .toast { bottom: 112px; } }
+/* Above an event being changed, whose Save is at the bottom. */
+@media (max-width: 899px) { :root:has(.ev-dialog) .toast { bottom: auto; top: max(12px, env(safe-area-inset-top)); } }
 @media (min-width: 721px) { .only-m { display: none; } }
 @container reader (max-width: 600px) {
   .mh-ago { display: none; }

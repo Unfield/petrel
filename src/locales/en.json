@@ -933,6 +933,9 @@
 			"failed": "Couldn’t write it. Try saying it another way."
 		},
 		"lb": {
+			"slide": "Slide {n}",
+			"chart": "Chart: open the file to see it",
+			"noSlides": "This presentation has no slides.",
 			"simple": "This is a simple view. Download the file to see its exact layout.",
 			"empty": "This sheet is empty.",
 			"part": "This is only part of the sheet. Download the file to see all of it.",

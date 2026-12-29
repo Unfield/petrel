@@ -251,6 +251,17 @@ test('a repetition of one’s own: every two weeks on two days, so many times', 
 	await rule.getByRole('spinbutton', { name: 'Ends after' }).fill('3');
 	await expect(rule.locator('p')).toHaveText('Every 2 weeks on Tue, Thu, 3 times');
 	await shot('rule');
+	// On a phone a message, such as a reminder, stays clear of the buttons.
+	await page.setViewportSize({ width: 390, height: 800 });
+	const [note, save] = await page.evaluate(() => {
+		const t = document.querySelector('.toast')!, was = t.className;
+		t.classList.add('show');
+		const r = [t.getBoundingClientRect().bottom, [...document.querySelectorAll('.ev-dialog button')].at(-1)!.getBoundingClientRect().top];
+		t.className = was;
+		return r;
+	});
+	expect(note).toBeLessThan(save);
+	await page.setViewportSize({ width: 1280, height: 860 });
 	await dialog().getByRole('button', { name: 'Save' }).click();
 	await expect.poll(() => where(t)).toBe('2,4');
 	await press('j');

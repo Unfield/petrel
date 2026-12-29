@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- PowerPoint files (.pptx) open in Petrel too: every slide with its text, bullets, pictures, shapes and tables in place, in the colours of its design. Charts are only named so far.
+
+### Fixed
+
+- On a phone, a reminder that came up while changing an event lay on its Save button for ten seconds.
+
 ## [0.26.0] - 2026-12-29
 
 ### Added
