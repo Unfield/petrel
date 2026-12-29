@@ -10,9 +10,12 @@
 	import type { Deck } from './slides';
 	import type { Block, Doc, Run, Sheet } from './office';
 	import { fmtSize, locale } from './util';
+	import { filePicker } from './filepicker.svelte';
+	import { editable, editCopy, keepFiles } from './provider';
+	import type { MailStore } from './store.svelte';
 	import { csv, decode, safeType, shownAs } from './viewer';
 
-	let { files, index = $bindable(), close, edit }: { files: Attachment[]; index: number; close: () => void; edit?: { name: string; can: (a: Attachment) => boolean; open: (a: Attachment) => void } } = $props();
+	let { files, index = $bindable(), close, store }: { files: Attachment[]; index: number; close: () => void; store?: MailStore } = $props();
 	const a = $derived(files[index]);
 	const as = $derived(a ? shownAs(a) : null);
 	const url = $derived(a?.url ?? '');
@@ -111,7 +114,8 @@
 <div class="lb" popover="manual" {@attach (el: HTMLElement) => el.showPopover()} role="dialog" aria-modal="true" aria-label={a?.name} tabindex="-1" bind:this={box} onclick={(e) => e.target === e.currentTarget && close()} onkeydown={() => {}} data-testid="lightbox">
 	<header>
 		<span class="lb-name">{a?.name}<small>{a?.size ? fmtSize(a.size) : ''}{files.length > 1 ? `${a?.size ? ' · ' : ''}${index + 1}/${files.length}` : ''}</small></span>
-		{#if a && url && edit?.can(a)}<button class="lb-btn lb-edit" onclick={() => edit.open(a)} data-testid="lightbox-edit"><Icon name="edit" size={16} /><span>{t('m.r.editCopy', { x: edit.name })}</span></button>{/if}
+		{#if a && url && store && editable(a.name)}<button class="lb-btn lb-edit" onclick={() => editCopy(store, a)} data-testid="lightbox-edit"><Icon name="edit" size={16} /><span>{t('m.r.editCopy', { x: filePicker.name })}</span></button>{/if}
+		{#if a && url && store && filePicker.url}<button class="lb-btn" onclick={() => keepFiles(store, [a])} title={t('m.r.saveTo', { x: filePicker.name })} aria-label={t('m.r.saveTo', { x: filePicker.name })} data-testid="lightbox-save"><Icon name="folder" size={18} /></button>{/if}
 		{#if tab}<a class="lb-btn" href={url} target="_blank" rel="noopener" title={t('m.lb.tab')} aria-label={t('m.lb.tab')}><Icon name="external" size={18} /></a>{/if}
 		<a class="lb-btn" href={url ? url + '&download=1' : undefined} download={a?.name} title={t('m.a.download')} aria-label={t('m.a.download')}><Icon name="download" size={18} /></a>
 		<button class="lb-btn" onclick={close} title={t('m.lb.close')} aria-label={t('m.lb.close')} data-testid="lightbox-close"><Icon name="x" size={18} /></button>
@@ -192,6 +196,8 @@
 			{/if}
 		</div>
 	{:else}<span class="spinner"></span>{/if}
+	<!-- The page's own is behind this window. -->
+	{#if store?.toast}<div class={['lb-toast', { error: store.toast.error }]} role="status">{store.toast.msg}</div>{/if}
 </div>
 
 {#snippet words(runs: Run[])}
@@ -229,6 +235,8 @@
 	th { position: sticky; top: 0; background: var(--surface-2); font-weight: 600; white-space: nowrap; }
 	.num { text-align: end; font-variant-numeric: tabular-nums; white-space: nowrap; }
 	.lb-more { margin: 0; padding: 14px 12px; color: var(--text-2); font-size: 13px; }
+	.lb-toast { position: absolute; bottom: 24px; left: 50%; translate: -50% 0; max-width: calc(100vw - 32px); box-sizing: border-box; padding: 13px 18px; border-radius: 14px; background: var(--text); color: var(--surface); box-shadow: 0 12px 40px rgb(0 0 0 / 0.4); font-size: 14px; font-weight: 550; }
+	.lb-toast.error { background: #c9353a; color: #fff; }
 	.lb-edit { width: auto; padding-inline: 14px; grid-auto-flow: column; gap: 8px; border-radius: 20px; font: inherit; font-size: 13px; font-weight: 600; }
 	.lb-desk { background: var(--surface-2); padding: 24px 24px 8px; }
 	.lb-paper { box-sizing: border-box; max-width: 820px; min-height: calc(100% - 50px); margin: 0 auto; padding: clamp(20px, 7%, 64px); background: var(--surface); border: 1px solid var(--border); border-radius: 4px; font-size: 15px; line-height: 1.55; overflow-wrap: break-word; }
@@ -273,6 +281,7 @@
 	.lb-nav.prev { inset-inline-start: 11px; }
 	.lb-nav.next { inset-inline-end: 11px; }
 	@media (max-width: 720px) {
+		.lb-toast { bottom: 76px; width: max-content; }
 		.lb-edit { width: 40px; padding: 0; }
 		.lb-edit span { display: none; }
 		.lb-desk { padding: 0; }

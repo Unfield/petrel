@@ -9,7 +9,8 @@
 	import Lightbox from './Lightbox.svelte';
 	import { viewable } from './viewer';
 	import AttachedMessage from './AttachedMessage.svelte';
-	import { filePicker, openPicker } from './filepicker.svelte';
+	import { filePicker } from './filepicker.svelte';
+	import { editable, editCopy, keepFiles } from './provider';
 	import type { MailStore } from './store.svelte';
 	import type { Attachment, Summary } from './types';
 	import { dateGroup, display, fmtLong, fmtShort, locale, fileExt } from './util';
@@ -285,19 +286,6 @@
 		store.viewKeys = keys;
 		return () => (store.viewKeys = null);
 	});
-
-	function saveTo(e: Entry) {
-		const file = attachment(e).then(async (a) => {
-			const res = await fetch(a.url + '&download=1');
-			if (!res.ok) throw new Error(res.statusText);
-			return [{ name: a.name, type: a.type, data: await res.blob() }];
-		});
-		openPicker('save', file).then(
-			(r) => r?.type === 'filepicker.saved' && store.notify(t('m.r.savedTo', { n: r.count, x: r.location || filePicker.name })),
-			() => store.notify(t('m.c.popupBlocked'), undefined, true)
-		);
-	}
-
 </script>
 
 <section class="pane files" aria-label={t('m.files.title')}>
@@ -338,7 +326,8 @@
 					<button class="icon-btn sm" onclick={() => store.showMessage(e.m)} title={t('m.files.showMail')} aria-label={t('m.files.showMail')} data-testid="files-show-mail"><Icon name="mail" size={16} /></button>
 					<button class="icon-btn sm" onclick={() => withFile(e, save)} title={t('m.a.download')} aria-label={t('m.a.download')} data-testid="files-download"><Icon name="download" size={16} /></button>
 					<button class="icon-btn sm" onclick={() => send(e)} title={t('m.files.send')} aria-label={t('m.files.send')} data-testid="files-send"><Icon name="send" size={16} /></button>
-					{#if filePicker.url}<button class="icon-btn sm" onclick={() => saveTo(e)} title={t('m.r.saveTo', { x: filePicker.name })} aria-label={t('m.r.saveTo', { x: filePicker.name })}><Icon name="folder" size={16} /></button>{/if}
+					{#if editable(e.name)}<button class="icon-btn sm" onclick={() => editCopy(store, attachment(e))} title={t('m.r.editCopy', { x: filePicker.name })} aria-label={t('m.r.editCopy', { x: filePicker.name })} data-testid="files-edit"><Icon name="edit" size={16} /></button>{/if}
+					{#if filePicker.url}<button class="icon-btn sm" onclick={() => keepFiles(store, attachment(e).then((a) => [a]))} title={t('m.r.saveTo', { x: filePicker.name })} aria-label={t('m.r.saveTo', { x: filePicker.name })}><Icon name="folder" size={16} /></button>{/if}
 				</div>
 			</div>
 		{:else}
@@ -354,8 +343,8 @@
 		<div class="files-more"><button class="btn" onclick={() => load(true)}>{t('m.files.more')}</button></div>
 	{/if}
 </section>
-{#if lightbox}<Lightbox files={boxed} bind:index={lightbox.index} close={() => (lightbox = null)} />{/if}
-{#if attached}<AttachedMessage {...attached} dark={store.dark} close={() => (attached = null)} />{/if}
+{#if lightbox}<Lightbox files={boxed} bind:index={lightbox.index} close={() => (lightbox = null)} {store} />{/if}
+{#if attached}<AttachedMessage {...attached} {store} dark={store.dark} close={() => (attached = null)} />{/if}
 
 <style>
 	.files {

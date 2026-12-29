@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- A copy of an Office file can be opened in keel Office from Files and from an attached message too, and any file saved to it while looking at it.
+
+### Fixed
+
+- Saving large attachments to keel Office could be stopped by the browser as a popup: the window now opens at once, and the files follow.
+- What Petrel says after saving a file could not be seen while the file was open.
+
 ## [0.27.0] - 2026-12-29
 
 ### Added

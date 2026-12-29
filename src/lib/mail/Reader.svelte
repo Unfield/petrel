@@ -3,7 +3,8 @@
 	import { tick, untrack } from 'svelte';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { canSuggest, canSummarize, canTranslate, plainText, suggestReplies, summarizeHtml, translateHtml } from './translate';
-	import { filePicker, openPicker } from './filepicker.svelte';
+	import { filePicker } from './filepicker.svelte';
+	import { editable, editCopy, fileInvoice, handOver, keepFiles } from './provider';
 	import { anchored } from './anchored';
 	import { codeIn, linesOf } from './code';
 	import Compose from './Compose.svelte';
@@ -175,63 +176,14 @@
 	// Saves attachments to the provider's file picker (keel Office).
 	async function saveToPicker(files: { name: string; type: string; url: string }[]) {
 		savingAtts = true;
-		try {
-			const out = [];
-			for (const a of files) {
-				const res = await fetch(a.url + '&download=1');
-				if (!res.ok) throw new Error(res.statusText);
-				out.push({ name: a.name, type: a.type, data: await res.blob() });
-			}
-			let r;
-			try {
-				r = await openPicker('save', out);
-			} catch {
-				return store.notify(t('m.c.popupBlocked'), undefined, true);
-			}
-			if (r?.type === 'filepicker.saved') store.notify(t('m.r.savedTo', { n: r.count, x: r.location || filePicker.name }));
-		} catch (e) {
-			store.notify(t('m.r.saveFailed', { x: e instanceof Error ? e.message : '' }), undefined, true);
-		} finally {
-			savingAtts = false;
-		}
+		await keepFiles(store, files);
+		savingAtts = false;
 	}
 	// Invoices (PDF, e-invoice XML) go to the provider's invoices (keel), in
 	// the same popup as a save: mode=invoice. Only when the operator turned
 	// it on (PETREL_FILES_INVOICES).
 	const INVOICE = /\.(pdf|xml)$/i;
 	const INVOICE_MAX = 25 * 1024 * 1024;
-	async function fileInvoice(a: { name: string; type: string; url: string }) {
-		const file = fetch(a.url + '&download=1').then(async (res) => {
-			if (!res.ok) throw new Error(res.statusText);
-			return [{ name: a.name, type: a.type, data: await res.blob() }];
-		});
-		let r;
-		try {
-			r = await openPicker('invoice', file);
-		} catch {
-			return store.notify(t('m.c.popupBlocked'), undefined, true);
-		}
-		if (r?.type === 'filepicker.saved') store.notify(t('m.r.invoiceFiled', { x: r.location || filePicker.name }));
-	}
-	// Office documents open as a copy in the provider's editor (keel Office).
-	const OFFICE = /\.(docx?|xlsx?|pptx?|odt|ods|odp|rtf|csv)$/i;
-	async function editInPicker(a: { name: string; type: string; url: string }) {
-		// The popup opens on the click; the file follows once it's loaded.
-		const file = fetch(a.url + '&download=1').then(async (res) => {
-			if (!res.ok) throw new Error(res.statusText);
-			return [{ name: a.name, type: a.type, data: await res.blob() }];
-		});
-		let r;
-		try {
-			r = await openPicker('edit', file);
-		} catch {
-			return store.notify(t('m.c.popupBlocked'), undefined, true);
-		}
-		file.catch((e) => store.notify(t('m.r.saveFailed', { x: e instanceof Error ? e.message : '' }), undefined, true));
-		if (r?.type !== 'filepicker.saved') return;
-		if (r.edited) store.notify(t('m.r.editOpened', { x: filePicker.name }));
-		else store.notify(t('m.r.savedTo', { n: r.count, x: r.location || filePicker.name }));
-	}
 	/** The whole message as an .eml file, kept with the provider (keel Office). */
 	async function saveMessage(m: { id: string; subject: string }) {
 		const name = (m.subject || t('m.noSubject')).replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120) + '.eml';
@@ -239,14 +191,8 @@
 			if (!res.ok) throw new Error(res.statusText);
 			return [{ name, type: 'message/rfc822', data: await res.blob() }];
 		});
-		let r;
-		try {
-			r = await openPicker('save', file);
-		} catch {
-			return store.notify(t('m.c.popupBlocked'), undefined, true);
-		}
-		file.catch((e) => store.notify(t('m.r.saveFailed', { x: e instanceof Error ? e.message : '' }), undefined, true));
-		if (r?.type === 'filepicker.saved') store.notify(t('m.r.messageSaved', { x: r.location || filePicker.name }));
+		const r = await handOver(store, 'save', file);
+		if (r) store.notify(t('m.r.messageSaved', { x: r.location || filePicker.name }));
 	}
 	async function unlock() {
 		if (pass && (await store.unlock(pass))) pass = '';
@@ -830,11 +776,11 @@
 												<span class={['att-ic', { img: a.type.startsWith('image/'), doc: !a.type.startsWith('image/') && a.type !== 'application/pdf' }]}>{#if ext}{ext}{:else}<Icon name="file" size={16} />{/if}</span>
 												<span style="min-width:0"><div class="att-name">{a.name}</div><div class="att-size">{fmtSize(a.size)}</div></span>
 											</a>
-											{#if filePicker.url && OFFICE.test(a.name)}
-												<button class="btn sm" onclick={() => editInPicker(a)} title={t('m.r.editCopyHint')} data-testid="edit-in-picker"><Icon name="edit" size={14} />{t('m.r.editCopy', { x: filePicker.name })}</button>
+											{#if editable(a.name)}
+												<button class="btn sm" onclick={() => editCopy(store, a)} title={t('m.r.editCopyHint')} data-testid="edit-in-picker"><Icon name="edit" size={14} />{t('m.r.editCopy', { x: filePicker.name })}</button>
 											{/if}
 											{#if filePicker.url && filePicker.invoices && INVOICE.test(a.name) && a.size <= INVOICE_MAX}
-												<button class="btn sm" onclick={() => fileInvoice(a)} title={t('m.r.fileInvoiceHint', { x: filePicker.name })} data-testid="file-invoice"><Icon name="receipt" size={14} />{t('m.r.fileInvoice')}</button>
+												<button class="btn sm" onclick={() => fileInvoice(store, a)} title={t('m.r.fileInvoiceHint', { x: filePicker.name })} data-testid="file-invoice"><Icon name="receipt" size={14} />{t('m.r.fileInvoice')}</button>
 											{/if}
 											{#if /^text\/(x-)?vcard/.test(a.type) || /\.vcf$/i.test(a.name)}
 												<button class="btn sm" onclick={() => store.importContacts(m.id, a.id)} data-testid="add-contacts"><Icon name="userPlus" size={14} />{t('m.r.addContacts')}</button>
@@ -882,8 +828,8 @@
 </section>
 
 
-{#if attached}<AttachedMessage {...attached} dark={store.dark} close={() => (attached = null)} />{/if}
-{#if lightbox}<Lightbox files={lightbox.files} bind:index={lightbox.index} close={() => (lightbox = null)} edit={filePicker.url ? { name: filePicker.name, can: (a) => OFFICE.test(a.name), open: (a) => void editInPicker(a) } : undefined} />{/if}
+{#if attached}<AttachedMessage {...attached} {store} dark={store.dark} close={() => (attached = null)} />{/if}
+{#if lightbox}<Lightbox files={lightbox.files} bind:index={lightbox.index} close={() => (lightbox = null)} {store} />{/if}
 
 {#if speech.id}
 	<div class="speak-bar" role="status" data-testid="speak-bar">

@@ -996,3 +996,69 @@ test('PowerPoint files open in Petrel, slide by slide', async () => {
 	expect(asked.filter((u) => u.includes('spy.test'))).toEqual([]);
 	await page.keyboard.press('Escape');
 });
+
+test('files go to the provider’s picker from wherever they are shown', async () => {
+	const part = (name: string, type: string, data: string) => `--p\nContent-Type: ${type}; name="${name}"\nContent-Disposition: attachment; filename="${name}"\n\n${data}\n`;
+	const inner = `From: Tom Becker <tom@office.test>\nTo: mira@office.test\nSubject: Inside ${tag}\nMIME-Version: 1.0\nContent-Type: multipart/mixed; boundary=q\n\n--q\nContent-Type: text/plain\n\nInner text.\n--q\nContent-Type: text/csv; name="innen.csv"\nContent-Disposition: attachment; filename="innen.csv"\n\na;b\n--q\nContent-Type: application/pdf; name="innen.pdf"\nContent-Disposition: attachment; filename="innen.pdf"\n\n%PDF-1.4\n--q--\n`;
+	await deliver(
+		{ From: PEOPLE[0], To: 'sam@petrel.test', Subject: `Hand over ${tag}`, 'Message-ID': `<hand-${tag}@office.test>`, Date: new Date().toUTCString(), 'MIME-Version': '1.0', 'Content-Type': 'multipart/mixed; boundary=p' },
+		`--p\nContent-Type: text/plain\n\nHere.\n${part(`liste-${tag}.csv`, 'text/csv', 'x;y')}${part(`bild-${tag}.md`, 'text/markdown', '# Hi')}${part('mail.eml', 'message/rfc822', inner)}--p--\n`
+	);
+	await page.goto('/mail');
+	await rows().filter({ hasText: `Hand over ${tag}` }).click();
+	await expect(page.locator('.att', { hasText: 'mail.eml' })).toBeVisible();
+	// Only with the provider's file picker (PETREL_FILES=keel Office=https://office.test/pick).
+	if (!(await page.getByTestId('save-to-picker').count())) return;
+	const got: string[] = [];
+	await page.exposeFunction('gotFiles', (s: string) => void got.push(s));
+	await page.evaluate(() => addEventListener('message', (e) => e.data?.type === 'test.got' && (window as unknown as { gotFiles: (s: string) => void }).gotFiles(e.data.say)));
+	await page.context().route('https://office.test/**', (r) => {
+		const mode = new URL(r.request().url()).searchParams.get('mode')!;
+		return r.fulfill({ contentType: 'text/html', body: `<script>
+			onmessage = async (e) => {
+				const f = e.data.files;
+				opener.postMessage({ type: 'test.got', say: '${mode} ' + (await Promise.all(f.map(async (x) => x.name + '=' + (await x.data.text()).trim()))).join(', ') }, '*');
+				opener.postMessage({ type: 'filepicker.saved', count: f.length, location: 'My files' }, '*');
+				close();
+			};
+			opener.postMessage({ type: 'filepicker.ready', mode: '${mode}' }, '*');
+		</script>` });
+	});
+	const box = page.getByTestId('lightbox');
+	// Looked at.
+	await page.locator('.att', { hasText: `liste-${tag}.csv` }).click();
+	await box.getByRole('button', { name: 'Save to keel Office' }).click();
+	await expect(box.getByRole('status')).toHaveText('1 file saved to My files');
+	expect(got.pop()).toBe(`save liste-${tag}.csv=x;y`);
+	await shot('viewer-saved');
+	await box.getByTestId('lightbox-edit').click();
+	await expect.poll(() => got.pop()).toBe(`edit liste-${tag}.csv=x;y`);
+	await page.keyboard.press('ArrowRight');
+	await expect(box).toContainText('bild-');
+	await expect(box.getByTestId('lightbox-edit')).toHaveCount(0);
+	await page.keyboard.press('Escape');
+	// In an attached message.
+	await page.locator('.att', { hasText: 'mail.eml' }).click();
+	const am = page.getByTestId('attached-message');
+	await expect(am.getByRole('button', { name: 'Open a copy in keel Office' })).toHaveCount(1);
+	await shot('attached-office');
+	await am.getByRole('button', { name: 'Save all to keel Office' }).click();
+	await expect.poll(() => got.pop()).toBe('save innen.csv=a;b, innen.pdf=%PDF-1.4');
+	await am.getByRole('button', { name: 'Open a copy in keel Office' }).click();
+	await expect.poll(() => got.pop()).toBe('edit innen.csv=a;b');
+	await page.keyboard.press('Escape');
+	// Among all files.
+	await page.evaluate(() => history.pushState(null, '', '/mail?view=files'));
+	await page.reload();
+	await page.evaluate(() => addEventListener('message', (e) => e.data?.type === 'test.got' && (window as unknown as { gotFiles: (s: string) => void }).gotFiles(e.data.say)));
+	await page.getByTestId('files-search').fill(tag);
+	const card = page.locator('.fcard', { hasText: `liste-${tag}.csv` });
+	await card.hover();
+	await shot('files-office');
+	await card.getByTestId('files-edit').click();
+	await expect.poll(() => got.pop()).toBe(`edit liste-${tag}.csv=x;y`);
+	await card.getByRole('button', { name: 'Save to keel Office' }).click();
+	await expect.poll(() => got.pop()).toBe(`save liste-${tag}.csv=x;y`);
+	await expect(page.locator('.fcard', { hasText: `bild-${tag}.md` }).getByTestId('files-edit')).toHaveCount(0);
+	await page.context().unroute('https://office.test/**');
+});
