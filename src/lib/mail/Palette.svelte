@@ -2,27 +2,48 @@
 	import { i18n, t } from '@ternkit/tern';
 	import { chooseLocale } from '$lib/shared.svelte';
 	import { onMount } from 'svelte';
+	import { formatAddresses } from './addresses';
 	import Icon from './Icon.svelte';
-	import { ROLE_FOLDERS, type MailStore } from './store.svelte';
+	import { keywordOf, ROLE_FOLDERS, type MailStore } from './store.svelte';
 
 	let { store }: { store: MailStore } = $props();
 
-	type Cmd = { g: string; icon: string; label: string; kbd?: string; run: () => void };
+	type Cmd = { g: string; icon: string; label: string; sub?: string; kbd?: string; run: () => void };
 	let q = $state('');
 	let index = $state(0);
 	let input = $state<HTMLInputElement>();
 	let list = $state<HTMLElement>();
 	const close = () => (store.ui.palette = false);
 
+	// People whose name or address is typed.
+	let people = $state<{ name?: string; email: string }[]>([]);
+	let asking = 0;
+	async function typed() {
+		index = 0;
+		const n = ++asking, value = q.trim();
+		if (value.length < 2) return void (people = []);
+		const found = await store.suggest(value);
+		if (n === asking) people = found.filter((p) => p.email).slice(0, 5);
+	}
+
 	const commands = $derived.by<Cmd[]>(() => {
 		const c: Cmd[] = [];
 		const A = t('m.p.actions'), G = t('m.p.goto'), AP = t('m.p.appearance'), L = t('m.p.layout'), LG = t('m.p.language');
 		c.push({ g: A, icon: 'pencil', label: t('m.compose'), kbd: 'C', run: () => store.compose() });
+		c.push({ g: A, icon: 'calendar', label: t('cal.new'), run: () => { store.newEvent = { title: '', attendees: [], room: '' }; if (store.view !== 'calendar') store.showCalendar(); } });
+		c.push({ g: A, icon: 'checkSquare', label: t('m.p.newTask'), run: () => ((store.ui.tasks = true), requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.tk-new input')?.focus()))) });
 		c.push({ g: A, icon: 'sliders', label: t('m.s.title'), run: () => store.openSettings() });
 		c.push({ g: A, icon: 'keyboard', label: t('m.h.title'), kbd: '?', run: () => (store.ui.help = true) });
 		c.push({ g: A, icon: 'inbox', label: t('m.a.mailboxes'), run: () => (location.href = '/settings/mailboxes') });
-		c.push({ g: A, icon: 'contacts', label: t('nav.contacts'), kbd: 'G C', run: () => store.showContacts() });
 		for (const f of ROLE_FOLDERS) c.push({ g: G, icon: f.icon, label: t('m.p.goTo', { x: t(`m.${f.id}`) }), run: () => store.go(f.id) });
+		c.push({ g: G, icon: 'calendar', label: t('m.p.goTo', { x: t('cal.title') }), run: () => store.showCalendar() });
+		c.push({ g: G, icon: 'contacts', label: t('m.p.goTo', { x: t('nav.contacts') }), kbd: 'G C', run: () => store.showContacts() });
+		c.push({ g: G, icon: 'checkSquare', label: t('m.p.goTo', { x: t('m.tk.title') }), kbd: 'G K', run: () => (store.ui.tasks = true) });
+		c.push({ g: G, icon: 'clip', label: t('m.p.goTo', { x: t('m.files.title') }), run: () => store.showFiles() });
+		for (const a of store.accounts)
+			for (const b of a.mailboxes) if (!b.role) c.push({ g: G, icon: 'folder', label: t('m.p.goTo', { x: b.name }), sub: store.accounts.length > 1 ? a.email : undefined, run: () => store.go(b.id, a.id) });
+		for (const l of store.prefs.labels) c.push({ g: G, icon: 'tag', label: t('m.p.goTo', { x: l.name }), run: () => store.go('label:' + keywordOf(l.name)) });
+		for (const s of store.prefs.searches ?? []) c.push({ g: G, icon: 'bookmark', label: t('m.p.goTo', { x: s.name }), sub: s.q, run: () => store.go('inbox', s.a, s.q) });
 		for (const a of store.accounts) c.push({ g: G, icon: 'layers', label: t('m.p.goTo', { x: a.displayName || a.email }), run: () => store.go('inbox', a.id) });
 		for (const [m, i] of [['light', 'sun'], ['dark', 'moon'], ['system', 'monitor']] as const)
 			c.push({ g: AP, icon: i, label: t('m.p.mode', { x: t(`m.s.${m}`) }), run: () => store.setPref('mode', m) });
@@ -35,7 +56,13 @@
 		c.push({ g: LG, icon: 'rtl', label: t('m.p.rtl'), run: () => store.setPref('rtl', !store.prefs.rtl) });
 		for (const s of ['look', 'read', 'write', 'notify', 'calendar', 'labels', 'steps', 'boxes'] as const) c.push({ g: t('m.s.title'), icon: 'sliders', label: `${t('m.s.title')}: ${t(`m.s.at.${s}`)}`, run: () => store.openSettings(s) });
 		const words = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
-		return c.filter((x) => words.every((w) => (x.label + ' ' + x.g).toLowerCase().includes(w)));
+		const found = c.filter((x) => words.every((w) => (x.label + ' ' + x.g).toLowerCase().includes(w)));
+		if (!words.length) return found;
+		for (const p of people) found.push({ g: t('m.p.people'), icon: 'pencil', label: t('m.p.writeTo', { x: p.name || p.email }), sub: p.name ? p.email : undefined, run: () => store.compose({ to: p.name ? formatAddresses([{ name: p.name, email: p.email }]) : p.email }) });
+		// Whatever is typed can be looked for in the mail.
+		const text = q.trim();
+		found.push({ g: t('m.p.search'), icon: 'search', label: t('m.p.searchFor', { x: text }), run: () => store.go('inbox', store.account, text) });
+		return found;
 	});
 
 	$effect(() => {
@@ -63,13 +90,13 @@
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="modal-wrap" onclick={(e) => e.target === e.currentTarget && close()}>
 	<div class="palette" role="dialog" aria-modal="true" aria-label={t('m.a.palette')}>
-		<div class="p-input"><Icon name="command" /><input bind:this={input} bind:value={q} oninput={() => (index = 0)} onkeydown={keydown} placeholder={t('m.p.placeholder')} autocomplete="off" spellcheck="false" /><span class="kbd">Esc</span></div>
+		<div class="p-input"><Icon name="command" /><input bind:this={input} bind:value={q} oninput={typed} onkeydown={keydown} placeholder={t('m.p.placeholder')} autocomplete="off" spellcheck="false" /><span class="kbd">Esc</span></div>
 		<div class="p-list" bind:this={list}>
-			{#each commands as c, i (c.label + c.g)}
+			{#each commands as c, i (i + c.label)}
 				{#if i === 0 || commands[i - 1].g !== c.g}<div class="p-group">{c.g}</div>{/if}
 				<!-- svelte-ignore a11y_click_events_have_key_events -->
 				<div class={['p-item', { on: i === index }]} role="option" aria-selected={i === index} tabindex="-1" onclick={() => run(i)} onmousemove={() => (index = i)}>
-					<Icon name={c.icon} /><span>{c.label}</span>{#if c.kbd}<span class="kbd">{c.kbd}</span>{/if}
+					<Icon name={c.icon} /><span class="p-name">{c.label}</span>{#if c.sub}<span class="p-sub">{c.sub}</span>{/if}{#if c.kbd}<span class="kbd">{c.kbd}</span>{/if}
 				</div>
 			{:else}
 				<div class="p-empty">{t('m.p.empty')}</div>

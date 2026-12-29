@@ -24,7 +24,7 @@ export function startDrag(e: DragEvent, store: MailStore, id: string) {
 	const badge = document.createElement('div');
 	badge.className = 'drag-badge';
 	badge.textContent = ids.length === 1 ? store.item(ids[0])?.latest.subject || '—' : String(ids.length);
-	document.body.append(badge);
+	(document.querySelector('.pm') ?? document.body).append(badge);
 	dt.setDragImage(badge, 12, 12);
 	setTimeout(() => badge.remove());
 }

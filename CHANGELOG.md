@@ -6,11 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Drag a task from the list onto a day in the calendar or its small month to set when it's due, or onto Today, Tomorrow or No date in the list. Undo puts it back.
+- The command palette (Ctrl+K or ⌘K) also starts an event or a task, goes to your folders, labels, saved searches, Calendar, Tasks and Files, writes to people by name, and searches your mail for what you typed.
+
+### Changed
+
+- “Next week” on a task is the first day you work, as when snoozing a message.
+
 ### Fixed
 
 - Writing an answer under its conversation, the line being written stays above the buttons instead of behind them.
 - Pressing Enter in an answer no longer makes the quoted message that is folded away show up below the text.
 - Selecting everything in an answer and typing over it no longer deletes the quoted message that is folded away below.
+- The label at the pointer while dragging messages has its background again.
 - On a phone the note about new mail no longer covers an event being filled in.
 
 ## [0.30.0] - 2026-12-29

@@ -519,7 +519,12 @@
 			"labelColor": "Color of {x}"
 		},
 		"p": {
-			"placeholder": "Type a command…",
+			"placeholder": "Type a command, folder or name…",
+			"newTask": "New task",
+			"people": "People",
+			"writeTo": "Write to {x}",
+			"search": "Search",
+			"searchFor": "Search mail for “{x}”",
 			"actions": "Actions",
 			"goto": "Go to",
 			"appearance": "Appearance",
@@ -819,6 +824,8 @@
 			"week": "Next 7 days",
 			"later": "Later",
 			"noDate": "No date",
+			"dueOn": "Due: {x}",
+			"dueOff": "No date any more",
 			"nextWeek": "Next week",
 			"note": "Note",
 			"mail": "Email",

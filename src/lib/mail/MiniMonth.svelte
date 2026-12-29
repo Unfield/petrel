@@ -35,6 +35,7 @@
 				class={{ other: d.getMonth() !== page.getMonth(), today: same(d, now), on: same(d, store.calDate) }}
 				aria-label={new Intl.DateTimeFormat(locale(), { dateStyle: 'full' }).format(d)}
 				aria-current={same(d, now) ? 'date' : undefined}
+				data-day={+d}
 				onclick={() => pick(d)}>{d.getDate()}</button
 			>
 		{/each}

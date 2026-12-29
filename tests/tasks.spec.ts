@@ -216,3 +216,82 @@ test('tasks made in the same second keep their order', async () => {
 	// Else a row changes places while you type in it, and the cursor is gone.
 	expect(seen.size).toBe(1);
 });
+
+test('a task is dragged from the list to the day it is due', async () => {
+	const t = `Drag me ${tag}`;
+	await page.setViewportSize({ width: 1440, height: 860 });
+	await page.goto('/mail?view=calendar');
+	await page.locator('.cal-head .spinner').waitFor({ state: 'hidden' });
+	await page.keyboard.press('m');
+	if (!(await panel().isVisible())) await page.locator('.nav-item', { hasText: 'Tasks' }).first().click();
+	await panel().getByRole('textbox', { name: /New task/ }).fill(t);
+	await page.keyboard.press('Enter');
+	await expect(group('No date').locator('li', { hasText: t })).toBeVisible();
+	const drag = async (to: import('@playwright/test').Locator, n = '') => {
+		await task(t).locator('.tk-open').hover();
+		await page.mouse.down();
+		const b = (await to.boundingBox())!;
+		await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2, { steps: 8 });
+		await expect(page.locator('.task-over')).toHaveCount(1);
+		// In the theme's colours.
+		expect(await page.locator('.drag-badge').evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+		if (n) await shot(n);
+	};
+	const cells = page.locator('.mday');
+	const i = await cells.evaluateAll((l) => l.findIndex((x) => x.classList.contains('today')));
+	const day = cells.nth(i > 34 ? i - 7 : i + 7);
+	await drag(day, 'drag');
+	await page.mouse.up();
+	await expect(day.locator('.chip-task', { hasText: t })).toBeVisible();
+	await expect(page.locator('.drag-badge')).toHaveCount(0);
+	// The drag didn't open it.
+	await expect(panel().locator('li.active')).toHaveCount(0);
+	await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+	await expect(group('No date').locator('li', { hasText: t })).toBeVisible();
+	await expect(page.locator('.chip-task', { hasText: t })).toHaveCount(0);
+	// Escape lets go of it.
+	await drag(day);
+	await page.keyboard.press('Escape');
+	await page.mouse.up();
+	await expect(page.locator('.drag-badge')).toHaveCount(0);
+	await expect(group('No date').locator('li', { hasText: t })).toBeVisible();
+	// The small month takes it too, and what was dropped is saved.
+	await drag(page.locator('.mini-grid .today'));
+	await page.mouse.up();
+	await expect(group('Today').locator('li', { hasText: t })).toBeVisible();
+	await page.waitForTimeout(400);
+	await page.reload();
+	await expect(group('Today').locator('li', { hasText: t })).toBeVisible();
+	// A click still opens it.
+	await task(t).locator('.tk-open').click();
+	await expect(panel().locator('li.active')).toHaveCount(1);
+	await page.keyboard.press('Escape');
+});
+
+test('the command palette starts, goes and searches', async () => {
+	const pal = page.locator('.palette');
+	const type = async (q: string) => {
+		await page.goto('/mail');
+		await expect(rows().first()).toBeVisible();
+		await page.keyboard.press('ControlOrMeta+k');
+		await pal.locator('input').fill(q);
+	};
+	await type('new event');
+	await page.keyboard.press('Enter');
+	await expect(page.locator('.ev-dialog')).toBeVisible();
+	await type('new task');
+	await page.keyboard.press('Enter');
+	await expect(panel().getByRole('textbox', { name: /New task/ })).toBeFocused();
+	await type('go to work');
+	await page.keyboard.press('Enter');
+	await expect(page).toHaveURL(/folder=label/);
+	await type('mia');
+	await expect(pal.locator('.p-item', { hasText: 'Write to Mia' })).toBeVisible();
+	await shot('palette');
+	await pal.locator('.p-item', { hasText: 'Write to Mia' }).click();
+	await expect(page.locator('.compose .rcpt', { hasText: 'Mia' })).toBeVisible();
+	await type('roadmap');
+	await pal.locator('.p-item', { hasText: 'Search mail for' }).click();
+	await expect(page.locator('.list-head')).toContainText('Search results');
+	await expect(rows().filter({ hasText: 'roadmap' }).first()).toBeVisible();
+});

@@ -8,6 +8,7 @@
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Task } from './types';
+	import { carryTask } from './taskdrag';
 	import { locale, ymd } from './util';
 	import { takeWhen } from './when';
 
@@ -49,8 +50,17 @@
 		return new Intl.DateTimeFormat(locale(), { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC', ...(d.slice(0, 4) !== day(0).slice(0, 4) ? { year: 'numeric' } : {}) }).format(at);
 	};
 	const utc = (d: string) => (d ? d + 'T00:00:00Z' : undefined);
-	/** Monday of next week. */
-	const nextWeek = () => day(((8 - new Date().getDay()) % 7) || 7);
+	/** The first day worked next week. */
+	const nextWeek = () => day((((8 - new Date().getDay()) % 7) || 7) + (store.prefs.workDays?.[0] ?? 0));
+
+	/** Dropped on a day or a group: due then, or on no day. */
+	function dueOn(x: Task, due: string) {
+		if ((x.due?.slice(0, 10) ?? '') === due) return;
+		void store.saveTask(x, { due: utc(due) });
+		store.notify(due ? t('m.tk.dueOn', { x: dueText(due) }) : t('m.tk.dueOff'), () => void store.saveTask(store.tasks.find((y) => y.id === x.id) ?? x, { due: x.due, repeat: x.repeat }));
+	}
+	/** The day a group stands for, where it is one. */
+	const DUE_OF: Record<string, () => string> = { today: () => day(0), tomorrow: () => day(1), none: () => '' };
 
 	async function show(x: Task) {
 		if (!x.message) return;
@@ -97,7 +107,8 @@
 
 {#snippet row(x: Task)}
 	{const active = $derived(store.taskOpen === x.id)}
-	<li class={{ done: x.done, active }} data-task={x.id}>
+	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+	<li class={{ done: x.done, active }} data-task={x.id} onpointerdown={(e) => !active && !x.done && carryTask(e, x.title, (at) => ymd(new Date(at)), (due) => dueOn(x, due))}>
 		<button class="tk-check" role="checkbox" aria-checked={x.done} aria-label={t('m.tk.done')} onclick={() => store.checkTask(x)}>
 			<Icon name={x.done ? 'checkSquare' : 'square'} size={19} />
 		</button>
@@ -178,8 +189,10 @@
 	</form>
 	<div class="tk-scroll">
 		{#each groups as g (g.id)}
-			<h3 class={{ late: g.id === 'overdue' }}>{t(LABELS[g.id])}</h3>
-			<ul>{#each g.tasks as x (x.id)}{@render row(x)}{/each}</ul>
+			<div class="tk-group" data-due={DUE_OF[g.id]?.()}>
+				<h3 class={{ late: g.id === 'overdue' }}>{t(LABELS[g.id])}</h3>
+				<ul>{#each g.tasks as x (x.id)}{@render row(x)}{/each}</ul>
+			</div>
 		{/each}
 		{#if !groups.length}
 			<div class="tk-none"><Icon name="checkSquare" size={26} /><b>{done.length ? t('m.tk.allDone') : t('m.tk.none')}</b><span>{t('m.tk.hint')}</span></div>
@@ -206,7 +219,8 @@
 	.tk-new input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font: inherit; color: var(--text); }
 	.tk-when { display: inline-flex; align-items: center; gap: 4px; flex: none; border: 0; border-radius: 999px; padding: 4px 9px; font: inherit; font-size: 12px; font-weight: 600; background: var(--accent-soft); color: var(--accent-ink); cursor: pointer; }
 	.tk-scroll { flex: 1; min-height: 0; overflow-y: auto; padding: 0 8px 16px; }
-	h3 { margin: 12px 10px 2px; font-size: 12px; font-weight: 650; color: var(--text-3); }
+	.tk-group { padding-top: 12px; border-radius: 11px; }
+	h3 { margin: 0 10px 2px; font-size: 12px; font-weight: 650; color: var(--text-3); }
 	h3.late { color: var(--danger); }
 	ul { list-style: none; margin: 0; padding: 0; }
 	li { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 11px; }

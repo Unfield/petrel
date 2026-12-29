@@ -521,6 +521,8 @@ mark.hit { background: color-mix(in oklab, #f5b400 32%, transparent); color: var
 .p-item { display: flex; align-items: center; gap: 12px; padding: 0 14px; height: 42px; border-radius: 10px; cursor: pointer; color: var(--text-2); }
 .p-item.on { background: var(--accent-soft); color: var(--text); }
 .p-item .kbd { margin-inline-start: auto; }
+.p-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.p-sub { flex: 1 1 0; min-width: 60px; color: var(--text-3); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .p-empty { padding: 28px; text-align: center; color: var(--text-3); }
 .help { width: min(720px, 100%); }
 .help-head { display: flex; align-items: center; padding: 14px 12px; padding-inline-start: 22px; border-bottom: 1px solid var(--border); }
@@ -752,6 +754,10 @@ button.lchip:hover { filter: brightness(1.08); }
 	margin: 12px 0 10px;
 	padding-inline: 68px 20px;
 }
+
+/* A task dragged to the day it's due. */
+.drag-badge.carrying { top: 0; left: 0; z-index: 300; pointer-events: none; }
+.task-over { background: var(--accent-soft) !important; outline: 2px dashed var(--accent); outline-offset: -2px; }
 
 /* Drag and drop of messages onto folders and labels. */
 .nav-item.drop-hover {

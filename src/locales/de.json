@@ -519,7 +519,12 @@
 			"labelColor": "Farbe von {x}"
 		},
 		"p": {
-			"placeholder": "Befehl eingeben…",
+			"placeholder": "Befehl, Ordner oder Name…",
+			"newTask": "Neue Aufgabe",
+			"people": "Personen",
+			"writeTo": "An {x} schreiben",
+			"search": "Suche",
+			"searchFor": "E-Mails nach „{x}“ durchsuchen",
 			"actions": "Aktionen",
 			"goto": "Gehe zu",
 			"appearance": "Darstellung",
@@ -819,6 +824,8 @@
 			"week": "Nächste 7 Tage",
 			"later": "Später",
 			"noDate": "Ohne Datum",
+			"dueOn": "Fällig: {x}",
+			"dueOff": "Jetzt ohne Datum",
 			"nextWeek": "Nächste Woche",
 			"note": "Notiz",
 			"mail": "E-Mail",
