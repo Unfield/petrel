@@ -618,6 +618,8 @@ mark.hit { background: color-mix(in oklab, #f5b400 32%, transparent); color: inh
 .pop [role=menuitem]:hover { background: var(--surface-2); color: var(--text); }
 .pop [role=menuitem].narrow { display: none; }
 .pop hr { border: 0; border-top: 1px solid var(--border); margin: 5px 4px; }
+.pop hr + hr { display: none; } /* nothing between them */
+.pop.more-pop { min-width: 290px; }
 .pop [role=menuitem].danger, .pop [role=menuitem].danger:hover { color: var(--danger); }
 .msg.collapsed .msg-head { width: 100%; border: 0; background: none; text-align: start; color: inherit; font: inherit; cursor: pointer; }
 .msg-body { padding-inline-end: 20px; }
@@ -650,6 +652,9 @@ mark.hit { background: color-mix(in oklab, #f5b400 32%, transparent); color: inh
   .mh-side { grid-column: 1 / -1; justify-content: flex-end; margin-top: -6px; }
   .subject-line h1 { font-size: 19px; }
 }
+
+/* As a heading's menu it would be bold too. */
+.pop.side-pop { font-weight: 400; }
 
 /* Focus time is on: notifications wait. */
 .focus-line { display: flex; align-items: center; gap: 8px; flex: none; padding: 8px 14px; font-size: 13px; color: var(--text-2); background: var(--accent-soft); border-bottom: 1px solid var(--border); }

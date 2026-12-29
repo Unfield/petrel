@@ -19,7 +19,6 @@
 		const A = t('m.p.actions'), G = t('m.p.goto'), AP = t('m.p.appearance'), L = t('m.p.layout'), LG = t('m.p.language');
 		c.push({ g: A, icon: 'pencil', label: t('m.compose'), kbd: 'C', run: () => store.compose() });
 		c.push({ g: A, icon: 'sliders', label: t('m.s.title'), run: () => store.openSettings() });
-		for (const s of ['look', 'read', 'write', 'notify', 'calendar', 'labels', 'steps', 'boxes'] as const) c.push({ g: G, icon: 'sliders', label: `${t('m.s.title')}: ${t(`m.s.at.${s}`)}`, run: () => store.openSettings(s) });
 		c.push({ g: A, icon: 'keyboard', label: t('m.h.title'), kbd: '?', run: () => (store.ui.help = true) });
 		c.push({ g: A, icon: 'inbox', label: t('m.a.mailboxes'), run: () => (location.href = '/settings/mailboxes') });
 		c.push({ g: A, icon: 'contacts', label: t('nav.contacts'), kbd: 'G C', run: () => store.showContacts() });
@@ -34,6 +33,7 @@
 		c.push({ g: L, icon: 'thread', label: t('m.p.threads'), run: () => store.setPref('threads', !store.prefs.threads) });
 		for (const [v, n] of [['en', 'English'], ['de', 'Deutsch']]) if (i18n.locales.includes(v)) c.push({ g: LG, icon: 'globe', label: t('m.p.lang', { x: n }), run: () => chooseLocale(v) });
 		c.push({ g: LG, icon: 'rtl', label: t('m.p.rtl'), run: () => store.setPref('rtl', !store.prefs.rtl) });
+		for (const s of ['look', 'read', 'write', 'notify', 'calendar', 'labels', 'steps', 'boxes'] as const) c.push({ g: t('m.s.title'), icon: 'sliders', label: `${t('m.s.title')}: ${t(`m.s.at.${s}`)}`, run: () => store.openSettings(s) });
 		const words = q.toLowerCase().trim().split(/\s+/).filter(Boolean);
 		return c.filter((x) => words.every((w) => (x.label + ' ' + x.g).toLowerCase().includes(w)));
 	});

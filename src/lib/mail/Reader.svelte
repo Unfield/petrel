@@ -537,7 +537,7 @@
 				<div class="pop-wrap">
 					<button class="tb" onclick={() => ((moreOpen = !moreOpen), (moveOpen = labelOpen = snoozeOpen = false))} title={t('m.a.more')} aria-expanded={moreOpen}><Icon name="more" /></button>
 					{#if moreOpen}
-						<div class="pop pop-end" role="menu">
+						<div class="pop pop-end more-pop" role="menu">
 							<!-- On a phone the bar has no room for it. -->
 							<button role="menuitem" class="narrow" onclick={() => ((moreOpen = false), store.junk(items))} data-testid="more-junk"><Icon name="spam" size={16} />{role === 'junk' ? t('m.a.notJunk') : t('m.a.junk')}</button>
 							<button role="menuitem" onclick={() => ((moreOpen = false), store.addTask(answer ?? last))} data-testid="add-task"><Icon name="checkSquare" size={16} />{t('m.tk.add')}</button>
@@ -550,6 +550,7 @@
 							{#if it.msgs.length > 1}
 								<a role="menuitem" href="/mail/print?{it.msgs.map((x) => 'id=' + encodeURIComponent(x.id)).join('&')}{imagesOn(last) ? '&images=1' : ''}" target="_blank" rel="noopener" onclick={() => (moreOpen = false)} data-testid="print-all"><Icon name="printer" size={16} />{t('m.r.printAll', { n: it.msgs.length })}</a>
 							{/if}
+							<hr />
 							{#if canSummarize()}
 								<button role="menuitem" onclick={() => ((moreOpen = false), summarize(last.id))} data-testid="summarize"><Icon name="sparkles" size={16} />{t('m.sum.summarize')}</button>
 							{/if}
@@ -559,6 +560,7 @@
 							{#if canTranslate()}
 								<button role="menuitem" onclick={() => ((moreOpen = false), translate(last.id))} data-testid="translate"><Icon name="globe" size={16} />{t('m.tr.translate')}</button>
 							{/if}
+							<hr />
 							<a role="menuitem" href="/original?id={encodeURIComponent(last.id)}" target="_blank" rel="noopener" onclick={() => (moreOpen = false)}><Icon name="code" size={16} />{t('m.r.source')}</a>
 							<button role="menuitem" onclick={() => ((moreOpen = false), store.forwardAsAttachment([answer ?? last]))} data-testid="fwd-att"><Icon name="clip" size={16} />{t('m.a.forwardAtt')}</button>
 							<a role="menuitem" href="/api/mail/raw?id={encodeURIComponent(last.id)}&download=1" download="message.eml" onclick={() => (moreOpen = false)}><Icon name="download" size={16} />{t('m.r.download')}</a>
@@ -566,16 +568,18 @@
 								<button role="menuitem" onclick={() => ((moreOpen = false), saveMessage(last))} data-testid="save-message"><Icon name="folder" size={16} />{t('m.r.saveMessage', { x: filePicker.name })}</button>
 							{/if}
 							<button role="menuitem" onclick={() => ((moreOpen = false), store.eventFrom(last))}><Icon name="calendar" size={16} />{t('m.r.createEvent')}</button>
+							<hr />
 							{#if store.isPinned(it) || it.msgs.some((m) => m.mailboxRole === 'inbox')}
 								<button role="menuitem" onclick={() => ((moreOpen = false), store.pin(items, !store.isPinned(it)))} data-testid="pin"><Icon name="pushpin" size={16} />{store.isPinned(it) ? t('m.a.unpin') : t('m.a.pin')}</button>
 							{/if}
 							{#if store.isMuted(it)}
 								<button role="menuitem" onclick={() => ((moreOpen = false), store.unmute(items))}><Icon name="bell" size={16} />{t('m.a.unmute')}</button>
 							{:else}
-								<button role="menuitem" onclick={() => ((moreOpen = false), store.mute(items))}><Icon name="bellOff" size={16} />{t('m.a.mute')} <kbd>M</kbd></button>
+								<button role="menuitem" onclick={() => ((moreOpen = false), store.mute(items))}><Icon name="bellOff" size={16} />{t('m.a.mute')}<span class="kbd" style="margin-inline-start:auto">M</span></button>
 							{/if}
 							{#if last.from[0] && !isMe(last.from[0].email)}
 								{const who = $derived(last.from[0].name || last.from[0].email)}
+								<hr />
 								<button role="menuitem" onclick={() => ((moreOpen = false), store.sweep(last.from[0].email, 'archive'))} data-testid="sweep-archive"><Icon name="archive" size={16} />{t('m.r.sweepArchive', { x: who })}</button>
 								<button role="menuitem" onclick={() => ((moreOpen = false), store.sweep(last.from[0].email, 'trash'))}><Icon name="trash" size={16} />{t('m.r.sweepTrash', { x: who })}</button>
 								<a role="menuitem" href="/settings/mailboxes/{last.accountId}?filter={encodeURIComponent(last.from[0].email)}" onclick={() => (moreOpen = false)}><Icon name="filter" size={16} />{t('m.r.filterLike')}</a>

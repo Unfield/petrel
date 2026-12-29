@@ -9,6 +9,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Changed
 
 - The card shown over a sender's name is tidy: writing to them comes first, the address is copied right beside it, and nothing is cut off any more.
+- The search box suggests filters in words, such as Unread or From, instead of in the way they are written.
+- The menu of a conversation is in groups, and wider, so most entries fit on one line.
+- The command palette lists folders before the pages of the settings.
+- On a phone the account menu stays on the screen however long the address is.
 
 ## [0.18.0] - 2026-12-29
 

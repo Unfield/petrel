@@ -16,7 +16,8 @@
 	let people = $state<{ name?: string; email: string }[]>([]);
 	let timer: ReturnType<typeof setTimeout>;
 	let asking = 0;
-	const hints = ['is:unread', 'has:attachment', 'is:starred', 'from:'];
+	// In words; the search box shows how it is written.
+	const hints = [['m.so.unread', 'is:unread'], ['m.so.attachment', 'has:attachment'], ['m.so.starred', 'is:starred'], ['m.so.from', 'from:']] as const;
 
 	function search(q: string) {
 		clearTimeout(timer);
@@ -138,7 +139,7 @@
 			{#if !store.search.trim()}
 				<div class="pop-title">{t('m.searchHints')}</div>
 				<div class="search-hints">
-					{#each hints as h (h)}<button class="chip" onclick={() => (h.endsWith(':') ? write(h) : search(h))}>{h}</button>{/each}
+					{#each hints as [label, h] (h)}<button class="chip" onclick={() => (h.endsWith(':') ? write(h) : search(h))} title={h}>{t(label)}{h.endsWith(':') ? ' …' : ''}</button>{/each}
 				</div>
 			{/if}
 		</div>
@@ -151,6 +152,7 @@
 <style>
 	.s-opt { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 5px 10px; border: 0; border-radius: 8px; background: none; color: var(--text); font: inherit; font-size: 14px; text-align: start; cursor: pointer; }
 	.s-opt:hover, .s-opt.on { background: var(--surface-2); }
+	.search-hints .chip { font-family: inherit; }
 	.s-ic { width: 28px; display: grid; place-items: center; color: var(--text-3); flex: none; }
 	.s-av { width: 28px; height: 28px; font-size: 11px; flex: none; }
 	.s-sub { color: var(--text-3); font-size: 12.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

@@ -563,6 +563,12 @@ test('the card over a sender’s name fits what it holds', async () => {
 		await expect(card).toContainText('bookings@skyline-travel.test');
 		if (process.env.SHOTS) await (await p.waitForTimeout(300), p.screenshot({ path: `${process.env.SHOTS}/person-${scheme}.png`, clip: { x: 640, y: 60, width: 640, height: 460 } }));
 		expect(await card.evaluate((e) => { const b = e.parentElement!; return [b.scrollWidth - b.clientWidth, b.scrollHeight - b.clientHeight]; })).toEqual([0, 0]);
+		// A colleague with a long name and title, as a company's directory has them.
+		await p.route('**/api/people', (r) => r.fulfill({ json: { found: true, name: 'Alexandra Mustermann-Hohenstein-Langenfeld', email: 'alexandra.mustermann-hohenstein@skyline-travel.test', job_title: 'Leiterin Kundenbetreuung', department: 'Vertrieb und Marketing', company: 'Skyline Travel Deutschland GmbH', phone: '+49 40 1234567-890', office: 'Hamburg, Speicherstadt 12, 3. Stock', direct_reports: 4 } }));
+		await p.reload();
+		await p.locator('.pc-trigger').first().hover();
+		await expect(card).toContainText('Langenfeld');
+		expect(await card.evaluate((e) => { const r = e.getBoundingClientRect(); return [...e.querySelectorAll('*')].filter((x) => x.getBoundingClientRect().right > r.right + 1).length; })).toBe(0);
 		await card.getByTestId('card-from').click();
 		await expect(p.locator('input[type=search]').first()).toHaveValue(/skyline-travel/);
 		await ctx.close();

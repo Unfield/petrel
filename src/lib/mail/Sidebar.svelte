@@ -124,7 +124,7 @@
 		more.click();
 		more.focus();
 	}
-	const favItem = (f: string, a: 'all' | number): MenuItem => ({ icon: 'pin', label: store.isFavorite(f, a) ? t('m.fav.remove') : t('m.fav.add'), run: () => store.toggleFavorite(f, a) });
+	const favItem = (f: string, a: 'all' | number): MenuItem => ({ icon: 'pushpin', label: store.isFavorite(f, a) ? t('m.fav.remove') : t('m.fav.add'), run: () => store.toggleFavorite(f, a) });
 
 	/** A favorite as the sidebar shows it, or nothing once its folder,
 	 * label or mailbox is gone. */
@@ -391,7 +391,7 @@
 						<button class={['fmore', { open: menu === b.id }]} onclick={(e) => (e.stopPropagation(), (menu = menu === b.id ? '' : b.id))} aria-label={t('m.a.more')} aria-expanded={menu === b.id}><Icon name="more" size={16} /></button>
 						{#if menu === b.id}
 							<div class="pop side-pop" popover="manual" role="menu" tabindex="-1" {@attach beside}>
-								<button role="menuitem" onclick={() => ((menu = ''), store.toggleFavorite(b.id, store.account))}><Icon name="pin" size={16} />{store.isFavorite(b.id, store.account) ? t('m.fav.remove') : t('m.fav.add')}</button>
+								<button role="menuitem" onclick={() => ((menu = ''), store.toggleFavorite(b.id, store.account))}><Icon name="pushpin" size={16} />{store.isFavorite(b.id, store.account) ? t('m.fav.remove') : t('m.fav.add')}</button>
 								{#if b.unread}<button role="menuitem" onclick={() => ((menu = ''), store.folderOp('readAll', { folder: b.id }))}><Icon name="mailOpen" size={16} />{t('m.fo.readAll')}</button>{/if}
 								<button role="menuitem" onclick={() => startNaming(b.id, b.name)}><Icon name="edit" size={16} />{t('m.fo.rename')}</button>
 								<hr />

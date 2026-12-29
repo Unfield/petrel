@@ -55,3 +55,8 @@
 a.tern-btn {
 	box-sizing: border-box;
 }
+
+/* A long address must not push the account menu off a phone. */
+.tern-menu-list {
+	max-width: min(22rem, calc(100vw - 16px));
+}

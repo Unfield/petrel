@@ -96,6 +96,7 @@
 		width: 18rem; /* what Tern's card has room for */
 		max-width: 100%;
 		display: grid;
+		grid-template-columns: minmax(0, 1fr); /* long names shorten, not stretch */
 		gap: 0.875rem;
 	}
 	.pc-head {
