@@ -281,6 +281,9 @@
 			"attachFrom": "Aus {x} anhängen",
 			"popupBlocked": "Der Browser hat das Fenster blockiert. Erlaube Pop-ups für diese Seite.",
 			"forgot": "Du erwähnst einen Anhang, aber es ist nichts angehängt.",
+			"origHint": "{name} hat die Dateien der ursprünglichen Nachricht nicht bekommen.",
+			"origAdd": "Anhängen ({n})",
+			"origMenu": "Ursprüngliche Dateien anhängen ({n})",
 			"forgotAttach": "Datei anhängen",
 			"forgotSend": "Ohne Anhang senden",
 			"groupOf": "{n, plural, one {Gruppe · 1 Person} other {Gruppe · # Personen}}",
@@ -881,6 +884,8 @@
 			"resume": "Fortsetzen"
 		},
 		"emoji": {
+			"search": "Emoji suchen",
+			"none": "Kein Emoji gefunden",
 			"title": "Emoji einfügen",
 			"recent": "Zuletzt verwendet",
 			"smileys": "Smileys",

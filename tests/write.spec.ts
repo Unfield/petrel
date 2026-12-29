@@ -571,3 +571,92 @@ test('sending later can be looked at without a recipient, who is then asked for'
 	expect(a!.y + a!.height).toBeLessThanOrEqual(b!.y + 1);
 	await page.setViewportSize({ width: 1280, height: 800 });
 });
+
+test('emoji by name: offered while typing, taken with Enter, and undone', async () => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await compose();
+	const list = page.getByTestId('emoji-list');
+	await body().click();
+	await page.keyboard.type('Thanks :th');
+	await expect(list.getByRole('option').first()).toBeVisible();
+	await page.keyboard.type('umbsu');
+	await expect(list.getByRole('option')).toHaveText(['👍thumbs up']);
+	await shot('emoji-list');
+	await page.keyboard.press('Enter');
+	await expect(list).toBeHidden();
+	await expect(body()).toContainText('Thanks 👍');
+	await page.keyboard.type(' and :Tada: at 10:30, note:abc :x');
+	await expect(body()).toContainText('Thanks 👍 and 🎉 at 10:30, note:abc :x');
+	await expect(list).toBeHidden();
+	// German words too; the arrow keys choose, Escape leaves it as typed.
+	await page.keyboard.type(' :herz');
+	await expect(list.getByRole('option')).toHaveCount(6);
+	const second = (await list.locator('i').nth(1).textContent())!;
+	await page.keyboard.press('ArrowDown');
+	await page.keyboard.press('Tab');
+	await expect(body()).toContainText(`:x ${second}`);
+	await page.keyboard.press('ControlOrMeta+z');
+	await expect(body()).toContainText(':x :herz');
+	await page.keyboard.press('End');
+	await page.keyboard.type(' :smi');
+	await expect(list).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(list).toBeHidden();
+	await expect(page.locator('.compose')).toBeVisible();
+	await expect(body()).toContainText(':smi');
+	// At the lower edge the list stands above the line.
+	await page.keyboard.press('Enter');
+	for (let i = 0; i < 14; i++) await page.keyboard.press('Enter');
+	await page.keyboard.type(':heart');
+	await expect(list).toBeVisible();
+	const box = (await list.boundingBox())!;
+	expect(box.y + box.height).toBeLessThanOrEqual(800);
+	await shot('emoji-low');
+	await page.keyboard.press('Escape');
+});
+
+test('the emoji panel is searched, and puts the emoji where the cursor was', async () => {
+	await compose();
+	await body().click();
+	await page.keyboard.type('ab');
+	await page.keyboard.press('ArrowLeft');
+	await page.getByTestId('emoji').click();
+	const pop = page.getByTestId('emoji-pop');
+	await pop.getByRole('searchbox').click();
+	await page.keyboard.type('coff');
+	await expect(pop.locator('.grid button')).toHaveText(['☕']);
+	await shot('emoji-search');
+	await page.keyboard.press('Enter');
+	await expect(body()).toContainText('a☕b');
+	await pop.getByRole('searchbox').fill('qqqq');
+	await expect(pop).toContainText('No emoji found');
+	await page.keyboard.press('Escape');
+	await expect(pop).toBeHidden();
+});
+
+test('someone new on a reply is offered the files it leaves out', async () => {
+	await page.goto('/mail');
+	await page.locator('.row', { hasText: 'Skyline Travel' }).first().click();
+	await expect(page.locator('.msg-body').last()).toBeVisible();
+	await page.keyboard.press('r');
+	await expect(chips('to')).toHaveCount(1);
+	const hint = page.getByTestId('original-files');
+	await expect(hint).toBeHidden();
+	await line('to').locator('input').click();
+	await page.keyboard.type('Nina New <nina@firma.de>,');
+	await expect(hint).toContainText('Nina New didn’t get the files');
+	await expect.poll(async () => (await hint.boundingBox())!.y + (await hint.boundingBox())!.height).toBeLessThanOrEqual((await page.locator('.compose .c-foot').boundingBox())!.y + 1);
+	await shot('original-files');
+	await hint.getByRole('button', { name: 'Attach them (1)' }).click();
+	await expect(page.locator('.c-file')).toContainText('E-ticket-K7Q2XZ.pdf');
+	await expect(hint).toBeHidden();
+	// Taken off, the menu has them still.
+	await page.locator('.c-file .tb').click();
+	await page.getByTestId('compose-more').click();
+	await page.getByTestId('add-originals').click();
+	await expect(page.locator('.c-file')).toHaveCount(1);
+	const sent = page.waitForRequest((r) => r.url().endsWith('/api/mail/send'));
+	await page.locator('.compose .btn.primary').first().click();
+	expect(((await sent).postDataJSON().attachments as { part: string }[])[0].part).toBeTruthy();
+	await expect(page.locator('.compose')).toHaveCount(0);
+});

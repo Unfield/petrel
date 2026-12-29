@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Emoji by name while writing, as in Gmail: “:smi” offers the ones that fit, Enter takes one, and “:smile:” becomes one at once. German and English words both work.
+- The emoji panel has a search.
+- Add someone to a reply who wasn't on the original message, and Petrel offers to attach its files, which a reply leaves out. The menu with more options attaches them any time.
+
 ### Changed
 
 - The menu to send later opens before you have named a recipient; the address is asked for once you pick a time.
@@ -13,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- The list of people after “@” stays on the screen when you write near its lower edge.
 - The calendar shows its whole title on tablets and in narrow windows, rather than its first letters.
 - The times in the form of an event show their AM and PM.
 - On a phone a notice no longer covers the buttons of the message being written.

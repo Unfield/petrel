@@ -6,6 +6,7 @@
 	import HelpWrite from './HelpWrite.svelte';
 	import { anchored } from './anchored';
 	import EmojiPicker from './EmojiPicker.svelte';
+	import { findEmoji, usedEmoji } from './emoji';
 	import { plainText } from './translate';
 	import { emailsOn, formatAddress, isEmail, parseAddress, splitAddresses } from './addresses';
 	import Icon from './Icon.svelte';
@@ -832,6 +833,24 @@
 		}
 	}
 
+	// ─── The files of the message being answered ──────────
+	// A reply leaves them out. Someone new on it hasn't got them, so they are
+	// offered then; the menu has them any time.
+
+	const answered = $derived(c.replyTo && c.mode !== 'forward' ? store.full.get(c.replyTo) : undefined);
+	const originals = $derived((answered?.attachments ?? []).filter((a) => (!a.inline || !a.cid) && !c.attachments.some((x) => x.message === c.replyTo && x.part === a.id)));
+	const newcomer = $derived.by(() => {
+		if (!answered) return '';
+		const had = new Set([...answered.from, ...answered.to, ...answered.cc, ...answered.replyTo].map((a) => a.email.toLowerCase()));
+		const x = [c.to, c.cc, c.bcc].flatMap(splitAddresses).map(parseAddress).find((a) => isEmail(a.email) && !had.has(a.email.toLowerCase()) && !store.isMe(a.email));
+		return x ? x.name || x.email : '';
+	});
+	let leaveFiles = $state(false);
+	function addOriginals() {
+		const add = originals.map((a, i) => ({ key: Date.now() + i, name: a.name, size: a.size, type: a.type, message: c.replyTo, part: a.id }));
+		update({ attachments: [...c.attachments, ...add] });
+		changed();
+	}
 	function removeFile(key: number) {
 		update({ attachments: c.attachments.filter((a) => a.key !== key) });
 		changed();
@@ -939,7 +958,7 @@
 	// "@Le" in the text suggests people; choosing one puts a link to them
 	// there and adds them to To.
 
-	let mention = $state<{ node: Text; start: number; end: number; x: number; y: number } | null>(null);
+	let mention = $state<{ node: Text; start: number; end: number; x: number; y: number; h: number } | null>(null);
 	let mOptions = $state<Option[]>([]);
 	let mActive = $state(0);
 	let mentionTimer: ReturnType<typeof setTimeout>;
@@ -954,7 +973,7 @@
 		const r = document.createRange();
 		r.setStart(node, sel.anchorOffset);
 		const rect = r.getBoundingClientRect();
-		mention = { node: node as Text, start: sel.anchorOffset - m[1].length - 1, end: sel.anchorOffset, x: rect.left, y: rect.bottom };
+		mention = { node: node as Text, start: sel.anchorOffset - m[1].length - 1, end: sel.anchorOffset, x: rect.left, y: rect.bottom, h: rect.height };
 		clearTimeout(mentionTimer);
 		const term = m[1];
 		mentionTimer = setTimeout(async () => {
@@ -992,6 +1011,55 @@
 		changed();
 	}
 
+	/** A list beside the cursor: below it, or above where there's no room. */
+	const beside = (at: { x: number; y: number; h: number }, _n: number) => (el: HTMLElement) => {
+		if (!el.matches(':popover-open')) el.showPopover?.();
+		const { offsetWidth: w, offsetHeight: h } = el;
+		el.style.left = `${Math.max(8, Math.min(at.x, innerWidth - w - 8))}px`;
+		el.style.top = `${at.y + 6 + h > innerHeight - 8 ? Math.max(8, at.y - at.h - h - 6) : at.y + 6}px`;
+	};
+
+	// ─── Emoji by name, as in Gmail ───────────────────────
+	// ":smi" offers the emoji called so; ":smile:" is one at once.
+
+	let colon = $state<{ node: Text; start: number; end: number; x: number; y: number; h: number } | null>(null);
+	let eOptions = $state<{ e: string; name: string }[]>([]);
+	let eActive = $state(0);
+	const noColon = () => ((colon = null), (eOptions = []));
+
+	function emojiCheck(e: InputEvent) {
+		const sel = getSelection();
+		const node = sel?.anchorNode;
+		if (!e.inputType.startsWith('insertText') && !e.inputType.startsWith('insertComposition') && !(colon && e.inputType.startsWith('delete'))) return noColon();
+		if (!sel?.isCollapsed || node?.nodeType !== Node.TEXT_NODE || !body?.contains(node) || node.parentElement?.closest('a, blockquote, code, pre')) return noColon();
+		const m = /(?:^|[\s(])(:([\p{L}+-][\p{L}\p{N}_]{1,20})(:?))$/u.exec((node.textContent ?? '').slice(0, sel.anchorOffset));
+		if (!m) return noColon();
+		const r = document.createRange();
+		r.setStart(node, sel.anchorOffset - 1);
+		r.setEnd(node, sel.anchorOffset);
+		const rect = r.getBoundingClientRect();
+		colon = { node: node as Text, start: sel.anchorOffset - m[1].length, end: sel.anchorOffset, x: rect.left, y: rect.bottom, h: rect.height };
+		eOptions = findEmoji(m[2], 6);
+		eActive = 0;
+		if (m[3]) {
+			if (eOptions.length) chooseEmoji(eOptions[0].e);
+			else noColon();
+		}
+	}
+	function chooseEmoji(e: string) {
+		const at = colon;
+		noColon();
+		if (!at?.node.isConnected) return;
+		const r = document.createRange();
+		r.setStart(at.node, Math.min(at.start, at.node.length));
+		r.setEnd(at.node, Math.min(at.end, at.node.length));
+		body?.focus();
+		select(r);
+		document.execCommand('insertText', false, e); // undo gives the word back
+		usedEmoji(e);
+		changed();
+	}
+
 	/** The cursor went into the folded quote: show it. */
 	function unfoldAt() {
 		const n = getSelection()?.anchorNode;
@@ -999,6 +1067,14 @@
 	}
 	function bodyKeys(e: KeyboardEvent) {
 		if (e.key === ' ' && !e.metaKey && !e.ctrlKey && !e.altKey && autoList(e)) return;
+		if (colon && eOptions.length && !e.isComposing) {
+			const n = eOptions.length;
+			if (e.key === 'ArrowDown') return void (e.preventDefault(), (eActive = (eActive + 1) % n));
+			if (e.key === 'ArrowUp') return void (e.preventDefault(), (eActive = (eActive - 1 + n) % n));
+			if ((e.key === 'Enter' && !e.metaKey && !e.ctrlKey) || e.key === 'Tab') return void (e.preventDefault(), chooseEmoji(eOptions[eActive].e));
+			if (e.key === 'Escape') return void (e.stopPropagation(), noColon());
+			if (/^(Arrow|Home|End|Page)/.test(e.key)) noColon();
+		}
 		if (!mention || !mOptions.length) {
 			if (e.key !== 'Tab' || e.metaKey || e.ctrlKey || e.altKey) return;
 			// Tab goes through a table's cells, and moves a list's line in or out.
@@ -1129,16 +1205,23 @@
 			onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), body?.focus())}
 		/>
 	</div>{/if}
-	<div class={['c-body', { folded }]} style={writeStyle(store.prefs)} contenteditable="true" bind:this={body} data-placeholder={t('m.c.body')} oninput={(e) => (autoLink(e as unknown as InputEvent), changed(), mentionCheck(), lookAt())} onkeydown={bodyKeys} onkeyup={unfoldAt} onclick={bodyClick} onblur={() => setTimeout(() => ((mention = null), (mOptions = [])), 150)} onpaste={paste} oncopy={() => (copied = squeeze(getSelection()?.toString() ?? ''))} oncut={() => (copied = squeeze(getSelection()?.toString() ?? ''))} role="textbox" aria-multiline="true" tabindex="0"></div>
+	<div class={['c-body', { folded }]} style={writeStyle(store.prefs)} contenteditable="true" bind:this={body} data-placeholder={t('m.c.body')} oninput={(e) => (autoLink(e as unknown as InputEvent), changed(), mentionCheck(), emojiCheck(e as unknown as InputEvent), lookAt())} onkeydown={bodyKeys} onkeyup={unfoldAt} onclick={bodyClick} onblur={() => setTimeout(() => ((mention = null), (mOptions = [])), 150)} onpaste={paste} oncopy={() => (copied = squeeze(getSelection()?.toString() ?? ''))} oncut={() => (copied = squeeze(getSelection()?.toString() ?? ''))} role="textbox" aria-multiline="true" tabindex="0"></div>
 	{#if folded}
 		<button class="c-unfold" onclick={() => ((folded = false), body?.focus())} title={t('m.c.showQuoted')} aria-label={t('m.c.showQuoted')} data-testid="unfold"><Icon name="more" size={16} /></button>
 	{/if}
 	{#if mention && mOptions.length}
-		<div class="ac-list mention-list" popover="manual" {@attach (el: HTMLElement) => el.showPopover?.()} role="listbox" style:left="{mention.x}px" style:top="{mention.y + 6}px" data-testid="mentions">
+		<div class="ac-list mention-list" popover="manual" {@attach beside(mention, mOptions.length)} role="listbox" data-testid="mentions">
 			{#each mOptions as o, i (o.email)}
 				<button class={{ on: i === mActive }} role="option" aria-selected={i === mActive} onpointermove={() => (mActive = i)} onmousedown={(e) => (e.preventDefault(), chooseMention(o))}>
 					<b>{o.name || o.email}</b>{#if o.name}<span>{o.email}</span>{/if}
 				</button>
+			{/each}
+		</div>
+	{/if}
+	{#if colon && eOptions.length}
+		<div class="ac-list mention-list emoji-list" popover="manual" {@attach beside(colon, eOptions.length)} role="listbox" aria-label={t('m.emoji.title')} data-testid="emoji-list">
+			{#each eOptions as o, i (o.e)}
+				<button class={{ on: i === eActive }} role="option" aria-selected={i === eActive} onpointermove={() => (eActive = i)} onmousedown={(e) => (e.preventDefault(), chooseEmoji(o.e))}><i>{o.e}</i>{o.name}</button>
 			{/each}
 		</div>
 	{/if}
@@ -1155,6 +1238,13 @@
 		</div>
 	{/if}
 	{#if dragging}<div class="c-drop"><Icon name="clip" size={22} />{t('m.c.attachDrop')}</div>{/if}
+	{#if originals.length && newcomer && !leaveFiles}
+		<div class="pgp-line orig-line" data-testid="original-files" {@attach (el: HTMLElement) => el.scrollIntoView({ block: 'nearest' })}>
+			<Icon name="clip" size={15} /><span>{t('m.c.origHint', { name: newcomer })}</span>
+			<button class="btn sm" onclick={addOriginals}>{t('m.c.origAdd', { n: originals.length })}</button>
+			<button class="tb" onclick={() => (leaveFiles = true)} aria-label={t('m.s.remove')}><Icon name="x" size={14} /></button>
+		</div>
+	{/if}
 	{#if forgot}
 		<div class="pgp-line warn" role="alert">
 			<Icon name="clip" size={15} /><span>{t('m.c.forgot')}</span>
@@ -1284,7 +1374,7 @@
 			</div>
 		{/if}
 		<HelpWrite context={writeContext} insert={insertWritten} />
-		<span class="av-wrap" style="display:contents" onmousedown={rememberCursor} role="presentation"><EmojiPicker insert={insertEmoji} /></span>
+		<span class="av-wrap" style="display:contents" onmousedown={() => body?.contains(getSelection()?.anchorNode ?? null) && rememberCursor()} role="presentation"><EmojiPicker insert={insertEmoji} /></span>
 		<span class="av-wrap" style="display:contents" onmousedown={rememberCursor} role="presentation"><Availability {store} insert={insertAvailability} /></span>
 		<button class="tb" onclick={() => fileInput?.click()} title={t('m.c.attach')}><Icon name="clip" size={17} /></button>
 		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => pictureInput?.click()} title={t('m.c.picture')} data-testid="insert-picture"><Icon name="image" size={17} /></button>
@@ -1303,6 +1393,7 @@
 		<button class={['tb', { on: moreOpen }]} bind:this={moreBtn} onmousedown={rememberCursor} onclick={() => (moreOpen = !moreOpen)} title={t('m.c.more')} aria-label={t('m.c.more')} aria-expanded={moreOpen} data-testid="compose-more"><Icon name="more" size={17} /></button>
 		{#if moreOpen}
 			<div class="pop later-pop" popover="manual" role="menu" tabindex="-1" {@attach anchored(() => moreBtn, () => (moreOpen = false), true)}>
+				{#if originals.length}<button role="menuitem" onclick={() => ((moreOpen = false), addOriginals())} data-testid="add-originals"><Icon name="clip" size={16} />{t('m.c.origMenu', { n: originals.length })}</button>{/if}
 				{#each MORE as [key, icon, label, on, set] (key)}
 					<button role="menuitemcheckbox" class="lbl" aria-checked={on()} onclick={() => ((moreOpen = false), set())} data-testid={key}><Icon name={icon} size={16} /><span class="grow">{t(label)}</span>{#if on()}<Icon name="check" size={15} />{/if}</button>
 				{/each}
@@ -1352,6 +1443,10 @@
 		font-size: 12px;
 		padding: 2px 8px;
 		font-family: var(--mono, ui-monospace, monospace);
+	}
+	/* Clear of the buttons, which stay at the lower edge. */
+	.orig-line {
+		scroll-margin-bottom: 72px;
 	}
 	.pgp-line.warn {
 		background: color-mix(in oklab, var(--danger) 12%, transparent);

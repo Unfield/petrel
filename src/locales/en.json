@@ -281,6 +281,9 @@
 			"attachFrom": "Attach from {x}",
 			"popupBlocked": "The browser blocked the window. Allow pop-ups for this site.",
 			"forgot": "You mention an attachment, but nothing is attached.",
+			"origHint": "{name} didn’t get the files of the original message.",
+			"origAdd": "Attach them ({n})",
+			"origMenu": "Attach the original files ({n})",
 			"forgotAttach": "Attach a file",
 			"forgotSend": "Send without",
 			"groupOf": "{n, plural, one {Group · 1 person} other {Group · # people}}",
@@ -881,6 +884,8 @@
 			"resume": "Resume"
 		},
 		"emoji": {
+			"search": "Search emoji",
+			"none": "No emoji found",
 			"title": "Insert emoji",
 			"recent": "Recently used",
 			"smileys": "Smileys",
