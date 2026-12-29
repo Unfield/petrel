@@ -293,20 +293,37 @@
 		return a ? `${e.title} · ${t(`cal.st.${a}`)}` : e.title;
 	}
 
-	// Side by side when events overlap: each gets a column of its group.
+	// Side by side when events overlap: each gets a column of its group. What
+	// has no room to be read is behind a count in the last column.
+	type Placed = { e: CalEvent; col: number; cols: number; span: number; top: number; height: number; rest?: CalEvent[] };
+	let gridW = $state(0);
+	const beside = $derived(gridW ? Math.max(2, Math.floor((gridW - 56) / days.length / (view === 'day' ? 56 : 28))) : Infinity);
 	function layoutDay(d: Date) {
 		const list = timed(d).sort((a, b) => +new Date(a.start) - +new Date(b.start));
-		const placed: { e: CalEvent; col: number; cols: number; span: number; top: number; height: number }[] = [];
-		let group: typeof placed = [];
+		const placed: Placed[] = [];
+		let group: Placed[] = [];
 		let groupEnd = 0;
 		const close = () => {
-			const cols = Math.max(1, ...group.map((g) => g.col + 1));
+			let cols = Math.max(1, ...group.map((g) => g.col + 1));
+			if (cols > beside) {
+				cols = beside;
+				const out = group.filter((g) => g.col >= cols - 1);
+				group = group.filter((g) => g.col < cols - 1);
+				let last: Placed | undefined;
+				for (const g of out) {
+					if (last && g.top < last.top + last.height) {
+						last.rest = [...(last.rest ?? [last.e]), g.e];
+						last.height = Math.max(last.height, g.top + g.height - last.top);
+					} else group.push((last = { ...g, col: cols - 1 }));
+				}
+			}
 			for (const g of group) {
 				g.cols = cols;
 				// It takes the room beside it that no other needs.
-				const beside = group.filter((o) => o.col > g.col && o.top < g.top + g.height && g.top < o.top + o.height).map((o) => o.col);
-				g.span = Math.min(cols, ...beside) - g.col;
+				const near = group.filter((o) => o.col > g.col && o.top < g.top + g.height && g.top < o.top + o.height).map((o) => o.col);
+				g.span = Math.min(cols, ...near) - g.col;
 			}
+			placed.push(...group);
 			group = [];
 		};
 		for (const e of list) {
@@ -320,7 +337,6 @@
 			let col = 0;
 			while (used.has(col)) col++;
 			const p = { e, col, cols: 1, span: 1, top: at, height: ((en - s) / 3600e3) * HOUR };
-			placed.push(p);
 			group.push(p);
 			groupEnd = Math.max(groupEnd, en);
 		}
@@ -1044,7 +1060,7 @@
 				</div>
 			{/each}
 		</div>
-		<div class={['tgrid', { zones: zone2 }]} bind:this={grid} style:--n={days.length} style:--hour="{HOUR}px">
+		<div class={['tgrid', { zones: zone2 }]} bind:this={grid} bind:clientWidth={gridW} style:--n={days.length} style:--hour="{HOUR}px">
 			<div class="gutter" data-testid="cal-gutter">
 				{#each hours as h (h)}<div class="hl">{#if zone2}<span class="z2">{h ? zoneLabel(h) : ''}</span>{/if}<span>{h ? hourLabel(h) : ''}</span></div>{/each}
 			</div>
@@ -1053,6 +1069,9 @@
 				<div class={['col', { today: sameDay(d, today) }]} data-day={+d} style:--ws={workDays.includes(weekdayOf(d)) ? (store.prefs.workStart ?? 9) : 24} style:--we={workDays.includes(weekdayOf(d)) ? (store.prefs.workEnd ?? 17) : 24} onpointerdown={(ev) => draw(ev, d)} onclick={(e) => { if (e.target === e.currentTarget && !moved) create(quarter(Math.floor(e.offsetY / (HOUR / 2)) * 2, d)); }}>
 					{#if drawn?.day === +d}<div class="drawn" style:top="{drawn.from * QUARTER}px" style:height="{(drawn.to - drawn.from) * QUARTER}px">{time(quarter(drawn.from, d))} – {time(quarter(drawn.to, d))}</div>{/if}
 					{#each layoutDay(d) as p (p.e.id + p.e.start)}
+						{#if p.rest}
+							<button class="ev-rest" title={p.rest.map((e) => `${time(new Date(e.start))} ${e.title || t('cal.untitled')}`).join('\n')} aria-label={t('cal.more', { n: p.rest.length })} aria-haspopup="dialog" style:top="{p.top}px" style:height="{p.height}px" style:left="calc({(p.col / p.cols) * 100}% + 2px)" style:width="calc({(1 / p.cols) * 100}% - 4px)" onclick={(ev) => (dayOpen = { d, at: ev.currentTarget.getBoundingClientRect() })}>+{p.rest.length}</button>
+						{:else}
 						{const key = $derived(p.e.id + p.e.start)}
 						{const g = $derived(drag?.key === key ? drag : null)}
 						{const movable = $derived(mayMove(p.e))}
@@ -1071,6 +1090,7 @@
 							<b>{@render lock(p.e)}{p.e.title || t('cal.untitled')}</b><span>{g ? time(new Date(+new Date(p.e.start) + (g.dy / HOUR) * 3600e3)) + ' – ' + time(new Date(+new Date(p.e.end) + ((g.dy + g.dh) / HOUR) * 3600e3)) : time(new Date(p.e.start))}{p.e.location ? ' · ' + p.e.location : ''}</span>
 							{#if movable}<span class="ev-resize" aria-hidden="true" onpointerdown={(ev) => (ev.stopPropagation(), grab(ev, p.e, key, true))}></span>{/if}
 						</button>
+						{/if}
 					{/each}
 					{#if sameDay(d, today)}<div class="now" style:top="{((+now - +d) / 3600e3) * HOUR}px"></div>{/if}
 				</div>
@@ -1363,6 +1383,8 @@
 	.col { position: relative; height: calc(24 * var(--hour)); border-inline-start: 1px solid var(--border); --off: color-mix(in oklab, var(--text) 3.5%, transparent); background-image: repeating-linear-gradient(to bottom, var(--border) 0 1px, transparent 1px var(--hour)), linear-gradient(to bottom, var(--off) calc(var(--ws) * var(--hour)), transparent 0 calc(var(--we) * var(--hour)), var(--off) 0); cursor: cell; }
 	.col.today { background-color: color-mix(in oklab, var(--accent) 4%, transparent); }
 	.ev { position: absolute; border: 0; border-radius: 6px; padding: 3px 6px; text-align: start; font: inherit; font-size: 12px; overflow: hidden; cursor: pointer; background: color-mix(in oklab, var(--c) 24%, var(--surface)); border-inline-start: 3px solid var(--c); color: var(--text); display: flex; flex-direction: column; line-height: 1.25; }
+	.ev-rest { position: absolute; display: flex; justify-content: center; padding: 4px 0; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-2); color: var(--text-2); font: inherit; font-size: 12px; font-weight: 600; line-height: 1.25; cursor: pointer; overflow: hidden; }
+	.ev-rest:hover { background: var(--surface-3); color: var(--text); }
 	/* Half an hour has room for one line. */
 	.ev.short { flex-direction: row; align-items: center; gap: 6px; padding-block: 0; line-height: 1.2; }
 	.ev.short b { flex: 0 1 auto; min-width: 0; }

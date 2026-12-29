@@ -706,7 +706,11 @@ test('short, crowded and long events stay readable', async () => {
 	const [five, next] = [(await ev(`Five ${tag}`).boundingBox())!, (await ev(`Next ${tag}`).boundingBox())!];
 	expect(next.x).toBeGreaterThanOrEqual(five.x + five.width);
 	const crowd = page.locator('.ev', { hasText: /^Crowd/ });
-	await expect(crowd).toHaveCount(8);
+	await expect(crowd).toHaveCount(3);
+	// The other five are counted, with the Tuesday series of a test before.
+	const rest = (await page.locator('.ev-rest').getAttribute('title'))!.split('\n');
+	expect(rest.filter((x) => x.includes('Crowd'))).toHaveLength(5);
+	await expect(page.locator('.ev-rest')).toHaveText(`+${rest.length}`);
 	expect(await crowd.first().locator('b').evaluate((b) => getComputedStyle(b).writingMode)).toBe('vertical-rl');
 	// Six on one day fold; all are a click away.
 	const day = page.locator(`.allday[data-day="${+at(22)}"]`);
@@ -779,4 +783,39 @@ test('the work week has the days worked, and so do free times', async () => {
 	await set('Monday', 'Wednesday', 'Friday', 'Saturday');
 	await expect(days.locator('[aria-pressed=true]')).toHaveCount(5);
 	await page.keyboard.press('Escape');
+});
+
+test('many events at once: as many as can be read, and a count of the rest', async () => {
+	await page.setViewportSize({ width: 390, height: 780 });
+	const calendars = (await (await page.request.get('/api/cal/calendars')).json()) as { id: string }[];
+	const at = (h: number, m = 0) => new Date(2027, 4, 12, h, m);
+	const add = async (title: string, start: Date, end: Date) => expect((await page.request.post('/api/cal/event', { data: { id: '', calendar: calendars[0].id, title: `${title} ${tag}`, start, end, allDay: false, location: '', description: '', repeat: '' } })).ok()).toBe(true);
+	for (let i = 1; i <= 8; i++) await add(`Rush ${i}`, at(9, i), at(10, 30));
+	await add('Lunch', at(12), at(13));
+	await page.goto('/mail?view=calendar&date=2027-05-12');
+	await press('d');
+	for (let i = 0; i < 150 && !(await page.locator('.cal-head h2').textContent())!.includes('May 12'); i++) await page.keyboard.press('j');
+	const shown = page.locator('.ev', { hasText: 'Rush' });
+	const more = page.locator('.ev-rest');
+	await expect(more).toHaveText('+4');
+	await expect(shown).toHaveCount(4);
+	for (const b of [...(await shown.all()), more]) expect((await b.boundingBox())!.width).toBeGreaterThan(50);
+	// None lies over another, and one alone has the whole width.
+	const edges = await page.locator('.ev:has-text("Rush"), .ev-rest').evaluateAll((l) => l.map((e) => e.getBoundingClientRect()).sort((a, b) => a.left - b.left).map((r) => [r.left, r.right]));
+	for (let i = 1; i < edges.length; i++) expect(edges[i][0]).toBeGreaterThanOrEqual(edges[i - 1][1]);
+	expect((await page.locator('.ev', { hasText: 'Lunch' }).boundingBox())!.width).toBeGreaterThan(280);
+	await shot('rush-phone');
+	await more.click();
+	await expect(page.getByTestId('day-all').locator('.aev')).toHaveCount(9);
+	await shot('rush-all');
+	await page.keyboard.press('Escape');
+	await expect(page.getByTestId('day-all')).toHaveCount(0);
+	// With room for them all there is no count.
+	await page.setViewportSize({ width: 1280, height: 860 });
+	await expect(shown).toHaveCount(8);
+	await expect(more).toHaveCount(0);
+	await press('w');
+	await expect(cols()).toHaveCount(7);
+	await expect(more).toHaveText('+5');
+	await shot('rush-week');
 });

@@ -6,10 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.28.0] - 2026-12-29
+
 ### Added
 
 - A copy of an Office file can be opened in keel Office from Files and from an attached message too, and any file saved to it while looking at it.
 - Working days in Settings, for anyone who doesn’t work Monday to Friday: the work week in the calendar shows just these days, the others are shaded, and free times are only offered on them.
+- Many events at the same time stay readable in the calendar’s day and week: as many as fit stand side by side, and a count opens the rest.
 
 ### Fixed
 
@@ -852,7 +855,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.27.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.28.0...HEAD
+[0.28.0]: https://github.com/Unfield/petrel/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/Unfield/petrel/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/Unfield/petrel/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/Unfield/petrel/compare/v0.24.0...v0.25.0
