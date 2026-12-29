@@ -235,12 +235,13 @@ If your change is something people running Petrel would notice, add a line under
 
 ## File picker
 
-With `PETREL_FILES`, Petrel opens the picker in a popup at `<url>?mode=open|save|edit|invoice&origin=<Petrel's origin>` (`invoice` only with `PETREL_FILES_INVOICES`; it runs as a save). The picker should accept messages only from that origin and only from its opener, and send its answers to that origin only:
+With `PETREL_FILES`, Petrel opens the picker in a popup at `<url>?mode=open|save|edit|link|invoice&origin=<Petrel's origin>` (`invoice` only with `PETREL_FILES_INVOICES`; it runs as a save). The picker should accept messages only from that origin and only from its opener, and send its answers to that origin only:
 
 - The picker sends `{type: "filepicker.ready", mode}` once it listens.
 - `mode=open`: it answers `{type: "filepicker.files", files: [{name, type, data: Blob}]}`, which Petrel attaches, or `{type: "filepicker.links", links: [{name, url}]}`, which Petrel puts into the message as links (https only).
 - `mode=save`: Petrel sends `{type: "filepicker.save", files: [{name, type, data: Blob}]}`, and the picker answers `{type: "filepicker.saved", count, location}`.
 - `mode=edit` (an Office attachment's “Open a copy in …” button, in a tab): as `save`, with one file. The picker keeps a copy, answers `{type: "filepicker.saved", count, location, items: [{id, name, url}]}` and goes to the copy's editor itself. A picker that answers `filepicker.ready` with another mode doesn't know `edit`: Petrel then loads it again with `mode=save`.
+- `mode=link` (files too large to attach): as `save`, but the picker answers `{type: "filepicker.links", links: [{name, url}]}` with a link to each file it kept, for anyone who has the message. A picker that doesn't know `link` is loaded again with `mode=save`, as with `edit`; the user then picks the link in `mode=open`.
 - `{type: "filepicker.cancel"}` closes it without a result.
 
 The native app can't host the popup: it opens `/native/files` in the browser, which runs the picker there and passes the picked files on to the app as uploads (`/api/native/picked`).

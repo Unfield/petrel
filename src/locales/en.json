@@ -265,6 +265,12 @@
 		"onWrote": "On {date}, {name} wrote:",
 		"forwarded": "---------- Forwarded message ----------",
 		"c": {
+			"bigOne": "{x} ({s}) is too large to attach: 25 MB at most.",
+			"bigMany": "{n} files are too large to attach: 25 MB at most.",
+			"bigLink": "Send as a link",
+			"bigLinkHint": "Keeps it in {x} and puts a link in the message",
+			"bigKept": "Saved in {x}. Its link can go in the message now.",
+			"bigPick": "Pick the link",
 			"tooMuch": "These files are {x} together. Most mail servers take 25 MB at most.",
 			"photos": "{n, plural, one {This photo is {x}.} other {These # photos are {x} together.}}",
 			"shrink": "{n, plural, one {Shrink the photo} other {Shrink the photos}}",

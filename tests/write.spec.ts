@@ -843,3 +843,44 @@ test('new mail to many people says that they see each other', async () => {
 	await expect(chips('to')).toHaveCount(0);
 	await expect(chips('bcc').first()).toHaveText('guest0@firma0.de');
 });
+
+test('a file too large to attach goes as a link', async () => {
+	await compose();
+	const win = page.locator('.compose:not(.min)');
+	const note = win.getByTestId('too-big');
+	const pick = () => win.locator('input[type=file]').first().setInputFiles({ name: 'film.mov', mimeType: 'video/quicktime', buffer: Buffer.alloc(26 * 1024 * 1024) });
+	await pick();
+	await expect(note).toContainText('film.mov (26 MB) is too large to attach');
+	await expect(win.locator('.c-file')).toHaveCount(0);
+	// With the provider's file picker (PETREL_FILES=keel Office=https://office.test/pick).
+	if (await note.getByRole('button', { name: 'Send as a link' }).count()) {
+		await shot('too-big');
+		let knows = 'link';
+		await page.context().route('https://office.test/**', (r) => {
+			const mode = new URL(r.request().url()).searchParams.get('mode')!;
+			const is = mode === 'link' ? knows : mode;
+			const links = `{ type: 'filepicker.links', links: [{ name: 'film.mov', url: 'https://office.test/s/abc' }] }`;
+			return r.fulfill({ contentType: 'text/html', body: `<script>
+				const say = (m) => opener.postMessage(m, '*');
+				onmessage = (e) => { const f = e.data.files[0]; if (f.data.size !== 26 * 1024 * 1024) return; say('${is}' === 'link' ? ${links} : { type: 'filepicker.saved', count: 1, location: 'My files' }); close(); };
+				say({ type: 'filepicker.ready', mode: '${is}' });
+				if ('${is}' === 'open' && '${mode}' === 'open') { say(${links}); close(); }
+			</script>` });
+		});
+		await note.getByRole('button', { name: 'Send as a link' }).click();
+		const link = body().locator('a[href="https://office.test/s/abc"]');
+		await expect(link).toHaveText('film.mov');
+		await expect(note).toHaveCount(0);
+		// A picker that only knows save: the link is picked after it.
+		knows = 'open';
+		await pick();
+		await note.getByRole('button', { name: 'Send as a link' }).click();
+		await expect(note).toContainText('Saved in My files.');
+		await shot('too-big-kept');
+		await note.getByRole('button', { name: 'Pick the link' }).click();
+		await expect(link).toHaveCount(2);
+		await expect(note).toHaveCount(0);
+		await page.context().unroute('https://office.test/**');
+	}
+	await win.getByRole('button', { name: /Discard/ }).first().click();
+});

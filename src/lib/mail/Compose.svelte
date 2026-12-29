@@ -841,8 +841,7 @@
 	// Files from the provider's picker (keel Office): as attachments, or as
 	// links at the cursor.
 	async function fromPicker() {
-		const sel = window.getSelection();
-		const range = sel && sel.rangeCount && body?.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
+		const range = cursor();
 		let r;
 		try {
 			r = await openPicker('open');
@@ -850,29 +849,69 @@
 			return store.notify(t('m.c.popupBlocked'), undefined, true);
 		}
 		if (r?.type === 'filepicker.files') attach(r.files.map((f) => new File([f.data], f.name, { type: f.type })));
-		else if (r?.type === 'filepicker.links' && r.links.length && body) {
-			const frag = document.createDocumentFragment();
-			for (const l of r.links) {
-				if (!/^https:\/\//.test(l.url)) continue;
-				const a = document.createElement('a');
-				a.href = l.url;
-				a.textContent = l.name;
-				const p = document.createElement('div');
-				p.append(a);
-				frag.append(p);
-			}
-			if (range) {
-				range.collapse(false);
-				range.insertNode(frag);
-			} else body.append(frag);
-			changed();
+		else if (r?.type === 'filepicker.links') insertLinks(r.links, range);
+	}
+	function cursor() {
+		const sel = window.getSelection();
+		return sel && sel.rangeCount && body?.contains(sel.anchorNode) ? sel.getRangeAt(0).cloneRange() : null;
+	}
+	function insertLinks(links: { name: string; url: string }[], range: Range | null) {
+		if (!links.length || !body) return;
+		const frag = document.createDocumentFragment();
+		for (const l of links) {
+			if (!/^https:\/\//.test(l.url)) continue;
+			const a = document.createElement('a');
+			a.href = l.url;
+			a.textContent = l.name;
+			const p = document.createElement('div');
+			p.append(a);
+			frag.append(p);
 		}
+		if (range) {
+			range.collapse(false);
+			range.insertNode(frag);
+		} else body.prepend(frag); // above the signature and what's quoted
+		big = [];
+		bigKept = '';
+		changed();
+	}
+
+	// ─── Files too large for an email ─────────────────────
+	// As Gmail does with Drive: they go as a link, from the provider's
+	// storage. Photos can be made smaller.
+	let big = $state.raw<File[]>([]);
+	let bigKept = $state(''); // where the picker put them, when it gave no links
+	let bigBusy = $state(false);
+	const bigPhotos = $derived(big.length > 0 && big.every((f) => /^image\/(png|jpe?g|webp)$/i.test(f.type)));
+	async function bigAsLinks() {
+		const range = cursor();
+		let r;
+		try {
+			r = await openPicker('link', big.map((f) => ({ name: f.name, type: f.type, data: f })));
+		} catch {
+			return store.notify(t('m.c.popupBlocked'), undefined, true);
+		}
+		if (r?.type === 'filepicker.links') insertLinks(r.links, range);
+		else if (r?.type === 'filepicker.saved') bigKept = r.location || filePicker.name;
+	}
+	async function shrinkBig() {
+		bigBusy = true;
+		const left: File[] = [];
+		for (const f of big) {
+			const small = await smallerPicture(f);
+			if (small && small.size <= MOST) attach([small]);
+			else left.push(f);
+		}
+		bigBusy = false;
+		big = left;
+		if (left.length) store.notify(t('m.c.shrinkFailed', { x: left[0].name }), undefined, true);
 	}
 
 	function attach(files: FileList | File[] | null) {
 		for (const f of files ?? []) {
 			if (f.size > MOST) {
-				store.notify(t('m.t.tooBig', { x: f.name }), undefined, true);
+				big = [...(bigKept ? [] : big), f];
+				bigKept = '';
 				continue;
 			}
 			const key = Date.now() * 100 + seq++;
@@ -1048,8 +1087,8 @@
 		if (!files.length || !body) return;
 		const urls: string[] = [];
 		for (const f of files) {
-			if (f.size > 25 * 1024 * 1024) {
-				store.notify(t('m.t.tooBig', { x: f.name }), undefined, true);
+			if (f.size > MOST) {
+				attach([f]);
 				continue;
 			}
 			try {
@@ -1423,6 +1462,21 @@
 					<button class="tb" onclick={() => removeFile(a.key)} aria-label={t('m.s.remove')}><Icon name="x" size={14} /></button>
 				</div>
 			{/each}
+		</div>
+	{/if}
+	{#if big.length}
+		<div class={['pgp-line', bigKept ? 'orig-line' : 'warn']} role="alert" data-testid="too-big">
+			<Icon name={bigKept ? 'check' : 'alert'} size={15} />
+			<span title={big.map((f) => f.name).join(', ')}>
+				{bigKept ? t('m.c.bigKept', { x: bigKept }) : big.length === 1 ? t('m.c.bigOne', { x: big[0].name, s: fmtSize(big[0].size) }) : t('m.c.bigMany', { n: big.length })}
+			</span>
+			{#if bigKept}
+				<button class="btn sm" onclick={fromPicker}>{t('m.c.bigPick')}</button>
+			{:else}
+				{#if bigPhotos}<button class="btn sm" onclick={shrinkBig} disabled={bigBusy}>{bigBusy ? t('m.c.shrinking') : t('m.c.shrink', { n: big.length })}</button>{/if}
+				{#if filePicker.url}<button class="btn sm" onclick={bigAsLinks} title={t('m.c.bigLinkHint', { x: filePicker.name })}>{t('m.c.bigLink')}</button>{/if}
+			{/if}
+			<button class="tb" onclick={() => ((big = []), (bigKept = ''))} title={t('m.lb.close')} aria-label={t('m.lb.close')}><Icon name="x" size={14} /></button>
 		</div>
 	{/if}
 	{#if tooMuch}

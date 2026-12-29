@@ -11,6 +11,9 @@
 //         goes to the copy's editor itself. A picker that doesn't know
 //         edit reports another mode in filepicker.ready: Petrel then
 //         turns the popup into a save.
+//   link: as save; the picker keeps the files and answers
+//         filepicker.links with a link to each. One that doesn't know
+//         link is turned into a save too.
 // and filepicker.cancel when the user closes it. Messages count only from
 // the picker's origin and window.
 
@@ -42,7 +45,7 @@ function pickerURL(mode: string): URL {
  * was closed; a save that was asked as edit says edited: false. Throws
  * when the browser blocked the popup.
  */
-export function openPicker(mode: 'open' | 'save' | 'edit' | 'invoice', send?: PickedFile[] | Promise<PickedFile[]>): Promise<PickerResult | null> {
+export function openPicker(mode: 'open' | 'save' | 'edit' | 'link' | 'invoice', send?: PickedFile[] | Promise<PickedFile[]>): Promise<PickerResult | null> {
 	const u = pickerURL(mode);
 	const w = window.open(u.toString(), 'petrel-filepicker', mode === 'edit' ? '' : 'popup,width=720,height=680');
 	if (!w) return Promise.reject(new Error('popup blocked'));
@@ -58,8 +61,8 @@ export function openPicker(mode: 'open' | 'save' | 'edit' | 'invoice', send?: Pi
 			if (e.origin !== origin || e.source !== w) return;
 			const m = e.data as { type?: string };
 			if (m?.type === 'filepicker.ready') {
-				if (mode === 'edit' && !fellBack && (m as { mode?: string }).mode !== 'edit') {
-					// An older picker: keep the file instead of editing it.
+				if ((mode === 'edit' || mode === 'link') && !fellBack && (m as { mode?: string }).mode !== mode) {
+					// An older picker: just keep the file.
 					fellBack = true;
 					w.location.href = pickerURL('save').toString();
 					return;

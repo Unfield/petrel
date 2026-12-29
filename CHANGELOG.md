@@ -6,8 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.26.0] - 2026-12-29
+
 ### Added
 
+- A file over 25 MB goes as a link, as with Drive in Gmail: with a file picker such as keel Office (`PETREL_FILES`), Petrel hands it over and puts the link in the message. Photos that large can be made smaller instead. Pickers can answer with the links at once (`mode=link`, see “File picker” in the README).
 - Answering everyone on a message with 20 people or more says how many it goes to, with a button to answer only the sender.
 - New mail to 10 people or more outside your company says that they'll see each other's addresses, with a button that moves them to Bcc.
 
@@ -827,7 +830,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.25.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.26.0...HEAD
+[0.26.0]: https://github.com/Unfield/petrel/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/Unfield/petrel/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/Unfield/petrel/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/Unfield/petrel/compare/v0.22.0...v0.23.0

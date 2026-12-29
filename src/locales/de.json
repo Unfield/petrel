@@ -265,6 +265,12 @@
 		"onWrote": "Am {date} schrieb {name}:",
 		"forwarded": "---------- Weitergeleitete Nachricht ----------",
 		"c": {
+			"bigOne": "{x} ({s}) ist zu groß zum Anhängen: höchstens 25 MB.",
+			"bigMany": "{n} Dateien sind zu groß zum Anhängen: höchstens 25 MB.",
+			"bigLink": "Als Link senden",
+			"bigLinkHint": "Legt es in {x} ab und setzt einen Link in die Nachricht",
+			"bigKept": "Gespeichert in {x}. Der Link kann jetzt in die Nachricht.",
+			"bigPick": "Link auswählen",
 			"tooMuch": "Diese Dateien sind zusammen {x} groß. Die meisten Mailserver nehmen höchstens 25 MB an.",
 			"photos": "{n, plural, one {Dieses Foto ist {x} groß.} other {Diese # Fotos sind zusammen {x} groß.}}",
 			"shrink": "{n, plural, one {Foto verkleinern} other {Fotos verkleinern}}",
