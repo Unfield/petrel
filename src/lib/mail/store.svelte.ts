@@ -2274,7 +2274,15 @@ export class MailStore {
 		const subj = (m.subject || '').replace(/^((re|fwd?|aw|wg)\s*:\s*)+/i, '');
 		const from = m.from[0];
 		if (mode === 'forward') {
-			const head = `${t('m.forwarded')}<br>${escapeHTML(t('m.c.from'))}: ${escapeHTML(display(from))} &lt;${escapeHTML(from?.email ?? '')}&gt;<br>${escapeHTML(t('m.c.subject'))}: ${escapeHTML(m.subject)}`;
+			const people = (l: Summary['from']) => l.map((a) => (a.name && a.name !== a.email ? `${escapeHTML(a.name)} &lt;${escapeHTML(a.email)}&gt;` : escapeHTML(a.email))).join(', ');
+			const head = [
+				t('m.forwarded'),
+				`${escapeHTML(t('m.c.from'))}: ${people(from ? [from] : [])}`,
+				`${escapeHTML(t('m.c.date'))}: ${escapeHTML(new Date(m.date).toLocaleString(locale(), { dateStyle: 'full', timeStyle: 'short' }))}`,
+				`${escapeHTML(t('m.c.subject'))}: ${escapeHTML(m.subject)}`,
+				...(m.to.length ? [`${escapeHTML(t('m.c.to'))}: ${people(m.to)}`] : []),
+				...(m.cc.length ? [`${escapeHTML(t('m.c.cc'))}: ${people(m.cc)}`] : [])
+			].join('<br>');
 			const attachments = (full?.attachments ?? []).filter((a) => !a.inline || !a.cid).map((a) => ({ key: ++this.#seq, name: a.name, size: a.size, type: a.type, message: m.id, part: a.id }));
 			this.compose({ at, mode, accountId: m.accountId, subject: 'Fwd: ' + subj, html: `<br><br><div>${head}<br><br>${body}</div>`, attachments });
 			return;

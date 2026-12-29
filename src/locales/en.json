@@ -366,7 +366,8 @@
 			},
 			"meant": "Did you mean {x}?",
 			"forget": "Don’t suggest again (Shift+Delete)",
-			"forgetX": "Don’t suggest {x} again"
+			"forgetX": "Don’t suggest {x} again",
+			"date": "Date"
 		},
 		"s": {
 			"title": "Settings",
@@ -562,7 +563,7 @@
 			"cal": "Calendar",
 			"calToday": "Today",
 			"calMove": "Later, earlier",
-			"calViews": "Day, week, month, list",
+			"calViews": "Day, week, month, year, list",
 			"calWork": "Work week",
 			"calNew": "New event",
 			"calSearch": "Search events",
@@ -1579,6 +1580,7 @@
 		"day": "Day",
 		"week": "Week",
 		"month": "Month",
+		"year": "Year",
 		"agenda": "Agenda",
 		"new": "New event",
 		"edit": "Edit event",

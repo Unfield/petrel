@@ -593,3 +593,52 @@ test('the title is whole from phone to desktop, and the form keeps day and time 
 	}
 	await ctx.close();
 });
+
+test('a whole year at a glance leads to its months and days', async () => {
+	// Three days in February, and each Tuesday's hour from March on.
+	const calendars = (await (await page.request.get('/api/cal/calendars')).json()) as { id: string }[];
+	const y = new Date().getFullYear();
+	for (const e of [
+		{ title: `Fair ${tag} year`, start: new Date(y, 1, 10, 9), end: new Date(y, 1, 12, 17), repeat: '' },
+		{ title: `Tuesdays ${tag}`, start: new Date(y, 2, 1 + ((9 - new Date(y, 2, 1).getDay()) % 7), 9), end: new Date(y, 2, 1 + ((9 - new Date(y, 2, 1).getDay()) % 7), 10), repeat: 'weekly' }
+	]) {
+		const res = await page.request.post('/api/cal/event', { data: { id: '', calendar: calendars[0].id, allDay: false, location: '', description: '', ...e } });
+		expect(res.ok(), await res.text()).toBe(true);
+	}
+	await page.goto('/mail?view=calendar');
+	await expect(page.locator('.cal-head h2')).toBeVisible();
+	await press('y');
+	const year = page.getByTestId('cal-year');
+	const now = await page.evaluate(() => new Date().getFullYear());
+	await expect(page.locator('.cal-head h2')).toHaveText(String(now));
+	await expect(year.locator('.cy-month')).toHaveCount(12);
+	await expect(year.locator('.cy-day')).toHaveCount(now % 4 ? 365 : 366);
+	await expect(year.locator('.cy-day.today')).toHaveCount(1);
+	const feb = year.locator('.cy-month').nth(1).locator('.cy-day');
+	for (const d of [10, 11, 12]) await expect(feb.nth(d - 1)).toHaveAttribute('aria-label', new RegExp(`Fair ${tag} year`));
+	await expect(feb.nth(12)).not.toHaveAttribute('aria-label', /Fair/);
+	await expect(feb.nth(9).locator('.cy-dots i')).not.toHaveCount(0);
+	await expect(year.locator(`.cy-day[aria-label*="Tuesdays ${tag}"]`).nth(20)).toBeAttached();
+	await shot('year');
+	await press('j');
+	await expect(page.locator('.cal-head h2')).toHaveText(String(now + 1));
+	// Each month begins under its weekday.
+	const lined = await year.locator('.cy-month').evaluateAll((l, y) => l.every((m, i) => {
+		const x = m.querySelector('.cy-day')!.getBoundingClientRect(), dow = m.querySelectorAll('.cy-dow')[new Date(y, i, 1).getDay()].getBoundingClientRect();
+		return Math.abs(x.x + x.width / 2 - dow.x - dow.width / 2) < 2;
+	}), now + 1);
+	expect(lined).toBe(true);
+	await year.locator('.cy-month').nth(4).locator('.cy-day').nth(16).click();
+	await expect(page.locator('.cal-head h2')).toHaveAttribute('aria-label', new RegExp(`May 17, ${now + 1}`));
+	await press('y');
+	await year.getByRole('button', { name: 'October', exact: true }).click();
+	await expect(page.locator('.cal-head h2')).toHaveText(`October ${now + 1}`);
+	await page.setViewportSize({ width: 390, height: 780 });
+	await press('t');
+	await press('y');
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+	await expect(year.locator('.cy-month.now')).toBeInViewport();
+	await shot('year-phone');
+	await page.setViewportSize({ width: 1280, height: 860 });
+	await press('w');
+});

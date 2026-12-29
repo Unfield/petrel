@@ -366,7 +366,8 @@
 			},
 			"meant": "Meintest du {x}?",
 			"forget": "Nicht mehr vorschlagen (Umschalt+Entf)",
-			"forgetX": "{x} nicht mehr vorschlagen"
+			"forgetX": "{x} nicht mehr vorschlagen",
+			"date": "Datum"
 		},
 		"s": {
 			"title": "Einstellungen",
@@ -562,7 +563,7 @@
 			"cal": "Kalender",
 			"calToday": "Heute",
 			"calMove": "Später, früher",
-			"calViews": "Tag, Woche, Monat, Liste",
+			"calViews": "Tag, Woche, Monat, Jahr, Liste",
 			"calWork": "Arbeitswoche",
 			"calNew": "Neuer Termin",
 			"calSearch": "Termine suchen",
@@ -1898,6 +1899,7 @@
 		"day": "Tag",
 		"week": "Woche",
 		"month": "Monat",
+		"year": "Jahr",
 		"agenda": "Liste",
 		"new": "Neuer Termin",
 		"edit": "Termin bearbeiten",

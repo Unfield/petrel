@@ -8,6 +8,7 @@
 	import type { MailStore } from './store.svelte';
 	import { birthdaysOn } from './birthday';
 	import CalendarPrint from './CalendarPrint.svelte';
+	import CalendarYear from './CalendarYear.svelte';
 	import RepeatEditor from './RepeatEditor.svelte';
 	import { nthOf, weekdayOf, weekNumber } from './repeat';
 	import type { CalEvent, Contact, Proposal, RepeatRule, SeriesScope, Task } from './types';
@@ -16,7 +17,7 @@
 	let { store }: { store: MailStore } = $props();
 
 	const HOUR = 48; // px per hour in the week and day views
-	const VIEWS = ['day', 'work', 'week', 'month', 'agenda'] as const;
+	const VIEWS = ['day', 'work', 'week', 'month', 'year', 'agenda'] as const;
 	type View = (typeof VIEWS)[number];
 	// Kept on this device: a phone shows less than a desk.
 	const kept = (typeof localStorage === 'undefined' ? '' : localStorage.getItem('petrel-cal-view')) as View;
@@ -99,6 +100,7 @@
 		}
 		if (view === 'week') return { from: startOfWeek(cursor), to: addDays(startOfWeek(cursor), 7) };
 		if (view === 'agenda') return { from: cursor, to: addDays(cursor, 30) };
+		if (view === 'year') return { from: new Date(cursor.getFullYear(), 0, 1), to: new Date(cursor.getFullYear() + 1, 0, 1) };
 		const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1);
 		const from = startOfWeek(first);
 		return { from, to: addDays(from, 42) };
@@ -110,6 +112,7 @@
 	});
 	const title = $derived.by(() => {
 		if (view === 'month') return fmt({ month: 'long', year: 'numeric' }, cursor);
+		if (view === 'year') return String(cursor.getFullYear());
 		if (view === 'day') return fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }, cursor);
 		const last = addDays(range.to, -1);
 		return `${fmt({ day: 'numeric', month: 'short' }, range.from)} – ${fmt({ day: 'numeric', month: 'short', year: 'numeric' }, last)}`;
@@ -201,9 +204,28 @@
 		});
 	}
 	const cells = $derived.by(() => {
-		if (view === 'agenda') return [];
+		if (view === 'agenda' || view === 'year') return [];
 		if (view !== 'month') return lines(days, false);
 		return Array.from({ length: days.length / 7 }, (_, w) => lines(days.slice(w * 7, w * 7 + 7), true)).flat();
+	});
+	/** For the year: what each day has, and in which colors. */
+	const busy = $derived.by(() => {
+		const out = new Map<string, { colors: string[]; names: string[] }>();
+		if (view !== 'year') return out;
+		const add = (d: Date, color: string, name: string) => {
+			const key = ymd(d);
+			let b = out.get(key);
+			if (!b) out.set(key, (b = { colors: [], names: [] }));
+			if (!b.colors.includes(color)) b.colors.push(color);
+			b.names.push(name);
+		};
+		for (const e of shown) {
+			const at = startOfDay(new Date(Math.max(+new Date(e.start), +range.from)));
+			for (let d = at; d < range.to && covers(e, d); d = addDays(d, 1)) add(d, e.color, e.title || t('cal.untitled'));
+		}
+		for (const x of tasks) add(new Date(x.due!.slice(0, 10) + 'T00:00'), 'var(--text-3)', x.title);
+		if (born.length) for (const d of days) for (const b of birthdays(d)) add(d, '#ec4899', '🎂 ' + (b.c.name || b.c.email));
+		return out;
 	});
 	/** The day of a bar that was taken hold of. */
 	function heldDay(ev: PointerEvent, d: Date, span: number): Date {
@@ -334,6 +356,7 @@
 
 	function step(n: number) {
 		if (view === 'month') go(new Date(cursor.getFullYear(), cursor.getMonth() + n, 1));
+		else if (view === 'year') go(new Date(cursor.getFullYear() + n, cursor.getMonth(), 1));
 		else go(addDays(cursor, n * (view === 'week' || view === 'work' ? 7 : view === 'agenda' ? 30 : 1)));
 	}
 
@@ -695,6 +718,7 @@
 			x: () => show('work'),
 			w: () => show('week'),
 			m: () => show('month'),
+			y: () => show('year'),
 			a: () => show('agenda'),
 			c: () => create(nextFree()),
 			'/': () => searchInput?.focus(),
@@ -860,7 +884,7 @@
 		<button class="tb" onclick={() => step(-1)} title={t('cal.prev')} aria-label={t('cal.prev')}><Icon name="back" /></button>
 		<button class="tb flip" onclick={() => step(1)} title={t('cal.next')} aria-label={t('cal.next')}><Icon name="back" /></button>
 		<h2 aria-label={title}>{#if view === 'day'}<span class="t-long">{title}</span><span class="t-short">{fmt({ weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }, cursor)}</span>{:else}{title}{/if}</h2>
-		{#if weekStart === 1 && view !== 'month' && view !== 'agenda'}<span class="week-no">{t('cal.weekNo', { n: weekNumber(range.from) })}</span>{/if}
+		{#if weekStart === 1 && view !== 'month' && view !== 'year' && view !== 'agenda'}<span class="week-no">{t('cal.weekNo', { n: weekNumber(range.from) })}</span>{/if}
 		{#if loading}<span class="spinner"></span>{/if}
 		<span class="spacer"></span>
 		<label class="cal-search">
@@ -917,6 +941,8 @@
 				</div>
 			{/each}
 		</div>
+	{:else if view === 'year'}
+		<CalendarYear year={cursor.getFullYear()} {busy} onday={(d) => show('day', d)} onmonth={(d) => show('month', d)} />
 	{:else if view === 'agenda'}
 		<div class="agenda">
 			{#each days as d (+d)}
@@ -1128,7 +1154,7 @@
 	.cal { container: cal / inline-size; }
 	.view-pick { display: none; height: 32px; padding: 0 8px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; }
 	.new-ev { white-space: nowrap; flex: none; }
-	@container cal (max-width: 1040px) {
+	@container cal (max-width: 1100px) {
 		.cal-head .views { display: none; }
 		.view-pick { display: block; }
 	}

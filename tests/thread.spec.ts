@@ -586,3 +586,16 @@ test('the card over a sender’s name fits what it holds', async () => {
 	expect(b.x + b.width).toBeLessThanOrEqual(390);
 	await ctx.close();
 });
+
+test('a forwarded message says when it was sent and to whom', async () => {
+	await page.goto('/mail');
+	await page.locator('.row', { hasText: 'Skyline Travel' }).first().click();
+	await expect(page.locator('.msg-body').last()).toBeVisible();
+	await page.keyboard.press('f');
+	const body = page.locator('.compose .c-body, .c-body').last();
+	await expect(body).toContainText('Forwarded message');
+	await expect(body).toContainText(/From: Skyline Travel <bookings@skyline-travel\.test>/);
+	await expect(body).toContainText(/Date: \w+day, \w+ \d+, \d{4} at/);
+	await expect(body).toContainText(/To: .*sam@petrel\.test/);
+	await page.keyboard.press('Escape');
+});
