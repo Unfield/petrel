@@ -117,6 +117,10 @@ export const CAL_COLORS = ['#3b6cf6', '#0f9d8f', '#e8590c', '#7c5cff', '#2f9e44'
 /** What the server says about a change to messages. */
 type Answer = { moved?: Record<string, string>; marked?: boolean };
 
+/** Where one writes, above a quoted message. Lines in blocks of their own:
+ * after a bare line break, Enter would pull the quote into the new line. */
+const EMPTY_LINES = '<div><br></div><div><br></div>';
+
 export class MailStore {
 	accounts = $state<Account[]>([]);
 	accountsLoaded = $state(false);
@@ -2296,7 +2300,7 @@ export class MailStore {
 		// A new message, reply or forward starts with the sender's signature,
 		// above any quoted text; a reopened draft has it already.
 		const sig = signatureOf(id, !!(c.mode || c.replyTo));
-		if (!c.draftId && !signed && sig) html = '<br>' + signatureBlock(sig) + html;
+		if (!c.draftId && !signed && sig) html = '<div><br></div>' + signatureBlock(sig) + html;
 		html = above + html;
 		this.composes = [
 			...this.composes.map((x) => ({ ...x, min: true, max: false })),
@@ -2346,7 +2350,7 @@ export class MailStore {
 				...(m.cc.length ? [`${escapeHTML(t('m.c.cc'))}: ${people(m.cc)}`] : [])
 			].join('<br>');
 			const attachments = (full?.attachments ?? []).filter((a) => !a.inline || !a.cid).map((a) => ({ key: ++this.#seq, name: a.name, size: a.size, type: a.type, message: m.id, part: a.id }));
-			this.compose({ at, mode, images, accountId: m.accountId, subject: 'Fwd: ' + subj, html: `<br><br><div>${head}<br><br>${body}</div>`, attachments });
+			this.compose({ at, mode, images, accountId: m.accountId, subject: 'Fwd: ' + subj, html: `${EMPTY_LINES}<div>${head}<br><br>${body}</div>`, attachments });
 			return;
 		}
 		const replyTo = full?.replyTo?.length ? full.replyTo : m.from;
@@ -2364,7 +2368,7 @@ export class MailStore {
 			showCc: cc.length > 0,
 			subject: 'Re: ' + subj,
 			replyTo: m.id,
-			html: `<br><br><blockquote>${escapeHTML(quoteHeader(m.date, display(from)))}<br>${body}</blockquote>`
+			html: `${EMPTY_LINES}<blockquote>${escapeHTML(quoteHeader(m.date, display(from)))}<br>${body}</blockquote>`
 		}, above);
 	}
 

@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Writing an answer under its conversation, the line being written stays above the buttons instead of behind them.
+- Pressing Enter in an answer no longer makes the quoted message that is folded away show up below the text.
+- Selecting everything in an answer and typing over it no longer deletes the quoted message that is folded away below.
+- On a phone the note about new mail no longer covers an event being filled in.
+
 ## [0.30.0] - 2026-12-29
 
 ### Added

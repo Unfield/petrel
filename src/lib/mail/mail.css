@@ -809,7 +809,9 @@ button.lchip:hover { filter: brightness(1.08); }
 @media (max-width: 720px) { .pop.later-pop { max-width: calc(100vw - 24px); } }
 @media (max-width: 720px) { .app:has(.compose:not(.min, .inline)) .toast { bottom: 112px; } }
 /* Above an event being changed, whose Save is at the bottom. */
-@media (max-width: 899px) { :root:has(.ev-dialog) .toast { bottom: auto; top: max(12px, env(safe-area-inset-top)); } }
+@media (max-width: 899px) { :root:has(.ev-dialog) .toast { bottom: auto; top: max(12px, env(safe-area-inset-top)); }
+  /* News of mail can wait while an event is filled in: it would lie on its title. */
+  :root:has(.ev-dialog) .toast.news { display: none; } }
 @media (min-width: 721px) { .only-m { display: none; } }
 @container reader (max-width: 600px) {
   .mh-ago { display: none; }

@@ -137,6 +137,15 @@ test('replies end with a signature of their own, or none', async () => {
 	await page.reload();
 	await expect(part('signature').getByRole('textbox', { name: 'Reply signature' })).toHaveText('Best, Sam');
 	await expect(await reply()).toHaveText('Best, Sam');
+	// A new line above it is not part of it.
+	const text = page.getByTestId('inline-reply').locator('.c-body');
+	await expect(text).toBeFocused();
+	await page.keyboard.type('One');
+	await page.keyboard.press('Enter');
+	await page.keyboard.type('Two');
+	await expect(text).toContainText('Two');
+	await expect(text.locator('[data-signature]')).toHaveCount(1);
+	await expect(text.locator('[data-signature]')).toHaveText('Best, Sam');
 	await page.getByRole('button', { name: 'Compose' }).first().click();
 	await expect(page.locator('.compose:not(.min) [data-signature]').last()).toContainText('Sam Taylor');
 	await choose('None');

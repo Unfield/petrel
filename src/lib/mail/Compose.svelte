@@ -10,6 +10,7 @@
 	import { plainText } from './translate';
 	import { emailsOn, formatAddress, isEmail, outsiders, parseAddress, splitAddresses, strangers } from './addresses';
 	import { countHeld, hold as holdBack, release, showHeld } from './held';
+	import { aboveBar } from './caret';
 	import Icon from './Icon.svelte';
 	import LinkEditor from './LinkEditor.svelte';
 	import { cleanPaste, hasText } from './paste';
@@ -1285,7 +1286,23 @@
 	function tidyUp(e: InputEvent) {
 		if (body && /^(delete|historyRedo)/.test(e.inputType ?? '')) afterDelete(body);
 	}
+	/** Everything written, without the quoted message folded away below it:
+	 * typing over the selection would take that along unseen. */
+	function selectOwn(): boolean {
+		const quote = folded ? body?.querySelector(':scope > blockquote') : null;
+		const last = quote?.previousSibling;
+		if (!body || !last) return false;
+		const range = document.createRange();
+		range.setStart(body, 0);
+		if (last instanceof HTMLBRElement) range.setEndBefore(last);
+		else range.setEnd(last, last instanceof Element ? last.childNodes.length : (last.textContent?.length ?? 0));
+		const sel = getSelection();
+		sel?.removeAllRanges();
+		sel?.addRange(range);
+		return true;
+	}
 	function bodyKeys(e: KeyboardEvent) {
+		if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === 'a' && selectOwn()) return e.preventDefault();
 		if (e.key === ' ' && !e.metaKey && !e.ctrlKey && !e.altKey && autoList(e)) return;
 		if (colon && eOptions.length && !e.isComposing) {
 			const n = eOptions.length;
@@ -1445,7 +1462,7 @@
 			onkeydown={(e) => e.key === 'Enter' && (e.preventDefault(), body?.focus())}
 		/>
 	</div>{/if}
-	<div class={['c-body', { folded }]} style={writeStyle(store.prefs)} contenteditable="true" bind:this={body} data-placeholder={t('m.c.body')} oninput={(e) => (tidyUp(e as unknown as InputEvent), autoLink(e as unknown as InputEvent), changed(), mentionCheck(), emojiCheck(e as unknown as InputEvent), lookAt())} onkeydown={bodyKeys} onkeyup={unfoldAt} onclick={bodyClick} onblur={() => setTimeout(() => ((mention = null), (mOptions = [])), 150)} onpaste={paste} oncopy={() => (copied = squeeze(getSelection()?.toString() ?? ''))} oncut={() => (copied = squeeze(getSelection()?.toString() ?? ''))} role="textbox" aria-multiline="true" tabindex="0"></div>
+	<div class={['c-body', { folded }]} style={writeStyle(store.prefs)} contenteditable="true" bind:this={body} {@attach inline && aboveBar(() => root?.querySelector<HTMLElement>('.c-foot'), () => root?.closest<HTMLElement>('.reader-scroll'))} data-placeholder={t('m.c.body')} oninput={(e) => (tidyUp(e as unknown as InputEvent), autoLink(e as unknown as InputEvent), changed(), mentionCheck(), emojiCheck(e as unknown as InputEvent), lookAt())} onkeydown={bodyKeys} onkeyup={unfoldAt} onclick={bodyClick} onblur={() => setTimeout(() => ((mention = null), (mOptions = [])), 150)} onpaste={paste} oncopy={() => (copied = squeeze(getSelection()?.toString() ?? ''))} oncut={() => (copied = squeeze(getSelection()?.toString() ?? ''))} role="textbox" aria-multiline="true" tabindex="0"></div>
 	{#if held && !folded}
 		<div class="pgp-line held-line" role="status" data-testid="held">
 			<Icon name="shield" size={15} />

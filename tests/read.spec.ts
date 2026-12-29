@@ -55,7 +55,27 @@ test('an answer is written under the conversation', async () => {
 	await expect(page.locator('.reply-bar')).toHaveCount(0);
 	await expect(inline().locator('.rcpt .who')).toHaveCount(3);
 	await page.keyboard.type('Sounds good to me');
+	// The line being written is above the buttons, also as it grows.
+	const clear = () => page.evaluate(() => {
+		const at = getSelection()!.getRangeAt(0).getBoundingClientRect();
+		const box = document.querySelector('.reader-scroll')!.getBoundingClientRect();
+		return at.bottom <= document.querySelector('.compose.inline .c-foot')!.getBoundingClientRect().top && at.top >= box.top;
+	});
+	await expect.poll(clear).toBe(true);
 	await shot('inline');
+	for (let i = 0; i < 12; i++) {
+		await page.keyboard.press('Enter');
+		await page.keyboard.type(`Line ${i}`);
+		await expect.poll(clear).toBe(true);
+	}
+	await expect(inline().locator('.c-body.folded > blockquote')).toHaveCount(1);
+	expect(await inline().locator('.c-body > blockquote').evaluate((e) => e.clientHeight)).toBe(0);
+	await shot('inline-long');
+	// Typing over everything leaves the quote below, which isn't seen.
+	await page.keyboard.press('ControlOrMeta+a');
+	await page.keyboard.type('Sounds good to me');
+	await expect(inline().locator('.c-body')).not.toContainText('Line');
+	expect(await inline().locator('.c-body').evaluate((e) => [...e.childNodes].filter((n) => (n as Element).tagName !== 'BLOCKQUOTE').map((n) => n.textContent).join(''))).toContain('Sounds good to me');
 	// The quote is folded, but there.
 	await expect(page.getByTestId('unfold')).toBeVisible();
 	await expect(inline().locator('.c-body > blockquote')).toHaveCount(1);
