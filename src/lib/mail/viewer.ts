@@ -31,6 +31,12 @@ export function shownAs(a: Pick<Attachment, 'name' | 'type'>): Shown | null {
 	return null;
 }
 
+/** Whether the lightbox can show it here. */
+export function viewable(a: Pick<Attachment, 'name' | 'type'>): boolean {
+	const as = shownAs(a);
+	return !!as && (as !== 'pdf' || embedsPDF());
+}
+
 /** The type to play or show the bytes as: never one that runs as a page. */
 export function safeType(a: Attachment, as: Shown): string {
 	if (as === 'pdf') return 'application/pdf';

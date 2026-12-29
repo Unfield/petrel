@@ -199,6 +199,41 @@ export async function pictureURL(f: File, max = 1600): Promise<string> {
 	}
 }
 
+/**
+ * A photo made smaller, to send as a file: 2048 pixels at most, which fills
+ * a screen. Null when that wouldn't save much.
+ */
+export async function smallerPicture(f: File, max = 2048): Promise<File | null> {
+	if (!/^image\/(png|jpe?g|webp)$/i.test(f.type)) return null;
+	const url = URL.createObjectURL(f);
+	try {
+		const img = new Image();
+		img.src = url;
+		await img.decode();
+		const scale = Math.min(1, max / Math.max(img.naturalWidth, img.naturalHeight));
+		const canvas = document.createElement('canvas');
+		canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+		canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
+		const g = canvas.getContext('2d', { willReadFrequently: true });
+		if (!g) return null;
+		g.drawImage(img, 0, 0, canvas.width, canvas.height);
+		// What shows through would turn black as a JPEG.
+		let clear = false;
+		if (!/jpe?g$/i.test(f.type)) {
+			const d = g.getImageData(0, 0, canvas.width, canvas.height).data;
+			for (let i = 3; i < d.length && !clear; i += 4) clear = d[i] < 255;
+		}
+		const type = clear ? 'image/png' : 'image/jpeg';
+		const b = await new Promise<Blob | null>((ok) => canvas.toBlob(ok, type, 0.85));
+		if (!b || b.size > f.size * 0.8) return null;
+		return new File([b], clear ? f.name.replace(/\.\w+$/, '.png') : /\.jpe?g$/i.test(f.name) ? f.name : f.name.replace(/(\.\w+)?$/, '.jpg'), { type });
+	} catch {
+		return null;
+	} finally {
+		URL.revokeObjectURL(url);
+	}
+}
+
 // Endings a link's text must have to count as a web address, so a file
 // name such as report.docx is not taken for one.
 const WEB_TLDS = new Set('com net org de io run at ch uk eu fr it nl es be pl dk se no fi cz info biz app dev co me us online shop store email cloud ai tv xyz'.split(' '));

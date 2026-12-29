@@ -6,7 +6,7 @@
 	import Icon from './Icon.svelte';
 	import Lightbox from './Lightbox.svelte';
 	import MessageBody from './MessageBody.svelte';
-	import { embedsPDF, shownAs } from './viewer';
+	import { viewable } from './viewer';
 	import type { Address, Attachment } from './types';
 	import { fmtLong, fmtSize, fileExt } from './util';
 
@@ -17,10 +17,6 @@
 	let failed = $state(false);
 	let images = $state(false);
 	let lightbox = $state<{ files: Attachment[]; index: number } | null>(null);
-	const viewable = (a: Attachment) => {
-		const as = shownAs(a);
-		return !!as && (as !== 'pdf' || embedsPDF());
-	};
 	function show(e: MouseEvent, a: Attachment) {
 		if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0 || !viewable(a)) return;
 		e.preventDefault();

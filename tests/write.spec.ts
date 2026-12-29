@@ -772,3 +772,54 @@ test('joined lines, emptied messages, pasted bold and lists in lists stay clean'
 	expect((await sent).postDataJSON().html).toMatch(/<li>a<ul><li>b<\/li><\/ul><\/li>/);
 	await expect(page.getByText('Message sent')).toBeVisible();
 });
+
+test('attached files can be looked at, and photos made smaller', async () => {
+	await compose();
+	const win = page.locator('.compose:not(.min)');
+	const files = win.locator('.c-file');
+	const photo = Buffer.from(await page.evaluate(() => {
+		const c = document.createElement('canvas');
+		c.width = 3200; c.height = 2400;
+		const g = c.getContext('2d')!;
+		const d = g.createImageData(c.width, c.height);
+		for (let i = 0; i < d.data.length; i += 4) { d.data[i] = Math.random() * 255; d.data[i + 1] = i % 255; d.data[i + 2] = Math.random() * 90; d.data[i + 3] = 255; }
+		g.putImageData(d, 0, 0);
+		return c.toDataURL('image/jpeg', 0.95).split(',')[1];
+	}), 'base64');
+	expect(photo.length).toBeGreaterThan(3_000_000);
+	await win.locator('input[type=file]').first().setInputFiles([{ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('to look at') }, { name: 'beach.jpg', mimeType: 'image/jpeg', buffer: photo }]);
+	await expect(files.locator('.c-progress')).toHaveCount(0);
+	await files.filter({ hasText: 'notes.txt' }).locator('a').click();
+	const box = page.getByTestId('lightbox');
+	await expect(box.locator('pre')).toHaveText('to look at');
+	await page.keyboard.press('ArrowRight');
+	await expect.poll(() => box.locator('img').evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBe(3200);
+	expect(await box.evaluate((el) => el.getBoundingClientRect().width - innerWidth)).toBe(0);
+	await shot('file-large');
+	await page.keyboard.press('Escape');
+	await expect(box).toHaveCount(0);
+	await expect(win).toBeVisible(); // only the picture closes
+
+	const size = () => page.evaluate(async () => (await (await fetch((document.querySelector('.compose:not(.min) .c-file:nth-child(2) a') as HTMLAnchorElement).href)).blob()).size);
+	await shot('big-photo');
+	await win.getByTestId('big-photos').getByRole('button', { name: 'Shrink the photo' }).click();
+	await expect(win.getByTestId('shrunk')).toContainText('smaller now');
+	await expect(files.locator('.c-progress')).toHaveCount(0);
+	expect(await size()).toBeLessThan(photo.length / 2);
+	await expect.poll(() => files.nth(1).locator('img').evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBe(2048);
+	await shot('shrunk');
+	await win.getByRole('button', { name: 'Send the originals' }).click();
+	await expect(win.getByTestId('shrunk')).toHaveCount(0);
+	expect(await size()).toBe(photo.length);
+
+	// Too much for a mail server is said at once, not after sending.
+	const big = (name: string) => ({ name, mimeType: 'application/zip', buffer: Buffer.alloc(13 * 1024 * 1024) });
+	await win.locator('input[type=file]').first().setInputFiles([big('a.zip'), big('b.zip')]);
+	await expect(win.getByTestId('too-much')).toContainText('25 MB');
+	await expect(files.locator('.c-progress')).toHaveCount(0);
+	await shot('too-much');
+	await files.filter({ hasText: 'b.zip' }).getByRole('button', { name: 'Remove' }).click();
+	await expect(win.getByTestId('too-much')).toHaveCount(0);
+	expect(await page.evaluate(async () => (await fetch('/api/mail/upload?id=nothing')).status)).toBe(404);
+	await win.getByRole('button', { name: /Discard/ }).first().click();
+});

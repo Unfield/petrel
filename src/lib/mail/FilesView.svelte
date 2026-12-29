@@ -7,7 +7,7 @@
 	import { t, type MessageKey } from '@ternkit/tern';
 	import Icon from './Icon.svelte';
 	import Lightbox from './Lightbox.svelte';
-	import { embedsPDF, shownAs } from './viewer';
+	import { viewable } from './viewer';
 	import AttachedMessage from './AttachedMessage.svelte';
 	import { filePicker, openPicker } from './filepicker.svelte';
 	import type { MailStore } from './store.svelte';
@@ -174,10 +174,7 @@
 	};
 
 	// Looking at one goes on to the next of the list that can be shown.
-	const viewable = (e: Entry) => {
-		const as = shownAs({ name: e.name, type: '' });
-		return !!as && (as !== 'pdf' || embedsPDF());
-	};
+	const canShow = (e: Entry) => viewable({ name: e.name, type: '' });
 	const looked = new SvelteMap<string, Attachment>();
 	async function fetchFor(e: Entry) {
 		const k = keyOf(e);
@@ -205,8 +202,8 @@
 	}
 
 	async function open(e: Entry) {
-		if (viewable(e)) {
-			const list = shown.filter(viewable);
+		if (canShow(e)) {
+			const list = shown.filter(canShow);
 			return void (lightbox = { list, index: list.indexOf(e) });
 		}
 		// A tab can only open on the click itself: open it now, fill it later.

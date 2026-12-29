@@ -46,6 +46,16 @@ func (m *MailAccounts) SaveUpload(ctx context.Context, userID int64, name, typ s
 	return u, err
 }
 
+// OpenUpload is a file its user has uploaded and not sent yet.
+func (m *MailAccounts) OpenUpload(ctx context.Context, userID int64, id string) (mail.File, error) {
+	var f mail.File
+	err := m.db.QueryRowContext(ctx, `SELECT name, type, data FROM uploads WHERE id = ? AND user_id = ?`, id, userID).Scan(&f.Name, &f.Type, &f.Data)
+	if errors.Is(err, sql.ErrNoRows) {
+		return f, kit.NotFound()
+	}
+	return f, err
+}
+
 // FileRef is an attachment to send: an upload, or a part of a message
 // (forwarding, or a draft's attachments).
 type FileRef struct {

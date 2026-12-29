@@ -10,7 +10,7 @@
 	import Icon from './Icon.svelte';
 	import InviteCard from './InviteCard.svelte';
 	import Lightbox from './Lightbox.svelte';
-	import { embedsPDF, shownAs } from './viewer';
+	import { shownAs, viewable } from './viewer';
 	import AttachedMessage from './AttachedMessage.svelte';
 	import { canSpeak, pauseSpeaking, readableText, speak, speech, stopSpeaking } from './speak.svelte';
 	import LabelMenu from './LabelMenu.svelte';
@@ -132,10 +132,6 @@
 		const known = [...new Set(files.filter((a) => !!a))];
 		lightbox = { files: known, index: known.indexOf(at) };
 	}
-	const viewable = (a: Attachment) => {
-		const as = shownAs(a);
-		return !!as && (as !== 'pdf' || embedsPDF());
-	};
 	// An attached message (.eml) opens in Petrel, as Gmail does.
 	let attached = $state<{ messageId: string; part: string; name: string } | null>(null);
 	function show(a: Attachment, files: Attachment[], e?: MouseEvent) {

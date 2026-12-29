@@ -1,7 +1,9 @@
-// Package upload keeps a file to attach to a message being written.
+// Package upload keeps a file to attach to a message being written, and
+// shows it to its writer until it's sent.
 package upload
 
 import (
+	"bytes"
 	"io"
 	"net/http"
 
@@ -12,10 +14,16 @@ import (
 
 var Access = kit.SignedIn
 
+func GET(ctx *kit.Ctx) error {
+	f, err := app.Current.Mail.OpenUpload(ctx, app.UserID(ctx), ctx.URL().Query().Get("id"))
+	if err != nil {
+		return err
+	}
+	return app.ServeFile(ctx, f.Name, f.Type, bytes.NewReader(f.Data))
+}
+
 func POST(ctx *kit.Ctx) error {
-	r := ctx.Request
-	r.Body = http.MaxBytesReader(ctx.Writer(), r.Body, app.MaxUpload+1<<20)
-	f, h, err := r.FormFile("file")
+	f, h, err := ctx.Request.FormFile("file")
 	if err != nil {
 		return kit.Error(http.StatusBadRequest, ctx.T("e.tooLarge"))
 	}

@@ -102,7 +102,8 @@
 	const tab = $derived(url && a && /^(image\/(png|jpe?g|gif|webp)|application\/pdf|text\/plain)$/i.test(a.type));
 </script>
 
-<div class="lb" role="dialog" aria-modal="true" aria-label={a?.name} tabindex="-1" bind:this={box} onclick={(e) => e.target === e.currentTarget && close()} onkeydown={() => {}} data-testid="lightbox">
+<!-- In the top layer, over whatever window it is opened from. -->
+<div class="lb" popover="manual" {@attach (el: HTMLElement) => el.showPopover()} role="dialog" aria-modal="true" aria-label={a?.name} tabindex="-1" bind:this={box} onclick={(e) => e.target === e.currentTarget && close()} onkeydown={() => {}} data-testid="lightbox">
 	<header>
 		<span class="lb-name">{a?.name}<small>{a?.size ? fmtSize(a.size) : ''}{files.length > 1 ? `${a?.size ? ' · ' : ''}${index + 1}/${files.length}` : ''}</small></span>
 		{#if a && url && edit?.can(a)}<button class="lb-btn lb-edit" onclick={() => edit.open(a)} data-testid="lightbox-edit"><Icon name="edit" size={16} /><span>{t('m.r.editCopy', { x: edit.name })}</span></button>{/if}
@@ -182,7 +183,7 @@
 {/snippet}
 
 <style>
-	.lb { position: fixed; inset: 0; z-index: 1000; background: rgb(0 0 0 / 0.86); display: grid; place-items: center; outline: none; }
+	.lb { position: fixed; inset: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; color: #fff; overflow: hidden; z-index: 1000; background: rgb(0 0 0 / 0.86); display: grid; place-items: center; outline: none; }
 	header { position: absolute; top: 0; inset-inline: 0; display: flex; align-items: center; gap: 6px; padding: 12px 16px; color: #fff; background: linear-gradient(rgb(0 0 0 / 0.5), transparent); }
 	.lb-name { flex: 1; min-width: 0; font-size: 14px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.lb-name small { font-weight: 400; opacity: 0.7; margin-inline-start: 10px; }

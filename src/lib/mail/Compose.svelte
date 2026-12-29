@@ -17,13 +17,15 @@
 	import { cellAt, putCursor, step, tableHTML } from './table';
 	import TableMenu from './TableMenu.svelte';
 	import Recipients from './Recipients.svelte';
+	import Lightbox from './Lightbox.svelte';
+	import { shownAs, viewable } from './viewer';
 	import type { MailStore } from './store.svelte';
 	import { serverSaid } from './store.svelte';
 	import { asPlainText } from './plain';
 	import { afterDelete, nestLists } from './tidy';
-	import type { Compose, OutFile, DraggedPart } from './types';
+	import type { Attachment, Compose, OutFile, DraggedPart } from './types';
 	import { PART_TYPE } from './types';
-	import { FONTS as FONT_CSS, writeStyle, escapeHTML, fmtSize, isMac, isPicture, pictureURL, signatureBlock, signatureOf, fileExt } from './util';
+	import { FONTS as FONT_CSS, writeStyle, escapeHTML, fmtSize, isMac, isPicture, pictureURL, smallerPicture, signatureBlock, signatureOf, fileExt } from './util';
 
 	let { store, c, inline = false }: { store: MailStore; c: Compose; inline?: boolean } = $props();
 	// A begun answer whose conversation isn't open waits as a minimized window.
@@ -284,6 +286,10 @@
 		const lost = c.attachments.find((a) => a.error);
 		if (lost) {
 			store.notify(t('m.c.notUploaded', { x: lost.name }), undefined, true);
+			return false;
+		}
+		if (tooMuch) {
+			store.notify(t('m.c.tooMuch', { x: fmtSize(total) }), undefined, true);
 			return false;
 		}
 		if (retry && !sendBare && !c.attachments.length && mentionsFile()) {
@@ -832,7 +838,7 @@
 
 	function attach(files: FileList | File[] | null) {
 		for (const f of files ?? []) {
-			if (f.size > 25 * 1024 * 1024) {
+			if (f.size > MOST) {
 				store.notify(t('m.t.tooBig', { x: f.name }), undefined, true);
 				continue;
 			}
@@ -854,7 +860,6 @@
 		xhr.onload = () => {
 			if (xhr.status === 200) {
 				const u = JSON.parse(xhr.responseText);
-				sources.delete(key);
 				patchFile(key, { upload: u.id, type: u.type, progress: undefined });
 				changed();
 			} else {
@@ -897,6 +902,70 @@
 		update({ attachments: [...c.attachments, ...add] });
 		changed();
 	}
+	// ─── Looking at the files, and their size ─────────────
+	// What most mail servers take, all files together.
+	const MOST = 25 * 1024 * 1024;
+	const total = $derived(c.attachments.reduce((n, a) => n + (a.error ? 0 : a.size), 0));
+	const tooMuch = $derived(total > MOST);
+	const fileURL = (a: OutFile) =>
+		a.upload ? `/api/mail/upload?id=${encodeURIComponent(a.upload)}` : a.message && a.part && a.type !== 'message/rfc822' ? `/api/mail/attachment?id=${encodeURIComponent(a.message)}&part=${encodeURIComponent(a.part)}` : '';
+	let lightbox = $state<{ files: Attachment[]; index: number; from: HTMLElement } | null>(null);
+	function look(e: MouseEvent, a: OutFile) {
+		if (e.metaKey || e.ctrlKey || e.shiftKey || !viewable(a)) return;
+		e.preventDefault();
+		const list = c.attachments.filter((x) => fileURL(x) && viewable(x));
+		lightbox = { files: list.map((x) => ({ id: String(x.key), name: x.name, type: x.type, size: x.size, url: fileURL(x) }) as Attachment), index: list.indexOf(a), from: e.currentTarget as HTMLElement };
+	}
+
+	// Photos straight from a camera are far bigger than a screen shows.
+	const isPhoto = (a: OutFile) => /^image\/(png|jpe?g|webp)$/i.test(a.type) && a.size > 1_000_000 && a.progress === undefined && !a.error && !!fileURL(a);
+	const photos = $derived(c.attachments.filter((a) => isPhoto(a) && !tried.includes(a.key)));
+	const photoSize = $derived(photos.reduce((n, a) => n + a.size, 0));
+	let tried = $state<number[]>([]); // made smaller, or not worth it
+	let whole = $state.raw<OutFile[]>([]); // as they were
+	let shrinking = $state(false);
+	let keepBig = $state(false);
+	const now = $derived(whole.map((w) => c.attachments.find((a) => a.key === w.key)).filter((a) => !!a));
+	const saved = $derived(now.reduce((n, a) => n + whole.find((w) => w.key === a.key)!.size - a.size, 0));
+	async function shrink() {
+		shrinking = true;
+		let failed = '';
+		for (const a of photos) {
+			try {
+				let f = sources.get(a.key);
+				if (!f) {
+					const r = await fetch(fileURL(a));
+					if (!r.ok) throw new Error();
+					f = new File([await r.blob()], a.name, { type: a.type });
+				}
+				const small = await smallerPicture(f);
+				tried = [...tried, a.key];
+				// Taken away meanwhile, it stays away.
+				if (!small || !store.composes.find((x) => x.key === c.key)?.attachments.some((x) => x.key === a.key)) continue;
+				whole = [...whole.filter((w) => w.key !== a.key), a];
+				sources.set(a.key, small);
+				patchFile(a.key, { name: small.name, size: small.size, type: small.type, progress: 0, upload: undefined, message: undefined, part: undefined });
+				upload(a.key, small);
+			} catch {
+				tried = [...tried, a.key];
+				failed = a.name;
+			}
+		}
+		shrinking = false;
+		if (failed) store.notify(t('m.c.shrinkFailed', { x: failed }), undefined, true);
+		else if (!whole.length) store.notify(t('m.c.shrinkNone'));
+	}
+	function unshrink() {
+		for (const w of whole) {
+			sources.delete(w.key);
+			patchFile(w.key, { name: w.name, size: w.size, type: w.type, upload: w.upload, message: w.message, part: w.part, progress: undefined, error: undefined });
+		}
+		tried = tried.filter((k) => !whole.some((w) => w.key === k));
+		whole = [];
+		keepBig = true;
+		changed();
+	}
+
 	function removeFile(key: number) {
 		sources.delete(key);
 		update({ attachments: c.attachments.filter((a) => a.key !== key) });
@@ -1297,13 +1366,34 @@
 		<div class="c-files">
 			{#each c.attachments as a (a.key)}
 				<div class={['c-file', { error: !!a.error }]} title={a.error ?? a.name}>
-					<span class={['att-ic', { img: a.type.startsWith('image/'), doc: !a.type.startsWith('image/') && a.type !== 'application/pdf' }]}>{#if fileExt(a.name)}{fileExt(a.name)}{:else}<Icon name="file" size={16} />{/if}</span>
-					<span class="c-file-meta"><b>{a.name}</b><span>{a.error ?? (a.progress !== undefined ? `${Math.round(a.progress * 100)} %` : (a.type === 'message/rfc822' && !a.size ? t('m.fwdAtt.kind') : fmtSize(a.size)))}</span></span>
+					{const url = $derived(fileURL(a))}
+					{#snippet inside()}
+						{#if url && shownAs(a) === 'picture' && a.size < 6 << 20}<img class="c-thumb" src={url} alt="" />{:else}<span class={['att-ic', { img: a.type.startsWith('image/'), doc: !a.type.startsWith('image/') && a.type !== 'application/pdf' }]}>{#if fileExt(a.name)}{fileExt(a.name)}{:else}<Icon name="file" size={16} />{/if}</span>{/if}
+						<span class="c-file-meta"><b>{a.name}</b><span>{a.error ?? (a.progress !== undefined ? `${Math.round(a.progress * 100)} %` : (a.type === 'message/rfc822' && !a.size ? t('m.fwdAtt.kind') : fmtSize(a.size)))}</span></span>
+					{/snippet}
+					{#if url}<a class="c-file-open" href={url + '&download=1'} download={a.name} draggable="false" title={viewable(a) ? a.name : `${t('m.a.download')} ${a.name}`} onclick={(e) => look(e, a)}>{@render inside()}</a>{:else}{@render inside()}{/if}
 					{#if a.progress !== undefined}<i class="c-progress" style:width="{a.progress * 100}%"></i>{/if}
 					{#if a.error && sources.has(a.key)}<button class="tb" onclick={() => uploadAgain(a.key)} title={t('m.net.retry')} aria-label={t('m.net.retry')} data-testid="upload-again"><Icon name="refresh" size={14} /></button>{/if}
 					<button class="tb" onclick={() => removeFile(a.key)} aria-label={t('m.s.remove')}><Icon name="x" size={14} /></button>
 				</div>
 			{/each}
+		</div>
+	{/if}
+	{#if tooMuch}
+		<div class="pgp-line warn" role="alert" data-testid="too-much">
+			<Icon name="alert" size={15} /><span>{t('m.c.tooMuch', { x: fmtSize(total) })}</span>
+			{#if photos.length}<button class="btn sm" onclick={shrink} disabled={shrinking}>{shrinking ? t('m.c.shrinking') : t('m.c.shrink', { n: photos.length })}</button>{/if}
+		</div>
+	{:else if whole.length && now.length}
+		<div class="pgp-line orig-line" role="status" data-testid="shrunk">
+			<Icon name="check" size={15} /><span>{t('m.c.shrunk', { n: now.length, x: fmtSize(Math.max(saved, 0)) })}</span>
+			<button class="btn sm" onclick={unshrink} disabled={shrinking || now.some((a) => a.progress !== undefined)}>{t('m.c.shrinkUndo')}</button>
+		</div>
+	{:else if photoSize > 3_000_000 && !keepBig}
+		<div class="pgp-line orig-line" data-testid="big-photos">
+			<Icon name="image" size={15} /><span>{t('m.c.photos', { n: photos.length, x: fmtSize(photoSize) })}</span>
+			<button class="btn sm" onclick={shrink} disabled={shrinking}>{shrinking ? t('m.c.shrinking') : t('m.c.shrink', { n: photos.length })}</button>
+			<button class="tb" onclick={() => (keepBig = true)} aria-label={t('m.lb.close')}><Icon name="x" size={14} /></button>
 		</div>
 	{/if}
 	{#if dragging}<div class="c-drop"><Icon name="clip" size={22} />{t('m.c.attachDrop')}</div>{/if}
@@ -1474,6 +1564,8 @@
 		<button class="tb" onclick={discard} title={t('m.c.discard')}><Icon name="trash" size={17} /></button>
 	</footer>
 </div>
+
+{#if lightbox}<Lightbox files={lightbox.files} bind:index={lightbox.index} close={() => { const from = lightbox?.from; lightbox = null; from?.focus(); }} />{/if}
 
 <style>
 	.pgp-line {

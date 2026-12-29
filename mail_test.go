@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -154,6 +155,34 @@ func TestMailEndToEnd(t *testing.T) {
 	var upload app.Upload
 	if err := json.Unmarshal([]byte(up.Body), &upload); err != nil || upload.ID == "" {
 		t.Fatalf("upload: %d %s", up.Status, up.Body)
+	}
+	// Its writer can look at it, larger ones than Tern's 1 MB go up too, and
+	// so do messages with pictures in the text.
+	if r := c.Get("/api/mail/upload?id=" + upload.ID); r.Status != 200 || r.Body != "the plan" {
+		t.Errorf("looking at the upload: %d %q", r.Status, r.Body)
+	}
+	if r := c.Get("/api/mail/upload?id=none"); r.Status != 404 {
+		t.Errorf("an unknown upload: %d", r.Status)
+	}
+	for _, x := range []struct{ size, status int }{{5 << 20, 200}, {25 << 20, 200}, {25<<20 + 1, 413}, {40 << 20, 400}} {
+		var body bytes.Buffer
+		mw := multipart.NewWriter(&body)
+		fw, _ := mw.CreateFormFile("file", "photo.jpg")
+		fw.Write(make([]byte, x.size))
+		mw.Close()
+		req, _ := http.NewRequest("POST", c.URL("/api/mail/upload"), &body)
+		req.Header.Set("Content-Type", mw.FormDataContentType())
+		req.Header.Set("Accept", "application/json")
+		if r := c.Do(req); r.Status != x.status {
+			t.Errorf("a file of %d bytes: %d %s, want %d", x.size, r.Status, r.Body, x.status)
+		}
+	}
+	picture := `<img src="data:image/png;base64,` + base64.StdEncoding.EncodeToString(make([]byte, 3<<20)) + `">`
+	var large struct{ ID string }
+	if s := api(t, c, "POST", "/api/mail/draft", map[string]any{"accountId": acc, "subject": "Pictures", "html": picture}, &large); s != 200 || large.ID == "" {
+		t.Errorf("a draft with 3 MB of pictures: %d", s)
+	} else if s := api(t, c, "POST", "/api/mail/actions", map[string]any{"action": "delete", "ids": []string{large.ID}}, nil); s != 200 {
+		t.Errorf("deleting it: %d", s)
 	}
 	draft := map[string]any{"accountId": acc, "to": "Ada <ada@example.test>", "subject": "With a file", "html": "<p>See <b>attached</b></p>",
 		"attachments": []map[string]string{{"upload": upload.ID}}}

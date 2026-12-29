@@ -74,6 +74,7 @@ func newServer(logger *slog.Logger) (*kit.App, error) {
 		// The language shared with other apps (PETREL_SHARED_LANG_COOKIE)
 		// comes first.
 		kit.WithHook(a.Shared.Hook),
+		kit.WithHook(app.BodyLimits),
 	)
 }
 

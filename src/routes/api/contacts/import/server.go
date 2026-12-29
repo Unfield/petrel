@@ -17,9 +17,7 @@ type Out struct {
 }
 
 func POST(ctx *kit.Ctx) error {
-	r := ctx.Request
-	r.Body = http.MaxBytesReader(ctx.Writer(), r.Body, 11<<20)
-	f, _, err := r.FormFile("file")
+	f, _, err := ctx.Request.FormFile("file")
 	if err != nil {
 		return kit.Error(http.StatusBadRequest, ctx.T("acc.c.noFile"))
 	}
