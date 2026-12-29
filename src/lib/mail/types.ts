@@ -277,6 +277,14 @@ export interface Proposal {
 	when: string;
 }
 
+/** What else is known about a contact; phones are further numbers. */
+export interface ContactDetails {
+	phones: string[];
+	title: string;
+	address: string;
+	website: string;
+}
+
 export interface Contact {
 	email: string;
 	name: string;
@@ -288,6 +296,7 @@ export interface Contact {
 	others?: string[];
 	/** 1990-05-12, or --05-12 without the year. */
 	birthday?: string;
+	more?: ContactDetails;
 	saved: boolean;
 	uses: number;
 }

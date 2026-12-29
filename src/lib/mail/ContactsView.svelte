@@ -9,12 +9,13 @@
 	import Icon from './Icon.svelte';
 	import { ask } from './question.svelte';
 	import type { MailStore } from './store.svelte';
-	import type { Contact, ProfileCard, Summary } from './types';
+	import type { Contact, ContactDetails, ProfileCard, Summary } from './types';
 	import { display, fmtShort, hue, initials, locale } from './util';
 
 	let { store }: { store: MailStore } = $props();
 
 	const blank = (email = '', name = ''): Contact => ({ email, name, phone: '', company: '', notes: '', groups: [], saved: false, uses: 0 });
+	const noMore = (): ContactDetails => ({ phones: [], title: '', address: '', website: '' });
 	const nameOf = (c: { name?: string; email: string }) => c.name || c.email;
 	const has = (c: Contact, g: string) => (c.groups ?? []).some((x) => x.toLowerCase() === g.toLowerCase());
 
@@ -71,7 +72,7 @@
 		return () => clearTimeout(timer);
 	});
 	const matches = (c: Contact) => {
-		const text = `${c.name} ${c.email} ${c.company} ${c.phone} ${(c.groups ?? []).join(' ')} ${(c.others ?? []).join(' ')}`.toLowerCase();
+		const text = `${c.name} ${c.email} ${c.company} ${c.phone} ${(c.groups ?? []).join(' ')} ${(c.others ?? []).join(' ')} ${c.more ? `${c.more.phones.join(' ')} ${c.more.title} ${c.more.address}` : ''}`.toLowerCase();
 		return q.toLowerCase().split(/\s+/).every((w) => text.includes(w));
 	};
 	const listed = $derived.by(() => {
@@ -153,9 +154,10 @@
 		);
 		untrack(() => store.card(account, email)).then((c) => email === store.person && (card = c));
 	});
-	const role = $derived(card?.found ? [card.job_title, card.department].filter(Boolean).join(' · ') : '');
+	const role = $derived(card?.found && (card.job_title || card.department) ? [card.job_title, card.department].filter(Boolean).join(' · ') : (person?.more?.title ?? ''));
+	const website = $derived(person?.more?.website ? (/^https?:\/\//i.test(person.more.website) ? person.more.website : 'https://' + person.more.website) : '');
 	const company = $derived(person?.company || (card?.found ? card.company : '') || '');
-	const phones = $derived([...new Set([person?.phone, card?.found ? card.phone : '', card?.found ? card.mobile : ''].filter((x): x is string => !!x))]);
+	const phones = $derived([...new Set([person?.phone, ...(person?.more?.phones ?? []), card?.found ? card.phone : '', card?.found ? card.mobile : ''].filter((x): x is string => !!x))]);
 
 	const address = (c: { name?: string; email: string }) => (c.name ? `${c.name.replace(/[",<>]/g, '')} <${c.email}>` : c.email);
 	const write = (to: Contact[]) => to.length && store.accounts.length && store.compose({ to: to.map(address).join(', ') + ', ' });
@@ -191,7 +193,7 @@
 	}
 	function edit(c: Contact) {
 		sorting = false;
-		editing = { ...$state.snapshot(c), groups: [...(c.groups ?? [])], others: [...(c.others ?? [])] };
+		editing = { ...$state.snapshot(c), groups: [...(c.groups ?? [])], others: [...(c.others ?? [])], more: { ...noMore(), ...$state.snapshot(c.more), phones: [...(c.more?.phones ?? [])] } };
 		const b = readBirthday(c.birthday);
 		born = { day: b ? String(b.day) : '', month: b ? String(b.month) : '', year: b?.year ? String(b.year) : '' };
 		was = c.email;
@@ -239,7 +241,7 @@
 	/** Keeps someone from mail or the directory, with what's known of them. */
 	async function keep(c: Contact) {
 		try {
-			await store.savePerson({ ...$state.snapshot(c), company, phone: phones[0] ?? '', name: c.name || (card?.found ? (card.name ?? '') : '') });
+			await store.savePerson({ ...$state.snapshot(c), company, phone: phones[0] ?? '', more: { ...noMore(), phones: phones.slice(1), title: card?.found ? (card.job_title ?? '') : '' }, name: c.name || (card?.found ? (card.name ?? '') : '') });
 			store.notify(t('card.added', { x: nameOf(c) }));
 		} catch (err) {
 			store.notify((err as Error).message, undefined, true);
@@ -470,10 +472,20 @@
 				{/each}
 				{#if (editing.others?.length ?? 0) < 20}<button type="button" class="link add-mail" onclick={() => editing && (editing.others = [...(editing.others ?? []), ''])}><Icon name="plus" size={14} />{t('acc.c.addMail')}</button>{/if}
 				{#if wrong && !wrongDay}<p class="wrong" role="alert">{wrong}</p>{/if}
+				<label>{t('acc.c.phone')}<input type="tel" bind:value={editing.phone} autocomplete="off" maxlength="50" /></label>
+				{#each editing.more!.phones as _, i (i)}
+					<div class="more-mail">
+						<input type="tel" bind:value={editing.more!.phones[i]} aria-label={t('acc.c.otherPhone')} autocomplete="off" maxlength="50" />
+						<button type="button" class="tb" onclick={() => editing?.more?.phones.splice(i, 1)} title={t('acc.c.dropPhone')} aria-label={t('acc.c.dropPhone')}><Icon name="x" size={16} /></button>
+					</div>
+				{/each}
+				{#if editing.more!.phones.length < 20}<button type="button" class="link add-mail" onclick={() => editing?.more?.phones.push('')}><Icon name="plus" size={14} />{t('acc.c.addPhone')}</button>{/if}
 				<div class="two">
-					<label>{t('acc.c.phone')}<input type="tel" bind:value={editing.phone} autocomplete="off" maxlength="50" /></label>
 					<label>{t('acc.c.company')}<input bind:value={editing.company} autocomplete="off" maxlength="200" /></label>
+					<label>{t('acc.c.jobTitle')}<input bind:value={editing.more!.title} autocomplete="off" maxlength="200" /></label>
 				</div>
+				<label>{t('acc.c.address')}<textarea class="addr" rows="3" bind:value={editing.more!.address} autocomplete="off" maxlength="500"></textarea></label>
+				<label>{t('acc.c.website')}<input inputmode="url" bind:value={editing.more!.website} spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="300" /></label>
 				<fieldset data-testid="contact-birthday">
 					<legend>{t('acc.c.birthday')}</legend>
 					<div class="born">
@@ -528,6 +540,8 @@
 					{#each addresses as a (a)}<li><Icon name="mail" size={16} /><span>{a}</span>{#if addresses.length > 1}<button class="tb" disabled={!store.accounts.length} title={t('acc.c.writeAt', { x: a })} aria-label={t('acc.c.writeAt', { x: a })} onclick={() => write([{ ...person, email: a }])}><Icon name="pencil" size={15} /></button>{/if}<button class="tb" title={t('card.copy')} aria-label={t('card.copy')} onclick={() => void navigator.clipboard?.writeText(a).then(() => store.notify(t('card.copied')))}><Icon name="copy" size={15} /></button></li>{/each}
 					{#each phones as p (p)}<li><Icon name="phone" size={16} /><a href="tel:{p.replace(/[^+\d]/g, '')}">{p}</a></li>{/each}
 					{#if card?.found && card.office}<li><Icon name="pin" size={16} /><span>{card.office}</span></li>{/if}
+					{#if person.more?.address}<li><Icon name="pin" size={16} /><span class="addr-text">{person.more.address}</span><a class="map" href="https://www.openstreetmap.org/search?query={encodeURIComponent(person.more.address.replace(/\n+/g, ', '))}" target="_blank" rel="noopener noreferrer">{t('cal.map')}</a></li>{/if}
+					{#if website}<li><Icon name="globe" size={16} /><a href={website} target="_blank" rel="noopener noreferrer">{person.more?.website.replace(/^https?:\/\//i, '').replace(/\/$/, '')}</a></li>{/if}
 					{#if person.birthday}<li><Icon name="cake" size={16} /><span>{birthdayText(person.birthday)}</span></li>{/if}
 					{#if person.groups?.length}<li><Icon name="tag" size={16} /><span class="pills">{#each person.groups as g (g)}<button class="chip" onclick={() => ((group = g), (store.peopleSearch = ''), !wide && store.openPerson(''))}>{g}</button>{/each}</span></li>{/if}
 				</ul>
@@ -615,6 +629,8 @@
 	.facts li { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 4px 6px 4px 14px; color: var(--text-3); }
 	.facts li + li { border-top: 1px solid var(--border); }
 	.facts span, .facts a { color: var(--text); min-width: 0; overflow-wrap: anywhere; flex: 1; }
+	.facts .addr-text { white-space: pre-line; padding-block: 8px; line-height: 1.45; }
+	.facts .map { flex: none; padding: 8px; color: var(--accent-ink); }
 	.pills { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 	.notes h3, .mails-head h3 { margin: 0; font-size: 13px; font-weight: 650; color: var(--text-2); }
 	.notes { margin-top: 22px; }

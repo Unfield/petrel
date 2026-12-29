@@ -876,6 +876,7 @@ func TestContactAddresses(t *testing.T) {
 	type person struct {
 		Email, Name, Phone, Notes, Birthday string
 		Groups, Others                      []string
+		More                                app.Details
 	}
 	saved := func(q string) map[string]person {
 		var out struct{ Saved []person }
@@ -922,7 +923,7 @@ func TestContactAddresses(t *testing.T) {
 	}
 	api(t, c, "POST", "/api/contacts/merge", map[string]any{"emails": []string{"g@navy.example", "murray@vassar.example"}}, nil)
 	p := saved("")["g@navy.example"]
-	if len(saved("")) != 1 || p.Name != "Grace Hopper" || p.Phone != "1" || p.Birthday != "1906-12-09" || strings.Join(p.Groups, " ") != "Navy Teachers" || len(p.Others) != 3 || p.Notes != "Grace Murray\n2\nMaths" {
+	if len(saved("")) != 1 || p.Name != "Grace Hopper" || p.Phone != "1" || p.Birthday != "1906-12-09" || strings.Join(p.Groups, " ") != "Navy Teachers" || len(p.Others) != 3 || p.Notes != "Grace Murray\nMaths" || strings.Join(p.More.Phones, " ") != "2" {
 		t.Errorf("merged: %+v", p)
 	}
 	if r := api(t, c, "POST", "/api/contacts/merge", map[string]any{"emails": []string{"g@navy.example", "murray@vassar.example"}}, nil); r != 409 {
@@ -939,6 +940,67 @@ func TestContactAddresses(t *testing.T) {
 	api(t, c, "GET", "/api/mail/contacts?q=navy", nil, &sugg)
 	if p := saved(""); len(p) != 1 || len(sugg) != 0 {
 		t.Errorf("removed with all addresses: %+v %+v", p, sugg)
+	}
+}
+
+// TestContactDetails: further numbers, what they do, where and on the web,
+// from files and back, and kept by apps that don't know of them.
+func TestContactDetails(t *testing.T) {
+	c := newClient(t)
+	c.PostForm("/signup", url.Values{"name": {"Ada"}, "email": {"ada@petrel.test"}, "password": {"a long enough password"}})
+	saved := func(q string) map[string]app.Contact {
+		var out struct{ Saved []app.Contact }
+		api(t, c, "GET", "/api/contacts/list?q="+url.QueryEscape(q), nil, &out)
+		m := map[string]app.Contact{}
+		for _, p := range out.Saved {
+			if p.More == nil {
+				p.More = &app.Details{}
+			}
+			m[p.Email] = p
+		}
+		return m
+	}
+	importContacts(t, c, "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Grace\r\nEMAIL:grace@navy.example\r\nTEL;TYPE=CELL:+1 555 1\r\nTEL;TYPE=WORK:+1 555 2\r\nTEL:+1-555-1\r\nTITLE:Rear Admiral\r\nitem1.ADR;TYPE=WORK:;Room 5;1 Navy Way\\, North;Arlington;VA;22201;USA\r\nitem2.URL;type=pref:https\\://navy.example/grace\r\nEND:VCARD\r\n", 200)
+	importContacts(t, c, "Name,E-mail 1 - Value,Phone 1 - Value,Phone 2 - Value,Organization Title,Address 1 - Formatted,Website 1 - Value\nMary,mary@science.example,+44 1 ::: +44 2,+44 3,Writer,\"1 High St\nLondon\",mary.example\n", 200)
+	importContacts(t, c, "Vorname;Nachname;E-Mail-Adresse;Telefon geschäftlich;Mobiltelefon;Position;Straße geschäftlich;Ort geschäftlich;Postleitzahl geschäftlich;Land/Region geschäftlich;Webseite\nEmmy;Noether;emmy@math.example;0551 1;0171 2;Professorin;Weg 1;Göttingen;37073;Deutschland;\n", 200)
+	want := map[string]app.Contact{
+		"grace@navy.example":   {Phone: "+1 555 1", More: &app.Details{Phones: []string{"+1 555 2"}, Title: "Rear Admiral", Address: "1 Navy Way, North\nRoom 5\nArlington, VA 22201\nUSA", Website: "https://navy.example/grace"}},
+		"mary@science.example": {Phone: "+44 1", More: &app.Details{Phones: []string{"+44 2", "+44 3"}, Title: "Writer", Address: "1 High St\nLondon", Website: "mary.example"}},
+		"emmy@math.example":    {Phone: "0171 2", More: &app.Details{Phones: []string{"0551 1"}, Title: "Professorin", Address: "Weg 1\n37073 Göttingen\nDeutschland"}},
+	}
+	check := func(when string) {
+		t.Helper()
+		got := saved("")
+		for e, w := range want {
+			if g := got[e]; g.Phone != w.Phone || g.More == nil || strings.Join(g.More.Phones, "|") != strings.Join(w.More.Phones, "|") || g.More.Title != w.More.Title || g.More.Address != w.More.Address || g.More.Website != w.More.Website {
+				t.Errorf("%s: %s: %+v %+v", when, e, g, g.More)
+			}
+		}
+	}
+	check("imported")
+	for q, e := range map[string]string{"admiral": "grace@navy.example", "göttingen": "emmy@math.example", "+44 3": "mary@science.example"} {
+		if p := saved(q); len(p) != 1 || p[e].Email != e {
+			t.Errorf("search %q: %+v", q, p)
+		}
+	}
+	// Out and in again, it is the same.
+	vcf := c.Get("/api/contacts/export").Body
+	api(t, c, "POST", "/api/contacts/change", map[string]any{"emails": []string{"grace@navy.example", "mary@science.example", "emmy@math.example"}, "remove": true}, nil)
+	importContacts(t, c, vcf, 200)
+	check("exported and back")
+	// An app that doesn't know of them, also when the address changes.
+	saveContact(t, c, map[string]any{"was": "emmy@math.example", "email": "en@math.example", "name": "Emmy", "phone": "0551 1"})
+	if p := saved("")["en@math.example"]; p.Phone != "0551 1" || p.More.Title != "Professorin" || len(p.More.Phones) != 0 {
+		t.Errorf("after an older app: %+v %+v", p, p.More)
+	}
+	// A file with another number adds it.
+	importContacts(t, c, "Name,E-mail 1 - Value,Phone 1 - Value\nMary,mary@science.example,+44 9\n", 200)
+	if p := saved("")["mary@science.example"]; p.Phone != "+44 9" || strings.Join(p.More.Phones, "|") != "+44 2|+44 3|+44 1" || p.More.Title != "Writer" {
+		t.Errorf("another number: %+v %+v", p, p.More)
+	}
+	saveContact(t, c, map[string]any{"email": "mary@science.example", "name": "Mary", "phone": "", "more": map[string]any{"phones": []string{" ", "+44 5"}}})
+	if p := saved("")["mary@science.example"]; p.Phone != "+44 5" || len(p.More.Phones) != 0 || p.More.Title != "" || p.More.Address != "" {
+		t.Errorf("cleared: %+v %+v", p, p.More)
 	}
 }
 

@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Contacts hold more than one phone number, a job title, an address with a link to the map, and a website. They are found by them, and come along from Gmail, Outlook and vCard files, where they were left out before.
+
+### Changed
+
+- Merging two contacts keeps the phone numbers of both as numbers, not one of them as a note, and importing someone again adds a new number instead of replacing the one there was.
+
+### Fixed
+
+- An event said “2 hasn’t answered” when several guests had yet to answer.
+
 ## [0.28.0] - 2026-12-29
 
 ### Added

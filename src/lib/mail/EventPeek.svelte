@@ -108,7 +108,7 @@
 		{#if people.length}
 			<div class="line"><Icon name="user" size={17} />
 				<div class="who">
-					<p class="dim">{counts.map(([s, n]) => `${n} ${t(`cal.ps.${s}` as MessageKey)}`).join(', ')}</p>
+					<p class="dim">{counts.map(([s, n]) => (s === 'NEEDS-ACTION' ? t('cal.unanswered', { n }) : `${n} ${t(`cal.ps.${s}` as MessageKey)}`)).join(', ')}</p>
 					{#each people.slice(0, 8) as p (p.email)}<p title={p.email}><span class={['st', (p.status || 'NEEDS-ACTION').toLowerCase()]}></span>{p.name || p.email}{#if e.organizer?.email === p.email}<span class="dim">{' · '}{t('cal.organizer')}</span>{/if}</p>{/each}
 					{#if people.length > 8}<p class="dim">{t('cal.more', { n: people.length - 8 })}</p>{/if}
 					{#if others.length && store.accounts.length}<button class="btn sm" onclick={write} data-testid="peek-write"><Icon name="mail" size={14} />{t('cal.writeGuests')}</button>{/if}

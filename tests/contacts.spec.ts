@@ -295,3 +295,43 @@ test('duplicates are merged, kept apart, and come back', async () => {
 	await page.getByRole('button', { name: 'Merge', exact: true }).click();
 	await expect(mine).toHaveCount(1);
 });
+
+test('numbers, job, address and website', async () => {
+	await page.setViewportSize({ width: 1280, height: 1000 });
+	await page.goto('/mail?view=contacts');
+	await page.getByTestId('contact-add').click();
+	await field('Name').fill(`Ida ${tag}`);
+	await field('Email address').fill(`ida-${tag}@work.example`);
+	await card().getByLabel('Phone', { exact: true }).fill('+49 40 1111');
+	await card().getByRole('button', { name: 'Add another number' }).click();
+	await field('Another phone number').fill('+49 170 2222');
+	await field('Company').fill('Harbor Works');
+	await field('Job title').fill('Architect');
+	await card().getByLabel('Address', { exact: true }).fill('Hafenstraße 12\n20457 Hamburg');
+	await field('Website').fill('harbor.example/ida');
+	await shot('details-form');
+	await save();
+	await expect(card().locator('.hero')).toContainText('Architect · Harbor Works');
+	const facts = card().locator('.facts');
+	await expect(facts.locator('a[href^="tel:"]')).toHaveText(['+49 40 1111', '+49 170 2222']);
+	await expect(facts.getByRole('link', { name: 'Map' })).toHaveAttribute('href', /query=Hafenstra%C3%9Fe%2012%2C%2020457%20Hamburg$/);
+	await expect(facts.getByRole('link', { name: 'harbor.example/ida' })).toHaveAttribute('href', 'https://harbor.example/ida');
+	await shot('details');
+	await page.setViewportSize({ width: 390, height: 844 });
+	await expect(people()).toHaveCount(0); // one at a time
+	await expect.poll(() => card().evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+	await shot('details-phone');
+	await page.setViewportSize({ width: 1280, height: 860 });
+	for (const q of ['architect', '2222', '20457']) {
+		await page.getByTestId('contacts-search').fill(q);
+		await expect(people().locator('li', { hasText: `Ida ${tag}` })).toHaveCount(1);
+	}
+	await page.getByTestId('contacts-search').fill('');
+	// Taken away again.
+	await card().getByRole('button', { name: 'Edit' }).click();
+	await card().getByRole('button', { name: 'Remove number' }).click();
+	await field('Website').fill('');
+	await save();
+	await expect(facts.locator('a[href^="tel:"]')).toHaveCount(1);
+	await expect(facts.locator('a[target]')).toHaveCount(1);
+});

@@ -77,6 +77,20 @@ func saveContact(ctx context.Context, tx *sql.Tx, userID int64, c Contact, was s
 		return kit.Error(http.StatusBadRequest, tr(ctx, "e.birthday"))
 	}
 
+	more := c.details()
+	if c.More == nil {
+		var phones string
+		err := tx.QueryRowContext(ctx, `SELECT phones, title, address, website FROM contacts WHERE user_id = ? AND email = ?`, userID, was).Scan(&phones, &more.Title, &more.Address, &more.Website)
+		if err != nil && !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		more.Phones = strings.Split(phones, "\n")
+	}
+	more = more.clean(c.Phone)
+	if c.Phone == "" && len(more.Phones) > 0 {
+		c.Phone, more.Phones = more.Phones[0], more.Phones[1:]
+	}
+
 	// The addresses they had.
 	var had []string
 	rows, err := tx.QueryContext(ctx, `SELECT email FROM contacts WHERE user_id = ? AND main = ?`, userID, was)
@@ -132,14 +146,14 @@ func saveContact(ctx context.Context, tx *sql.Tx, userID int64, c Contact, was s
 		}
 	}
 	now := time.Now().UnixMilli()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO contacts (user_id, email, name, phone, company, notes, groups, birthday, saved, uses, last_used) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?)
-		ON CONFLICT (user_id, email) DO UPDATE SET name = excluded.name, phone = excluded.phone, company = excluded.company, notes = excluded.notes, groups = excluded.groups, birthday = excluded.birthday, saved = 1, main = ''`,
-		userID, c.Email, c.Name, c.Phone, c.Company, c.Notes, joinGroups(CleanGroups(c.Groups)), born, now); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO contacts (user_id, email, name, phone, company, notes, groups, birthday, phones, title, address, website, saved, uses, last_used) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 1, 0, ?)
+		ON CONFLICT (user_id, email) DO UPDATE SET name = excluded.name, phone = excluded.phone, company = excluded.company, notes = excluded.notes, groups = excluded.groups, birthday = excluded.birthday, phones = excluded.phones, title = excluded.title, address = excluded.address, website = excluded.website, saved = 1, main = ''`,
+		userID, c.Email, c.Name, c.Phone, c.Company, c.Notes, joinGroups(CleanGroups(c.Groups)), born, strings.Join(more.Phones, "\n"), more.Title, more.Address, more.Website, now); err != nil {
 		return err
 	}
 	for _, a := range c.Others {
 		if _, err := tx.ExecContext(ctx, `INSERT INTO contacts (user_id, email, name, saved, main, uses, last_used) VALUES (?, ?, ?, 1, ?, 0, ?)
-			ON CONFLICT (user_id, email) DO UPDATE SET name = excluded.name, saved = 1, main = excluded.main, phone = '', company = '', notes = '', groups = '', birthday = ''`,
+			ON CONFLICT (user_id, email) DO UPDATE SET name = excluded.name, saved = 1, main = excluded.main, phone = '', company = '', notes = '', groups = '', birthday = '', phones = '', title = '', address = '', website = ''`,
 			userID, a, c.Name, c.Email, now); err != nil {
 			return err
 		}
@@ -201,21 +215,18 @@ func (m *MailAccounts) MergeContacts(ctx context.Context, userID int64, emails [
 			note(more)
 		}
 	}
-	digits := func(s string) string {
-		return strings.Map(func(r rune) rune {
-			if r < '0' || r > '9' {
-				return -1
-			}
-			return r
-		}, s)
-	}
 	note(one.Notes)
+	more := one.details()
 	if one.Birthday != nil {
 		born = *one.Birthday
 	}
 	for _, c := range list[1:] {
 		take(&one.Name, c.Name, strings.EqualFold)
-		take(&one.Phone, c.Phone, func(a, b string) bool { return digits(a) == digits(b) })
+		theirs := c.details()
+		more.Phones = append(append(slices.Clone(more.Phones), c.Phone), theirs.Phones...)
+		take(&more.Title, theirs.Title, strings.EqualFold)
+		take(&more.Address, theirs.Address, strings.EqualFold)
+		take(&more.Website, theirs.Website, strings.EqualFold)
 		take(&one.Company, c.Company, strings.EqualFold)
 		if c.Birthday != nil {
 			take(&born, *c.Birthday, strings.EqualFold)
@@ -224,6 +235,12 @@ func (m *MailAccounts) MergeContacts(ctx context.Context, userID int64, emails [
 		one.Groups = append(one.Groups, c.Groups...)
 		one.Others = append(append(one.Others, c.Email), c.Others...)
 	}
+	for i, p := range more.Phones {
+		if i >= maxPhones {
+			note(p)
+		}
+	}
+	one.More = &more
 	one.Notes, one.Birthday = strings.Join(notes, "\n"), &born
 	if len(one.Notes) > maxNotes {
 		return kit.Error(http.StatusBadRequest, tr(ctx, "e.mergeNotes"))

@@ -981,8 +981,8 @@ export class MailStore {
 	/** Saves a contact; was is their address before, when it changed. It
 	 * throws what's wrong with it. */
 	async savePerson(c: Contact, was = '') {
-		const { email, name, phone, company, notes, groups, others = [], birthday = '' } = c;
-		await post('/api/contacts/list', { was, email, name, phone, company, notes, groups, others, birthday });
+		const { email, name, phone, company, notes, groups, others = [], birthday = '', more = { phones: [], title: '', address: '', website: '' } } = c;
+		await post('/api/contacts/list', { was, email, name, phone, company, notes, groups, others, birthday, more });
 		for (const key of [...this.#cards.keys()]) if ([email, ...others].some((e) => key.endsWith(' ' + e.toLowerCase()))) this.#cards.delete(key);
 		await this.loadPeople();
 	}

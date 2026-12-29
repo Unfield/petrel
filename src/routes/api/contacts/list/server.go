@@ -51,7 +51,9 @@ type Save struct {
 	Others []string `json:"others" validate:"max=20"`
 	// Birthday is 1990-05-12, --05-12 or "" for none; left out, it stays.
 	Birthday *string `json:"birthday"`
-	Remove   bool    `json:"remove"`
+	// More is what else is known; left out, it stays.
+	More   *app.Details `json:"more"`
+	Remove bool         `json:"remove"`
 }
 
 func POST(ctx *kit.Ctx, in Save) (struct{}, error) {
@@ -59,5 +61,5 @@ func POST(ctx *kit.Ctx, in Save) (struct{}, error) {
 	if in.Remove {
 		return struct{}{}, app.Current.Mail.DeleteContact(ctx, user, in.Email)
 	}
-	return struct{}{}, app.Current.Mail.SaveContact(ctx, user, app.Contact{Email: in.Email, Name: in.Name, Phone: in.Phone, Company: in.Company, Notes: in.Notes, Groups: in.Groups, Birthday: in.Birthday, Others: in.Others}, in.Was)
+	return struct{}{}, app.Current.Mail.SaveContact(ctx, user, app.Contact{Email: in.Email, Name: in.Name, Phone: in.Phone, Company: in.Company, Notes: in.Notes, Groups: in.Groups, Birthday: in.Birthday, Others: in.Others, More: in.More}, in.Was)
 }

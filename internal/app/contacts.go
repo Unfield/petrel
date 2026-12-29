@@ -36,8 +36,10 @@ type Contact struct {
 	// Birthday is 1990-05-12, or --05-12 without the year. Saving nil keeps
 	// the one there is: older apps don't know it.
 	Birthday *string `json:"birthday,omitempty"`
-	Saved    bool    `json:"saved"`
-	Uses     int     `json:"uses"`
+	// More is left out by apps that don't know it, which keeps what there is.
+	More  *Details `json:"more,omitempty"`
+	Saved bool     `json:"saved"`
+	Uses  int      `json:"uses"`
 }
 
 const (
@@ -136,9 +138,9 @@ func (m *MailAccounts) Contacts(ctx context.Context, userID int64, saved bool, q
 	if saved {
 		order = "CASE WHEN name = '' THEN email ELSE lower(name) END"
 	}
-	rows, err := m.db.QueryContext(ctx, `SELECT email, name, phone, company, notes, groups, birthday, saved, uses FROM contacts
-		WHERE user_id = ? AND saved = ? AND main = '' AND (email IN (SELECT main FROM contacts WHERE user_id = ? AND main != '' AND email LIKE ?) OR email LIKE ? OR lower(name) LIKE ? OR lower(company) LIKE ? OR lower(groups) LIKE ? OR phone LIKE ?)
-		ORDER BY `+order+` LIMIT ?`, userID, saved, userID, like, like, like, like, like, like, limit)
+	rows, err := m.db.QueryContext(ctx, `SELECT email, name, phone, company, notes, groups, birthday, phones, title, address, website, saved, uses FROM contacts
+		WHERE user_id = ? AND saved = ? AND main = '' AND (email IN (SELECT main FROM contacts WHERE user_id = ? AND main != '' AND email LIKE ?) OR email LIKE ? OR lower(name) LIKE ? OR lower(company) LIKE ? OR lower(groups) LIKE ? OR phone LIKE ? OR phones LIKE ? OR lower(title) LIKE ? OR lower(address) LIKE ?)
+		ORDER BY `+order+` LIMIT ?`, userID, saved, userID, like, like, like, like, like, like, like, like, like, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -146,12 +148,16 @@ func (m *MailAccounts) Contacts(ctx context.Context, userID int64, saved bool, q
 	out := []Contact{}
 	for rows.Next() {
 		var c Contact
-		var gs, born string
-		if err := rows.Scan(&c.Email, &c.Name, &c.Phone, &c.Company, &c.Notes, &gs, &born, &c.Saved, &c.Uses); err != nil {
+		var gs, born, phones string
+		var more Details
+		if err := rows.Scan(&c.Email, &c.Name, &c.Phone, &c.Company, &c.Notes, &gs, &born, &phones, &more.Title, &more.Address, &more.Website, &c.Saved, &c.Uses); err != nil {
 			return nil, err
 		}
 		if born != "" {
 			c.Birthday = &born
+		}
+		if more.Phones = strings.FieldsFunc(phones, func(r rune) bool { return r == '\n' }); !more.empty() {
+			c.More = &more
 		}
 		c.Groups = splitGroups(gs)
 		out = append(out, c)
@@ -212,6 +218,19 @@ func (m *MailAccounts) ExportContacts(ctx context.Context, userID int64, w io.Wr
 		}
 		if c.Phone != "" {
 			fmt.Fprintf(w, "TEL:%s\r\n", vcf(c.Phone))
+		}
+		more := c.details()
+		for _, p := range more.Phones {
+			fmt.Fprintf(w, "TEL:%s\r\n", vcf(p))
+		}
+		if more.Title != "" {
+			fmt.Fprintf(w, "TITLE:%s\r\n", vcf(more.Title))
+		}
+		if more.Address != "" { // as it was written, where the street goes
+			fmt.Fprintf(w, "ADR:;;%s;;;;\r\n", vcf(more.Address))
+		}
+		if more.Website != "" {
+			fmt.Fprintf(w, "URL:%s\r\n", vcf(more.Website))
 		}
 		if c.Birthday != nil {
 			// Without a year 3.0 has no way to say so but Apple's, which
@@ -297,6 +316,10 @@ func (m *MailAccounts) ImportContacts(ctx context.Context, userID int64, r io.Re
 			}
 		}
 		if old, ok := have[c.Email]; ok {
+			c.More = c.details().or(old.details())
+			if c.Phone != "" && old.Phone != "" {
+				c.More.Phones = append(c.More.Phones, old.Phone)
+			}
 			c.Name, c.Phone, c.Company, c.Notes = cmp.Or(c.Name, old.Name), cmp.Or(c.Phone, old.Phone), cmp.Or(c.Company, old.Company), cmp.Or(c.Notes, old.Notes)
 			c.Groups = append(append([]string{}, old.Groups...), c.Groups...)
 		}
@@ -329,7 +352,7 @@ func readVCards(data []byte) ([]Contact, error) {
 		}
 		lines = append(lines, l)
 	}
-	unescape := strings.NewReplacer(`\n`, "\n", `\N`, "\n", `\,`, ",", `\;`, ";", `\\`, `\`)
+	unescape := strings.NewReplacer(`\n`, "\n", `\N`, "\n", `\,`, ",", `\;`, ";", `\:`, ":", `\\`, `\`)
 	var out []Contact
 	var c *Contact
 	for _, l := range lines {
@@ -343,27 +366,26 @@ func readVCards(data []byte) ([]Contact, error) {
 		}
 		if name == "CATEGORIES" && c != nil {
 			// Commas separate the groups; an escaped one doesn't.
-			var parts []string
-			cur := ""
-			for i := 0; i < len(value); i++ { // bytes: what's looked for is ASCII
-				switch {
-				case value[i] == '\\' && i+1 < len(value):
-					cur += string(value[i : i+2])
-					i++
-				case value[i] == ',':
-					parts = append(parts, unescape.Replace(cur))
-					cur = ""
-				default:
-					cur += value[i : i+1]
-				}
+			for _, g := range splitVCF(value, ',') {
+				c.Groups = append(c.Groups, unescape.Replace(g))
 			}
-			c.Groups = append(c.Groups, append(parts, unescape.Replace(cur))...)
+			continue
+		}
+		if name == "ADR" && c != nil {
+			p := splitVCF(value, ';') // box; extended; street; city; region; code; country
+			for i := range p {
+				p[i] = strings.TrimSpace(unescape.Replace(p[i]))
+			}
+			p = append(p, make([]string, 7)...)
+			if a := addressText(strings.Join(slices.DeleteFunc([]string{p[2], p[1], p[0]}, func(s string) bool { return s == "" }), "\n"), p[3], p[4], p[5], p[6]); c.More.Address == "" {
+				c.More.Address = a
+			}
 			continue
 		}
 		value = unescape.Replace(value)
 		switch name {
 		case "BEGIN":
-			c = &Contact{}
+			c = &Contact{More: &Details{}}
 		case "FN":
 			if c != nil {
 				c.Name = value
@@ -377,6 +399,16 @@ func readVCards(data []byte) ([]Contact, error) {
 		case "TEL":
 			if c != nil && c.Phone == "" {
 				c.Phone = strings.TrimPrefix(value, "tel:")
+			} else if c != nil {
+				c.More.Phones = append(c.More.Phones, strings.TrimPrefix(value, "tel:"))
+			}
+		case "TITLE":
+			if c != nil {
+				c.More.Title = value
+			}
+		case "URL":
+			if c != nil && c.More.Website == "" {
+				c.More.Website = value
 			}
 		case "ORG":
 			if c != nil {
@@ -410,11 +442,23 @@ var csvColumns = map[string][]string{
 	"first":    {"first name", "given name", "vorname"},
 	"middle":   {"middle name", "additional name", "weitere vornamen"},
 	"last":     {"last name", "family name", "nachname"},
-	"phone":    {"phone 1 - value", "mobile phone", "mobiltelefon", "business phone", "telefon geschäftlich", "telefon (geschäftlich)", "home phone", "telefon privat", "telefon (privat)", "phone", "telefon"},
+	"phone":    {"phone 1 - value", "mobile phone", "mobiltelefon", "business phone", "telefon geschäftlich", "telefon (geschäftlich)", "home phone", "telefon privat", "telefon (privat)", "phone", "telefon", "primary phone", "phone 2 - value", "phone 3 - value", "phone 4 - value", "business phone 2", "telefon geschäftlich 2", "home phone 2", "telefon privat 2"},
+	"title":    {"organization title", "organization 1 - title", "job title", "position"},
+	"website":  {"website 1 - value", "web page", "webseite", "website"},
+	"address":  {"address 1 - formatted", "address", "adresse"},
 	"company":  {"organization name", "organization 1 - name", "company", "firma"},
 	"notes":    {"notes", "notizen"},
 	"birthday": {"birthday", "geburtstag"},
 	"groups":   {"labels", "group membership", "categories", "kategorien", "groups", "gruppen"},
+}
+
+// csvAddresses are Outlook's columns for street, city, region, code and
+// country, at work and at home, in English and German.
+var csvAddresses = [][5]string{
+	{"business street", "business city", "business state", "business postal code", "business country/region"},
+	{"home street", "home city", "home state", "home postal code", "home country/region"},
+	{"straße geschäftlich", "ort geschäftlich", "region geschäftlich", "postleitzahl geschäftlich", "land/region geschäftlich"},
+	{"straße privat", "ort privat", "bundesland/kanton privat", "postleitzahl privat", "land/region privat"},
 }
 
 // readContactsCSV reads an address book as Gmail and Outlook export it.
@@ -461,6 +505,12 @@ func readContactsCSV(data []byte) ([]Contact, error) {
 		if err != nil {
 			return nil, ErrNoContacts
 		}
+		cell := func(h string) string {
+			if i, ok := at[h]; ok && i < len(row) {
+				return strings.TrimSpace(row[i])
+			}
+			return ""
+		}
 		get := func(field string) string {
 			for _, h := range csvColumns[field] {
 				if i, ok := at[h]; ok && i < len(row) {
@@ -476,6 +526,15 @@ func readContactsCSV(data []byte) ([]Contact, error) {
 			return ""
 		}
 		c := Contact{Phone: get("phone"), Company: get("company"), Notes: get("notes")}
+		c.More = &Details{Title: get("title"), Website: get("website"), Address: get("address")}
+		for _, h := range csvColumns["phone"] {
+			c.More.Phones = append(c.More.Phones, strings.Split(cell(h), " ::: ")...)
+		}
+		for _, a := range csvAddresses { // Outlook has a column for each part
+			if c.More.Address == "" {
+				c.More.Address = addressText(cell(a[0]), cell(a[1]), cell(a[2]), cell(a[3]), cell(a[4]))
+			}
+		}
 		var addresses []string
 		for _, f := range []string{"email", "email2", "email3"} {
 			for _, a := range strings.Split(get(f), " ::: ") {

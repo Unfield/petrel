@@ -1555,6 +1555,12 @@
 			"month": "Month",
 			"year": "Year (optional)",
 			"yearShort": "Year",
+			"addPhone": "Add another number",
+			"otherPhone": "Another phone number",
+			"dropPhone": "Remove number",
+			"jobTitle": "Job title",
+			"address": "Address",
+			"website": "Website",
 			"addMail": "Add another address",
 			"otherMail": "Another email address",
 			"dropMail": "Remove address",
@@ -1680,9 +1686,9 @@
 		"ps": {
 			"ACCEPTED": "accepted",
 			"DECLINED": "declined",
-			"TENTATIVE": "maybe",
-			"NEEDS-ACTION": "hasn’t answered"
+			"TENTATIVE": "maybe"
 		},
+		"unanswered": "{n, plural, one {# hasn’t answered} other {# haven’t answered}}",
 		"invite": "Invitation",
 		"cancelled": "Cancelled",
 		"replyFrom": "Answer",
