@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- A Word file made to count its lists from a billion no longer freezes the tab, and an Excel format with hundreds of decimals no longer keeps the file from being shown.
+
 ## [0.24.0] - 2026-12-29
 
 ### Added

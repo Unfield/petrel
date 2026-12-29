@@ -818,9 +818,9 @@ test('Word and Excel files open in Petrel', async () => {
 	const item = (text: string, id: number, depth = 0) => p(text, `<w:numPr><w:ilvl w:val="${depth}"/><w:numId w:val="${id}"/></w:numPr>`);
 	const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 	const docx = zip({
-		'word/document.xml': w(`<w:body>${p('Angebot', '<w:pStyle w:val="berschrift1"/>')}${p('Wichtig', '', '<w:b/>')}${item('Erstens', 1)}${item('Unterpunkt', 1, 1)}${item('Zweitens', 1)}${item('Punkt', 2)}<w:p><w:hyperlink r:id="ok"><w:r><w:t>Seite</w:t></w:r></w:hyperlink><w:hyperlink r:id="bad"><w:r><w:t>Falle</w:t></w:r></w:hyperlink><w:r><w:footnoteReference w:id="2"/></w:r><w:del><w:r><w:delText>weg</w:delText></w:r></w:del></w:p><w:p><w:r><w:drawing><a:extent cx="381000"/><a:blip r:embed="pic"/></w:drawing></w:r></w:p><w:tbl><w:tr><w:tc>${p('Preis')}</w:tc><w:tc>${p('900 &lt;b&gt;')}</w:tc></w:tr></w:tbl></w:body>`),
+		'word/document.xml': w(`<w:body>${p('Angebot', '<w:pStyle w:val="berschrift1"/>')}${p('Wichtig', '', '<w:b/>')}${item('Erstens', 1)}${item('Unterpunkt', 1, 1)}${item('Zweitens', 1)}${item('Punkt', 2)}${item('Riesig', 3)}${item('Negativ', 4)}<w:p><w:hyperlink r:id="ok"><w:r><w:t>Seite</w:t></w:r></w:hyperlink><w:hyperlink r:id="bad"><w:r><w:t>Falle</w:t></w:r></w:hyperlink><w:r><w:footnoteReference w:id="2"/></w:r><w:del><w:r><w:delText>weg</w:delText></w:r></w:del></w:p><w:p><w:r><w:drawing><a:extent cx="381000"/><a:blip r:embed="pic"/></w:drawing></w:r></w:p><w:tbl><w:tr><w:tc>${p('Preis')}</w:tc><w:tc>${p('900 &lt;b&gt;')}</w:tc></w:tr></w:tbl></w:body>`),
 		'word/styles.xml': w('<w:style w:styleId="berschrift1"><w:name w:val="heading 1"/></w:style>'),
-		'word/numbering.xml': w('<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl><w:lvl w:ilvl="1"><w:numFmt w:val="lowerLetter"/><w:lvlText w:val="%1%2)"/></w:lvl></w:abstractNum><w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/></w:lvl></w:abstractNum><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>'),
+		'word/numbering.xml': w('<w:abstractNum w:abstractNumId="0"><w:lvl w:ilvl="0"><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl><w:lvl w:ilvl="1"><w:numFmt w:val="lowerLetter"/><w:lvlText w:val="%1%2)"/></w:lvl></w:abstractNum><w:abstractNum w:abstractNumId="1"><w:lvl w:ilvl="0"><w:numFmt w:val="bullet"/></w:lvl></w:abstractNum><w:abstractNum w:abstractNumId="2"><w:lvl w:ilvl="0"><w:start w:val="1000000000"/><w:numFmt w:val="lowerRoman"/></w:lvl></w:abstractNum><w:abstractNum w:abstractNumId="3"><w:lvl w:ilvl="0"><w:start w:val="-9"/><w:numFmt w:val="lowerLetter"/></w:lvl></w:abstractNum><w:num w:numId="3"><w:abstractNumId w:val="2"/></w:num><w:num w:numId="4"><w:abstractNumId w:val="3"/></w:num><w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num>'),
 		'word/_rels/document.xml.rels': '<Relationships><Relationship Id="ok" TargetMode="External" Target="https://office.test/x"/><Relationship Id="bad" TargetMode="External" Target="javascript:alert(1)"/><Relationship Id="pic" Target="media/a.png"/></Relationships>',
 		'word/footnotes.xml': w(`<w:footnote w:id="0"/><w:footnote w:id="2">${p('Zzgl. MwSt.')}</w:footnote>`),
 		'word/media/a.png': pixel
@@ -831,8 +831,8 @@ test('Word and Excel files open in Petrel', async () => {
 		'xl/workbook.xml': '<workbook xmlns:r="r"><sheets><sheet name="Umsatz" r:id="a"/><sheet name="Geheim" state="hidden" r:id="b"/><sheet name="Leer" r:id="c"/></sheets></workbook>',
 		'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="a" Target="worksheets/sheet1.xml"/><Relationship Id="b" Target="worksheets/sheet2.xml"/><Relationship Id="c" Target="worksheets/sheet3.xml"/></Relationships>',
 		'xl/sharedStrings.xml': '<sst><si><t>Datum</t></si><si><r><t>Be</t></r><r><t>trag</t></r></si></sst>',
-		'xl/styles.xml': '<styleSheet><numFmts><numFmt numFmtId="164" formatCode="#,##0.00\\ [$€-407]"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/></numFmts><fonts><font/><font><b/></font></fonts><cellXfs><xf numFmtId="0" fontId="0"/><xf numFmtId="0" fontId="1"/><xf numFmtId="165" fontId="0"/><xf numFmtId="164" fontId="0"/><xf numFmtId="9" fontId="0"/><xf numFmtId="46" fontId="0"/></cellXfs></styleSheet>',
-		'xl/worksheets/sheet1.xml': sheet(`<row r="1">${cell('A1', 0, 1, 's')}${cell('C1', 1, 1, 's')}</row><row r="3">${cell('A3', 46385, 2)}${cell('B3', 0.19, 4)}${cell('C3', -1234.5, 3)}${cell('D3', 1.5, 5)}${cell('E3', 0.1 + 0.2)}</row>`),
+		'xl/styles.xml': `<styleSheet><numFmts><numFmt numFmtId="164" formatCode="#,##0.00\\ [$€-407]"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/><numFmt numFmtId="166" formatCode="0.${'0'.repeat(200)}"/></numFmts><fonts><font/><font><b/></font></fonts><cellXfs><xf numFmtId="0" fontId="0"/><xf numFmtId="0" fontId="1"/><xf numFmtId="165" fontId="0"/><xf numFmtId="164" fontId="0"/><xf numFmtId="9" fontId="0"/><xf numFmtId="46" fontId="0"/><xf numFmtId="166" fontId="0"/></cellXfs></styleSheet>`,
+		'xl/worksheets/sheet1.xml': sheet(`<row r="1">${cell('A1', 0, 1, 's')}${cell('C1', 1, 1, 's')}</row><row r="3">${cell('A3', 46385, 2)}${cell('B3', 0.19, 4)}${cell('C3', -1234.5, 3)}${cell('D3', 1.5, 5)}${cell('E3', 0.1 + 0.2)}</row><row r="4">${cell('A4', 0.5, 6)}</row>`),
 		'xl/worksheets/sheet2.xml': sheet(''),
 		'xl/worksheets/sheet3.xml': sheet('')
 	});
@@ -846,7 +846,7 @@ test('Word and Excel files open in Petrel', async () => {
 	await page.locator('.att', { hasText: 'Angebot.docx' }).click();
 	const paper = page.getByTestId('lightbox-word');
 	await expect(paper.locator('h1')).toHaveText('Angebot');
-	await expect(paper.locator('p.lb-item')).toHaveText([/1\.\s*Erstens/, /1a\)\s*Unterpunkt/, /2\.\s*Zweitens/, /•\s*Punkt/]);
+	await expect(paper.locator('p.lb-item')).toHaveText([/1\.\s*Erstens/, /1a\)\s*Unterpunkt/, /2\.\s*Zweitens/, /•\s*Punkt/, /^m{32}dcclxvii\.\s*Riesig/, /^\.\s*Negativ/]);
 	await expect(paper.locator('a')).toHaveCount(1);
 	await expect(paper.locator('a')).toHaveAttribute('href', 'https://office.test/x');
 	await expect(paper).toContainText('Falle');
@@ -863,6 +863,7 @@ test('Word and Excel files open in Petrel', async () => {
 	await expect(book.locator('thead th')).toHaveText(['', 'A', 'B', 'C', 'D', 'E']);
 	await expect(book.locator('tbody tr').first().locator('td')).toHaveText(['Datum', '', 'Betrag', '', '']);
 	await expect(book.locator('tbody tr').nth(2).locator('td')).toHaveText(['12/29/2026', '19%', '-1,234.50 €', '36:00:00', '0.3']);
+	await expect(book.locator('tbody tr').nth(3).locator('td').first()).toHaveText('0.5' + '0'.repeat(19));
 	await expect(book.getByRole('button')).toHaveText(['Umsatz', 'Leer']);
 	await shot('excel');
 	await book.getByRole('button', { name: 'Leer' }).click();

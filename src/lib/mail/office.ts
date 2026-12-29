@@ -131,6 +131,9 @@ export async function word(bytes: ArrayBuffer, keep: (b: Blob) => string): Promi
 	}, '');
 	const letter = (n: number) => String.fromCharCode(97 + ((n - 1) % 26)).repeat(Math.ceil(n / 26));
 	const written = (n: number, fmt: string) => fmt === 'lowerLetter' ? letter(n) : fmt === 'upperLetter' ? letter(n).toUpperCase() : fmt === 'lowerRoman' ? roman(n) : fmt === 'upperRoman' ? roman(n).toUpperCase() : String(n);
+	// Word counts no further, and a file may claim any start.
+	const LAST = 32767;
+	const first = (l: Element | undefined) => Math.min(Math.max(Math.trunc(+(val(l, 'start') || 1)) || 0, 0), LAST);
 	function mark(num: Element | undefined): { mark?: string; depth: number } {
 		const list = lists.get(val(num, 'numId'));
 		if (!list) return { depth: 0 };
@@ -139,8 +142,8 @@ export async function word(bytes: ArrayBuffer, keep: (b: Blob) => string): Promi
 		const c = counts.get(list) ?? [];
 		counts.set(list, c);
 		c.length = Math.min(c.length, depth + 1);
-		for (let i = 0; i <= depth; i++) c[i] ??= (+(val(level(i), 'start') || 1)) - (i === depth ? 1 : 0);
-		c[depth]++;
+		for (let i = 0; i <= depth; i++) c[i] ??= first(level(i)) - (i === depth ? 1 : 0);
+		c[depth] = Math.min(c[depth] + 1, LAST);
 		const fmt = val(level(depth), 'numFmt');
 		if (fmt === 'bullet') return { mark: '•', depth };
 		if (fmt === 'none') return { depth };
@@ -268,9 +271,9 @@ export function shownNumber(n: number, format: string, locale: string, from1904 
 		if (time) Object.assign(o, has(/h/i) ? { hour: '2-digit', minute: '2-digit' } : { minute: '2-digit' }, has(/s/i) ? { second: '2-digit' } : {});
 		return at.toLocaleString(locale, o);
 	}
-	if (/e\+/i.test(code)) return n.toExponential((/\.(0+)/.exec(code)?.[1] ?? '').length);
+	if (/e\+/i.test(code)) return n.toExponential(Math.min((/\.(0+)/.exec(code)?.[1] ?? '').length, 20));
 	if (code.includes('/')) return round(4);
-	const decimals = /\.([0#?]+)/.exec(code)?.[1] ?? '';
+	const decimals = (/\.([0#?]+)/.exec(code)?.[1] ?? '').slice(0, 20);
 	const text = (code.includes('%') ? n * 100 : n).toLocaleString(locale, { minimumFractionDigits: decimals.replace(/[^0]/g, '').length, maximumFractionDigits: decimals.length, useGrouping: /[#0],[#0]/.test(code), minimumIntegerDigits: Math.min(Math.max((/^[^.]*?([0#,]+)/.exec(code)?.[1] ?? '').replace(/[^0]/g, '').length, 1), 21) });
 	// A currency or a unit stands where the format has it.
 	const words = (s: string) => s.replace(/_./g, '').replace(/\*./g, '').replace(/\\(.)|"([^"]*)"/g, (_, a, b) => a ?? b ?? '').replace(/\[[^\]]*\]/g, '');
