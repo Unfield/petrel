@@ -60,3 +60,11 @@ a.tern-btn {
 .tern-menu-list {
 	max-width: min(22rem, calc(100vw - 16px));
 }
+
+/* Outside the mail app buttons are the same blue in dark mode; the lighter
+   accent there is for links and text. */
+:root:not(:has(.pm)) .tern-btn.primary {
+	--tern-accent: #3b6cf6;
+	--tern-accent-hover: #2f5ae0;
+	--tern-accent-fg: #ffffff;
+}

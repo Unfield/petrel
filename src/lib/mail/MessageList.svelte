@@ -13,7 +13,7 @@
 	import { ICONS } from './icons';
 	import { swipe } from './swipe';
 	import SnoozeMenu from './SnoozeMenu.svelte';
-	import { MailStore, SORTS } from './store.svelte';
+	import { MailStore, ROLE_FOLDERS, SORTS } from './store.svelte';
 	import type { Item, SwipeAction } from './types';
 	import { dateGroup, display, first, fmtShort, fmtSize, hue, initials, locale } from './util';
 
@@ -24,6 +24,8 @@
 	const unreadItems = $derived(store.items.filter((i) => i.msgs.some((m) => !m.seen)).length);
 	const pickedUnread = $derived(store.items.some((i) => store.checked.has(i.id) && i.msgs.some((m) => !m.seen)));
 	const words = $derived(markedWords(store.shown));
+	/** The folder whose own words an empty list shows. */
+	const empty = $derived((['starred', 'snoozed', 'drafts', 'sent', 'archive', 'junk', 'trash'] as const).find((f) => f === store.folder));
 	const filtered = $derived(!!store.search.trim() || store.filters.size > 0);
 	const outgoing = $derived(store.folder === 'sent' || store.folder === 'drafts');
 	let spinning = $state(false);
@@ -229,7 +231,8 @@
 			{/each}
 		</div>
 	{/if}
-	<div class="chips">
+	<!-- A mouse has no other way to the chips past the edge. -->
+	<div class="chips" onwheel={(e) => !e.deltaX && (e.currentTarget.scrollLeft += getComputedStyle(e.currentTarget).direction === 'rtl' ? -e.deltaY : e.deltaY)}>
 		{#if store.tabbed && store.tab === 'newsletters'}
 			<button class="chip" onclick={() => (store.ui.subscriptions = true)} data-testid="manage-subs"><Icon name="ban" size={14} />{t('m.sub.title')}</button>
 		{/if}
@@ -264,9 +267,9 @@
 			</div>
 		{:else if !store.items.length && !store.errors.length}
 			<div class="empty">
-				<div class="big"><Icon name={filtered ? 'search' : 'check'} size={30} /></div>
-				<b>{filtered ? t('m.empty.search') : t('m.empty.title')}</b>
-				{#if !filtered}<span>{t('m.empty.sub')}</span>{:else}
+				<div class="big"><Icon name={filtered ? 'search' : empty ? ROLE_FOLDERS.find((f) => f.id === empty)!.icon : 'check'} size={30} /></div>
+				<b>{filtered ? t('m.empty.search') : empty ? t(`m.empty.in.${empty}.title`) : t('m.empty.title')}</b>
+				{#if !filtered}<span>{empty ? t(`m.empty.in.${empty}.sub`) : store.folder === 'inbox' ? t('m.empty.inbox') : t('m.empty.sub')}</span>{:else}
 					<div class="ways" data-testid="search-ways">
 						{#if store.filters.size}<button class="btn" onclick={() => (store.filters.clear(), store.loadList())}>{t('m.empty.unfilter')}</button>{/if}
 						{#if store.shown && !/(^|\s)in:/i.test(store.shown)}

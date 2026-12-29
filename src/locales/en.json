@@ -218,7 +218,38 @@
 			"unfilter": "Clear filters",
 			"everywhere": "Search all folders",
 			"trash": "Search Trash",
-			"spam": "Search Spam"
+			"spam": "Search Spam",
+			"inbox": "New emails show up here.",
+			"in": {
+				"starred": {
+					"title": "No starred emails",
+					"sub": "Star an email to find it here again."
+				},
+				"snoozed": {
+					"title": "Nothing snoozed",
+					"sub": "Snoozed emails wait here until it’s time for them."
+				},
+				"drafts": {
+					"title": "No drafts",
+					"sub": "Emails you haven’t sent yet are kept here."
+				},
+				"sent": {
+					"title": "Nothing sent yet",
+					"sub": "Emails you send are kept here."
+				},
+				"archive": {
+					"title": "Nothing archived",
+					"sub": "Archived emails leave the inbox and are kept here."
+				},
+				"junk": {
+					"title": "No spam",
+					"sub": "Suspicious emails end up here instead of in the inbox."
+				},
+				"trash": {
+					"title": "Trash is empty",
+					"sub": "Deleted emails end up here."
+				}
+			}
 		},
 		"reader": {
 			"empty": "Select a conversation to read it",

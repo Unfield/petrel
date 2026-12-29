@@ -268,6 +268,9 @@ func TestWatchTellsWhatItMissed(t *testing.T) {
 		}
 	}
 	wait("what came before it listened")
+	// The test server says it is idling a moment before it listens, and drops
+	// what comes in between (go-imap, handleIdle).
+	time.Sleep(300 * time.Millisecond)
 	appendRaw(t, u, "INBOX", "From: Bob <bob@example.test>\nSubject: New\nMessage-ID: <9@example.test>\n\nHi\n")
 	wait("a new message")
 }

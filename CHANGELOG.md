@@ -12,6 +12,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - The search box suggests filters in words, such as Unread or From, instead of in the way they are written.
 - The menu of a conversation is in groups, and wider, so most entries fit on one line.
 - The command palette lists folders before the pages of the settings.
+- An empty folder says what it is for, instead of "All caught up" everywhere.
+- The filters above the list fade out where there are more of them, and a mouse wheel moves them.
+- The number of messages above the list no longer runs under the buttons beside it.
+- Signing in shows Petrel's logo, and buttons in the settings pages are the same blue in dark mode as in your mail.
 - On a phone the account menu stays on the screen however long the address is.
 
 ## [0.18.0] - 2026-12-29

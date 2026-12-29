@@ -218,7 +218,38 @@
 			"unfilter": "Filter aufheben",
 			"everywhere": "In allen Ordnern suchen",
 			"trash": "Im Papierkorb suchen",
-			"spam": "Im Spam suchen"
+			"spam": "Im Spam suchen",
+			"inbox": "Neue E-Mails erscheinen hier.",
+			"in": {
+				"starred": {
+					"title": "Keine markierten E-Mails",
+					"sub": "Markiere eine E-Mail mit dem Stern, dann findest du sie hier wieder."
+				},
+				"snoozed": {
+					"title": "Nichts zurückgestellt",
+					"sub": "Zurückgestellte E-Mails warten hier, bis es so weit ist."
+				},
+				"drafts": {
+					"title": "Keine Entwürfe",
+					"sub": "Hier liegen E-Mails, die du noch nicht gesendet hast."
+				},
+				"sent": {
+					"title": "Noch nichts gesendet",
+					"sub": "Hier liegen die E-Mails, die du sendest."
+				},
+				"archive": {
+					"title": "Nichts archiviert",
+					"sub": "Archivierte E-Mails verlassen den Posteingang und liegen hier."
+				},
+				"junk": {
+					"title": "Kein Spam",
+					"sub": "Verdächtige E-Mails landen hier statt im Posteingang."
+				},
+				"trash": {
+					"title": "Der Papierkorb ist leer",
+					"sub": "Gelöschte E-Mails landen hier."
+				}
+			}
 		},
 		"reader": {
 			"empty": "Wähle eine Konversation zum Lesen",
@@ -411,7 +442,7 @@
 			"workHoursSub": "„Verfügbarkeit teilen“ bietet freie Zeiten in diesen Stunden an, montags bis freitags.",
 			"markRead": "Als gelesen markieren",
 			"markRead_now": "Beim Öffnen",
-			"markRead_after": "Nach {n} Sekunden",
+			"markRead_after": "Nach {n} s",
 			"markRead_never": "Nie",
 			"markReadSub": "Wann eine geöffnete Unterhaltung als gelesen gilt. Bei „Nie“ machst du es selbst (Umschalt+I).",
 			"nudges": "Erinnerungen",

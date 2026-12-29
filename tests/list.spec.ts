@@ -219,3 +219,20 @@ test('the right-click menu stays when the list moves, and goes when it is scroll
 	await page.mouse.wheel(0, 200);
 	await expect(menu).toHaveCount(0);
 });
+
+test('the head of the list keeps its words apart from its buttons, and more filters are in reach', async () => {
+	const ctx = await page.context().browser()!.newContext({ locale: 'de-DE', viewport: { width: 1280, height: 800 }, storageState: await page.context().storageState() });
+	const p = await ctx.newPage();
+	await p.goto('/mail?folder=junk');
+	await expect(p.locator('.list-sub')).toContainText('ungelesen');
+	const words = (await p.locator('.list-sub').boundingBox())!;
+	const button = (await p.locator('.list-head .spacer ~ *').first().boundingBox())!;
+	expect(words.x + words.width).toBeLessThanOrEqual(button.x + 1);
+	const chips = p.locator('.chips');
+	await chips.hover();
+	await p.mouse.wheel(0, 400);
+	await expect.poll(() => chips.evaluate((e) => e.scrollLeft)).toBeGreaterThan(0);
+	const last = (await chips.locator('.chip').last().boundingBox())!, all = (await chips.boundingBox())!;
+	expect(last.x + last.width).toBeLessThanOrEqual(all.x + all.width);
+	await ctx.close();
+});
