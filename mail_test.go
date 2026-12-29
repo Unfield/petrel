@@ -536,6 +536,20 @@ func TestIdentities(t *testing.T) {
 	if len(in.Messages) != 1 {
 		t.Fatalf("inbox: %+v", in)
 	}
+	for q, want := range map[string]int{
+		`subject:"From work"`:                          2,
+		`-in:sent subject:"From work"`:                 1,
+		`subject:"From work" (in:sent OR in:archive)`:  1,
+		`(in:sent subject:"From work") OR subject:zzz`: 1,
+		`in:nowhere subject:"From work"`:               0,
+		`in:anywhere from:me subject:"From work"`:      2,
+	} {
+		var found list
+		api(t, c, "GET", "/api/mail/messages?mailbox=all&q="+url.QueryEscape(q), nil, &found)
+		if len(found.Messages) != want {
+			t.Errorf("%s: %d messages, want %d", q, len(found.Messages), want)
+		}
+	}
 	var msg app.MessageView
 	api(t, c, "GET", "/api/mail/message?id="+url.QueryEscape(in.Messages[0].ID), nil, &msg)
 	if msg.From[0].Email != "ada.work@example.test" || msg.From[0].Name != "Ada at work" || len(msg.ReplyTo) != 1 || msg.ReplyTo[0].Email != "team@example.test" {

@@ -98,7 +98,7 @@ export function fromQuery(q: string): SearchFields {
 }
 
 /** Search words offered while typing. */
-export const operators = ['from:', 'to:', 'cc:', 'subject:', 'label:', 'has:attachment', 'filename:', 'is:unread', 'is:read', 'is:starred', 'in:inbox', 'in:sent', 'in:archive', 'in:trash', 'in:spam', 'newer_than:7d', 'older_than:1y', 'before:', 'after:', 'larger:5M', 'smaller:100K'];
+export const operators = ['from:', 'to:', 'cc:', 'subject:', 'label:', 'has:attachment', 'filename:', 'is:unread', 'is:read', 'is:starred', 'in:', 'newer_than:7d', 'older_than:1y', 'before:', 'after:', 'larger:5M', 'smaller:100K'];
 
 const LAST = /(?:(?:from|von|to|an|cc|subject|betreff|label|in):\s+(?=[^\s:]+$))?(?:[^\s"({]|"[^"]*"?)+$/i;
 

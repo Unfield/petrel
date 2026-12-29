@@ -6,7 +6,7 @@
 	import SearchOptions from './SearchOptions.svelte';
 	import { hue, initials } from './util';
 	import { lastToken, operators, replaceLast, word } from './searchQuery';
-	import type { MailStore } from './store.svelte';
+	import { ROLE_FOLDERS, type MailStore } from './store.svelte';
 
 	let { store, disabled = false, input = $bindable() }: { store: MailStore; disabled?: boolean; input?: HTMLInputElement } = $props();
 
@@ -70,6 +70,20 @@
 		if (!key && value.length > 1)
 			for (const o of operators.filter((o) => o.startsWith(value.toLowerCase())).slice(0, 4))
 				out.push({ key: 'o:' + o, icon: 'filter', title: o, run: () => (o.endsWith(':') ? write(replaceLast(store.search, o)) : search(replaceLast(store.search, o))) });
+		// Folders by name, the user's own too.
+		if (key === 'in') {
+			const roles = { inbox: 'inbox', sent: 'sent', drafts: 'drafts', archive: 'archive', trash: 'trash', junk: 'spam' } as const;
+			const seen = new Set<string>();
+			for (const a of store.accounts)
+				for (const b of a.mailboxes) {
+					const role = b.role in roles ? (b.role as keyof typeof roles) : null;
+					const name = role ? t(`m.${role}`) : b.name;
+					const q = `in:${role ? roles[role] : word(b.name)}`;
+					if (seen.has(q) || seen.size > 7 || !(name + ' ' + b.name + ' ' + q.slice(3)).toLowerCase().includes(value.toLowerCase())) continue;
+					seen.add(q);
+					out.push({ key: 'f:' + q, icon: role ? (ROLE_FOLDERS.find((f) => f.id === role)?.icon ?? 'folder') : 'folder', title: name, sub: q, run: () => search(replaceLast(store.search, q)) });
+				}
+		}
 		for (const p of people) out.push({ key: 'p:' + p.email, email: p.email, title: p.name || p.email, sub: p.name ? p.email : undefined, run: () => search(replaceLast(store.search, `${key || 'from'}:${word(p.email)}`)) });
 		return out;
 	});

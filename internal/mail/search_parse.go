@@ -228,8 +228,6 @@ func (s *Search) all(n searchNode, now time.Time) {
 				for _, w := range way {
 					one.add(w, now)
 				}
-				// Folders are chosen for the whole search.
-				one.In = ""
 				if !one.blank() {
 					any = append(any, one)
 				}
@@ -244,5 +242,5 @@ func (s *Search) all(n searchNode, now time.Time) {
 func (s Search) blank() bool {
 	return len(s.Text)+len(s.From)+len(s.To)+len(s.Cc)+len(s.Subject)+len(s.Files)+len(s.Any) == 0 && s.Not.empty() &&
 		!s.Unread && !s.Read && !s.Flagged && !s.Unflagged && !s.Attached && !s.Unattached &&
-		s.Since.IsZero() && s.Before.IsZero() && s.Label == "" && s.Category == "" && s.Larger == 0 && s.Smaller == 0 && s.In == ""
+		s.Since.IsZero() && s.Before.IsZero() && s.Label == "" && s.Category == "" && s.Larger == 0 && s.Smaller == 0 && s.In == "" && len(s.NotIn) == 0
 }

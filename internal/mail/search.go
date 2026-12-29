@@ -30,9 +30,12 @@ type Search struct {
 	Smaller  int64     // bytes it is smaller than
 	Read     bool
 	Not      Without // -word, -from:ada
-	In       string  // a folder's role, in:sent
-	Cc       []string
-	Files    []string // in an attachment's name, filename:pdf
+	// In is a folder's role, in:sent, or "name:" and its name. NotIn are
+	// folders left out.
+	In    string
+	NotIn []string
+	Cc    []string
+	Files []string // in an attachment's name, filename:pdf
 	// The opposites, from a minus: -is:starred, -has:attachment.
 	Unflagged  bool
 	Unattached bool
@@ -184,10 +187,12 @@ func (s *Search) operator(key, val string, minus bool, now time.Time) bool {
 		}
 	case "in":
 		r := searchFolder(val)
-		if r != "" && !minus {
+		if minus {
+			s.NotIn = append(s.NotIn, r)
+		} else {
 			s.In = r
 		}
-		return r != ""
+		return true
 	case "category", "kategorie":
 		if c := CategoryName(val); c != "" && !minus {
 			s.Category = c
@@ -243,7 +248,11 @@ func (s *Search) operator(key, val string, minus bool, now time.Time) bool {
 	return false
 }
 
-// searchFolder is the role of the folder in: names, in English or German.
+// anywhere is in:anywhere: Trash and Spam too.
+const anywhere = "anywhere"
+
+// searchFolder is the role of the folder in: names, in English or German, or
+// "name:" and what it's called.
 func searchFolder(s string) string {
 	switch strings.ToLower(s) {
 	case "inbox", "posteingang":
@@ -259,7 +268,92 @@ func searchFolder(s string) string {
 	case "spam", "junk":
 		return RoleJunk
 	}
-	return ""
+	switch s = strings.ToLower(s); s {
+	case anywhere, "überall":
+		return anywhere
+	}
+	return "name:" + s
+}
+
+// Role is the folder this looks in when that's all it says about folders,
+// "" when it says nothing; else ok is false, and InBox tells for each.
+func (s Search) Role() (role string, ok bool) {
+	if len(s.NotIn) > 0 || s.In == anywhere || strings.HasPrefix(s.In, "name:") {
+		return "", false
+	}
+	for _, list := range s.Any {
+		if slices.ContainsFunc(list, func(one Search) bool { return one.In != "" || len(one.NotIn) > 0 }) {
+			return "", false
+		}
+	}
+	return s.In, true
+}
+
+// inBox says whether folder names b, as searchFolder reads it.
+func inBox(folder string, b Mailbox) bool {
+	if name, ok := strings.CutPrefix(folder, "name:"); ok {
+		return strings.EqualFold(b.Name, name) || strings.EqualFold(b.Path, name)
+	}
+	return folder == anywhere || folder == b.Role
+}
+
+// folderAllows says whether what a search says about folders lets b be
+// searched, and whether it names b.
+func folderAllows(in string, notIn []string, b Mailbox) (ok, named bool) {
+	if slices.ContainsFunc(notIn, func(f string) bool { return inBox(f, b) }) {
+		return false, false
+	}
+	return in == "" || inBox(in, b), in != "" && inBox(in, b)
+}
+
+// InBox is this search for one folder: without the ways to meet it that are
+// about other folders. ok is false when none is left. Trash and Spam are
+// searched only where they are named.
+func (s Search) InBox(b Mailbox) (Search, bool) {
+	hidden := b.Role == RoleTrash || b.Role == RoleJunk
+	ok, named := folderAllows(s.In, s.NotIn, b)
+	if !ok {
+		return s, false
+	}
+	hidden = hidden && !named
+	s.In, s.NotIn = "", nil
+	groups := s.Any
+	s.Any = nil
+	for _, list := range groups {
+		var left []Search
+		always, shown := false, false
+		for _, one := range list {
+			ok, named := folderAllows(one.In, one.NotIn, b)
+			if !ok || hidden && !named {
+				continue
+			}
+			shown = shown || named
+			one.In, one.NotIn = "", nil
+			always = always || one.blank() // the folder was all it asked
+			left = append(left, one)
+		}
+		if len(left) == 0 {
+			return s, false
+		}
+		hidden = hidden && !shown
+		if !always {
+			s.Any = append(s.Any, left)
+		}
+	}
+	return s, !hidden
+}
+
+// Alternatives are the ORs as queries.
+func (s Search) Alternatives() [][]Query {
+	var out [][]Query
+	for _, list := range s.Any {
+		alts := make([]Query, len(list))
+		for i, one := range list {
+			one.Apply(&alts[i])
+		}
+		out = append(out, alts)
+	}
+	return out
 }
 
 // Apply puts what was searched for into q.
@@ -269,14 +363,7 @@ func (s Search) Apply(q *Query) {
 	q.From, q.To, q.Subject = s.From, s.To, s.Subject
 	q.Cc, q.Files = s.Cc, s.Files
 	q.Unflagged, q.Unattached = s.Unflagged, s.Unattached
-	q.Any = nil
-	for _, list := range s.Any {
-		alts := make([]Query, len(list))
-		for i, one := range list {
-			one.Apply(&alts[i])
-		}
-		q.Any = append(q.Any, alts)
-	}
+	q.Any = s.Alternatives()
 	q.Not = s.Not
 	q.Unread = q.Unread || s.Unread
 	q.Read = q.Read || s.Read
@@ -431,26 +518,49 @@ func (q Query) meets(s Summary) bool {
 	return true
 }
 
-// Me puts the mailbox's own address for "me" (or "mich"), as in Gmail's
-// from:me and to:me.
-func (q Query) Me(email string) Query {
-	own := func(list []string) []string {
-		out := slices.Clone(list)
-		for i, v := range out {
-			if strings.EqualFold(v, "me") || strings.EqualFold(v, "mich") || strings.EqualFold(v, "mir") {
-				out[i] = email
-			}
+// Me puts the user's own addresses in a mailbox for "me" (or "mich"), as in
+// Gmail's from:me and to:me: any of them.
+func (q Query) Me(emails ...string) Query {
+	if len(emails) == 0 {
+		return q
+	}
+	is := func(v string) bool {
+		return strings.EqualFold(v, "me") || strings.EqualFold(v, "mich") || strings.EqualFold(v, "mir")
+	}
+	groups := make([][]Query, 0, len(q.Any))
+	for _, list := range q.Any {
+		var alts []Query
+		for _, one := range list {
+			alts = append(alts, one.Me(emails...))
 		}
+		groups = append(groups, alts)
+	}
+	own := func(list []string, one func(string) Query) []string {
+		out := slices.DeleteFunc(slices.Clone(list), is)
+		if len(out) == len(list) {
+			return list
+		}
+		if len(emails) == 1 {
+			return append(out, emails[0])
+		}
+		var alts []Query
+		for _, e := range emails {
+			alts = append(alts, one(e))
+		}
+		groups = append(groups, alts)
 		return out
 	}
-	q.From, q.To, q.Cc = own(q.From), own(q.To), own(q.Cc)
-	q.Not.From, q.Not.To, q.Not.Cc = own(q.Not.From), own(q.Not.To), own(q.Not.Cc)
-	groups := make([][]Query, len(q.Any))
-	for i, list := range q.Any {
-		for _, one := range list {
-			groups[i] = append(groups[i], one.Me(email))
+	not := func(list []string) []string {
+		out := slices.DeleteFunc(slices.Clone(list), is)
+		if len(out) == len(list) {
+			return list
 		}
+		return append(out, emails...)
 	}
+	q.From = own(q.From, func(e string) Query { return Query{From: []string{e}} })
+	q.To = own(q.To, func(e string) Query { return Query{To: []string{e}} })
+	q.Cc = own(q.Cc, func(e string) Query { return Query{Cc: []string{e}} })
+	q.Not.From, q.Not.To, q.Not.Cc = not(q.Not.From), not(q.Not.To), not(q.Not.Cc)
 	q.Any = groups
 	return q
 }

@@ -211,3 +211,26 @@ test('OR, groups, names of files and spaces after a colon', async () => {
 	await expect(rows().first()).toBeVisible();
 	await expect(rows().filter({ hasText: 'Roadmap-Q4.pdf' })).toHaveCount(0);
 });
+
+test('folders in a search: in OR, left out, and offered by name', async () => {
+	await inbox();
+	const find = async (q: string) => {
+		const found = page.waitForResponse((r) => new URL(r.url()).searchParams.get('q') === q && r.ok());
+		await box().fill(q);
+		await page.keyboard.press('Enter');
+		await found;
+		await page.waitForTimeout(400);
+	};
+	await find('(in:sent roadmap) OR subject:INV-2048');
+	await expect(rows()).toHaveCount(2);
+	await find('roadmap -in:inbox');
+	await expect(rows()).toHaveCount(1);
+	await expect(rows().first()).toContainText('Sent');
+	await box().fill('roadmap in:se');
+	const offered = page.getByTestId('search-suggestions').getByRole('option', { name: /Sent/ });
+	await expect(offered).toBeVisible();
+	await shot('folders');
+	await offered.click();
+	await expect(box()).toHaveValue('roadmap in:sent');
+	await expect(rows()).toHaveCount(1);
+});

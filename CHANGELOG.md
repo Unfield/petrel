@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Search in your own folders by name (`in:clients`, `in:"Work/Clients"`), leave folders out (`-in:archive`), and look in Trash and Spam too (`in:anywhere`). After `in:` the search box offers your folders.
+
+### Fixed
+
+- A folder on one side of an OR counts: `in:sent OR from:anna` searched for Anna only.
+- `from:me`, `to:me` and the To me filter know all the addresses you send from in a mailbox, not only its first.
+
 ## [0.23.0] - 2026-12-29
 
 ### Added

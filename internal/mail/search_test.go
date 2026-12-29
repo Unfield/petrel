@@ -2,6 +2,8 @@ package mail
 
 import (
 	"slices"
+	"strconv"
+	"strings"
 	"testing"
 	"time"
 )
@@ -116,7 +118,6 @@ func TestSearchEither(t *testing.T) {
 		"after:heute from:bob":      {false, true, false},
 		"before:2026/12/9":          {false, false, false},
 		"before:yesterday OR lunch": {false, false, true},
-		"in:sent OR from:ada":       {true, false, false},
 	} {
 		var qu Query
 		ParseSearch(q, now).Apply(&qu)
@@ -151,5 +152,46 @@ func TestSearchMe(t *testing.T) {
 	got := q.Me("sam@x.test")
 	if got.From[0] != "sam@x.test" || got.Any[0][0].To[0] != "sam@x.test" || got.Any[0][1].To[0] != "lena@x.test" || got.Not.Cc[0] != "sam@x.test" || q.From[0] != "me" {
 		t.Errorf("%+v", got)
+	}
+	// With more than one address, any of them.
+	got = q.Me("sam@x.test", "hi@x.test")
+	for from, want := range map[string]bool{"sam@x.test": true, "hi@x.test": true, "eve@x.test": false} {
+		m := Summary{From: []Address{{Email: from}}, To: []Address{{Email: "hi@x.test"}}}
+		if got.meets(m) != want {
+			t.Errorf("from %s: %v", from, !want)
+		}
+	}
+}
+
+func TestSearchFolders(t *testing.T) {
+	boxes := []Mailbox{{ID: "I", Role: RoleInbox}, {ID: "S", Role: RoleSent}, {ID: "T", Role: RoleTrash}, {ID: "C", Name: "Clients", Path: "Work/Clients"}}
+	for q, want := range map[string]string{
+		"in:sent OR from:ada":            "I1 S0 C1",
+		"in:trash OR from:ada":           "I1 S1 T0 C1",
+		"(in:sent plan) OR (in:inbox x)": "I1 S1",
+		"-in:sent plan":                  "I0 C0",
+		"-(in:sent OR in:clients)":       "I0",
+		"in:clients":                     "C0",
+		`in:"work/clients" OR in:inbox`:  "I0 C0",
+		"in:anywhere plan":               "I0 S0 T0 C0",
+		"in:nowhere":                     "",
+		"-in:sent OR plan":               "I0 S1 C0",
+	} {
+		s := ParseSearch(q, time.Now())
+		if _, one := s.Role(); one {
+			t.Errorf("%s: read as one folder", q)
+		}
+		var got []string
+		for _, b := range boxes {
+			if left, ok := s.InBox(b); ok {
+				got = append(got, b.ID+strconv.Itoa(len(left.Any)))
+			}
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("%s: %v, want %s", q, got, want)
+		}
+	}
+	if r, one := ParseSearch("in:sent (a OR b)", time.Now()).Role(); r != RoleSent || !one {
+		t.Error("in:sent alone is that folder")
 	}
 }

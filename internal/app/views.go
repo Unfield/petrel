@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -286,8 +287,11 @@ func (m *MailAccounts) Query(ctx context.Context, userID int64, in ListQuery) (L
 	}
 	search := mail.ParseSearch(in.Search, time.Now())
 	search.Apply(&q)
-	if search.In != "" { // in:sent
-		in.Mailbox = search.In
+	role, one := search.Role()
+	if role != "" { // in:sent
+		in.Mailbox = role
+	} else if !one { // in:sent OR from:ada, -in:archive, in:clients
+		in.Mailbox = "all"
 	}
 	if c := mail.CategoryName(in.Category); c != "" {
 		q.Category = c
@@ -318,6 +322,14 @@ func (m *MailAccounts) Query(ctx context.Context, userID int64, in ListQuery) (L
 	if paged {
 		q.Offset, q.Limit = in.Offset, in.Limit
 	}
+	// "me" is every address the user writes from in a mailbox.
+	own := map[int64][]string{}
+	if low := strings.ToLower(in.Search); in.ToMe || strings.Contains(low, "me") || strings.Contains(low, "mi") {
+		ids, _ := m.Identities(ctx, userID) // else the mailbox's own alone
+		for _, id := range ids {
+			own[id.AccountID] = append(own[id.AccountID], id.Email)
+		}
+	}
 	res := ListResult{Messages: []SummaryView{}, Errors: []string{}}
 	var mu sync.Mutex
 	var wg sync.WaitGroup
@@ -343,10 +355,15 @@ func (m *MailAccounts) Query(ctx context.Context, userID int64, in ListQuery) (L
 				fail(err)
 				return
 			}
-			tq := q.Me(acc.Email)
-			if in.ToMe {
-				tq.To = append(tq.To, acc.Email)
+			mine := own[t.account]
+			if !slices.ContainsFunc(mine, func(e string) bool { return strings.EqualFold(e, acc.Email) }) {
+				mine = append(slices.Clone(mine), acc.Email)
 			}
+			asked := q
+			if in.ToMe {
+				asked.To = append(slices.Clone(q.To), "me")
+			}
+			tq := asked.Me(mine...)
 			switch {
 			case t.box != "":
 				tq.MailboxID = t.box
@@ -360,7 +377,15 @@ func (m *MailAccounts) Query(ctx context.Context, userID int64, in ListQuery) (L
 					tq.Keyword = strings.TrimPrefix(in.Mailbox, "label:")
 				}
 				ids := []string{}
+				byBox := map[string]mail.Search{}
 				for _, b := range boxes {
+					if !one {
+						if left, ok := search.InBox(b); ok {
+							byBox[b.ID] = left
+							ids = append(ids, b.ID)
+						}
+						continue
+					}
 					if everywhere && b.Role != mail.RoleTrash && b.Role != mail.RoleJunk ||
 						b.Role == mail.RoleInbox || b.Role == mail.RoleArchive || b.Role == mail.RoleSent {
 						ids = append(ids, b.ID)
@@ -370,6 +395,11 @@ func (m *MailAccounts) Query(ctx context.Context, userID int64, in ListQuery) (L
 				total := 0
 				for _, id := range ids {
 					lq := tq
+					if left, ok := byBox[id]; ok {
+						lq = asked
+						lq.Any = left.Alternatives()
+						lq = lq.Me(mine...)
+					}
 					lq.MailboxID = id
 					page, err := p.Query(ctx, lq)
 					if err != nil {
