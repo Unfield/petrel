@@ -6,12 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.30.0] - 2026-12-29
+
 ### Added
 
 - The month in the calendar can leave out the weekend, or whichever days you don't work: Settings → Calendar. It prints that way too.
 
 ### Changed
 
+- On a phone the buttons below a message being written fit in one row, and more of the text shows. Links, templates, free times, the signature and encryption are in the menu, with their names.
 - Snoozing until next week brings a message back on the first day you work, not always on Monday.
 - The note about new mail says who wrote and what about, and opens it. On a phone it comes from the top, no longer over Reply and Compose. Desktop notifications say so too when another folder than the inbox is shown.
 
@@ -886,7 +889,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.29.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.30.0...HEAD
+[0.30.0]: https://github.com/Unfield/petrel/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/Unfield/petrel/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/Unfield/petrel/compare/v0.27.0...v0.28.0
 [0.27.0]: https://github.com/Unfield/petrel/compare/v0.26.0...v0.27.0

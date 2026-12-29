@@ -436,8 +436,9 @@
 		if (await store.saveTemplate(name, c.subject, ownText())) tplOpen = false;
 	}
 	$effect(() => {
-		if (!tplOpen || !tplPop || !tplBtn) return;
-		const pop = tplPop, btn = tplBtn;
+		const btn = tplBtn ?? moreBtn; // in the menu on a phone
+		if (!tplOpen || !tplPop || !btn) return;
+		const pop = tplPop;
 		pop.showPopover?.();
 		const place = () => {
 			const b = btn.getBoundingClientRect();
@@ -520,6 +521,30 @@
 
 	// ─── Less used options, in a menu with their names ────
 
+	// A phone's bar is one row, as in Gmail: what's used less has its name in
+	// the menu instead.
+	const phone = typeof matchMedia === 'undefined' ? null : matchMedia('(max-width: 720px)');
+	let narrow = $state(phone?.matches ?? false);
+	$effect(() => {
+		const look = () => (narrow = !!phone?.matches);
+		phone?.addEventListener('change', look);
+		return () => phone?.removeEventListener('change', look);
+	});
+	let availability = $state<{ toggle: () => void }>();
+	const rest = $derived.by(() => {
+		const out: [string, string, string, () => void, boolean?][] = [
+			['link', 'link', t('m.c.link'), () => editLink()],
+			['templates', 'file', t('m.tpl.title'), openTemplates],
+			['availability', 'calendar', t('m.av.title'), () => availability?.toggle()]
+		];
+		if (filePicker.url) out.push(['picker', 'folder', t('m.c.attachFrom', { x: filePicker.name }), () => void fromPicker()]);
+		if (mySig) out.push(['signature', 'signature', hasSig ? t('m.c.sigRemove') : t('m.c.sigAdd'), toggleSignature]);
+		if (store.pgp.keys.length) {
+			out.push(['encrypt', 'lock', t('m.pgp.encrypt'), () => update({ encrypt: !c.encrypt }), !!c.encrypt]);
+			out.push(['sign', 'seal', t('m.pgp.sign'), () => update({ sign: !c.sign }), !!c.sign]);
+		}
+		return out;
+	});
 	let moreOpen = $state(false);
 	let moreBtn = $state<HTMLButtonElement>();
 	const MORE = [
@@ -1566,9 +1591,11 @@
 		{#if c.followUp}
 			<button class="fu-chip" onclick={openLater} title={t('m.fu.chip', { n: c.followUp })} aria-label={t('m.fu.chip', { n: c.followUp })}><Icon name="bell" size={14} />{c.followUp}</button>
 		{/if}
-		<button class={['tb', { on: on.has('bold') }]} aria-pressed={on.has('bold')} onmousedown={(e) => e.preventDefault()} onclick={() => fmt('bold')} title="{t('m.c.bold')} ({mod}+B)"><Icon name="bold" size={17} /></button>
-		<button class={['tb', { on: on.has('italic') }]} aria-pressed={on.has('italic')} onmousedown={(e) => e.preventDefault()} onclick={() => fmt('italic')} title="{t('m.c.italic')} ({mod}+I)"><Icon name="italic" size={17} /></button>
-		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => editLink()} title="{t('m.c.link')} ({mod}+K)"><Icon name="link" size={17} /></button>
+		{#if !narrow}
+			<button class={['tb', { on: on.has('bold') }]} aria-pressed={on.has('bold')} onmousedown={(e) => e.preventDefault()} onclick={() => fmt('bold')} title="{t('m.c.bold')} ({mod}+B)"><Icon name="bold" size={17} /></button>
+			<button class={['tb', { on: on.has('italic') }]} aria-pressed={on.has('italic')} onmousedown={(e) => e.preventDefault()} onclick={() => fmt('italic')} title="{t('m.c.italic')} ({mod}+I)"><Icon name="italic" size={17} /></button>
+			<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => editLink()} title="{t('m.c.link')} ({mod}+K)"><Icon name="link" size={17} /></button>
+		{/if}
 		<div class="pop-wrap">
 			<button class={['tb', { on: fmtOpen }]} bind:this={fmtBtn} onmousedown={(e) => e.preventDefault()} onclick={() => (fmtOpen = !fmtOpen)} title={t('m.c.format')} aria-expanded={fmtOpen}><Icon name="textFormat" size={17} /></button>
 			{#if fmtOpen}
@@ -1596,7 +1623,7 @@
 						{/each}
 					</div>
 					<div class="fmt-row icons">
-						{#each [['underline', 'm.c.underline', 'underline'], ['strikeThrough', 'm.c.strike', 'strike'], ['insertUnorderedList', 'm.c.list', 'list'], ['insertOrderedList', 'm.c.numbered', 'listNumbers'], ['justifyLeft', 'm.c.alignLeft', 'alignLeft'], ['justifyCenter', 'm.c.alignCenter', 'alignCenter'], ['justifyRight', 'm.c.alignRight', 'alignRight']] as const as [cmd, label, icon] (cmd)}
+						{#each [...(narrow ? ([['bold', 'm.c.bold', 'bold'], ['italic', 'm.c.italic', 'italic']] as const) : []), ['underline', 'm.c.underline', 'underline'], ['strikeThrough', 'm.c.strike', 'strike'], ['insertUnorderedList', 'm.c.list', 'list'], ['insertOrderedList', 'm.c.numbered', 'listNumbers'], ['justifyLeft', 'm.c.alignLeft', 'alignLeft'], ['justifyCenter', 'm.c.alignCenter', 'alignCenter'], ['justifyRight', 'm.c.alignRight', 'alignRight']] as const as [cmd, label, icon] (cmd)}
 							{const lit = $derived(cmd === 'justifyLeft' ? !on.has('justifyCenter') && !on.has('justifyRight') : on.has(cmd))}
 							<button role="menuitemcheckbox" class={{ lit }} aria-checked={lit} onclick={() => fmt(cmd)} title={t(label)} aria-label={t(label)}><Icon name={icon} size={17} /></button>
 						{/each}
@@ -1605,10 +1632,10 @@
 				</div>
 			{/if}
 		</div>
-		{#if mySig}
+		{#if mySig && !narrow}
 			<button class={['tb', { on: hasSig }]} aria-pressed={hasSig} onmousedown={(e) => e.preventDefault()} onclick={toggleSignature} title={hasSig ? t('m.c.sigRemove') : t('m.c.sigAdd')}><Icon name="signature" size={17} /></button>
 		{/if}
-		<button class={['tb', { on: tplOpen }]} bind:this={tplBtn} onmousedown={(e) => e.preventDefault()} onclick={openTemplates} title={t('m.tpl.title')} aria-label={t('m.tpl.title')} aria-expanded={tplOpen}><Icon name="file" size={17} /></button>
+		{#if !narrow}<button class={['tb', { on: tplOpen }]} bind:this={tplBtn} onmousedown={(e) => e.preventDefault()} onclick={openTemplates} title={t('m.tpl.title')} aria-label={t('m.tpl.title')} aria-expanded={tplOpen}><Icon name="file" size={17} /></button>{/if}
 		{#if tplOpen}
 			<div class="pop tpl-pop" bind:this={tplPop} popover="manual" role="menu" tabindex="-1">
 				<div class="pop-title">{t('m.tpl.insert')}</div>
@@ -1634,25 +1661,31 @@
 		{/if}
 		<HelpWrite context={writeContext} insert={insertWritten} />
 		<span class="av-wrap" style="display:contents" onmousedown={() => body?.contains(getSelection()?.anchorNode ?? null) && rememberCursor()} role="presentation"><EmojiPicker insert={insertEmoji} /></span>
-		<span class="av-wrap" style="display:contents" onmousedown={rememberCursor} role="presentation"><Availability {store} insert={insertAvailability} /></span>
+		<span class="av-wrap" style="display:contents" onmousedown={rememberCursor} role="presentation"><Availability bind:this={availability} {store} insert={insertAvailability} button={narrow ? () => moreBtn : undefined} /></span>
 		<button class="tb" onclick={() => fileInput?.click()} title={t('m.c.attach')}><Icon name="clip" size={17} /></button>
 		<button class="tb" onmousedown={(e) => e.preventDefault()} onclick={() => pictureInput?.click()} title={t('m.c.picture')} data-testid="insert-picture"><Icon name="image" size={17} /></button>
 		{#if cell}<button class={['tb', { on: tableOpen }]} bind:this={tableBtn} onmousedown={(e) => e.preventDefault()} onclick={() => (tableOpen = !tableOpen)} title={t('m.c.table.title')} aria-expanded={tableOpen} data-testid="table-edit"><Icon name="table" size={17} /></button>{/if}
 		{#if tableOpen}<TableMenu button={() => tableBtn ?? moreBtn} {cell} insert={insertTable} {changed} close={() => (tableOpen = false)} />{/if}
 		{#if c.important}<button class="tb imp" aria-pressed="true" onclick={() => update({ important: false })} title={t('m.c.importantOn')}><Icon name="important" size={17} /></button>{/if}
 		{#if c.receipt}<button class="tb on" aria-pressed="true" onclick={() => update({ receipt: false })} title={t('m.c.receiptOn')}><Icon name="checkCheck" size={17} /></button>{/if}
-		{#if filePicker.url}
+		{#if filePicker.url && !narrow}
 			<button class="tb" onclick={fromPicker} title={t('m.c.attachFrom', { x: filePicker.name })} data-testid="attach-from-picker"><Icon name="folder" size={17} /></button>
 		{/if}
 		{#if store.pgp.keys.length}
-			<span class="tb-sep"></span>
-			<button class={['tb', { on: c.encrypt }]} aria-pressed={!!c.encrypt} onclick={() => update({ encrypt: !c.encrypt })} title={c.encrypt ? t('m.pgp.encryptOn') : t('m.pgp.encrypt')}><Icon name="lock" size={17} /></button>
-			<button class={['tb', { on: c.sign }]} aria-pressed={!!c.sign} onclick={() => update({ sign: !c.sign })} title={c.sign ? t('m.pgp.signOn') : t('m.pgp.sign')}><Icon name="seal" size={17} /></button>
+			{#if !narrow}<span class="tb-sep"></span>{/if}
+			{#if !narrow || c.encrypt}<button class={['tb', { on: c.encrypt }]} aria-pressed={!!c.encrypt} onclick={() => update({ encrypt: !c.encrypt })} title={c.encrypt ? t('m.pgp.encryptOn') : t('m.pgp.encrypt')}><Icon name="lock" size={17} /></button>{/if}
+			{#if !narrow || c.sign}<button class={['tb', { on: c.sign }]} aria-pressed={!!c.sign} onclick={() => update({ sign: !c.sign })} title={c.sign ? t('m.pgp.signOn') : t('m.pgp.sign')}><Icon name="seal" size={17} /></button>{/if}
 		{/if}
-		<button class={['tb', { on: moreOpen }]} bind:this={moreBtn} onmousedown={rememberCursor} onclick={() => (moreOpen = !moreOpen)} title={t('m.c.more')} aria-label={t('m.c.more')} aria-expanded={moreOpen} data-testid="compose-more"><Icon name="more" size={17} /></button>
+		<button class={['tb', { on: moreOpen }]} bind:this={moreBtn} onmousedown={(e) => (e.preventDefault(), rememberCursor())} onclick={() => (moreOpen = !moreOpen)} title={t('m.c.more')} aria-label={t('m.c.more')} aria-expanded={moreOpen} data-testid="compose-more"><Icon name="more" size={17} /></button>
 		{#if moreOpen}
 			<div class="pop later-pop" popover="manual" role="menu" tabindex="-1" {@attach anchored(() => moreBtn, () => (moreOpen = false), true)}>
 				{#if originals.length}<button role="menuitem" onclick={() => ((moreOpen = false), addOriginals())} data-testid="add-originals"><Icon name="clip" size={16} />{t('m.c.origMenu', { n: originals.length })}</button>{/if}
+				{#if narrow}
+					{#each rest as [key, icon, label, run, lit] (key)}
+						<button role="menuitem" class="lbl" onmousedown={(e) => e.preventDefault()} onclick={() => ((moreOpen = false), run())} data-testid="more-{key}"><Icon name={icon} size={16} /><span class="grow">{label}</span>{#if lit}<Icon name="check" size={15} />{/if}</button>
+					{/each}
+					<div class="more-sep" role="separator"></div>
+				{/if}
 				{#each MORE as [key, icon, label, on, set] (key)}
 					<button role="menuitemcheckbox" class="lbl" aria-checked={on()} onclick={() => ((moreOpen = false), set())} data-testid={key}><Icon name={icon} size={16} /><span class="grow">{t(label)}</span>{#if on()}<Icon name="check" size={15} />{/if}</button>
 				{/each}
@@ -1726,6 +1759,11 @@
 		background: var(--surface);
 		color: var(--text);
 		width: 12rem;
+	}
+	.more-sep {
+		height: 1px;
+		margin: 6px 4px;
+		background: var(--border);
 	}
 	.tb.on {
 		color: var(--accent-ink);

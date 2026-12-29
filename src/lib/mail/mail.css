@@ -459,6 +459,7 @@ mark.hit { background: color-mix(in oklab, #f5b400 32%, transparent); color: var
 .c-foot .tb { width: 32px; flex: none; }
 .fmt-row [role=menuitemcheckbox] { display: flex; align-items: center; border: 0; border-radius: 8px; background: none; color: var(--text-2); cursor: pointer; }
 .fmt-row [role=menuitemcheckbox]:hover { background: var(--surface-2); color: var(--text); }
+@media (max-width: 720px) { .pop.fmt .fmt-row.icons { display: grid; grid-template-columns: repeat(5, 1fr); justify-items: center; } }
 .c-foot .tb.on, .pop .fmt-row .lit { background: var(--accent-soft); color: var(--accent-ink); }
 .c-saved { color: var(--text-3); font-size: 12px; margin-inline-start: 8px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .compose.shake { animation: shake .35s; }

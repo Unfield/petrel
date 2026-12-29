@@ -884,3 +884,54 @@ test('a file too large to attach goes as a link', async () => {
 	}
 	await win.getByRole('button', { name: /Discard/ }).first().click();
 });
+
+test('on a phone the buttons are one row, the rest is in the menu by name', async () => {
+	await page.emulateMedia({ colorScheme: 'light' });
+	for (const width of [360, 390]) {
+		await page.setViewportSize({ width, height: 780 });
+		await page.goto('/mail');
+		await page.locator('.fab').click();
+		await expect(line('to').locator('input')).toBeFocused();
+		const all = await page.locator('.c-foot button:visible').evaluateAll((l) => l.map((b) => { const r = b.getBoundingClientRect(); return { mid: Math.round(r.top + r.height / 2), left: r.left, right: r.right }; }));
+		expect(Math.max(...all.map((x) => x.mid)) - Math.min(...all.map((x) => x.mid))).toBeLessThan(3);
+		expect(all.every((x) => x.left >= 0 && x.right <= width)).toBe(true);
+	}
+	const more = page.getByTestId('compose-more');
+	await page.locator('.compose input[placeholder="Subject"]').fill('Free');
+	await body().click();
+	await page.keyboard.type('Hello there');
+	// Bold is with the other formats.
+	await page.keyboard.press('ControlOrMeta+a');
+	await page.getByTitle('Formatting').click();
+	await shot('phone-format');
+	expect(await page.locator('.pop.fmt').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+	expect(await page.locator('.pop.fmt .icons button').evaluateAll((l) => l.every((b) => b.getBoundingClientRect().right <= b.closest('.pop')!.getBoundingClientRect().right))).toBe(true);
+	await page.getByRole('menuitemcheckbox', { name: 'Bold' }).click();
+	await expect(body().locator('b, strong, [style*="bold"]').first()).toContainText('Hello');
+	await page.keyboard.press('Escape');
+	await body().click();
+	await more.click();
+	await shot('phone-more');
+	await page.getByTestId('more-templates').click();
+	const tpl = page.locator('.tpl-pop');
+	await expect(tpl).toBeInViewport({ ratio: 1 });
+	await tpl.locator('input').click();
+	await page.keyboard.press('Escape');
+	await expect(tpl).toHaveCount(0);
+	await more.click();
+	await page.getByTestId('more-availability').click();
+	const av = page.getByTestId('availability-pop');
+	await expect(av.locator('.av-chip').first()).toBeVisible();
+	await expect(av).toBeInViewport({ ratio: 1 });
+	await shot('phone-free');
+	await av.locator('.av-chip').first().click();
+	await av.getByTestId('availability-insert').click();
+	await expect(body().locator('li')).toHaveCount(1);
+	await more.click();
+	await page.getByTestId('more-link').click();
+	await expect(page.locator('.link-pop').first()).toBeVisible();
+	await shot('phone-link');
+	await page.keyboard.press('Escape');
+	await page.setViewportSize({ width: 1280, height: 860 });
+	await expect(page.getByTestId('availability')).toBeVisible();
+});

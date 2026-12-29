@@ -820,6 +820,14 @@ test('the work week has the days worked, and so do free times', async () => {
 	// Saturday to Saturday: a week on, the same columns.
 	await expect(mdays.nth(6).getByText(`Fair ${tag}`)).toBeVisible();
 	await expect(mdays.nth(3).getByText(`Fair ${tag}`)).toHaveCount(0);
+	// On paper too.
+	await page.evaluate(() => dispatchEvent(new Event('beforeprint')));
+	await page.emulateMedia({ media: 'print' });
+	await expect(page.locator('.cal-print thead th')).toHaveText(['Tuesday', 'Thursday', 'Saturday']);
+	expect(await page.locator('.cal-print tbody tr').evaluateAll((l) => l.every((r) => r.querySelectorAll('td').length === 3))).toBe(true);
+	await shot('month-work-print');
+	await page.emulateMedia({ media: null });
+	await page.evaluate(() => dispatchEvent(new Event('afterprint')));
 	// Free times to share are on those days.
 	await page.goto('/mail');
 	await page.getByRole('button', { name: 'Compose' }).first().click();

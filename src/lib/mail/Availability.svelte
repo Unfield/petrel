@@ -7,7 +7,8 @@
 	import type { MailStore } from './store.svelte';
 	import { locale } from './util';
 
-	let { store, insert }: { store: MailStore; insert: (html: string) => void } = $props();
+	/** With a button of its own, or at the one given. */
+	let { store, insert, button }: { store: MailStore; insert: (html: string) => void; button?: () => HTMLElement | undefined } = $props();
 
 	let open = $state(false);
 	let btn = $state<HTMLButtonElement>();
@@ -19,7 +20,7 @@
 	const picked = $state<Record<string, boolean>>({});
 	const key = (f: Free) => f.start.toISOString();
 
-	async function toggle() {
+	export async function toggle() {
 		if (open) return void (open = false);
 		open = true;
 		days = null;
@@ -54,8 +55,9 @@
 	const count = $derived(Object.values(picked).filter(Boolean).length);
 
 	$effect(() => {
-		if (!open || !pop || !btn) return;
-		const p = pop, b = btn;
+		const b = btn ?? button?.();
+		if (!open || !pop || !b) return;
+		const p = pop;
 		p.showPopover?.();
 		const place = () => {
 			const r = b.getBoundingClientRect();
@@ -82,7 +84,7 @@
 	});
 </script>
 
-<button class={['tb', { on: open }]} bind:this={btn} onmousedown={(e) => e.preventDefault()} onclick={toggle} title={t('m.av.title')} aria-label={t('m.av.title')} aria-expanded={open} data-testid="availability"><Icon name="calendar" size={17} /></button>
+{#if !button}<button class={['tb', { on: open }]} bind:this={btn} onmousedown={(e) => e.preventDefault()} onclick={toggle} title={t('m.av.title')} aria-label={t('m.av.title')} aria-expanded={open} data-testid="availability"><Icon name="calendar" size={17} /></button>{/if}
 {#if open}
 	<div class="pop av-pop" bind:this={pop} popover="manual" role="dialog" aria-label={t('m.av.title')} tabindex="-1" data-testid="availability-pop">
 		<div class="av-head">
