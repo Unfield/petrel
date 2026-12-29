@@ -24,6 +24,8 @@
 	}
 </script>
 
+{#snippet copyButton()}<button class="pc-copy" onclick={copy} title={t('card.copy')} aria-label={t('card.copy')} data-testid="card-copy"><Icon name="copy" size={14} /></button>{/snippet}
+
 <HoverCard side="bottom" align="start">
 	{#snippet trigger(p)}
 		<span
@@ -42,16 +44,17 @@
 		<div class="pc-head">
 			<span class="av lg" style:--h={hue(email)}>{initials(name)}</span>
 			<div class="pc-who">
-				<b>{name}</b>
+				<b title={name}>{name}</b>
 				{#if role}<div class="pc-role">{role}</div>{/if}
 				{#if card?.found && card.company}<div class="pc-muted">{card.company}</div>{/if}
-				{#if card && !card.found}<div class="pc-muted">{email}</div>{/if}
+				{#if name !== email && !card?.found}<div class="pc-mail"><span title={email}>{email}</span>{@render copyButton()}</div>{/if}
 			</div>
+			{#if name === email && !card?.found}{@render copyButton()}{/if}
 		</div>
 		{#if card?.found}
 			<dl class="pc-facts">
 				<dt><Icon name="mail" size={14} /></dt>
-				<dd>{email}</dd>
+				<dd class="pc-mail"><span title={email}>{email}</span>{@render copyButton()}</dd>
 				{#if card.phone}<dt><Icon name="phone" size={14} /></dt><dd><a href={'tel:' + card.phone.replace(/[^+\d]/g, '')}>{card.phone}</a></dd>{/if}
 				{#if card.mobile}<dt><Icon name="phone" size={14} /></dt><dd><a href={'tel:' + card.mobile.replace(/[^+\d]/g, '')}>{card.mobile}</a> <span class="pc-muted">{t('card.mobile')}</span></dd>{/if}
 				{#if card.office}<dt><Icon name="pin" size={14} /></dt><dd>{card.office}</dd>{/if}
@@ -65,13 +68,13 @@
 			{#if card.direct_reports}<div class="pc-muted pc-section">{t('card.reports', { n: card.direct_reports })}</div>{/if}
 		{/if}
 		<div class="pc-actions">
-			<button class="btn" onclick={() => store.compose({ accountId, to: email })}><Icon name="pencil" size={16} />{t('card.mail')}</button>
-			<button class="btn" onclick={() => store.mailFrom(email)} data-testid="card-from"><Icon name="search" size={16} />{t('card.from')}</button>
-			<button class="btn" onclick={copy}><Icon name="copy" size={16} />{t('card.copy')}</button>
+			<button class="btn primary" onclick={() => store.compose({ accountId, to: email })}><Icon name="pencil" size={16} />{t('card.mail')}</button>
+			<button class="pc-act" onclick={() => store.mailFrom(email)} data-testid="card-from"><Icon name="search" size={16} />{t('card.from')}</button>
 			{#if card?.saved}
-				<button class="btn" onclick={() => store.showContacts(email.toLowerCase())} data-testid="card-contact"><Icon name="user" size={16} />{t('card.inContacts')}</button>
-			{:else if card}
-				<button class="btn" data-testid="card-add" onclick={async () => {
+				<button class="pc-act" onclick={() => store.showContacts(email.toLowerCase())} data-testid="card-contact"><Icon name="user" size={16} />{t('card.inContacts')}</button>
+			{:else}
+				<!-- There from the start, so the card doesn't grow under the pointer. -->
+				<button class="pc-act" disabled={!card} data-testid="card-add" onclick={async () => {
 					const c = card;
 					if (c && (await store.addContact({ email, name: name === email ? '' : name, company: c.found ? c.company : undefined, phone: c.found ? c.phone || c.mobile : undefined }))) card = { ...c, saved: true };
 				}}><Icon name="userPlus" size={16} />{t('card.addContact')}</button>
@@ -90,9 +93,10 @@
 		outline-offset: 2px;
 	}
 	.pc {
-		width: min(20rem, 80vw);
+		width: 18rem; /* what Tern's card has room for */
+		max-width: 100%;
 		display: grid;
-		gap: 0.75rem;
+		gap: 0.875rem;
 	}
 	.pc-head {
 		display: flex;
@@ -101,6 +105,37 @@
 	}
 	.pc-who {
 		min-width: 0;
+		flex: 1;
+	}
+	.pc-mail {
+		display: flex;
+		align-items: center;
+		gap: 2px;
+		font-size: 0.8125rem;
+		color: var(--text-2);
+	}
+	.pc-mail span {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
+	}
+	.pc-copy {
+		flex: none;
+		display: grid;
+		place-items: center;
+		width: 26px;
+		height: 26px;
+		padding: 0;
+		border: 0;
+		border-radius: 7px;
+		background: none;
+		color: var(--text-3);
+		cursor: pointer;
+	}
+	.pc-copy:hover {
+		background: var(--surface-2);
+		color: var(--text);
 	}
 	.pc-who b {
 		display: block;
@@ -146,8 +181,33 @@
 		font-size: 0.875rem;
 	}
 	.pc-actions {
+		display: grid;
+		gap: 2px;
+	}
+	.pc-actions .btn {
+		justify-content: center;
+		margin-bottom: 6px;
+	}
+	.pc-act {
 		display: flex;
-		gap: 0.5rem;
-		flex-wrap: wrap;
+		align-items: center;
+		gap: 10px;
+		min-height: 36px;
+		padding: 6px 10px;
+		border: 0;
+		border-radius: 8px;
+		background: none;
+		color: var(--text-2);
+		font: inherit;
+		font-size: 13.5px;
+		text-align: start;
+		cursor: pointer;
+	}
+	.pc-act:hover:not(:disabled) {
+		background: var(--surface-2);
+		color: var(--text);
+	}
+	:global(.tern-hovercard-sheet) .pc {
+		width: 100%;
 	}
 </style>

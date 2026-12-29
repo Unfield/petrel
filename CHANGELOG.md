@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- The card shown over a sender's name is tidy: writing to them comes first, the address is copied right beside it, and nothing is cut off any more.
+
 ## [0.18.0] - 2026-12-29
 
 ### Added

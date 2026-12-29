@@ -549,3 +549,34 @@ test('in focus time new mail makes no notification until it is over', async () =
 	await desktop(false);
 	await ctx.close();
 });
+
+test('the card over a sender’s name fits what it holds', async () => {
+	for (const [scheme, locale] of [['light', 'en-US'], ['dark', 'de-DE']] as const) {
+		const ctx = await page.context().browser()!.newContext({ locale, colorScheme: scheme, viewport: { width: 1280, height: 860 }, storageState: await page.context().storageState() });
+		const p = await ctx.newPage();
+		await p.goto('/mail');
+		await p.locator('.row', { hasText: 'Skyline Travel' }).first().click();
+		await p.locator('.pc-trigger').first().hover();
+		const card = p.getByTestId('person-card');
+		await expect(card).toBeVisible();
+		await expect(card.getByTestId('card-add')).toBeEnabled();
+		await expect(card).toContainText('bookings@skyline-travel.test');
+		if (process.env.SHOTS) await (await p.waitForTimeout(300), p.screenshot({ path: `${process.env.SHOTS}/person-${scheme}.png`, clip: { x: 640, y: 60, width: 640, height: 460 } }));
+		expect(await card.evaluate((e) => { const b = e.parentElement!; return [b.scrollWidth - b.clientWidth, b.scrollHeight - b.clientHeight]; })).toEqual([0, 0]);
+		await card.getByTestId('card-from').click();
+		await expect(p.locator('input[type=search]').first()).toHaveValue(/skyline-travel/);
+		await ctx.close();
+	}
+	const ctx = await page.context().browser()!.newContext({ locale: 'de-DE', hasTouch: true, isMobile: true, viewport: { width: 390, height: 780 }, storageState: await page.context().storageState() });
+	const p = await ctx.newPage();
+	await p.goto('/mail');
+	await p.locator('.row', { hasText: 'Skyline Travel' }).first().tap();
+	await p.locator('.pc-trigger').first().tap();
+	const card = p.getByTestId('person-card');
+	await expect(card).toBeVisible();
+	if (process.env.SHOTS) await (await p.waitForTimeout(500), p.screenshot({ path: `${process.env.SHOTS}/person-phone.png` }));
+	const b = (await card.boundingBox())!;
+	expect(b.x).toBeGreaterThanOrEqual(0);
+	expect(b.x + b.width).toBeLessThanOrEqual(390);
+	await ctx.close();
+});
