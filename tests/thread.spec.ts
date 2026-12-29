@@ -550,19 +550,34 @@ test('in focus time new mail makes no notification until it is over', async () =
 	await ctx.close();
 });
 
+test('tracking pixels are gone, and the message says so', async () => {
+	const asked: string[] = [];
+	page.on('request', (r) => r.url().includes('track.example.com') && asked.push(r.url()));
+	await page.goto('/mail');
+	await page.locator('.row', { hasText: 'Skyline Travel' }).first().click();
+	await expect(page.getByTestId('trackers')).toHaveText('1 tracker removed');
+	await shot('trackers');
+	await page.getByRole('button', { name: 'Show images' }).click();
+	const body = page.frameLocator('.msg-body iframe, iframe.msg-body').first();
+	await expect(body.locator('img[alt="Skyline Travel"]')).toHaveCount(1);
+	await expect(body.locator('img')).toHaveCount(1);
+	expect(asked).toEqual([]);
+});
+
 test('a VIP’s mail stands out, and is one click away', async () => {
 	await page.goto('/mail');
 	const row = page.locator('.row', { hasText: 'Skyline Travel' }).first();
 	await expect(row.locator('.vip')).toHaveCount(0);
 	await row.click();
 	await page.locator('.pc-trigger').first().hover();
+	const saved = page.waitForResponse((r) => r.url().endsWith('/api/mail/prefs') && r.request().method() === 'POST');
 	await page.getByTestId('card-vip').click();
 	await expect(row.locator('.vip')).toBeVisible();
 	const vip = page.getByTestId('vip');
 	await expect(vip).toHaveText('Skyline Travel');
 	await page.mouse.move(5, 500);
 	await expect(page.getByTestId('person-card')).toBeHidden();
-	await page.waitForResponse((r) => r.url().endsWith('/api/mail/prefs') && r.request().method() === 'POST');
+	await saved;
 	await page.reload(); // kept
 	await expect(row.locator('.vip')).toBeVisible();
 	await vip.click();

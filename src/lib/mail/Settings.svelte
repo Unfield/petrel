@@ -466,8 +466,8 @@
 								<div class="s-hint" style="margin:0 0 10px">{t('m.s.labelsSub')}</div>
 								{#each store.prefs.labels as l, i (i)}
 									<div class="label-row">
-										<input type="color" value={l.color} onchange={(e) => set('labels', store.prefs.labels.map((x, j) => (j === i ? { ...x, color: e.currentTarget.value } : x)))} aria-label="Color" />
-										<input type="text" value={l.name} onchange={(e) => store.renameLabel(i, e.currentTarget.value)} />
+										<input type="color" value={l.color} onchange={(e) => set('labels', store.prefs.labels.map((x, j) => (j === i ? { ...x, color: e.currentTarget.value } : x)))} aria-label={t('m.s.labelColor', { x: l.name })} />
+										<input type="text" aria-label={t('m.s.labelName')} value={l.name} onchange={(e) => store.renameLabel(i, e.currentTarget.value)} />
 										<button class="icon-btn sm" onclick={() => set('labels', store.prefs.labels.filter((_, j) => j !== i))} aria-label={t('m.s.remove')}><Icon name="trash" size={16} /></button>
 									</div>
 								{/each}

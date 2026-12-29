@@ -3,6 +3,7 @@ package mail
 import (
 	"html"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -12,7 +13,8 @@ import (
 // Mail's HTML is written by strangers. Petrel cleans it here (no scripts,
 // forms, frames or event handlers) and the browser shows it in a sandboxed
 // frame with its own Content-Security-Policy, which also keeps remote
-// images, and the trackers in them, from loading until the reader allows them.
+// images from loading until the reader allows them. Pictures that only count
+// opens are taken out for good.
 
 var (
 	policyOnce sync.Once
@@ -43,6 +45,50 @@ type Body struct {
 	HTML      string `json:"html"`
 	Plain     bool   `json:"plain"`
 	HasRemote bool   `json:"hasRemote"`
+	// Trackers is how many pictures were taken out that only tell the
+	// sender the message was opened.
+	Trackers int `json:"trackers,omitempty"`
+}
+
+var (
+	reImg     = regexp.MustCompile(`(?i)<img\b[^>]*>`)
+	reImgSrc  = regexp.MustCompile(`(?i)\ssrc="(?:https?:)?//[^"]*"`)
+	reImgSize = regexp.MustCompile(`(?i)\s(width|height)="\s*([0-9.]+)\s*(?:px)?\s*"`)
+	reCSSSize = regexp.MustCompile(`(?i)(?:^|[;"\s])(width|height)\s*:\s*([0-9.]+)(?:px)?\s*(?:!important\s*)?(?:[;"]|$)`)
+	// Where well-known senders count opens, whatever size they claim.
+	reOpens = regexp.MustCompile(`(?i)/track/open\.php|/wf/open\?|//(?:[\w-]+\.)*(?:mailtrack\.io|yesware\.com|google-analytics\.com)/`)
+)
+
+// dropTrackers takes out remote pictures too small to see: they are there to
+// tell the sender when, where and on what a message is read. It works on the
+// policy's output, whose attributes are all quoted and escaped.
+func dropTrackers(s string) (string, int) {
+	n := 0
+	out := reImg.ReplaceAllStringFunc(s, func(tag string) string {
+		src := reImgSrc.FindString(tag)
+		if src == "" || !(reOpens.MatchString(src) || tiny(tag)) {
+			return tag
+		}
+		n++
+		return ""
+	})
+	return out, n
+}
+
+// tiny is whether a picture is at most two pixels each way. Its style wins
+// over its attributes, as in a browser.
+func tiny(tag string) bool {
+	size := map[string]float64{}
+	for _, re := range []*regexp.Regexp{reImgSize, reCSSSize} {
+		for _, m := range re.FindAllStringSubmatch(strings.ReplaceAll(tag, ";", ";;"), -1) {
+			if v, err := strconv.ParseFloat(m[2], 64); err == nil {
+				size[strings.ToLower(m[1])] = v
+			}
+		}
+	}
+	w, wide := size["width"]
+	h, high := size["height"]
+	return wide && high && w <= 2 && h <= 2
 }
 
 // Clean makes a message's body safe to show. Plain text becomes HTML with
@@ -50,7 +96,8 @@ type Body struct {
 func Clean(m *Message) Body {
 	if strings.TrimSpace(m.HTML) != "" {
 		out := htmlPolicy().Sanitize(m.HTML)
-		return Body{HTML: out, HasRemote: reRemote.MatchString(out)}
+		out, trackers := dropTrackers(out)
+		return Body{HTML: out, HasRemote: reRemote.MatchString(out), Trackers: trackers}
 	}
 	return Body{HTML: textToHTML(m.Text), Plain: true}
 }

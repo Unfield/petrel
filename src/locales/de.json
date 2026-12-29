@@ -486,7 +486,9 @@
 			"textStyle": "Schrift beim Schreiben",
 			"textStyle_own": "Wie beim Empfänger",
 			"textStyle_sample": "So sehen deine E-Mails aus.",
-			"textStyleSub": "Gilt für den Text, den du schreibst, nicht für Signatur und zitierte Nachrichten."
+			"textStyleSub": "Gilt für den Text, den du schreibst, nicht für Signatur und zitierte Nachrichten.",
+			"labelName": "Name des Labels",
+			"labelColor": "Farbe von {x}"
 		},
 		"p": {
 			"placeholder": "Befehl eingeben…",
@@ -661,7 +663,9 @@
 			"linkNote": "Angezeigt wird „{shown}“, geöffnet wird aber diese Adresse. So sehen oft Betrugsversuche aus.",
 			"linkJunk": "Link aus dem Spam öffnen?",
 			"linkJunkNote": "Links in Spam führen oft zu gefälschten Seiten. Gib dort keine Passwörter ein.",
-			"linkOpen": "Trotzdem öffnen"
+			"linkOpen": "Trotzdem öffnen",
+			"trackers": "{n, plural, one {# Zählpixel entfernt} other {# Zählpixel entfernt}}",
+			"trackersSub": "Ein unsichtbares Bild hätte dem Absender verraten, wann und wo du diese E-Mail geöffnet hast."
 		},
 		"fo": {
 			"new": "Neuer Ordner",

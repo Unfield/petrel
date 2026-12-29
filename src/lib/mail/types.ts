@@ -56,7 +56,7 @@ export type Message = Summary & {
 	replyTo: Address[];
 	bcc: Address[];
 	attachments: Attachment[];
-	body: { html: string; plain: boolean; hasRemote: boolean };
+	body: { html: string; plain: boolean; hasRemote: boolean; trackers?: number }; // trackers: pictures taken out that only count opens
 	unsubscribe?: { url?: string; mailto?: string; oneClick?: boolean };
 	receipt?: { to: string }; // the sender asks for a read receipt, not answered yet
 	reaction?: string; // an emoji reaction (Gmail's kind) to the message it answers

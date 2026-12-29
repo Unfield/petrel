@@ -486,7 +486,9 @@
 			"textStyle": "Font for writing",
 			"textStyle_own": "The recipient's own",
 			"textStyle_sample": "This is how your messages look.",
-			"textStyleSub": "For the text you write, not for your signature or the messages you quote."
+			"textStyleSub": "For the text you write, not for your signature or the messages you quote.",
+			"labelName": "Name of the label",
+			"labelColor": "Color of {x}"
 		},
 		"p": {
 			"placeholder": "Type a command…",
@@ -661,7 +663,9 @@
 			"linkNote": "It shows “{shown}” but opens this address. Scams often look like this.",
 			"linkJunk": "Open a link from spam?",
 			"linkJunkNote": "Links in spam often lead to fake pages. Don’t enter passwords there.",
-			"linkOpen": "Open anyway"
+			"linkOpen": "Open anyway",
+			"trackers": "{n, plural, one {# tracker removed} other {# trackers removed}}",
+			"trackersSub": "An invisible picture would have told the sender when and where you opened this message."
 		},
 		"fo": {
 			"new": "New folder",

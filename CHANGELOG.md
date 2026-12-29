@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Tracking pixels are taken out of messages: the invisible pictures that tell a sender when and where you read their mail never load, not even after “Show images”, and aren't passed on when you reply or forward. The message says how many there were.
+
+### Fixed
+
+- Words found by a search are easier to read in dark mode, and the fields of the labels in the settings have names for screen readers.
+
 ## [0.20.0] - 2026-12-29
 
 ### Added

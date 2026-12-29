@@ -769,6 +769,7 @@
 										{/if}
 									</div>
 								{/if}
+								{#if full.body.trackers}<div class="first-contact trackers" title={t('m.r.trackersSub')} data-testid="trackers"><Icon name="shield" size={14} />{t('m.r.trackers', { n: full.body.trackers })}</div>{/if}
 								{#if full.body.hasRemote && !imagesOn(m)}
 									<div class="img-banner">
 										<Icon name="shield" size={16} /><span style="flex:1;min-width:180px">{t('m.imgBlocked')}</span>
