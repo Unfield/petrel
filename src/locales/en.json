@@ -936,6 +936,8 @@
 			"slide": "Slide {n}",
 			"chart": "Chart: open the file to see it",
 			"aChart": "Chart",
+			"toCharts": "{n, plural, one {# chart} other {# charts}}",
+			"toPictures": "{n, plural, one {# picture} other {# pictures}}",
 			"noSlides": "This presentation has no slides.",
 			"simple": "This is a simple view. Download the file to see its exact layout.",
 			"empty": "This sheet is empty.",

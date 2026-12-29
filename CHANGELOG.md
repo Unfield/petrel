@@ -6,10 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.27.0] - 2026-12-29
+
 ### Added
 
 - PowerPoint files (.pptx) open in Petrel too: every slide with its text, bullets, pictures, shapes and tables in place, in the colours of its design.
 - Charts in PowerPoint and Word files are drawn too: columns, bars, lines, areas, pies and points, each saying its number under the pointer.
+- Excel files show the charts and pictures of a sheet below its cells, and sheets that hold only a chart.
 
 ### Fixed
 
@@ -839,7 +842,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.26.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.27.0...HEAD
+[0.27.0]: https://github.com/Unfield/petrel/compare/v0.26.0...v0.27.0
 [0.26.0]: https://github.com/Unfield/petrel/compare/v0.25.0...v0.26.0
 [0.25.0]: https://github.com/Unfield/petrel/compare/v0.24.0...v0.25.0
 [0.24.0]: https://github.com/Unfield/petrel/compare/v0.23.0...v0.24.0

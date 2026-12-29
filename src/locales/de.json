@@ -936,6 +936,8 @@
 			"slide": "Folie {n}",
 			"chart": "Diagramm: in der Datei zu sehen",
 			"aChart": "Diagramm",
+			"toCharts": "{n, plural, one {# Diagramm} other {# Diagramme}}",
+			"toPictures": "{n, plural, one {# Bild} other {# Bilder}}",
 			"noSlides": "Diese Präsentation hat keine Folien.",
 			"simple": "Das ist eine vereinfachte Ansicht. Lade die Datei herunter, um das genaue Layout zu sehen.",
 			"empty": "Dieses Blatt ist leer.",

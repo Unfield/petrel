@@ -11,12 +11,15 @@ export type Para = { k: 'p'; level: number; mark?: string; depth: number; align?
 export type Block = Para | { k: 'table'; rows: Block[][][] };
 export type Doc = { blocks: Block[]; notes: Block[][]; more: boolean };
 export type Cell = { text: string; num?: boolean; b?: boolean };
-export type Sheet = { name: string; cols: string[]; rows: { n: number; cells: Cell[] }[]; more: boolean };
+export type Sheet = { name: string; cols: string[]; rows: { n: number; cells: Cell[] }[]; more: boolean; figures: Figure[] };
+/** What lies on a sheet, wide by high points large. */
+export type Figure = { chart?: Chart; img?: string; alt: string; wide: number; high: number };
 
 const MAX = 60 << 20; // unpacked, for one part of the file
 const BLOCKS = 4000;
 const ROWS = 1000;
 const COLS = 100;
+const FIGURES = 60;
 
 // ─── ZIP ─────────────────────────────────────────────────────────────────
 
@@ -295,14 +298,15 @@ export function shownNumber(n: number, format: string, locale: string, from1904 
 }
 
 /** The sheets of an Excel file that aren't hidden, each read when asked for. */
-export async function excel(bytes: ArrayBuffer, locale: string): Promise<{ names: string[]; read: (i: number) => Promise<Sheet> }> {
+export async function excel(bytes: ArrayBuffer, keep: (b: Blob) => string, locale: string): Promise<{ names: string[]; read: (i: number) => Promise<Sheet> }> {
 	const files = unzip(bytes);
 	const part = await mainPart(files, 'xl/workbook.xml');
 	const book = await xml(files, part);
 	if (!book) throw new Error('no workbook');
 	const rels = await relations(files, part);
 	const beside = (type: string) => [...rels.values()].find((t) => t.toLowerCase().endsWith(`/${type}.xml`.toLowerCase())) ?? `xl/${type}.xml`;
-	const sheets = kids(kid(book, 'sheets'), 'sheet').filter((s) => !/hidden/i.test(attr(s, 'state')) && !/chartsheets/.test(rels.get(attr(s, 'id')) ?? ''));
+	const every = kids(kid(book, 'sheets'), 'sheet');
+	const sheets = every.filter((s) => !/hidden/i.test(attr(s, 'state')));
 	const from1904 = /^(1|true)$/.test(attr(kid(book, 'workbookPr'), 'date1904'));
 	const string = (e: Element) => kids(e).map((c) => (c.localName === 't' ? c.textContent : c.localName === 'r' ? (kid(c, 't')?.textContent ?? '') : '')).join('');
 	const shared = kids(await xml(files, beside('sharedStrings')), 'si').map(string);
@@ -311,9 +315,92 @@ export async function excel(bytes: ArrayBuffer, locale: string): Promise<{ names
 	const bold = kids(kid(look, 'fonts')).map((f) => on(f, 'b'));
 	const styles = kids(kid(look, 'cellXfs')).map((x) => ({ format: own.get(+attr(x, 'numFmtId')) ?? KNOWN[+attr(x, 'numFmtId')] ?? '', b: bold[+attr(x, 'fontId')] || undefined }));
 
+	const partOf = (s: Element) => rels.get(attr(s, 'id')) ?? `xl/worksheets/sheet${every.indexOf(s) + 1}.xml`;
+	const scheme = design(await xml(files, [...rels.values()].find((t) => t.includes('/theme/')) ?? '').catch(() => null));
+
+	// What the cells of a sheet hold, as it is.
+	type Raw = Map<string, { v: string; format: string }>;
+	const held = new Map<Element, Promise<Raw>>();
+	const raw = (s: Element) => {
+		const load = async (): Promise<Raw> => {
+			const out: Raw = new Map();
+			for (const c of all(kid(await xml(files, partOf(s)), 'sheetData'), 'c')) {
+				const v = kid(c, 'v')?.textContent ?? '';
+				out.set(attr(c, 'r').toUpperCase(), { v: attr(c, 't') === 's' ? (shared[+v] ?? '') : attr(c, 't') === 'inlineStr' ? string(kid(c, 'is') ?? c) : v, format: styles[+attr(c, 's')]?.format ?? '' });
+			}
+			return out;
+		};
+		return held.get(s) ?? held.set(s, load()).get(s)!;
+	};
+	/** Gives a chart its numbers from the cells, where the program that wrote
+	 * the file left that to Excel. */
+	async function filled(root: Element) {
+		for (const ref of [...all(root, 'numRef'), ...all(root, 'strRef')]) {
+			if (kids(ref).some((x) => x.localName.endsWith('Cache'))) continue;
+			const at = /^(?:'((?:[^']|'')+)'|([^'!]+))!\$?([A-Z]{1,3})\$?(\d{1,7})(?::\$?([A-Z]{1,3})\$?(\d{1,7}))?$/i.exec(kid(ref, 'f')?.textContent.trim() ?? '');
+			const s = at && every.find((x) => attr(x, 'name') === (at[1]?.replaceAll("''", "'") ?? at[2]));
+			if (!s) continue;
+			const cells = await raw(s).catch(() => null);
+			if (!cells) continue;
+			const [c1, r1] = [column(at[3]), +at[4]];
+			const [c2, r2] = [column(at[5] ?? at[3]), +(at[6] ?? at[4])];
+			const list: { v: string; format: string }[] = [];
+			for (let r = r1; r <= r2 && list.length < ROWS; r++) for (let c = c1; c <= c2 && list.length < ROWS; c++) list.push(cells.get(letters(c) + r) ?? { v: '', format: '' });
+			const add = (to: Element, name: string, text = '') => {
+				const e = to.appendChild(root.ownerDocument.createElementNS(root.namespaceURI, name));
+				e.textContent = text;
+				return e;
+			};
+			const cache = add(ref, list.every((x) => !x.v || !isNaN(+x.v)) ? 'numCache' : 'strCache');
+			add(cache, 'formatCode', list.find((x) => x.v)?.format);
+			add(cache, 'ptCount').setAttribute('val', String(list.length));
+			list.forEach((x, i) => {
+				if (!x.v) return;
+				const pt = add(cache, 'pt');
+				pt.setAttribute('idx', String(i));
+				add(pt, 'v', x.v);
+			});
+		}
+		return root;
+	}
+	/** The charts and pictures on a sheet. */
+	async function figures(root: Element, part: string): Promise<Figure[]> {
+		const id = attr(kid(root, 'drawing'), 'id');
+		const from = id && (await relations(files, part)).get(id);
+		const page = from ? await xml(files, from) : null;
+		if (!page) return [];
+		const own = await relations(files, from!);
+		const out: Figure[] = [];
+		for (const a of kids(page).filter((x) => x.localName.endsWith('Anchor')).slice(0, FIGURES)) {
+			// Between two cells, as large as such cells usually are.
+			const place = (end: string, name: string) => +(kid(kid(a, end), name)?.textContent ?? '') || 0;
+			const size = (side: string, line: string, off: string, each: number) => {
+				const n = kid(a, 'ext') ? +attr(kid(a, 'ext'), side) / 12700 : (place('to', line) - place('from', line)) * each + (place('to', off) - place('from', off)) / 12700;
+				return Math.min(Math.max(n || 0, 24), 1200);
+			};
+			const [wide, high] = [size('cx', 'col', 'colOff', 48), size('cy', 'row', 'rowOff', 15)];
+			const alt = attr(all(a, 'cNvPr')[0], 'descr');
+			for (const c of all(a, 'chart').slice(0, 1)) {
+				const drawn = await xml(files, own.get(attr(c, 'id')) ?? '').catch(() => null);
+				const read = drawn && chart(await filled(drawn), colors(scheme), (n) => mixed(scheme.get(`accent${(n % 6) + 1}`) ?? ''), locale);
+				if (read) out.push({ chart: read, alt, wide: Math.max(wide, 160), high: Math.max(high, 100) });
+			}
+			for (const b of all(a, 'blip').slice(0, 1)) {
+				const file = own.get(attr(b, 'embed')) ?? '';
+				const type = PICTURE[/\.(\w+)$/.exec(file)?.[1].toLowerCase() ?? ''];
+				const data = type ? await files(file).catch(() => null) : null;
+				if (data) out.push({ img: keep(new Blob([data], { type })), alt, wide, high });
+			}
+		}
+		return out;
+	}
+
+	const done = new Map<number, Sheet>();
 	async function read(i: number): Promise<Sheet> {
+		const was = done.get(i);
+		if (was) return was;
 		const s = sheets[i];
-		const root = await xml(files, rels.get(attr(s, 'id')) ?? `xl/worksheets/sheet${i + 1}.xml`);
+		const root = await xml(files, partOf(s));
 		if (!root) throw new Error('no sheet');
 		const rows: Sheet['rows'] = [];
 		let wide = 0;
@@ -354,7 +441,9 @@ export async function excel(bytes: ArrayBuffer, locale: string): Promise<{ names
 			if (gap <= 3) for (let g = n - gap; g < n; g++) rows.push({ n: g, cells: [] });
 			rows.push({ n, cells });
 		}
-		return { name: attr(s, 'name'), cols: Array.from({ length: wide }, (_, i) => letters(i)), rows, more };
+		const sheet = { name: attr(s, 'name'), cols: Array.from({ length: wide }, (_, i) => letters(i)), rows, more, figures: await figures(root, partOf(s)).catch(() => []) };
+		done.set(i, sheet);
+		return sheet;
 	}
 	return { names: sheets.map((s) => attr(s, 'name')), read };
 }

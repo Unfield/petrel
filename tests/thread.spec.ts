@@ -835,12 +835,23 @@ test('Word and Excel files open in Petrel', async () => {
 	const cell = (ref: string, v: string | number, s = 0, t = '') => `<c r="${ref}" s="${s}"${t ? ` t="${t}"` : ''}><v>${v}</v></c>`;
 	const sheet = (rows: string) => `<worksheet><sheetData>${rows}</sheetData></worksheet>`;
 	const xlsx = zip({
-		'xl/workbook.xml': '<workbook xmlns:r="r"><sheets><sheet name="Umsatz" r:id="a"/><sheet name="Geheim" state="hidden" r:id="b"/><sheet name="Leer" r:id="c"/></sheets></workbook>',
-		'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="a" Target="worksheets/sheet1.xml"/><Relationship Id="b" Target="worksheets/sheet2.xml"/><Relationship Id="c" Target="worksheets/sheet3.xml"/></Relationships>',
+		'xl/workbook.xml': '<workbook xmlns:r="r"><sheets><sheet name="Umsatz" r:id="a"/><sheet name="Geheim" state="hidden" r:id="b"/><sheet name="Leer" r:id="c"/><sheet name="Grafik" r:id="d"/></sheets></workbook>',
+		'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="a" Target="worksheets/sheet1.xml"/><Relationship Id="b" Target="worksheets/sheet2.xml"/><Relationship Id="c" Target="worksheets/sheet3.xml"/><Relationship Id="d" Target="chartsheets/sheet1.xml"/></Relationships>',
 		'xl/sharedStrings.xml': '<sst><si><t>Datum</t></si><si><r><t>Be</t></r><r><t>trag</t></r></si></sst>',
 		'xl/styles.xml': `<styleSheet><numFmts><numFmt numFmtId="164" formatCode="#,##0.00\\ [$€-407]"/><numFmt numFmtId="165" formatCode="dd/mm/yyyy"/><numFmt numFmtId="166" formatCode="0.${'0'.repeat(200)}"/></numFmts><fonts><font/><font><b/></font></fonts><cellXfs><xf numFmtId="0" fontId="0"/><xf numFmtId="0" fontId="1"/><xf numFmtId="165" fontId="0"/><xf numFmtId="164" fontId="0"/><xf numFmtId="9" fontId="0"/><xf numFmtId="46" fontId="0"/><xf numFmtId="166" fontId="0"/></cellXfs></styleSheet>`,
-		'xl/worksheets/sheet1.xml': sheet(`<row r="1">${cell('A1', 0, 1, 's')}${cell('C1', 1, 1, 's')}</row><row r="3">${cell('A3', 46385, 2)}${cell('B3', 0.19, 4)}${cell('C3', -1234.5, 3)}${cell('D3', 1.5, 5)}${cell('E3', 0.1 + 0.2)}</row><row r="4">${cell('A4', 0.5, 6)}</row>`),
-		'xl/worksheets/sheet2.xml': sheet(''),
+		'xl/worksheets/sheet1.xml': sheet(`<row r="1">${cell('A1', 0, 1, 's')}${cell('C1', 1, 1, 's')}</row><row r="3">${cell('A3', 46385, 2)}${cell('B3', 0.19, 4)}${cell('C3', -1234.5, 3)}${cell('D3', 1.5, 5)}${cell('E3', 0.1 + 0.2)}</row><row r="4">${cell('A4', 0.5, 6)}</row>`).replace('</worksheet>', '<drawing r:id="d" xmlns:r="r"/></worksheet>'),
+		'xl/worksheets/_rels/sheet1.xml.rels': '<Relationships><Relationship Id="d" Target="../drawings/drawing1.xml"/></Relationships>',
+		'xl/drawings/drawing1.xml': '<d:wsDr xmlns:d="d" xmlns:a="a" xmlns:r="r" xmlns:c="c"><d:twoCellAnchor><d:from><d:col>1</d:col><d:row>5</d:row></d:from><d:to><d:col>6</d:col><d:row>13</d:row></d:to><d:graphicFrame><c:chart r:id="c"/></d:graphicFrame></d:twoCellAnchor><d:oneCellAnchor><d:from/><d:ext cx="381000" cy="381000"/><d:pic><d:nvPicPr><d:cNvPr id="1" descr="Logo"/></d:nvPicPr><d:blipFill><a:blip r:embed="p"/></d:blipFill></d:pic></d:oneCellAnchor></d:wsDr>',
+		'xl/drawings/_rels/drawing1.xml.rels': '<Relationships><Relationship Id="c" Target="../charts/chart1.xml"/><Relationship Id="p" Target="../media/a.png"/></Relationships>',
+		'xl/media/a.png': pixel,
+		// Numbers only named, as programs other than Excel leave them.
+		'xl/charts/chart1.xml': '<c:chartSpace xmlns:c="c"><c:chart><c:plotArea><c:barChart><c:ser><c:tx><c:strRef><c:f>\'Geheim\'!$B$1</c:f></c:strRef></c:tx><c:cat><c:numRef><c:f>Geheim!$A$2:$A$3</c:f></c:numRef></c:cat><c:val><c:numRef><c:f>\'Geheim\'!$B$2:$B$3</c:f></c:numRef></c:val></c:ser></c:barChart></c:plotArea></c:chart></c:chartSpace>',
+		'xl/chartsheets/sheet1.xml': '<chartsheet xmlns:r="r"><drawing r:id="d"/></chartsheet>',
+		'xl/chartsheets/_rels/sheet1.xml.rels': '<Relationships><Relationship Id="d" Target="../drawings/drawing2.xml"/></Relationships>',
+		'xl/drawings/drawing2.xml': '<d:wsDr xmlns:d="d" xmlns:r="r" xmlns:c="c"><d:absoluteAnchor><d:ext cx="7620000" cy="3810000"/><d:graphicFrame><c:chart r:id="c"/></d:graphicFrame></d:absoluteAnchor></d:wsDr>',
+		'xl/drawings/_rels/drawing2.xml.rels': '<Relationships><Relationship Id="c" Target="../charts/chart2.xml"/></Relationships>',
+		'xl/charts/chart2.xml': plot('pieChart', [3, 1]),
+		'xl/worksheets/sheet2.xml': sheet(`<row r="1">${cell('B1', 'Kosten', 0, 'str')}</row><row r="2">${cell('A2', 'Nord', 0, 'str')}${cell('B2', 12.5, 3)}</row><row r="3">${cell('A3', 'Süd', 0, 'str')}${cell('B3', 25, 3)}</row>`),
 		'xl/worksheets/sheet3.xml': sheet('')
 	});
 	const part = (name: string, data: Buffer) => `--p\nContent-Type: application/octet-stream; name="${name}"\nContent-Disposition: attachment; filename="${name}"\nContent-Transfer-Encoding: base64\n\n${data.toString('base64').replace(/.{76}/g, '$&\n')}\n`;
@@ -874,10 +885,19 @@ test('Word and Excel files open in Petrel', async () => {
 	await expect(book.locator('tbody tr').first().locator('td')).toHaveText(['Datum', '', 'Betrag', '', '']);
 	await expect(book.locator('tbody tr').nth(2).locator('td')).toHaveText(['12/29/2026', '19%', '-1,234.50 €', '36:00:00', '0.3']);
 	await expect(book.locator('tbody tr').nth(3).locator('td').first()).toHaveText('0.5' + '0'.repeat(19));
-	await expect(book.getByRole('button')).toHaveText(['Umsatz', 'Leer']);
+	await expect(book.getByRole('button')).toHaveText(['Umsatz', 'Leer', 'Grafik', '1 chart']);
+	const graph = book.getByTestId('chart');
+	await expect(graph.locator('path title')).toHaveText(['Nord, Kosten: 12.50 €', 'Süd, Kosten: 25.00 €']);
+	expect(await graph.evaluate((e) => [e.clientWidth, e.clientHeight])).toEqual([320, 160]);
+	await expect(book.getByRole('img', { name: 'Logo' })).toHaveCSS('width', '40px');
+	await book.getByRole('button', { name: '1 chart' }).click();
+	await expect(graph).toBeInViewport({ ratio: 1 });
 	await shot('excel');
 	await book.getByRole('button', { name: 'Leer' }).click();
 	await expect(book).toContainText('This sheet is empty.');
+	await book.getByRole('button', { name: 'Grafik' }).click();
+	await expect(book.getByRole('img', { name: 'Umsatz' })).toContainText('Q2');
+	await expect(book).not.toContainText('empty');
 	await page.keyboard.press('ArrowRight');
 	await expect(page.getByTestId('lightbox').getByRole('alert')).toContainText('can’t be shown');
 	await page.keyboard.press('Escape');

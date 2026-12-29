@@ -59,13 +59,13 @@
 					else got = { url: file.url, text: all.slice(0, TEXT), more: all.length > TEXT };
 				} else if (kind === 'word' || kind === 'excel' || kind === 'slides') {
 					const office = await import('./office');
-					const keep = (b: Blob) => pictures[pictures.push(URL.createObjectURL(b)) - 1];
+					const keep = (b: Blob) => (stop.signal.aborted ? '' : pictures[pictures.push(URL.createObjectURL(b)) - 1]);
 					if (kind !== 'excel') {
 						const read = kind === 'word' ? { doc: await office.word(bytes, keep, locale()) } : { deck: await (await import('./slides')).slides(bytes, keep, locale()) };
-						if (stop.signal.aborted) return void pictures.forEach((p) => URL.revokeObjectURL(p));
+						if (stop.signal.aborted) return;
 						got = { url: file.url, ...read };
 					} else {
-						const { names, read } = await office.excel(bytes, locale());
+						const { names, read } = await office.excel(bytes, keep, locale());
 						const sheet = await read(0);
 						if (!stop.signal.aborted) got = { url: file.url, names, sheet, read };
 					}
@@ -85,6 +85,7 @@
 	});
 	let sheetAt = $state(0);
 	let sheetBox = $state<HTMLDivElement>();
+	let figureBox = $state<HTMLDivElement>();
 	$effect(() => {
 		void url;
 		sheetAt = 0;
@@ -165,12 +166,28 @@
 							{/each}
 						</tbody>
 					</table>
-				{:else}<p class="lb-more">{t('m.lb.empty')}</p>{/if}
+				{:else if !here.sheet.figures.length}<p class="lb-more">{t('m.lb.empty')}</p>{/if}
 				{#if here.sheet.more}<p class="lb-more">{t('m.lb.part')}</p>{/if}
+				{#if here.sheet.figures.length}
+					<div class="lb-figures" bind:this={figureBox}>
+						{#each here.sheet.figures as f, i (i)}
+							{#if f.chart}<span class="lb-figure" style:width="{f.wide}pt" style:aspect-ratio="{f.wide} / {f.high}"><Chart chart={f.chart} w={f.wide} h={f.high} /></span>
+							{:else}<img class="lb-figure" src={f.img} alt={f.alt} style:width="{f.wide}pt" />{/if}
+						{/each}
+					</div>
+				{/if}
 			</div>
-			{#if (here.names?.length ?? 0) > 1}
-				<div class="lb-tabs" role="group" aria-label={t('m.lb.sheets')}>
-					{#each here.names as name, i (i)}<button aria-pressed={sheetAt === i} onclick={() => turnTo(i)}>{name}</button>{/each}
+			{const some = $derived((here.names?.length ?? 0) > 1)}
+			{const charts = $derived(here.sheet.figures.filter((f) => f.chart).length)}
+			{const drawn = $derived(here.sheet.rows.length ? charts || here.sheet.figures.length : 0)}
+			{#if some || drawn}
+				<div class="lb-foot">
+					{#if some}
+						<div class="lb-tabs" role="group" aria-label={t('m.lb.sheets')}>
+							{#each here.names as name, i (i)}<button aria-pressed={sheetAt === i} onclick={() => turnTo(i)}>{name}</button>{/each}
+						</div>
+					{/if}
+					{#if drawn}<button class="lb-jump" onclick={() => figureBox?.scrollIntoView({ block: 'start', inline: 'start', behavior: 'smooth' })}><Icon name="down" size={15} />{t(charts ? 'm.lb.toCharts' : 'm.lb.toPictures', { n: drawn })}</button>{/if}
 				</div>
 			{/if}
 		</div>
@@ -241,9 +258,14 @@
 	.lb-cells tbody th { position: sticky; top: auto; inset-inline-start: 0; }
 	.lb-cells thead th:first-child { inset-inline-start: 0; z-index: 2; }
 	.lb-cells td { min-width: 48px; }
-	.lb-tabs { display: flex; gap: 4px; padding: 6px 8px; border-top: 1px solid var(--border); background: var(--surface-2); overflow-x: auto; }
-	.lb-tabs button { flex: none; padding: 6px 14px; border: 0; border-radius: 6px; background: none; font: inherit; font-size: 13px; cursor: pointer; }
-	.lb-tabs button:hover { background: var(--surface-3); }
+	.lb-figures { position: sticky; inset-inline-start: 0; box-sizing: border-box; width: 100%; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 16px; padding: 20px; }
+	.lb-cells .lb-figure { display: block; flex: none; box-sizing: border-box; max-width: 100%; max-height: none; border-radius: 0; box-shadow: none; }
+	.lb-cells span.lb-figure { background: #fff; outline: 1px solid var(--border); }
+	.lb-foot { display: flex; align-items: center; border-top: 1px solid var(--border); background: var(--surface-2); }
+	.lb-tabs { flex: 1; min-width: 0; display: flex; gap: 4px; padding: 6px 8px; overflow-x: auto; }
+	.lb-jump { display: inline-flex; align-items: center; gap: 6px; margin-inline-start: auto; white-space: nowrap; }
+	.lb-tabs button, .lb-jump { flex: none; padding: 6px 14px; border: 0; border-radius: 6px; background: none; font: inherit; font-size: 13px; cursor: pointer; }
+	.lb-tabs button:hover, .lb-jump:hover { background: var(--surface-3); }
 	.lb-tabs button[aria-pressed='true'] { background: var(--surface); font-weight: 600; color: var(--accent-ink); box-shadow: 0 0 0 1px var(--border); }
 	.lb-none { display: grid; justify-items: center; gap: 12px; color: #fff; padding: 24px; text-align: center; }
 	.lb-none p { margin: 0; }
