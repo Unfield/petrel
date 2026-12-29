@@ -90,6 +90,9 @@ export function initials(name: string): string {
 	);
 }
 
+/** What a file's badge says: its ending, or nothing without one. */
+export const fileExt = (name: string): string => (/\.([a-z0-9]{1,6})$/i.exec(name)?.[1] ?? '').toUpperCase().slice(0, 4);
+
 export const display = (a: Address | undefined): string => (a ? a.name || a.email.split('@')[0] : '');
 export const first = (a: Address | undefined): string => display(a).split(' ')[0];
 

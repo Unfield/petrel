@@ -11,7 +11,7 @@
 	import { filePicker, openPicker } from './filepicker.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Attachment, Summary } from './types';
-	import { dateGroup, display, fmtLong, fmtShort, locale } from './util';
+	import { dateGroup, display, fmtLong, fmtShort, locale, fileExt } from './util';
 
 	let { store }: { store: MailStore } = $props();
 
@@ -286,7 +286,6 @@
 		);
 	}
 
-	const ext = (name: string) => (name.includes('.') ? name.split('.').pop()!.toUpperCase().slice(0, 4) : '');
 </script>
 
 <section class="pane files" aria-label={t('m.files.title')}>
@@ -314,7 +313,7 @@
 			<div class={['fcard', { pic: SHOWN.test(e.name) }]} {@attach preview(e)}>
 				<button class="fcard-main" onclick={() => open(e)} title={e.name} disabled={busy === keyOf(e)}>
 					<span class="fcard-top">
-						{#if src}<img {src} alt="" loading="lazy" onerror={() => pics.set(keyOf(e), null)} />{:else}<span class="att-ic k-{kindOf(e.name)}">{ext(e.name)}</span>{/if}
+						{#if src}<img {src} alt="" loading="lazy" onerror={() => pics.set(keyOf(e), null)} />{:else}<span class="att-ic k-{kindOf(e.name)}">{#if fileExt(e.name)}{fileExt(e.name)}{:else}<Icon name="file" size={18} />{/if}</span>{/if}
 					</span>
 					<span class="fcard-text">
 						<b>{e.name}</b>

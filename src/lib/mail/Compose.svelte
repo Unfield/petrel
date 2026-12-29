@@ -19,7 +19,7 @@
 	import type { MailStore } from './store.svelte';
 	import type { Compose, OutFile, DraggedPart } from './types';
 	import { PART_TYPE } from './types';
-	import { FONTS as FONT_CSS, writeStyle, escapeHTML, fmtSize, isMac, isPicture, pictureURL, signatureBlock, signatureOf } from './util';
+	import { FONTS as FONT_CSS, writeStyle, escapeHTML, fmtSize, isMac, isPicture, pictureURL, signatureBlock, signatureOf, fileExt } from './util';
 
 	let { store, c, inline = false }: { store: MailStore; c: Compose; inline?: boolean } = $props();
 	// A begun answer whose conversation isn't open waits as a minimized window.
@@ -1133,7 +1133,6 @@
 	}
 
 	const mod = isMac() ? '⌘' : 'Ctrl';
-	const ext = (n: string) => n.split('.').pop()?.toUpperCase().slice(0, 4) ?? '';
 </script>
 
 {#snippet address(f: Field, label: string)}
@@ -1252,7 +1251,7 @@
 		<div class="c-files">
 			{#each c.attachments as a (a.key)}
 				<div class={['c-file', { error: !!a.error }]} title={a.error ?? a.name}>
-					<span class={['att-ic', { img: a.type.startsWith('image/'), doc: !a.type.startsWith('image/') && a.type !== 'application/pdf' }]}>{ext(a.name)}</span>
+					<span class={['att-ic', { img: a.type.startsWith('image/'), doc: !a.type.startsWith('image/') && a.type !== 'application/pdf' }]}>{#if fileExt(a.name)}{fileExt(a.name)}{:else}<Icon name="file" size={16} />{/if}</span>
 					<span class="c-file-meta"><b>{a.name}</b><span>{a.error ?? (a.progress !== undefined ? `${Math.round(a.progress * 100)} %` : (a.type === 'message/rfc822' && !a.size ? t('m.fwdAtt.kind') : fmtSize(a.size)))}</span></span>
 					{#if a.progress !== undefined}<i class="c-progress" style:width="{a.progress * 100}%"></i>{/if}
 					<button class="tb" onclick={() => removeFile(a.key)} aria-label={t('m.s.remove')}><Icon name="x" size={14} /></button>

@@ -564,6 +564,27 @@ test('tracking pixels are gone, and the message says so', async () => {
 	expect(asked).toEqual([]);
 });
 
+test('a dark newsletter stays dark in dark mode, and a long subject wraps', async () => {
+	const word = 'Donaudampfschifffahrtsgesellschaftskapitaensmuetzenabzeichenverordnung';
+	const box = (bg: string, fg: string, id: string, inner = '') => `<div id="${id}" style="background:${bg};color:${fg};padding:30px">${id}${inner}</div>`;
+	await deliver({ From: 'Night <night@news.test>', To: 'sam@petrel.test', Subject: `Night ${tag} ${word}${word}`, 'Message-ID': `<night-${tag}@news.test>`, Date: new Date().toUTCString(), 'MIME-Version': '1.0', 'Content-Type': 'text/html; charset=utf-8' },
+		box('#111', '#eee', 'dark', box('#fff', '#222', 'inner')) + box('#fafafa', '#222', 'light') + '<div style="height:100vh">tall</div>');
+	const ctx = await page.context().browser()!.newContext({ locale: 'en-US', colorScheme: 'dark', viewport: { width: 1280, height: 860 }, storageState: await page.context().storageState() });
+	const p = await ctx.newPage();
+	await p.goto('/mail');
+	await p.locator('.row', { hasText: `Night ${tag}` }).click();
+	const body = p.frameLocator('.msg-body iframe').first();
+	await expect(body.locator('#dark')).toHaveClass(/petrel-flip/);
+	await expect(body.locator('#inner')).toHaveClass(/petrel-flip/); // light in the dark: turned
+	await expect(body.locator('#light')).not.toHaveClass(/petrel-flip/); // the page turns it
+	const h1 = p.locator('.subject-line h1');
+	expect(await h1.evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+	await p.waitForTimeout(400);
+	expect((await p.locator('.msg-body iframe').first().boundingBox())!.height).toBeLessThan(1100);
+	if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/thread-night.png` });
+	await ctx.close();
+});
+
 test('a VIP’s mail stands out, and is one click away', async () => {
 	await page.goto('/mail');
 	const row = page.locator('.row', { hasText: 'Skyline Travel' }).first();

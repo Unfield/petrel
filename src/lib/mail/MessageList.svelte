@@ -333,7 +333,7 @@
 							</button>
 						</div>
 						<div class="r-text">
-							<span class="r-subj">{@render found(it.latest.subject || t('m.noSubject'))}</span><span class="r-sep"> — </span><span class="r-snip">{@render found(it.latest.preview)}</span>
+							<span class="r-subj">{@render found(it.latest.subject || t('m.noSubject'))}</span>{#if it.latest.preview}<span class="r-sep"> — </span><span class="r-snip">{@render found(it.latest.preview)}</span>{/if}
 						</div>
 						{#if !store.shown && store.nudge(it)}<div class="r-nudge" data-testid="row-nudge"><Icon name="reply" size={13} />{t('m.nudge', { n: store.nudge(it) })}</div>{/if}
 						{#if store.prefs.density !== 'compact' && filesOf(it).length}

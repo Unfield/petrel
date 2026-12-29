@@ -238,6 +238,46 @@ func TestIMAP(t *testing.T) {
 	}
 }
 
+// A list reads only the start of each message. Some need more of it.
+func TestListReadsLongStarts(t *testing.T) {
+	s, c, u := testServer(t)
+	to := strings.Repeat("\"A Participant With a Long Name\" <participant@a-long-domain.example.test>,\n ", 150) + "ada@example.test"
+	appendRaw(t, u, "INBOX", "From: Bob <bob@example.test>\nTo: "+to+"\nSubject: Re: Many\nMessage-ID: <m2@example.test>\nReferences: <m1@example.test>\nList-Unsubscribe: <https://example.test/u>\nDate: Mon, 16 Nov 2026 11:00:00 +0000\n\nHello everyone.\n")
+	appendRaw(t, u, "INBOX", "From: Shop <shop@example.test>\nTo: ada@example.test\nSubject: Styles\nMessage-ID: <s@example.test>\nDate: Mon, 16 Nov 2026 10:00:00 +0000\nContent-Type: text/html\n\n<html><head><style>"+strings.Repeat(".a{color:red}\n", 1500)+"</style></head><body><p>Our winter offers</p></body></html>\n")
+	p, err := Open(s, c, Options{AllowPrivate: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	page, err := p.Query(context.Background(), Query{MailboxID: encBox("INBOX"), Limit: 10})
+	if err != nil || len(page.Messages) != 2 {
+		t.Fatalf("query: %+v %v", page, err)
+	}
+	many, styles := page.Messages[0], page.Messages[1]
+	if many.Preview != "Hello everyone." || many.ThreadID != threadOf("<m2@example.test>", "", []string{"<m1@example.test>"}) || many.Category != "newsletters" {
+		t.Errorf("many recipients: %q thread %q category %q", many.Preview, many.ThreadID, many.Category)
+	}
+	if styles.Preview != "Our winter offers" {
+		t.Errorf("styles: %q", styles.Preview)
+	}
+}
+
+func TestPreviewOfHTML(t *testing.T) {
+	for in, want := range map[string]string{
+		`<head><title>T</title><style>p{color:red}</style></head><p>Hi</p>`:                     "Hi",
+		`<!--[if mso]><xml><o:PixelsPerInch>96</o:PixelsPerInch></xml><![endif]--><p>Offer</p>`: "Offer",
+		`<style>a{}</style><header class="x">Top</header><p>Text</p><style>b{`:                  "Top Text",
+		`<p>Text</p><img src="https://x.test/a`:                                                 "Text",
+		`<p>Text</p><!-- cut`:                                                                   "Text",
+		`<head><meta charset="utf-8"><p>No end of the head</p>`:                                 "No end of the head",
+		`<p>I &lt;3 you &amp; all</p>`:                                                          "I <3 you & all",
+	} {
+		if got := preview("", in, 200); got != want {
+			t.Errorf("%s: %q, want %q", in, got, want)
+		}
+	}
+}
+
 func TestPrivateAddressesBlocked(t *testing.T) {
 	s, c, _ := testServer(t)
 	p, _ := Open(s, c, Options{})

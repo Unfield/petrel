@@ -22,7 +22,10 @@
 		const body = html.replace(
 			/(src\s*=\s*["']?)cid:([^"'\s>]+)/gi,
 			(_, pre, cid) => `${pre}${origin}/api/mail/attachment?id=${encodeURIComponent(messageId)}&part=${encodeURIComponent('cid:' + cid)}`
-		);
+		)
+			// The frame is as high as its content: a part as high as the window
+			// would grow with it, so it gets the height of a usual one.
+			.replace(/style="[^"]*"/gi, (st) => st.replace(/([\d.]+)[sld]?vh\b/gi, (_, n) => Math.round(Number(n) * 6) + 'px'));
 		const remote = images ? ' https: http:' : '';
 		const csp = `default-src 'none'; style-src 'unsafe-inline'; img-src data: ${origin}${remote}; font-src data:${remote}; media-src 'none'`;
 		// Plain text takes the app's colors; HTML mail keeps its own, on white.
@@ -35,7 +38,9 @@
 				(dark
 					? `html{filter:invert(1) hue-rotate(180deg);background:transparent} body{background:transparent}
 			   img,picture,video,svg,[style*="background-image"],[background]{filter:invert(1) hue-rotate(180deg)}
-			   img.petrel-blank{filter:none}`
+			   img.petrel-blank{filter:none}
+			   .petrel-flip{filter:invert(1) hue-rotate(180deg)}
+			   .petrel-flip.petrel-keep,.petrel-keep{filter:none!important}`
 					: '');
 		const quote = `.petrel-alt{display:inline-block;max-width:100%;color:#57606a;font:13px/1.4 system-ui,sans-serif}
 			   .petrel-quote-hidden{display:none!important}
@@ -241,6 +246,35 @@
 		return () => (seen.disconnect(), dusk.removeEventListener('change', paint));
 	});
 
+	/** Mail that is dark already stays as it is in dark mode, as do its dark
+	 * parts: turned around they'd glare. A light part inside one is turned. */
+	function keepDark(d: Document) {
+		if (plain || !dark) return;
+		const width = d.body.clientWidth;
+		const light = (c: string) => {
+			const m = /^rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)$/.exec(c);
+			return m && Number(m[4] ?? 1) > 0.9 ? (0.2126 * +m[1] + 0.7152 * +m[2] + 0.0722 * +m[3]) / 255 : undefined;
+		};
+		const picture = (el: Element) => /^(IMG|PICTURE|VIDEO|SVG)$/i.test(el.tagName) || el.hasAttribute('background') || /background-image/i.test(el.getAttribute('style') ?? '');
+		const walk = (el: HTMLElement, turned: boolean) => {
+			if (picture(el)) {
+				// Pictures turn back what is turned around them, and only that.
+				if (!turned) el.classList.add('petrel-keep');
+				if (el.tagName !== 'TABLE' && el.tagName !== 'TD' && el.tagName !== 'DIV') return;
+				turned = false;
+			} else {
+				const l = light(getComputedStyle(el).backgroundColor);
+				const box = el.getBoundingClientRect();
+				if (l !== undefined && box.width >= width * 0.6 && box.height >= 24 && (turned ? l < 0.3 : l > 0.7)) {
+					el.classList.add('petrel-flip');
+					turned = !turned;
+				}
+			}
+			for (const c of el.children) walk(c as HTMLElement, turned);
+		};
+		for (const c of d.body.children) walk(c as HTMLElement, true);
+	}
+
 	function setup() {
 		const d = frame?.contentDocument;
 		if (!d) return;
@@ -271,6 +305,7 @@
 		d.addEventListener('pointerup', () => ((pressed = false), marked()));
 		d.addEventListener('pointercancel', () => ((pressed = false), marked()));
 		d.defaultView?.addEventListener('blur', () => ((pressed = false), (mark = null)));
+		keepDark(d);
 		foldQuote(d);
 		ready++;
 		measure();

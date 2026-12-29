@@ -6,7 +6,7 @@
 	import Icon from './Icon.svelte';
 	import MessageBody from './MessageBody.svelte';
 	import type { Address, Attachment } from './types';
-	import { fmtLong, fmtSize } from './util';
+	import { fmtLong, fmtSize, fileExt } from './util';
 
 	type View = { subject: string; from: Address[]; to: Address[]; cc: Address[]; date: string; body: { html: string; plain: boolean; hasRemote: boolean }; attachments: Attachment[] };
 	let { messageId, part, name, dark = false, close }: { messageId: string; part: string; name: string; dark?: boolean; close: () => void } = $props();
@@ -58,9 +58,9 @@
 			{#if v.attachments.length}
 				<div class="atts am-atts">
 					{#each v.attachments as a (a.id)}
-						{const ext = $derived(a.name.split('.').pop()?.toUpperCase() ?? '')}
+						{const ext = $derived(fileExt(a.name))}
 						<a class="att" href={a.url + '&download=1'} download={a.name} title={`${t('m.a.download')} ${a.name}`}>
-							<span class={['att-ic', { img: a.type.startsWith('image/'), doc: !a.type.startsWith('image/') && a.type !== 'application/pdf' }]}>{ext.slice(0, 4)}</span>
+							<span class={['att-ic', { img: a.type.startsWith('image/'), doc: !a.type.startsWith('image/') && a.type !== 'application/pdf' }]}>{#if ext}{ext}{:else}<Icon name="file" size={16} />{/if}</span>
 							<span style="min-width:0"><div class="att-name">{a.name}</div><div class="att-size">{fmtSize(a.size)}</div></span>
 						</a>
 					{/each}

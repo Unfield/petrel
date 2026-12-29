@@ -21,7 +21,7 @@
 	import type { MailStore } from './store.svelte';
 	import type { Attachment, Message, Summary, DraggedPart } from './types';
 	import { PART_TYPE } from './types';
-	import { display, escapeHTML, fmtAgo, fmtDay, fmtShort, fmtSize, hue, initials, locale } from './util';
+	import { display, escapeHTML, fmtAgo, fmtDay, fmtShort, fmtSize, hue, initials, locale, fileExt } from './util';
 
 	// Messages shown with their own light colors in dark mode.
 	const original = new SvelteSet<string>();
@@ -826,9 +826,9 @@
 									{/if}
 									<div class="atts">
 										{#each files as a (a.id)}
-											{const ext = $derived(a.name.split('.').pop()?.toUpperCase() ?? '')}
+											{const ext = $derived(fileExt(a.name))}
 											<a class="att" href={a.url + '&download=1'} download={a.name} title={PICTURE.test(a.type) || TAB.test(a.type) || a.type === 'message/rfc822' ? a.name : `${t('m.a.download')} ${a.name}`} onclick={(e) => show(a, files, e)} ondragstart={(e) => dragPart(e, m.id, a)} data-att={a.id}>
-												<span class={['att-ic', { img: a.type.startsWith('image/'), doc: !a.type.startsWith('image/') && a.type !== 'application/pdf' }]}>{ext.slice(0, 4)}</span>
+												<span class={['att-ic', { img: a.type.startsWith('image/'), doc: !a.type.startsWith('image/') && a.type !== 'application/pdf' }]}>{#if ext}{ext}{:else}<Icon name="file" size={16} />{/if}</span>
 												<span style="min-width:0"><div class="att-name">{a.name}</div><div class="att-size">{fmtSize(a.size)}</div></span>
 											</a>
 											{#if filePicker.url && OFFICE.test(a.name)}

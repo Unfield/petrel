@@ -162,7 +162,9 @@ func threadOf(messageID, inReplyTo string, references []string) string {
 }
 
 var (
-	reTags   = regexp.MustCompile(`(?is)<(script|style|head|title)[^>]*>.*?</(script|style|head|title)>|<[^>]+>`)
+	// What isn't text, also where only the start of a message is here and
+	// its end is missing.
+	reTags   = regexp.MustCompile(`(?is)<!--.*?(?:-->|$)|<script\b.*?(?:</script>|$)|<style\b.*?(?:</style>|$)|<title\b.*?(?:</title>|$)|<[^>]+>|<[a-z/!][^>]*$`)
 	reSpaces = regexp.MustCompile(`\s+`)
 	reQuote  = regexp.MustCompile(`(?m)^>.*$`)
 )

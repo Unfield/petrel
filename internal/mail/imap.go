@@ -434,16 +434,60 @@ func (p *imapProvider) summaries(cl *imapclient.Client, name string, uids []imap
 		at[u] = i
 	}
 	slices.SortStableFunc(msgs, func(a, b *imapclient.FetchMessageBuffer) int { return at[a.UID] - at[b.UID] })
+	more, err := p.longStarts(cl, msgs)
+	if err != nil {
+		return nil, err
+	}
 	var out []Summary
 	for _, m := range msgs {
 		var raw []byte
 		if len(m.BodySection) > 0 {
 			raw = m.BodySection[0].Bytes
 		}
+		if b := more[m.UID]; len(b) > len(raw) {
+			raw = b
+		}
 		pr, _ := parse(bytes.NewReader(raw), false)
 		s := p.summary(name, m, pr)
 		s.Size = m.RFC822Size
 		out = append(out, s)
+	}
+	return out, nil
+}
+
+// longStarts gets more of those messages whose beginning says too little: a
+// header with a hundred recipients fills it alone, which hides what
+// conversation it belongs to, and a newsletter's styles hide its text.
+func (p *imapProvider) longStarts(cl *imapclient.Client, msgs []*imapclient.FetchMessageBuffer) (map[imap.UID][]byte, error) {
+	var uids []imap.UID
+	for _, m := range msgs {
+		if len(m.BodySection) == 0 || m.RFC822Size <= preSection.Partial.Size {
+			continue
+		}
+		raw := m.BodySection[0].Bytes
+		whole := bytes.Contains(raw, []byte("\r\n\r\n"))
+		if whole {
+			pr, _ := parse(bytes.NewReader(raw), false)
+			if pr == nil || pr.html == "" || listPreview(pr.text, pr.html, 200) != "" {
+				continue
+			}
+		}
+		uids = append(uids, m.UID)
+	}
+	if len(uids) == 0 {
+		return nil, nil
+	}
+	list, err := cl.Fetch(imap.UIDSetNum(uids...), &imap.FetchOptions{UID: true,
+		BodySection: []*imap.FetchItemBodySection{{Peek: true, Partial: &imap.SectionPartial{Offset: 0, Size: 64 << 10}}},
+	}).Collect()
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[imap.UID][]byte, len(list))
+	for _, m := range list {
+		if len(m.BodySection) > 0 {
+			out[m.UID] = m.BodySection[0].Bytes
+		}
 	}
 	return out, nil
 }

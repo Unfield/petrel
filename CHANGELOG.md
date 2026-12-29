@@ -12,6 +12,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Dark newsletters stay dark in dark mode; they were turned into glaring light ones.
+- A message to very many people shows its preview in the list and stays in its conversation and tab, as does a newsletter that begins with a lot of styling: the list read too little of them.
+- Long words in a subject wrap instead of being cut off, and a message laid out as high as the window no longer becomes endlessly long.
+- Files without an ending have a file icon instead of a made-up type, and “+3” beside a message's files lines up with them.
 - Words found by a search are easier to read in dark mode, and the fields of the labels in the settings have names for screen readers.
 
 ## [0.20.0] - 2026-12-29
