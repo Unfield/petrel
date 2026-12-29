@@ -872,3 +872,25 @@ test('Word and Excel files open in Petrel', async () => {
 	await expect(page.getByTestId('lightbox').getByRole('alert')).toContainText('can’t be shown');
 	await page.keyboard.press('Escape');
 });
+
+test('answers of the same second are in order, and one to many people says so', async () => {
+	const date = new Date().toUTCString();
+	const many = Array.from({ length: 25 }, (_, i) => `Person ${i} <p${i}@office.test>`).join(',\r\n ');
+	for (let i = 1; i <= 3; i++) {
+		const first = `<same-${tag}@office.test>`;
+		await deliver({ From: PEOPLE[0], To: 'sam@petrel.test', Cc: many, Subject: `${i > 1 ? 'Re: ' : ''}Same second ${tag}`, 'Message-ID': i > 1 ? `<same${i}-${tag}@office.test>` : first, Date: date, ...(i > 1 ? { 'In-Reply-To': first, References: first } : {}) }, `Said as number ${i}.`);
+	}
+	await page.goto('/mail');
+	const it = rows().filter({ hasText: `Same second ${tag}` });
+	await expect(it.locator('.r-snip')).toContainText('number 3');
+	await it.click();
+	await expect(page.locator('.msg')).toHaveCount(3);
+	for (let i = 1; i <= 3; i++) await expect(msg(i).frameLocator('iframe').locator('body')).toContainText(`number ${i}`);
+	await page.locator('.reply-bar').getByRole('button', { name: 'Reply all' }).click();
+	const note = page.getByTestId('crowd');
+	await expect(note).toContainText('Your answer goes to 26 people.');
+	await shot('crowd');
+	await note.getByRole('button', { name: 'Only to Mira Vogel' }).click();
+	await expect(note).toHaveCount(0);
+	await expect(page.locator('.rcpt .who')).toHaveText(['Mira Vogel']);
+});

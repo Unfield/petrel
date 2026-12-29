@@ -229,7 +229,9 @@ export class MailStore {
 			else byThread.set(m.threadId, [m]);
 		}
 		const list = [...byThread.entries()].map(([id, msgs]) => {
-			const sorted = [...msgs].sort((a, b) => +new Date(a.date) - +new Date(b.date));
+			// The list has the newest first: turned around, those of the same
+			// second are in order too.
+			const sorted = (this.sort === 'oldest' ? [...msgs] : [...msgs].reverse()).sort((a, b) => +new Date(a.date) - +new Date(b.date));
 			return { id, msgs: sorted, latest: sorted[sorted.length - 1] };
 		});
 		return this.#pinnedFirst(list);

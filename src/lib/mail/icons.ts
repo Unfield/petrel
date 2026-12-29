@@ -85,6 +85,7 @@ export const ICONS: Record<string, string> = {
   alert: '<path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.2v.1"/>',
   contacts: '<rect x="4" y="3" width="16" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M7.5 17c1-2 2.6-3 4.5-3s3.5 1 4.5 3"/>',
   user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>',
+  users: '<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3.5-6 7-6s7 2 7 6M16 4.3a4 4 0 0 1 0 7.4M18.5 15.4c2.1.8 3.5 2.6 3.5 5.6"/>',
   userPlus: '<circle cx="10" cy="8" r="4"/><path d="M2 21c0-4 4-6 8-6 1.5 0 3 .3 4.2.8M19 14v6M16 17h6"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   shield: '<path d="M12 3l8 3v6c0 4.5-3.4 8.2-8 9-4.6-.8-8-4.5-8-9V6z"/>',

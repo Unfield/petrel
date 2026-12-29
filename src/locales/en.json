@@ -380,6 +380,10 @@
 			"date": "Date",
 			"outsideOne": "{x} is outside your company, unlike others here.",
 			"outside": "{n} recipients are outside your company, unlike others here.",
+			"crowdAnswer": "Your answer goes to {n} people.",
+			"crowdShown": "{n} people will see each other’s addresses.",
+			"toBcc": "Move to Bcc",
+			"onlyTo": "Only to {x}",
 			"outsideFine": "That is intended",
 			"held": "Remote images are hidden here, but are sent along.",
 			"heldShow": "Show"

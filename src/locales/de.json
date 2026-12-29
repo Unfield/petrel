@@ -380,6 +380,10 @@
 			"date": "Datum",
 			"outsideOne": "{x} ist nicht aus deiner Firma, andere hier schon.",
 			"outside": "{n} Empfänger sind nicht aus deiner Firma, andere hier schon.",
+			"crowdAnswer": "Deine Antwort geht an {n} Personen.",
+			"crowdShown": "{n} Personen sehen gegenseitig ihre Adressen.",
+			"toBcc": "In Bcc verschieben",
+			"onlyTo": "Nur an {x}",
 			"outsideFine": "Das ist so gewollt",
 			"held": "Externe Bilder sind hier ausgeblendet, werden aber mitgeschickt.",
 			"heldShow": "Anzeigen"

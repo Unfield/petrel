@@ -823,3 +823,23 @@ test('attached files can be looked at, and photos made smaller', async () => {
 	expect(await page.evaluate(async () => (await fetch('/api/mail/upload?id=nothing')).status)).toBe(404);
 	await win.getByRole('button', { name: /Discard/ }).first().click();
 });
+
+test('new mail to many people says that they see each other', async () => {
+	await compose();
+	const note = page.getByTestId('crowd');
+	for (let i = 0; i < 9; i++) await page.keyboard.type(`guest${i}@firma${i}.de,`);
+	await expect(chips('to')).not.toHaveCount(0);
+	await expect(note).toHaveCount(0);
+	await page.keyboard.type('guest9@firma9.de,');
+	await expect(note).toContainText('10 people will see each other’s addresses.');
+	await shot('crowd');
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await page.setViewportSize({ width: 390, height: 780 });
+	await shot('crowd-phone');
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.emulateMedia({ colorScheme: null });
+	await note.getByRole('button', { name: 'Move to Bcc' }).click();
+	await expect(note).toHaveCount(0);
+	await expect(chips('to')).toHaveCount(0);
+	await expect(chips('bcc').first()).toHaveText('guest0@firma0.de');
+});

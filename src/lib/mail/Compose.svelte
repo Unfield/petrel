@@ -8,7 +8,7 @@
 	import EmojiPicker from './EmojiPicker.svelte';
 	import { findEmoji, usedEmoji } from './emoji';
 	import { plainText } from './translate';
-	import { emailsOn, formatAddress, isEmail, outsiders, parseAddress, splitAddresses } from './addresses';
+	import { emailsOn, formatAddress, isEmail, outsiders, parseAddress, splitAddresses, strangers } from './addresses';
 	import { countHeld, hold as holdBack, release, showHeld } from './held';
 	import Icon from './Icon.svelte';
 	import LinkEditor from './LinkEditor.svelte';
@@ -184,7 +184,8 @@
 	const everyone = $derived([c.to, c.cc, c.bcc].flatMap(emailsOn).filter((x) => x.includes('@')));
 	// Colleagues and people outside on one message: said, before something
 	// internal gets out. In an answer only of those added to it.
-	const outside = $derived(outsiders(everyone, [...store.accounts.map((a) => a.email), ...store.identities.map((i) => i.email)]));
+	const mine = $derived([...store.accounts.map((a) => a.email), ...store.identities.map((i) => i.email)]);
+	const outside = $derived(outsiders(everyone, mine));
 	const were = untrack(() => new Set(c.mode && c.mode !== 'forward' ? everyone : []));
 	let fine = $state<string[]>([]);
 	const news = $derived(outside.filter((x) => !were.has(x) && !fine.includes(x)));
@@ -195,6 +196,32 @@
 			return list.length ? list.join(', ') + ', ' : '';
 		};
 		update({ to: inside(c.to), cc: inside(c.cc), bcc: inside(c.bcc) });
+		changed();
+	}
+	// Many people at once: an answer to all of them is often meant for one,
+	// and new mail to many shows each of them everybody's address.
+	const MANY = 20, SHOWN = 10;
+	let crowdFine = $state(false);
+	const crowd = $derived.by(() => {
+		if (crowdFine || c.separately) return;
+		if (c.mode === 'replyAll') {
+			const n = new Set(everyone).size;
+			return n >= MANY ? { kind: 'answer' as const, n } : undefined;
+		}
+		if (c.mode === 'reply') return;
+		const n = strangers([c.to, c.cc].flatMap(emailsOn), mine).length;
+		return n >= SHOWN ? { kind: 'shown' as const, n } : undefined;
+	});
+	const sender = $derived(c.mode === 'replyAll' ? splitAddresses(c.to) : []);
+	// An address line folds up when it's left: the button pressed would move
+	// away before the click.
+	const stay = (e: MouseEvent) => e.preventDefault();
+	function onlySender() {
+		update({ mode: 'reply', to: sender[0] + ', ', cc: '', bcc: '', showCc: false });
+		changed();
+	}
+	function hideAll() {
+		update({ to: '', cc: '', bcc: [c.to, c.cc, c.bcc].flatMap(splitAddresses).join(', ') + ', ', showCc: true });
 		changed();
 	}
 	// With encryption on, check (and look up) every recipient's key as the
@@ -1305,8 +1332,21 @@
 		<div class="pgp-line outside-line" role="status" data-testid="outside">
 			<Icon name="alert" size={15} />
 			<span>{news.length === 1 ? t('m.c.outsideOne', { x: news[0] }) : t('m.c.outside', { n: news.length })}</span>
-			<button class="btn sm" onclick={keepInside} title={news.join(', ')}>{t('m.s.remove')}</button>
-			<button class="tb" onclick={() => (fine = [...fine, ...news])} title={t('m.c.outsideFine')} aria-label={t('m.c.outsideFine')}><Icon name="x" size={14} /></button>
+			<button class="btn sm" onmousedown={stay} onclick={keepInside} title={news.join(', ')}>{t('m.s.remove')}</button>
+			<button class="tb" onmousedown={stay} onclick={() => (fine = [...fine, ...news])} title={t('m.c.outsideFine')} aria-label={t('m.c.outsideFine')}><Icon name="x" size={14} /></button>
+		</div>
+	{/if}
+	{#if crowd}
+		<div class="pgp-line outside-line" role="status" data-testid="crowd">
+			<Icon name="users" size={15} />
+			<span>{t(crowd.kind === 'answer' ? 'm.c.crowdAnswer' : 'm.c.crowdShown', { n: crowd.n })}</span>
+			{#if crowd.kind === 'shown'}
+				<button class="btn sm" onmousedown={stay} onclick={hideAll}>{t('m.c.toBcc')}</button>
+			{:else if sender.length === 1}
+				{const x = $derived(parseAddress(sender[0]))}
+				<button class="btn sm" onmousedown={stay} onclick={onlySender}>{t('m.c.onlyTo', { x: x.name || x.email })}</button>
+			{/if}
+			<button class="tb" onmousedown={stay} onclick={() => (crowdFine = true)} title={t('m.c.outsideFine')} aria-label={t('m.c.outsideFine')}><Icon name="x" size={14} /></button>
 		</div>
 	{/if}
 	{#if c.vote !== undefined}

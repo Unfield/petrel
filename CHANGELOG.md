@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Answering everyone on a message with 20 people or more says how many it goes to, with a button to answer only the sender.
+- New mail to 10 people or more outside your company says that they'll see each other's addresses, with a button that moves them to Bcc.
+
+### Fixed
+
+- Messages of the same second were in the wrong order in a conversation, and the list showed the oldest of them as the newest.
+
 ### Changed
 
 - Large files take their turn on the server: eight uploads of 24 MB at once took 750 MB of memory, now about 350 MB, and more of them don't take more. Uploads arrive in the temporary directory (`TMPDIR`), which should have about 200 MB to spare.

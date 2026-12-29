@@ -62,10 +62,22 @@ const isPublic = (domain: string) => BIG.includes(domain) || REAL.test(domain.sp
  * is when something internal gets out. Mail that only goes outside is just
  * mail. `mine` are my own addresses. */
 export function outsiders(to: string[], mine: string[]): string[] {
-	const homes = [...new Set(mine.map(domainOf))].filter((d) => d && !isPublic(d));
-	const home = (email: string) => homes.some((h) => domainOf(email) === h || domainOf(email).endsWith('.' + h));
+	const home = athome(mine);
 	const own = new Set(mine.map((x) => x.toLowerCase()));
 	if (!to.some((x) => home(x) && !own.has(x.toLowerCase()))) return [];
+	return strangers(to, mine);
+}
+
+/** Tells whether an address is of my company. */
+function athome(mine: string[]) {
+	const homes = [...new Set(mine.map(domainOf))].filter((d) => d && !isPublic(d));
+	return (email: string) => homes.some((h) => domainOf(email) === h || domainOf(email).endsWith('.' + h));
+}
+
+/** Everyone who isn't me or of my company. */
+export function strangers(to: string[], mine: string[]): string[] {
+	const home = athome(mine);
+	const own = new Set(mine.map((x) => x.toLowerCase()));
 	return [...new Set(to)].filter((x) => isEmail(x) && !home(x) && !own.has(x.toLowerCase()));
 }
 
