@@ -36,6 +36,11 @@ func (m *MailAccounts) Schedule(ctx *kit.Ctx, userID int64, d Draft, sendAt time
 	if sendAt.Before(time.Now().Add(-time.Minute)) || sendAt.After(time.Now().AddDate(1, 0, 0)) {
 		return 0, kit.Error(http.StatusBadRequest, tr(ctx, "e.sendAt"))
 	}
+	release, err := m.MessageRoom(ctx, userID, d)
+	if err != nil {
+		return 0, err
+	}
+	defer release()
 	p, msg, err := m.Outgoing(ctx, userID, d, true)
 	if err != nil {
 		return 0, err

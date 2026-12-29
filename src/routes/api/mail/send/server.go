@@ -38,6 +38,11 @@ func POST(ctx *kit.Ctx, in app.Draft) (Out, error) {
 }
 
 func send(ctx *kit.Ctx, bg context.Context, user int64, in app.Draft) (Out, error) {
+	release, err := app.Current.Mail.MessageRoom(ctx, user, in)
+	if err != nil {
+		return Out{}, err
+	}
+	defer release()
 	p, m, err := app.Current.Mail.Outgoing(ctx, user, in, true)
 	if err != nil {
 		return Out{}, err

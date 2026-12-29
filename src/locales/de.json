@@ -1128,6 +1128,7 @@
 		"addresses": "Prüfe die Adressen in „{field}“.",
 		"uploadExpired": "Ein Anhang ist abgelaufen: Hänge ihn erneut an.",
 		"tooLarge": "Anhänge dürfen höchstens 25 MB groß sein.",
+		"busy": "Gerade sind zu viele große Dateien unterwegs. Bitte versuch es gleich noch einmal.",
 		"tooLargeTotal": "Anhänge dürfen zusammen höchstens 25 MB groß sein.",
 		"domain": "Dieses Petrel ist nicht für die Domain dieser Adresse eingerichtet.",
 		"credentials": "E-Mail-Adresse oder Passwort stimmen nicht.",

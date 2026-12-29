@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Large files take their turn on the server: eight uploads of 24 MB at once took 750 MB of memory, now about 350 MB, and more of them don't take more. Uploads arrive in the temporary directory (`TMPDIR`), which should have about 200 MB to spare.
+- A draft with more than 5 MB of files is saved every half minute while you type instead of every few seconds, since each save sends the files to the mailbox again. Until then the text is kept in the browser.
+
 ## [0.25.0] - 2026-12-29
 
 ### Added

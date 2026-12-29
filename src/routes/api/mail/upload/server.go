@@ -4,7 +4,10 @@ package upload
 
 import (
 	"bytes"
+	"errors"
+	"fmt"
 	"io"
+	"io/fs"
 	"net/http"
 
 	"github.com/Unfield/Tern/kit"
@@ -23,14 +26,34 @@ func GET(ctx *kit.Ctx) error {
 }
 
 func POST(ctx *kit.Ctx) error {
+	// It arrives on disk, however long that takes, and is in memory only
+	// while it's stored.
+	if err := ctx.Request.ParseMultipartForm(1 << 20); err != nil {
+		var big *http.MaxBytesError
+		if errors.As(err, &big) {
+			return kit.Error(http.StatusRequestEntityTooLarge, ctx.T("e.tooLarge"))
+		}
+		if errors.As(err, new(*fs.PathError)) {
+			return fmt.Errorf("keeping an upload: %w", err) // no room on disk, say
+		}
+		return kit.Error(http.StatusBadRequest, "invalid upload")
+	}
 	f, h, err := ctx.Request.FormFile("file")
 	if err != nil {
-		return kit.Error(http.StatusBadRequest, ctx.T("e.tooLarge"))
+		return kit.Error(http.StatusBadRequest, "no file")
 	}
 	defer f.Close()
-	data, err := io.ReadAll(io.LimitReader(f, app.MaxUpload+1))
-	if err != nil || len(data) > app.MaxUpload {
+	if h.Size > app.MaxUpload {
 		return kit.Error(http.StatusRequestEntityTooLarge, ctx.T("e.tooLarge"))
+	}
+	release, err := app.FileRoom(ctx, h.Size)
+	if err != nil {
+		return err
+	}
+	defer release()
+	data := make([]byte, h.Size)
+	if _, err := io.ReadFull(f, data); err != nil {
+		return err
 	}
 	typ := h.Header.Get("Content-Type")
 	if typ == "" {

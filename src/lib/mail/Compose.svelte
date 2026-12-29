@@ -133,8 +133,12 @@
 			if (dirty || saving) hold();
 		}, 400);
 		clearTimeout(saveTimer);
-		saveTimer = setTimeout(save, 4000);
+		// Every draft sends its files to the mailbox again: large ones less often.
+		saveTimer = setTimeout(save, total > 5_000_000 && draftFiles === filesKey() ? 30_000 : 4000);
 	}
+	// The files the saved draft has.
+	let draftFiles = '';
+	const filesKey = () => c.attachments.map((a) => a.key).join();
 
 	/** Keeps the text in this browser until the server has it. */
 	const hold = () => ((c.to + c.subject).trim() || text()) && store.keepDraft(store.composes.find((x) => x.key === c.key) ?? c, html(), plain());
@@ -149,12 +153,14 @@
 		dirty = false;
 		store.unsaved.delete(c.key);
 		const latest = store.composes.find((x) => x.key === c.key);
+		const saved = filesKey();
 		const how = latest ? await store.saveDraft(latest, html(), plain()) : 'saved';
 		saving = false;
 		if (!store.composes.some((x) => x.key === c.key)) return; // closed or sent meanwhile
 		unsaved = how === 'later';
 		if (how === 'saved') {
 			savedAt = new Date();
+			draftFiles = saved;
 			if (!dirty) store.release(c.key);
 		} else if (how === 'later') {
 			dirty = true;

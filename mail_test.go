@@ -164,7 +164,7 @@ func TestMailEndToEnd(t *testing.T) {
 	if r := c.Get("/api/mail/upload?id=none"); r.Status != 404 {
 		t.Errorf("an unknown upload: %d", r.Status)
 	}
-	for _, x := range []struct{ size, status int }{{5 << 20, 200}, {25 << 20, 200}, {25<<20 + 1, 413}, {40 << 20, 400}} {
+	for _, x := range []struct{ size, status int }{{5 << 20, 200}, {25 << 20, 200}, {25<<20 + 1, 413}, {40 << 20, 413}} {
 		var body bytes.Buffer
 		mw := multipart.NewWriter(&body)
 		fw, _ := mw.CreateFormFile("file", "photo.jpg")

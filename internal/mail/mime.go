@@ -262,6 +262,7 @@ func build(m Outgoing, hostname string) ([]byte, string, error) {
 	}
 	var buf bytes.Buffer
 	if m.Seal == nil && m.Sealed == nil {
+		buf.Grow(sizeOf(m))
 		if err := writeContent(&buf, h, m); err != nil {
 			return nil, "", err
 		}
@@ -282,6 +283,17 @@ func build(m Outgoing, hostname string) ([]byte, string, error) {
 	return buf.Bytes(), id, nil
 }
 
+// sizeOf is about how large m gets as MIME, files as base64 in lines of 76.
+// A buffer that starts so large doesn't take up several times that on the
+// way there.
+func sizeOf(m Outgoing) int {
+	n := 8<<10 + (len(m.Text)+len(m.HTML))*5/4
+	for _, f := range m.Attachments {
+		n += len(f.Data)/3*4/76*78 + 1<<10
+	}
+	return n
+}
+
 // writeContent writes a message's text, HTML and attachments under h:
 // multipart/mixed around the attachments, multipart/related around the
 // images the HTML shows, and multipart/alternative for text and HTML.
@@ -292,6 +304,7 @@ func PreSeal(m *Outgoing) error {
 		return nil
 	}
 	var entity bytes.Buffer
+	entity.Grow(sizeOf(*m))
 	if err := writeContent(&entity, gomail.Header{}, *m); err != nil {
 		return err
 	}

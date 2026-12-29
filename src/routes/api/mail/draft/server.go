@@ -20,6 +20,11 @@ type Out struct {
 
 func POST(ctx *kit.Ctx, in app.Draft) (Out, error) {
 	user := app.UserID(ctx)
+	release, err := app.Current.Mail.MessageRoom(ctx, user, in)
+	if err != nil {
+		return Out{}, err
+	}
+	defer release()
 	p, m, err := app.Current.Mail.Outgoing(ctx, user, in, false)
 	if err != nil {
 		return Out{}, err

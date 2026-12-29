@@ -1128,6 +1128,7 @@
 		"addresses": "Check the addresses in “{field}”.",
 		"uploadExpired": "An attachment expired: attach it again.",
 		"tooLarge": "Attachments can be 25 MB at most.",
+		"busy": "Too many large files are on their way right now. Please try again in a moment.",
 		"tooLargeTotal": "Attachments can be 25 MB together at most.",
 		"domain": "This Petrel doesn’t serve that address’s domain.",
 		"credentials": "That email address or password isn’t right.",
