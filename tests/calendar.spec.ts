@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { dayOff, holidaysOn, type HolidayRegion } from '../src/lib/mail/holidays';
 
 // Needs `go run ./cmd/devmail`: PETREL_DEVMAIL=1 npm run test:e2e
 test.skip(!process.env.PETREL_DEVMAIL, 'needs cmd/devmail');
@@ -1363,4 +1364,79 @@ test('an event has a colour of its own, and a cancelled one says so', async () =
 	await page.reload();
 	await expect(ev(t)).toBeVisible();
 	expect(await colour()).not.toBe('rgb(46, 139, 87)');
+});
+
+test('public holidays are worked out right', () => {
+	const names = (r: HolidayRegion, day: string) => holidaysOn(r, new Date(day + 'T12:00')).map((h) => h.name + (h.part ? '?' : '') + (h.instead ? '+' : '')).join();
+	for (const [r, day, want] of [
+		['de', '2026-04-03', 'goodFriday'], ['de', '2026-04-06', 'easterMonday'], ['de', '2027-03-29', 'easterMonday'], ['de', '2027-05-06', 'ascension'],
+		['de', '2026-05-25', 'whitMonday'], ['de', '2026-10-03', 'unity'], ['de', '2026-10-31', ''], ['de', '2026-06-04', ''],
+		['de-by', '2026-06-04', 'corpusChristi'], ['de-by', '2026-08-15', 'assumption?'], ['de-sl', '2026-08-15', 'assumption'], ['de-by', '2026-01-06', 'epiphany'],
+		['de-sn', '2026-11-18', 'repentance'], ['de-sn', '2027-11-17', 'repentance'], ['de-sn', '2023-11-22', 'repentance'], ['de-hh', '2026-10-31', 'reformation'],
+		['de-be', '2026-03-08', 'women'], ['de-be', '2026-05-08', ''], ['de-th', '2026-09-20', 'children'], ['de-bb', '2026-04-05', 'easter'], ['de-nw', '2026-11-01', 'allSaints'],
+		['at', '2026-04-03', ''], ['at', '2026-10-26', 'atNational'], ['at', '2026-12-08', 'immaculate'], ['ch', '2026-08-01', 'swiss'], ['ch', '2026-05-14', 'ascension'],
+		['us', '2026-11-26', 'thanksgiving'], ['us', '2027-05-31', 'memorial'], ['us', '2027-07-04', 'independence'], ['us', '2027-07-05', 'independence+'], ['us', '2027-12-31', 'newYear+'], ['us', '2027-01-18', 'king'],
+		['gb', '2027-12-27', 'christmas+'], ['gb', '2027-12-28', 'boxing+'], ['gb', '2026-12-28', 'boxing+'], ['gb', '2026-08-31', 'summer'], ['gb', '2028-01-03', 'newYear+']
+	] as [HolidayRegion, string, string][])
+		expect(names(r, day), `${r} ${day}`).toBe(want);
+	expect(dayOff('de-by', new Date(2026, 7, 15))).toBe(false); // in some towns only
+	expect(dayOff(undefined, new Date(2026, 11, 25))).toBe(false);
+});
+
+test('the calendar shows the public holidays of the place chosen', async () => {
+	const holiday = (name: string) => page.getByTestId('cal-holiday').filter({ hasText: name });
+	await page.setViewportSize({ width: 1280, height: 860 });
+	await page.goto('/mail?view=calendar&date=2027-05-27');
+	const view = (v: string) => page.locator('.view-pick').selectOption(v);
+	await view('week');
+	await expect(cols().first()).toBeVisible();
+	await expect(page.getByTestId('cal-holiday')).toHaveCount(0);
+	// Found by the + beside the calendars.
+	await page.getByRole('button', { name: 'Subscribe to a calendar' }).or(page.locator('.sec-add[aria-expanded]')).last().click();
+	await page.getByRole('menuitem', { name: 'Show public holidays' }).click();
+	const settings = page.getByRole('dialog', { name: 'Settings' });
+	const saved = page.waitForResponse((r) => r.url().includes('/api/mail/prefs') && r.request().method() !== 'GET');
+	await settings.getByTestId('holidays').selectOption('de-by');
+	await saved;
+	await settings.getByTestId('holidays').scrollIntoViewIfNeeded();
+	await shot('holidays-set');
+	await page.keyboard.press('Escape');
+	await expect(settings).toHaveCount(0);
+	// Thursday, shaded like a day off.
+	await expect(holiday('Corpus Christi')).toBeVisible();
+	await expect(cols().nth(4)).toHaveAttribute('style', /--ws: ?24/);
+	await expect(cols().nth(3)).toHaveAttribute('style', /--ws: ?9/);
+	await shot('holidays-week');
+	await view('month');
+	await expect(holiday('Whit Monday')).toBeVisible();
+	await expect(holiday('Ascension Day')).toBeVisible();
+	await shot('holidays-month');
+	await page.emulateMedia({ media: 'print' });
+	await page.evaluate(() => dispatchEvent(new Event('beforeprint')));
+	await expect(page.locator('.cal-print')).toContainText('Whit Monday');
+	await page.evaluate(() => dispatchEvent(new Event('afterprint')));
+	await page.emulateMedia({ media: 'screen' });
+	await view('agenda');
+	await expect(holiday('Corpus Christi')).toBeVisible();
+	await view('year');
+	await expect(page.getByTestId('cal-year').getByRole('button', { name: /Corpus Christi/ })).toBeVisible();
+	// Hidden like a calendar, and shown again.
+	await view('month');
+	const box = page.getByTestId('cal-holidays');
+	await box.click();
+	await expect(page.getByTestId('cal-holiday')).toHaveCount(0);
+	await box.click();
+	await expect(holiday('Whit Monday')).toBeVisible();
+	await view('week');
+	// No free times are offered on one: here it's the day before.
+	const later = await page.context().newPage();
+	await later.clock.setFixedTime(new Date(2027, 4, 26, 8));
+	await later.goto('/mail');
+	await later.getByRole('button', { name: 'Compose' }).first().click();
+	await later.getByTestId('availability').click();
+	await expect(later.locator('.av-day').first()).toContainText('Wed');
+	await expect(later.locator('.av-day').nth(1)).toContainText('Fri');
+	await later.close();
+	await page.request.fetch('/api/mail/prefs', { method: 'PATCH', headers: { origin: new URL(page.url()).origin }, data: { holidays: null } });
+	await page.goto('/mail?view=calendar');
 });

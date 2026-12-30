@@ -7,6 +7,7 @@
 	import Icon from './Icon.svelte';
 	import { DEFAULT_PREFS, keywordOf, ROLE_FOLDERS, type MailStore } from './store.svelte';
 	import { WORKDAYS, weekdayName } from './repeat';
+	import { COUNTRIES, STATES } from './holidays';
 	import { folderTree, locale, weekStartsOn, writeStyle } from './util';
 	import type { Highlight, Prefs, QuickStep, SettingsSection, SwipeAction, WriteFont, WriteSize } from './types';
 	import { disablePush, enablePush } from '$lib/push';
@@ -52,7 +53,7 @@
 		read: { threads: ['m.s.threads', 'm.s.threadsSub'], tabs: ['m.s.tabs', 'm.s.tabsSub'], markRead: ['m.s.markRead', 'm.s.markReadSub'], advance: ['m.s.advance', 'm.s.advanceSub'], nudges: ['m.s.nudges', 'm.s.nudgesSub'], keys: ['m.s.keys', 'm.s.keysSub'], swipes: ['m.s.swipeRight', 'm.s.swipeLeft', 'm.s.swipeSub'] },
 		write: { replyAll: ['m.s.replyAll', 'm.s.replyAllSub', 'm.a.replyAll'], textStyle: ['m.s.textStyle', 'm.s.textStyleSub', 'm.c.font', 'm.c.size'], copyMe: ['m.s.copyMe', 'm.s.copyMeSub', 'm.c.cc', 'm.c.bcc'], undoSend: ['m.s.undoSend', 'm.s.undoSendSub'], mailto: ['m.s.mailto', 'm.s.mailtoSub'] },
 		notify: { notify: ['m.s.notify', 'm.s.notifySub'], push: ['m.s.push', 'm.s.pushSub'], vipOnly: ['m.vip.only', 'm.vip.onlySub'] },
-		calendar: { weekStart: ['m.s.weekStart', 'm.s.weekStartSub'], workDays: ['m.s.workDays', 'm.s.workDaysSub'], monthWorkDays: ['m.s.monthWork', 'm.s.monthWorkSub'], workHours: ['m.s.workHours', 'm.s.workHoursSub'], newEvents: ['m.s.newEvents', 'm.s.evLength', 'm.s.evReminder'], evEarly: ['m.s.evEarly', 'm.s.evEarlySub'], zone2: ['m.s.zone2', 'm.s.zone2Sub'] },
+		calendar: { weekStart: ['m.s.weekStart', 'm.s.weekStartSub'], holidays: ['cal.hol.title', 'cal.hol.sub'], workDays: ['m.s.workDays', 'm.s.workDaysSub'], monthWorkDays: ['m.s.monthWork', 'm.s.monthWorkSub'], workHours: ['m.s.workHours', 'm.s.workHoursSub'], newEvents: ['m.s.newEvents', 'm.s.evLength', 'm.s.evReminder'], evEarly: ['m.s.evEarly', 'm.s.evEarlySub'], zone2: ['m.s.zone2', 'm.s.zone2Sub'] },
 		labels: { labels: ['m.s.labels', 'm.s.labelsSub'], highlights: ['m.hl.title', 'm.hl.sub'] },
 		steps: { steps: ['m.qs.title', 'm.qs.sub'] },
 		boxes: { boxes: ['m.a.mailboxes', 'm.s.boxesSub'], blocked: ['m.s.blocked', 'm.s.blockedNone'], sweeps: ['m.sw.list', 'm.sw.listNone'], io: ['m.io.title', 'm.io.sub'] },
@@ -97,7 +98,7 @@
 			store.prefs = p;
 			store.setPref('mode', p.mode);
 		};
-		back({ ...before, mode, preset, accent, density, layout, threads, rtl, tabs: undefined, undoSend: undefined, markRead: undefined, nudges: undefined, vipOnly: undefined, advance: undefined, swipeRight: undefined, swipeLeft: undefined, workStart: undefined, workEnd: undefined, workDays: undefined, monthWorkDays: undefined, zone2: undefined, previewLines: undefined, copyMe: undefined, clock: undefined, weekStart: undefined, keysOff: undefined, eventMinutes: undefined, eventEarly: undefined, eventReminder: undefined });
+		back({ ...before, mode, preset, accent, density, layout, threads, rtl, tabs: undefined, undoSend: undefined, markRead: undefined, nudges: undefined, vipOnly: undefined, advance: undefined, swipeRight: undefined, swipeLeft: undefined, workStart: undefined, workEnd: undefined, workDays: undefined, monthWorkDays: undefined, zone2: undefined, previewLines: undefined, copyMe: undefined, holidays: undefined, clock: undefined, weekStart: undefined, keysOff: undefined, eventMinutes: undefined, eventEarly: undefined, eventReminder: undefined });
 		store.notify(t('m.s.resetDone'), () => back(before));
 	}
 
@@ -475,6 +476,20 @@
 									{/each}
 								</div>
 								<div class="s-hint">{t('m.s.weekStartSub')}</div>
+							</div>
+						{/if}
+						{#if rows.has('holidays')}
+							<div class="s-row">
+								<div class="s-label">{t('cal.hol.title')}</div>
+								<select class="zone2" value={store.prefs.holidays ?? ''} onchange={(e) => set('holidays', (e.currentTarget.value || undefined) as Prefs['holidays'])} aria-label={t('cal.hol.title')} data-testid="holidays">
+									<option value="">{t('cal.hol.off')}</option>
+									<optgroup label={t('cal.hol.in.de')}>
+										<option value="de">{t('cal.hol.all')}</option>
+										{#each STATES as l (l)}<option value="de-{l}">{t(`cal.hol.in.${l}`)}</option>{/each}
+									</optgroup>
+									{#each COUNTRIES as l (l)}<option value={l}>{t(`cal.hol.in.${l}`)}</option>{/each}
+								</select>
+								<div class="s-hint">{t('cal.hol.sub')}</div>
 							</div>
 						{/if}
 						{#if rows.has('workDays')}

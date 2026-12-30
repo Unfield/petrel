@@ -6,13 +6,13 @@
 	import { locale } from './util';
 	import { weekNumber } from './repeat';
 
-	type Day = { d: Date; events: CalEvent[]; tasks: Task[]; birthdays: { c: Contact; age?: number }[] };
+	type Day = { d: Date; events: CalEvent[]; tasks: Task[]; birthdays: { c: Contact; age?: number }[]; holidays: string[] };
 	let { title, days, columns, month, weeks }: { title: string; days: Day[]; columns: number; month?: number; weeks: boolean } = $props();
 
 	const fmt = (o: Intl.DateTimeFormatOptions, d: Date) => new Intl.DateTimeFormat(locale(), o).format(d);
 	const time = (s: string) => fmt({ hour: 'numeric', minute: '2-digit' }, new Date(s));
 	const rows = $derived(Array.from({ length: Math.ceil(days.length / columns) }, (_, i) => days.slice(i * columns, (i + 1) * columns)).filter((r) => month === undefined || r.some((x) => x.d.getMonth() === month)));
-	const listed = $derived(days.filter((x) => days.length === 1 || x.events.length || x.tasks.length || x.birthdays.length));
+	const listed = $derived(days.filter((x) => days.length === 1 || x.events.length || x.tasks.length || x.birthdays.length || x.holidays.length));
 	/** Beside the app, which paper leaves out. */
 	const outside = (el: HTMLElement) => {
 		document.body.append(el);
@@ -21,6 +21,7 @@
 </script>
 
 {#snippet things(x: Day, wide: boolean)}
+	{#each x.holidays as h (h)}<p><b>{h}</b></p>{/each}
 	{#each x.birthdays as b (b.c.email)}<p>🎂 {b.age ? t('cal.turns', { name: b.c.name || b.c.email, n: b.age }) : b.c.name || b.c.email}</p>{/each}
 	{#each x.events as e (e.id + e.start)}<p class="ev-p" style:--c={e.color}><span>{e.allDay ? (wide ? t('cal.allDay') : '') : wide ? `${time(e.start)} – ${time(e.end)}` : time(e.start)}</span> <b>{e.title || t('cal.untitled')}</b>{#if e.location} <small>{e.location}</small>{/if}</p>{/each}
 	{#each x.tasks as k (k.id)}<p>{k.done ? '☑' : '☐'} {k.title}</p>{/each}

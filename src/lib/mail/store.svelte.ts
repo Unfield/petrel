@@ -1358,7 +1358,7 @@ export class MailStore {
 
 	/** Shows one calendar and hides the others, or shows them all again. */
 	onlyCalendar(id: string) {
-		const all = [...this.calendars.map((c) => c.id), ...this.feeds.map((f) => f.id), 'birthdays', 'tasks'];
+		const all = [...this.calendars.map((c) => c.id), ...this.feeds.map((f) => f.id), 'birthdays', 'holidays', 'tasks'];
 		const alone = all.every((x) => this.hiddenCalendars.has(x) === (x !== id));
 		for (const x of all) if (this.hiddenCalendars.has(x) !== (!alone && x !== id)) this.toggleCalendar(x);
 	}

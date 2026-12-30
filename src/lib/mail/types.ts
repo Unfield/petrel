@@ -1,5 +1,7 @@
 // The shapes the mail API sends (internal/app/views.go).
 
+import type { HolidayRegion } from './holidays';
+
 export type Address = { name?: string; email: string };
 
 export type Mailbox = { id: string; name: string; role: string; total: number; unread: number; path?: string; parent?: string };
@@ -129,6 +131,7 @@ export type Prefs = {
 	eventReminder?: number; // minutes before a new event it reminds of itself; -1 not at all (default 15)
 	previewLines?: 0 | 1 | 2 | 3; // lines of a message shown in the list below its subject (default as the density has it)
 	copyMe?: 'cc' | 'bcc'; // what I write goes to me too, as Outlook offers
+	holidays?: HolidayRegion; // whose public holidays the calendar shows (default none)
 	clock?: '12' | '24'; // hours of a day, 12 with AM and PM or 24 (default as the language has it)
 	weekStart?: 0 | 1 | 6; // the first day of a week: Sunday, Monday or Saturday (default as the language has it)
 	keysOff?: boolean; // single keys such as E and R do nothing, as Gmail and Outlook offer

@@ -3,6 +3,7 @@
 	// and put into the message as a list.
 	import { t } from '@ternkit/tern';
 	import { dayLabel, freeTimes, rangeLabel, type Free } from './availability';
+	import { dayOff } from './holidays';
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { BookingPage } from './types';
@@ -18,6 +19,7 @@
 	let failed = $state(false);
 	let min = $state(30);
 	let events: Parameters<typeof freeTimes>[0] = [];
+	const closed = (d: Date) => dayOff(store.prefs.holidays, d);
 	const picked = $state<Record<string, boolean>>({});
 	const key = (f: Free) => f.start.toISOString();
 
@@ -31,14 +33,14 @@
 		try {
 			const now = new Date();
 			events = await store.myEvents(now, new Date(now.getTime() + 15 * 86400000));
-			days = freeTimes(events, now, 5, min, from, to, store.prefs.workDays);
+			days = freeTimes(events, now, 5, min, from, to, store.prefs.workDays, closed);
 		} catch {
 			failed = true;
 		}
 	}
 	function setMin(m: number) {
 		min = m;
-		days = freeTimes(events, new Date(), 5, min, from, to, store.prefs.workDays);
+		days = freeTimes(events, new Date(), 5, min, from, to, store.prefs.workDays, closed);
 		for (const k of Object.keys(picked)) delete picked[k];
 	}
 	function add() {

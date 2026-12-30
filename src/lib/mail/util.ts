@@ -1,4 +1,5 @@
 import { i18n, t } from '@ternkit/tern';
+import type { Holiday } from './holidays';
 import { region } from './region.svelte';
 import type { Address, Identity, Mailbox, Prefs } from './types';
 
@@ -333,3 +334,9 @@ export const keywordOf = (name: string) =>
 		.replace(/ /g, '-')
 		.replace(/[^\x00-\x7f]/gu, (c) => UMLAUTS[c] ?? `_${c.codePointAt(0)!.toString(16)}_`)
 		.replace(/[^a-z0-9\-_.]/g, '');
+
+/** A public holiday's name, with what sets it apart. */
+export function holidayName(h: Holiday): string {
+	const name = t(`cal.hol.${h.name}`);
+	return h.part ? t('cal.hol.part', { x: name }) : h.instead ? t('cal.hol.instead', { x: name }) : name;
+}

@@ -406,6 +406,7 @@
 					<div class="pop side-pop" popover="manual" role="menu" tabindex="-1" {@attach beside}>
 						{#if calAccounts.length}<button role="menuitem" onclick={newCalendar}><Icon name="calendar" size={16} />{t('cal.manage.add')}</button>{/if}
 						<button role="menuitem" onclick={() => startNaming('feed+')}><Icon name="link" size={16} />{t('cal.feed.subscribe')}</button>
+						{#if !store.prefs.holidays}<button role="menuitem" onclick={() => ((menu = ''), (store.ui.settingsAt = 'calendar'), (store.ui.settings = true), (store.ui.drawer = false))}><Icon name="flag" size={16} />{t('cal.hol.show')}</button>{/if}
 					</div>
 				{/if}
 			</div>
@@ -414,6 +415,11 @@
 	{#if store.view === 'calendar' && store.tasks.length}
 		<button class="nav-item cal-item" onclick={() => store.toggleCalendar('tasks')} role="switch" aria-checked={!store.hiddenCalendars.has('tasks')} data-testid="cal-tasks">
 			<span class={['cbox', { off: store.hiddenCalendars.has('tasks') }]} style:--c="var(--accent)"></span><span class="label">{t('m.tk.title')}</span>
+		</button>
+	{/if}
+	{#if store.view === 'calendar' && store.prefs.holidays}
+		<button class="nav-item cal-item" onclick={() => store.toggleCalendar('holidays')} role="switch" aria-checked={!store.hiddenCalendars.has('holidays')} data-testid="cal-holidays">
+			<span class={['cbox', { off: store.hiddenCalendars.has('holidays') }]} style:--c="var(--danger)"></span><span class="label">{t('cal.hol.title')}</span>
 		</button>
 	{/if}
 	{#if store.view === 'calendar' && store.people.some((c) => c.birthday)}

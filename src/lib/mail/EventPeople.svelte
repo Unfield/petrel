@@ -3,6 +3,7 @@
 	// the meeting's day. The server sends the invitations when it is saved.
 	import { t, type MessageKey } from '@ternkit/tern';
 	import { dayLabel, freeTimes, rangeLabel, suggestTimes } from './availability';
+	import { dayOff } from './holidays';
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Busy, Person, Room } from './types';
@@ -66,7 +67,7 @@
 	$effect(() => {
 		if (!suggest) return void (times = null);
 		const c = calendar, list = guests.split(',').slice(0, 50), at = new Date(wanted), min = minutes, from = new Date(Math.max(Date.now(), +day));
-		const { workStart = 9, workEnd = 17, workDays } = store.prefs;
+		const { workStart = 9, workEnd = 17, workDays, holidays } = store.prefs;
 		let stale = false;
 		const h = setTimeout(async () => {
 			const to = new Date(+from + 15 * 864e5);
@@ -75,7 +76,7 @@
 				if (stale) return;
 				const taken = Object.values(others(all)).flat().map((b) => ({ ...b, allDay: false }));
 				const own = mine.filter((e) => !was || +new Date(e.start) !== +was.start || +new Date(e.end) !== +was.end);
-				times = suggestTimes(freeTimes([...own, ...taken], from, 4, min, workStart, workEnd, workDays), at, min);
+				times = suggestTimes(freeTimes([...own, ...taken], from, 4, min, workStart, workEnd, workDays, (d) => dayOff(holidays, d)), at, min);
 			} catch {
 				if (!stale) times = [];
 			}

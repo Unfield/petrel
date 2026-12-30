@@ -11,13 +11,14 @@
 	import { ask } from './question.svelte';
 	import { EVENT_COLORS, type MailStore } from './store.svelte';
 	import { birthdaysOn } from './birthday';
+	import { dayOff, holidaysOn } from './holidays';
 	import CalendarPrint from './CalendarPrint.svelte';
 	import CalendarYear from './CalendarYear.svelte';
 	import PlaceField from './PlaceField.svelte';
 	import RepeatEditor from './RepeatEditor.svelte';
 	import { WORKDAYS, nthOf, weekdayOf, weekNumber } from './repeat';
 	import type { CalEvent, Contact, EventFile, Proposal, RepeatRule, SeriesScope, Task } from './types';
-	import { locale, weekStartsOn, wholeHour, ymd } from './util';
+	import { holidayName, locale, weekStartsOn, wholeHour, ymd } from './util';
 
 	let { store }: { store: MailStore } = $props();
 
@@ -175,6 +176,10 @@
 	// So do the birthdays of my contacts.
 	const born = $derived(store.hiddenCalendars.has('birthdays') ? [] : store.people.filter((c) => c.birthday && !store.leaving.has(c.email)));
 	const birthdays = (d: Date) => birthdaysOn(born, d);
+	// And the public holidays of the place in the settings.
+	const holidays = (d: Date) => (store.hiddenCalendars.has('holidays') ? [] : holidaysOn(store.prefs.holidays, d).map(holidayName));
+	/** Worked: a working day that isn't a holiday. */
+	const worked = (d: Date) => workDays.includes(weekdayOf(d)) && !dayOff(store.prefs.holidays, d);
 
 	/** On the page while the browser prints, by the button or Ctrl+P. */
 	let printing = $state(false);
@@ -209,7 +214,7 @@
 	 * several days is one bar across them, on the same line each day, and what
 	 * belongs to one day fills the lines between. */
 	type Bar = { e: CalEvent; i: number; span: number; before: boolean; after: boolean };
-	type Line = { bar: Bar } | { held: Bar } | { cake: { c: Contact; age?: number } } | { e: CalEvent } | { task: Task } | null;
+	type Line = { bar: Bar } | { held: Bar } | { holiday: string } | { cake: { c: Contact; age?: number } } | { e: CalEvent } | { task: Task } | null;
 	function lines(row: Date[], month: boolean, most: number): { list: Line[]; more: number }[] {
 		const cells: Line[][] = row.map(() => []);
 		const bars = longs
@@ -230,7 +235,7 @@
 			});
 		}
 		row.forEach((d, i) => {
-			const own: Line[] = [...birthdays(d).map((cake) => ({ cake })), ...(month ? timed(d).filter((e) => new Date(e.start) >= d).map((e) => ({ e })) : []), ...tasksOn(d).map((task) => ({ task }))];
+			const own: Line[] = [...holidays(d).map((holiday) => ({ holiday })), ...birthdays(d).map((cake) => ({ cake })), ...(month ? timed(d).filter((e) => new Date(e.start) >= d).map((e) => ({ e })) : []), ...tasksOn(d).map((task) => ({ task }))];
 			for (const x of own) {
 				const free = cells[i].indexOf(null);
 				if (free < 0) cells[i].push(x);
@@ -281,6 +286,7 @@
 		};
 		for (const d of days) for (const e of on(d)) add(d, e.color, e.title || t('cal.untitled'));
 		for (const x of tasks) add(new Date(x.due!.slice(0, 10) + 'T00:00'), 'var(--text-3)', x.title);
+		for (const d of days) for (const h of holidays(d)) add(d, 'var(--danger)', h);
 		if (born.length) for (const d of days) for (const b of birthdays(d)) add(d, '#ec4899', '🎂 ' + (b.c.name || b.c.email));
 		return out;
 	});
@@ -1011,6 +1017,10 @@
 	</div>
 {/snippet}
 
+{#snippet holiday(name: string)}
+	<div class="chip-ev cake hol" title="{t('cal.hol.one')}: {name}" data-testid="cal-holiday"><Icon name="flag" size={14} /><span>{name}</span></div>
+{/snippet}
+
 {#snippet cake(b: { c: Contact; age?: number })}
 	{const text = $derived(b.age ? t('cal.turns', { name: b.c.name || b.c.email, n: b.age }) : b.c.name || b.c.email)}
 	<button class="chip-ev cake" title="{t('acc.c.birthday')}: {text}" onclick={() => store.showContacts(b.c.email)} data-testid="cal-birthday"><Icon name="cake" size={14} /><span>{text}</span></button>
@@ -1037,6 +1047,8 @@
 	{:else if 'bar' in x}
 		{const { e, span, before, after } = $derived(x.bar)}
 		<button class={['chip-ev solid bar', look(e), { before, after, carried: carried?.e === e && !carried.copy }]} style:--c={e.color} style:--span={span} onpointerdown={(ev) => carry(ev, e, heldDay(ev, d, span))} onclick={(ev) => open(e, ev)} {@attach acts(e)} title={tip(e)}>{#if !e.allDay && !before}<i>{time(new Date(e.start))}</i>{/if}{@render lock(e)}{e.title || t('cal.untitled')}</button>
+	{:else if 'holiday' in x}
+		{@render holiday(x.holiday)}
 	{:else if 'cake' in x}
 		{@render cake(x.cake)}
 	{:else if 'task' in x}
@@ -1048,7 +1060,7 @@
 
 {#if printing}
 	{const grid = $derived(view === 'month' || view === 'week' || view === 'work')}
-	<CalendarPrint {title} columns={grid ? (view === 'work' ? days.length : view === 'month' ? perRow : 7) : 1} month={view === 'month' ? cursor.getMonth() : undefined} weeks={weekStart === 1} days={days.map((d) => ({ d, events: on(d), tasks: tasksOn(d), birthdays: birthdays(d) }))} />
+	<CalendarPrint {title} columns={grid ? (view === 'work' ? days.length : view === 'month' ? perRow : 7) : 1} month={view === 'month' ? cursor.getMonth() : undefined} weeks={weekStart === 1} days={days.map((d) => ({ d, events: on(d), tasks: tasksOn(d), birthdays: birthdays(d), holidays: holidays(d) }))} />
 {/if}
 
 <section
@@ -1129,10 +1141,12 @@
 				{const list = $derived(on(d))}
 				{const todo = $derived(tasksOn(d))}
 				{const cakes = $derived(birthdays(d))}
-				{#if list.length || todo.length || cakes.length}
+				{const off = $derived(holidays(d))}
+				{#if list.length || todo.length || cakes.length || off.length}
 					<div class={['aday', { today: sameDay(d, today) }]}>
 						<div class="adate"><b>{d.getDate()}</b><span>{fmt({ weekday: 'short', month: 'short' }, d)}</span></div>
 						<div class="alist">
+							{#each off as h (h)}{@render holiday(h)}{/each}
 							{#each cakes as b (b.c.email)}{@render cake(b)}{/each}
 							{#each list as e (e.id + e.start)}
 								<button class={['aev', look(e)]} title={tip(e)} style:--c={e.color} onclick={(ev) => open(e, ev)} {@attach acts(e)}>
@@ -1148,7 +1162,7 @@
 			{:else}
 				<div></div>
 			{/each}
-			{#if !shown.length && !days.some((d) => tasksOn(d).length || birthdays(d).length) && !loading}<div class="cal-empty"><b>{t('cal.nothing')}</b></div>{/if}
+			{#if !shown.length && !days.some((d) => tasksOn(d).length || birthdays(d).length || holidays(d).length) && !loading}<div class="cal-empty"><b>{t('cal.nothing')}</b></div>{/if}
 		</div>
 	{:else}
 		<div class={['tgrid-head', { zones: zone2 }]} style:--n={days.length}>
@@ -1171,7 +1185,7 @@
 			</div>
 			{#each days as d (+d)}
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-				<div class={['col', { today: sameDay(d, today) }]} data-day={+d} style:--ws={workDays.includes(weekdayOf(d)) ? (store.prefs.workStart ?? 9) : 24} style:--we={workDays.includes(weekdayOf(d)) ? (store.prefs.workEnd ?? 17) : 24} onpointerdown={(ev) => draw(ev, d)} onclick={(e) => { if (e.target === e.currentTarget && !moved) create(quarter(Math.floor(e.offsetY / (HOUR / 2)) * 2, d)); }}>
+				<div class={['col', { today: sameDay(d, today) }]} data-day={+d} style:--ws={worked(d) ? (store.prefs.workStart ?? 9) : 24} style:--we={worked(d) ? (store.prefs.workEnd ?? 17) : 24} onpointerdown={(ev) => draw(ev, d)} onclick={(e) => { if (e.target === e.currentTarget && !moved) create(quarter(Math.floor(e.offsetY / (HOUR / 2)) * 2, d)); }}>
 					{#if drawn?.day === +d}<div class="drawn" style:top="{drawn.from * QUARTER}px" style:height="{(drawn.to - drawn.from) * QUARTER}px">{time(quarter(drawn.from, d))} – {time(quarter(drawn.to, d))}</div>{/if}
 					{#each layoutDay(d) as p (p.e.id + p.e.start)}
 						{#if p.rest}
@@ -1323,6 +1337,7 @@
 				<button class="tb" onclick={() => (dayOpen = null)} aria-label={t('cal.share.close')}><Icon name="x" /></button>
 			</div>
 			<div class="alist">
+				{#each holidays(d) as h (h)}{@render holiday(h)}{/each}
 				{#each birthdays(d) as b (b.c.email)}{@render cake(b)}{/each}
 				{#each on(d) as e (e.id + e.start)}
 					<button class={['aev', look(e)]} title={tip(e)} style:--c={e.color} onclick={(ev) => open(e, ev)} {@attach acts(e)}>
@@ -1507,6 +1522,7 @@
 	.chip-ev.carried { opacity: .45; }
 	.chip-ev i { font-style: normal; color: var(--text-3); margin-inline-end: 4px; font-size: 11px; }
 	.cake { display: flex; align-items: center; gap: 5px; border-inline-start: 0; padding-inline: 4px; color: var(--accent-ink); }
+	.cake.hol { color: var(--danger); cursor: default; }
 	.cake span { overflow: hidden; text-overflow: ellipsis; color: var(--text); }
 	.cake :global(.ic) { flex: none; }
 	.alist .cake { font-size: 14px; padding: 5px; gap: 8px; }

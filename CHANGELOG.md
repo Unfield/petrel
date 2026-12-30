@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.40.0] - 2026-12-30
+
 ### Added
 
 - Choose how times are written, 1:00 PM or 13:00, in the settings under Appearance: for the list, messages and the calendar.
@@ -13,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Turn off the keyboard shortcuts with single keys in the settings under Reading, as in Gmail. Arrows, Enter, Delete and Ctrl or ⌘ with a key still work.
 - Choose how many lines of a message the list shows below its subject, from none to three, in the settings under Appearance.
 - Get a copy of what you write: a setting under Writing puts your own address on Cc or Bcc, as in Outlook. It follows the address you write from, and you can take it off any message.
+- Public holidays in the calendar: choose Germany or one of its states, Austria, Switzerland, the United States, or England and Wales in the settings or by the + beside the calendars. They show in every view and on paper, are shaded like a day off, and no free times are offered or suggested on them.
 
 ### Fixed
 
@@ -1098,7 +1101,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.39.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.40.0...HEAD
+[0.40.0]: https://github.com/Unfield/petrel/compare/v0.39.0...v0.40.0
 [0.39.0]: https://github.com/Unfield/petrel/compare/v0.38.2...v0.39.0
 [0.38.2]: https://github.com/Unfield/petrel/compare/v0.38.1...v0.38.2
 [0.38.1]: https://github.com/Unfield/petrel/compare/v0.38.0...v0.38.1

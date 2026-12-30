@@ -91,6 +91,8 @@ type Prefs struct {
 	// one writes, on cc or bcc.
 	PreviewLines *int   `json:"previewLines,omitempty"`
 	CopyMe       string `json:"copyMe,omitempty"`
+	// Whose public holidays the calendar shows: a country, or a German state.
+	Holidays string `json:"holidays,omitempty"`
 	// 12 or 24 hours, and a week's first day (0 Sunday, 1 Monday, 6 Saturday);
 	// unset as the language has them.
 	Clock     string `json:"clock,omitempty"`
@@ -155,6 +157,8 @@ type Page struct {
 	Solo bool `json:"solo"`
 }
 
+var holidayRegion = regexp.MustCompile(`^(at|ch|us|gb|de(-(bw|by|be|bb|hb|hh|he|mv|ni|nw|rp|sl|sn|st|sh|th))?)$`)
+
 var hexColor = regexp.MustCompile(`^#[0-9a-fA-F]{6}$`)
 
 func oneOf(v string, allowed ...string) string {
@@ -218,6 +222,9 @@ func readPrefs(ctx *kit.Ctx, userID int64) Prefs {
 	}
 	if p.CopyMe != "cc" && p.CopyMe != "bcc" {
 		p.CopyMe = ""
+	}
+	if !holidayRegion.MatchString(p.Holidays) {
+		p.Holidays = ""
 	}
 	if p.Clock != "12" && p.Clock != "24" {
 		p.Clock = ""
