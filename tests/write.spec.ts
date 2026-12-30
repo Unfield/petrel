@@ -677,6 +677,45 @@ test('sending later can be looked at without a recipient, who is then asked for'
 	await page.setViewportSize({ width: 1280, height: 800 });
 });
 
+test('a message waiting to be sent gets another time, and is written on', async () => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto('/mail');
+	await compose();
+	const subject = `Later ${randomUUID().slice(0, 6)}`;
+	await line('to').locator('input').fill('lena@example.com,');
+	await page.getByPlaceholder('Subject').last().fill(subject);
+	await body().click();
+	await page.keyboard.type('See you then');
+	await page.locator('.compose .btn.later').click();
+	await page.locator('.later-pop button[role=menuitem]').first().click();
+	const toast = page.locator('.toast.show:not(.news)');
+	await expect(toast).toContainText('Will be sent tomorrow');
+	await page.locator('.nav-item', { hasText: 'Scheduled' }).click();
+	const list = page.getByRole('dialog', { name: 'Scheduled' });
+	const li = list.locator('li', { hasText: subject });
+	await expect(li).toContainText(/tomorrow, 0?8:00/);
+	await li.getByRole('button', { name: 'Change time' }).click();
+	const times = page.getByTestId('sl-times');
+	await shot('scheduled-times');
+	// Escape closes the times, not the list.
+	await page.keyboard.press('Escape');
+	await expect(times).toHaveCount(0);
+	await expect(list).toBeVisible();
+	await li.getByRole('button', { name: 'Change time' }).click();
+	await times.getByRole('menuitem', { name: 'Tomorrow afternoon' }).click();
+	await expect(li).toContainText(/tomorrow, 0?1:00/);
+	await toast.getByRole('button', { name: 'Undo' }).click();
+	await expect(li).toContainText(/tomorrow, 0?8:00/);
+	await page.setViewportSize({ width: 390, height: 780 });
+	await shot('scheduled-phone');
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await li.getByRole('button', { name: 'Edit' }).click();
+	await expect(list).toHaveCount(0);
+	await expect(body()).toContainText('See you then');
+	await expect(page.locator('.nav-item', { hasText: 'Scheduled' })).toHaveCount(0);
+	await page.goto('/mail');
+});
+
 test('emoji by name: offered while typing, taken with Enter, and undone', async () => {
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await compose();

@@ -87,7 +87,7 @@
 	}
 	.hero {
 		padding: 4.5rem 0 3.5rem;
-		max-width: 42rem;
+		max-width: 46rem;
 	}
 	.mark {
 		margin-bottom: 1.25rem;
@@ -101,6 +101,7 @@
 	}
 	.hero p {
 		margin: 0;
+		max-width: 42rem;
 		color: var(--tern-muted);
 		font-size: 1.1875rem;
 		line-height: 1.6;
@@ -116,6 +117,10 @@
 		grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
 		gap: 1rem;
 		padding-bottom: 4rem;
+	}
+	/* As high as the highest beside it, the text at the top. */
+	.features :global(.tern-card) {
+		align-content: start;
 	}
 	.features p {
 		margin: 0;

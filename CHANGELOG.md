@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.35.0] - 2026-12-30
+
 ### Added
 
 - Select several files in Files, with the box on each, Ctrl or Shift and a click, Shift and the arrows, X or Ctrl+A: download them as one ZIP, send them in one email or save them to keel Office together.
@@ -13,11 +15,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Change a repeating event from one date on: “This and all following” now stands beside only this one and the whole series, also when you drag it.
 - Every change of a repeating event can be undone, with the dates that differ or were left out as they were.
 - A new filter can run on the messages in the inbox right away, and its label is picked from your own.
+- Give a message waiting to be sent another time, or edit it: both are in the Scheduled list now, as in Gmail and Outlook.
+
+### Changed
+
+- Disconnecting a mailbox, or leaving a shared one, asks first and says what goes with it. The list of mailboxes has a button to each one's settings.
+- A page that doesn't exist says so more helpfully and leads back to your mail; after an error you can try again right there.
 
 ### Fixed
 
 - A filter that sets a label with capitals or spaces in its name sets the label Petrel shows. Save older ones again to correct them.
 - A new filter suggests one of your folders or the archive, not the inbox.
+- On a phone, the buttons of a connected mailbox no longer run off the screen.
 
 ## [0.34.0] - 2026-12-30
 
@@ -989,7 +998,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.34.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.35.0...HEAD
+[0.35.0]: https://github.com/Unfield/petrel/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/Unfield/petrel/compare/v0.33.0...v0.34.0
 [0.33.0]: https://github.com/Unfield/petrel/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/Unfield/petrel/compare/v0.31.1...v0.32.0

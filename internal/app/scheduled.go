@@ -30,11 +30,19 @@ type Scheduled struct {
 // Petrel stops and shows the error.
 const sendTries = 5
 
+// checkSendAt refuses a time that is past, or more than a year away.
+func checkSendAt(ctx context.Context, at time.Time) error {
+	if now := time.Now(); at.Before(now.Add(-time.Minute)) || at.After(now.AddDate(1, 0, 0)) {
+		return kit.Error(http.StatusBadRequest, tr(ctx, "e.sendAt"))
+	}
+	return nil
+}
+
 // Schedule builds a draft into the message to send and keeps it until
 // sendAt. The draft it replaces goes, as sending does.
 func (m *MailAccounts) Schedule(ctx *kit.Ctx, userID int64, d Draft, sendAt time.Time) (int64, error) {
-	if sendAt.Before(time.Now().Add(-time.Minute)) || sendAt.After(time.Now().AddDate(1, 0, 0)) {
-		return 0, kit.Error(http.StatusBadRequest, tr(ctx, "e.sendAt"))
+	if err := checkSendAt(ctx, sendAt); err != nil {
+		return 0, err
 	}
 	release, err := m.MessageRoom(ctx, userID, d)
 	if err != nil {
@@ -195,6 +203,36 @@ func (m *MailAccounts) CancelScheduled(ctx context.Context, userID, id int64) (s
 	m.forgetBoxes(account)
 	_ = m.Hub.Publish("user:"+strconv.FormatInt(userID, 10), Change{AccountID: account})
 	return GlobalID(account, saved), nil
+}
+
+// Reschedule gives a waiting message another time, and moves the look for a
+// reply along. One that failed is tried anew.
+func (m *MailAccounts) Reschedule(ctx context.Context, userID, id int64, at time.Time) error {
+	if err := checkSendAt(ctx, at); err != nil {
+		return err
+	}
+	var was int64
+	var raw string
+	if err := m.db.QueryRowContext(ctx, `SELECT send_at, message FROM scheduled_sends WHERE id = ? AND user_id = ?`, id, userID).Scan(&was, &raw); err != nil {
+		return ErrNoScheduled
+	}
+	now := time.Now()
+	// Not one that is being sent.
+	res, err := m.db.ExecContext(ctx, `UPDATE scheduled_sends SET send_at = ?, attempts = 0, error = '' WHERE id = ? AND user_id = ? AND claimed_at < ?`,
+		at.UnixMilli(), id, userID, now.Add(-claimFor).UnixMilli())
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return ErrNoScheduled
+	}
+	var head struct{ MessageID string }
+	if json.Unmarshal([]byte(raw), &head) == nil && head.MessageID != "" {
+		by := at.UnixMilli() - was
+		_, err = m.db.ExecContext(context.WithoutCancel(ctx), `UPDATE follow_ups SET sent_at = sent_at + ?, due_at = due_at + ? WHERE user_id = ? AND message_id = ?`,
+			by, by, userID, strings.Trim(head.MessageID, "<> "))
+	}
+	return err
 }
 
 // SendScheduledNow makes a waiting message due, and sends what's due.

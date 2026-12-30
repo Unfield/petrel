@@ -1,10 +1,14 @@
 <script lang="ts">
 	// The messages waiting to be sent later: when, to whom, and from which
-	// mailbox; each can go now or back to Drafts.
+	// mailbox; each can go now, at another time or back to Drafts, or be
+	// written on.
 	import { t } from '@ternkit/tern';
+	import { anchored } from './anchored';
 	import { modal } from './focus';
 	import Icon from './Icon.svelte';
+	import { localInput, sendTimes } from './later';
 	import type { MailStore } from './store.svelte';
+	import type { Scheduled } from './types';
 
 	let { store }: { store: MailStore } = $props();
 	let busy = $state(0);
@@ -19,6 +23,29 @@
 	async function act(id: number, action: 'cancel' | 'now') {
 		busy = id;
 		await store.scheduledAction(id, action);
+		busy = 0;
+	}
+	/** As in Gmail: writing on calls the sending off. */
+	async function edit(s: Scheduled) {
+		busy = s.id;
+		if (await store.editScheduled(s)) close();
+		busy = 0;
+	}
+
+	// Another time for one of them.
+	let moving = $state<{ s: Scheduled; button: HTMLElement } | null>(null);
+	let pickAt = $state('');
+	function openTimes(s: Scheduled, button: HTMLElement) {
+		if (moving?.s.id === s.id) return void (moving = null);
+		pickAt = localInput(new Date(s.sendAt));
+		moving = { s, button };
+	}
+	async function reschedule(at: Date) {
+		if (!moving || !(at > new Date())) return;
+		const { s } = moving;
+		moving = null;
+		busy = s.id;
+		await store.reschedule(s, at);
 		busy = 0;
 	}
 </script>
@@ -41,12 +68,28 @@
 							{#if s.error}<span class="sl-error" role="alert">{t('m.sl.failed', { x: s.error })}</span>{/if}
 						</div>
 						<div class="sl-actions">
-							<button class="btn" onclick={() => act(s.id, 'cancel')} disabled={!!busy}>{t('m.sl.cancel')}</button>
-							<button class="btn primary" onclick={() => act(s.id, 'now')} disabled={!!busy}><Icon name="send" size={15} />{t('m.sl.now')}</button>
+							<button class="icon-btn" onclick={(e) => openTimes(s, e.currentTarget)} disabled={!!busy} title={t('m.sl.move')} aria-label={t('m.sl.move')} aria-expanded={moving?.s.id === s.id}><Icon name="clock" /></button>
+							<button class="icon-btn" onclick={() => edit(s)} disabled={!!busy} title={t('m.sl.edit')} aria-label={t('m.sl.edit')}><Icon name="pencil" /></button>
+							<button class="icon-btn" onclick={() => act(s.id, 'cancel')} disabled={!!busy} title={t('m.sl.cancelHint')} aria-label={t('m.sl.cancelHint')}><Icon name="x" /></button>
+							<button class="btn" onclick={() => act(s.id, 'now')} disabled={!!busy}><Icon name="send" size={15} />{t('m.sl.now')}</button>
 						</div>
 					</li>
 				{/each}
 			</ul>
+		{/if}
+		{#if moving}
+			{const from = $derived(moving.button)}
+			<div class="pop later-pop" popover="manual" role="menu" tabindex="-1" data-testid="sl-times" {@attach anchored(() => from, () => (moving = null))}>
+				<div class="pop-title">{t('m.sl.move')}</div>
+				{#each sendTimes() as p (p.label)}
+					<button role="menuitem" onclick={() => reschedule(p.at)}><Icon name="clock" size={16} /><span class="grow">{t(p.label)}</span><span class="when">{p.at.toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span></button>
+				{/each}
+				<div class="pop-title">{t('m.sl.pick')}</div>
+				<form class="later-pick" onsubmit={(e) => (e.preventDefault(), reschedule(new Date(pickAt)))}>
+					<input type="datetime-local" bind:value={pickAt} min={localInput(new Date())} aria-label={t('m.sl.pick')} />
+					<button class="btn primary" type="submit" disabled={!pickAt || !(new Date(pickAt) > new Date())}>{t('m.sl.schedule')}</button>
+				</form>
+			</div>
 		{/if}
 	</div>
 </div>
@@ -111,7 +154,8 @@
 	}
 	.sl-actions {
 		display: flex;
-		gap: 6px;
+		align-items: center;
+		gap: 4px;
 		flex: none;
 	}
 	@media (max-width: 560px) {
@@ -120,8 +164,7 @@
 			align-items: stretch;
 		}
 		.sl-actions .btn {
-			flex: 1;
-			justify-content: center;
+			margin-inline-start: auto;
 		}
 	}
 </style>

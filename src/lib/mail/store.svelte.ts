@@ -3173,6 +3173,35 @@ export class MailStore {
 		}
 	}
 
+	/** Calls the sending off and opens the message to write on. */
+	async editScheduled(s: Scheduled): Promise<boolean> {
+		try {
+			const { draftId } = await post<{ draftId: string }>('/api/mail/scheduled', { id: s.id, action: 'cancel' });
+			await this.editDraft({ id: draftId, accountId: s.accountId });
+			this.notify(t('m.sl.editing'));
+			return true;
+		} catch (e) {
+			this.notify(t('m.t.error', { x: (e as Error).message }), undefined, true);
+			return false;
+		} finally {
+			void this.loadScheduled();
+			this.refreshSoon(400);
+		}
+	}
+
+	/** Another time to send a waiting message at. */
+	async reschedule(s: Scheduled, at: Date, undo = true) {
+		try {
+			await post('/api/mail/scheduled', { id: s.id, action: 'move', sendAt: at.toISOString() });
+			const was = new Date(s.sendAt);
+			this.notify(t('m.sl.scheduled', { when: this.when(at) }), undo && was > new Date() ? () => void this.reschedule(s, was, false) : undefined);
+		} catch (e) {
+			this.notify(t('m.t.error', { x: (e as Error).message }), undefined, true);
+		}
+		await this.loadScheduled();
+		void this.loadFollowUps();
+	}
+
 	async scheduledAction(id: number, action: 'cancel' | 'now') {
 		try {
 			await post('/api/mail/scheduled', { id, action });

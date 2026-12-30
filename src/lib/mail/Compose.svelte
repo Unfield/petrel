@@ -13,6 +13,7 @@
 	import { aboveBar } from './caret';
 	import { guardQuote } from './quoteguard';
 	import Icon from './Icon.svelte';
+	import { dayAt, localInput, sendTimes } from './later';
 	import LinkEditor from './LinkEditor.svelte';
 	import { cleanPaste, hasText, ownPaste } from './paste';
 	import PictureMenu from './PictureMenu.svelte';
@@ -468,29 +469,11 @@
 	let laterBtn = $state<HTMLButtonElement>();
 	let laterPop = $state<HTMLDivElement>();
 	let pickAt = $state('');
-	function at(days: number, hour: number): Date {
-		const d = new Date();
-		d.setDate(d.getDate() + days);
-		d.setHours(hour, 0, 0, 0);
-		return d;
-	}
-	// Tomorrow morning and afternoon; Monday morning unless that's tomorrow.
-	const presets = $derived.by(() => {
-		const list = [
-			{ label: t('m.sl.tomorrowMorning'), at: at(1, 8) },
-			{ label: t('m.sl.tomorrowAfternoon'), at: at(1, 13) }
-		];
-		const toMonday = ((8 - new Date().getDay()) % 7) || 7;
-		if (toMonday > 1) list.push({ label: t('m.sl.monday'), at: at(toMonday, 8) });
-		return list;
-	});
-	function local(d: Date): string {
-		const p = (n: number) => String(n).padStart(2, '0');
-		return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-	}
+	let times = $state.raw(sendTimes());
 	function openLater() {
 		if (laterOpen) return void (laterOpen = false);
-		pickAt = local(at(1, 8));
+		times = sendTimes();
+		pickAt = localInput(dayAt(1, 8));
 		laterOpen = true;
 	}
 	function later(when: Date) {
@@ -1599,12 +1582,12 @@
 					<button role="menuitem" onclick={sendArchive} data-testid="send-archive"><Icon name="archive" size={16} /><span class="grow">{t('m.c.sendArchive')}</span><span class="when">{mod}+Shift+Enter</span></button>
 				{/if}
 				<div class="pop-title">{t('m.sl.menu')}</div>
-				{#each presets as p (p.label)}
-					<button role="menuitem" onclick={() => later(p.at)}><Icon name="clock" size={16} /><span class="grow">{p.label}</span><span class="when">{p.at.toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span></button>
+				{#each times as p (p.label)}
+					<button role="menuitem" onclick={() => later(p.at)}><Icon name="clock" size={16} /><span class="grow">{t(p.label)}</span><span class="when">{p.at.toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span></button>
 				{/each}
 				<div class="pop-title">{t('m.sl.pick')}</div>
 				<form class="later-pick" onsubmit={(e) => (e.preventDefault(), later(new Date(pickAt)))}>
-					<input type="datetime-local" bind:value={pickAt} min={local(new Date())} aria-label={t('m.sl.pick')} />
+					<input type="datetime-local" bind:value={pickAt} min={localInput(new Date())} aria-label={t('m.sl.pick')} />
 					<button class="btn primary" type="submit" disabled={!pickAt || !(new Date(pickAt) > new Date())}>{t('m.sl.schedule')}</button>
 				</form>
 				<div class="pop-title">{t('m.fu.remind')}</div>

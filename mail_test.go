@@ -1385,6 +1385,13 @@ func TestFollowUps(t *testing.T) {
 	if len(list) != 1 || list[0].Subject != "Later" {
 		t.Fatalf("scheduled follow-up: %+v", list)
 	}
+	due := list[0].DueAt
+	api(t, c, "POST", "/api/mail/scheduled", map[string]any{"id": sched.ID, "action": "move", "sendAt": time.Now().Add(25 * time.Hour)}, nil)
+	list = nil
+	api(t, c, "GET", "/api/mail/followups", nil, &list)
+	if by := list[0].DueAt.Sub(due); by < 23*time.Hour || by > 25*time.Hour {
+		t.Errorf("the follow-up moved by %v", by)
+	}
 	api(t, c, "POST", "/api/mail/scheduled", map[string]any{"id": sched.ID, "action": "cancel"}, nil)
 	list = nil
 	api(t, c, "GET", "/api/mail/followups", nil, &list)
@@ -1621,6 +1628,18 @@ func TestSendLater(t *testing.T) {
 		t.Fatalf("sent too early: %+v", in)
 	}
 
+	// Another time, not one that is past.
+	for at, want := range map[time.Time]int{later.Add(3 * time.Hour): 200, time.Now().Add(-time.Hour): 400} {
+		if s := api(t, c, "POST", "/api/mail/scheduled", map[string]any{"id": one.ID, "action": "move", "sendAt": at}, nil); s != want {
+			t.Errorf("moved to %v: %d", at, s)
+		}
+	}
+	waiting = nil
+	api(t, c, "GET", "/api/mail/scheduled", nil, &waiting)
+	if len(waiting) != 2 || waiting[1].Subject != "First" || !waiting[1].SendAt.Equal(later.Add(3*time.Hour).Truncate(time.Millisecond)) {
+		t.Fatalf("after moving: %+v", waiting)
+	}
+
 	// Cancelled: back in Drafts, and no longer waiting.
 	var cancelled struct{ DraftID string }
 	if s := api(t, c, "POST", "/api/mail/scheduled", map[string]any{"id": two.ID, "action": "cancel"}, &cancelled); s != 200 || cancelled.DraftID == "" {
@@ -1640,6 +1659,9 @@ func TestSendLater(t *testing.T) {
 	other.PostForm("/signup", url.Values{"name": {"Eve"}, "email": {"eve@petrel.test"}, "password": {"a long enough password"}})
 	if s := api(t, other, "POST", "/api/mail/scheduled", map[string]any{"id": one.ID, "action": "now"}, nil); s != 404 {
 		t.Errorf("another user sent it: %d", s)
+	}
+	if s := api(t, other, "POST", "/api/mail/scheduled", map[string]any{"id": one.ID, "action": "move", "sendAt": later}, nil); s != 404 {
+		t.Errorf("another user moved it: %d", s)
 	}
 	if s := api(t, c, "POST", "/api/mail/scheduled", map[string]any{"id": one.ID, "action": "now"}, nil); s != 200 {
 		t.Fatalf("send now: %d", s)
@@ -1672,6 +1694,9 @@ func TestSendLater(t *testing.T) {
 	}
 	if s := api(t, c, "POST", "/api/mail/scheduled", map[string]any{"id": one.ID, "action": "cancel"}, nil); s != 404 {
 		t.Errorf("taken back while it's sent: %d", s)
+	}
+	if s := api(t, c, "POST", "/api/mail/scheduled", map[string]any{"id": one.ID, "action": "move", "sendAt": later}, nil); s != 404 {
+		t.Errorf("moved while it's sent: %d", s)
 	}
 }
 

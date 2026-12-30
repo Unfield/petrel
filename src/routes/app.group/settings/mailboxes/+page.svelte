@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { brand } from '$lib/brand.svelte';
 	import { enhance, t, type MessageKey } from '@ternkit/tern';
-	import { Alert, Badge, Button, Card } from '@ternkit/tern/ui';
+	import { Alert, AlertDialog, Badge, Button, Card } from '@ternkit/tern/ui';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -49,6 +49,14 @@
 		}
 	}
 
+	// Disconnecting takes signatures and more along: asked first.
+	let asking = $state(false);
+	let dropping = $state.raw<(typeof data.accounts)[number] | null>(null);
+	function askDrop(a: (typeof data.accounts)[number]) {
+		dropping = a;
+		asking = true;
+	}
+
 	/** The calendar server's address, when it can't be found. */
 	let caldav = $state('');
 
@@ -87,17 +95,20 @@
 						<span class="dot" style:background={a.color}></span>
 						<a class="who" href="/settings/mailboxes/{a.id}"><b>{a.displayName || a.email}</b>{#if a.displayName}<span>{a.email}</span>{/if}</a>
 						{#if a.shared}<Badge>{t('acc.sh.badge')}</Badge><span class="owner">{t('acc.sh.from', { owner: a.shared.owner })}</span>{:else}<Badge>{a.protocol.toUpperCase()}</Badge>{/if}
+						<span class="tools">
+						<Button href="/settings/mailboxes/{a.id}" variant="secondary" size="sm">{t('acc.mb.settings')}</Button>
 						{#if a.shared}
-							<form method="POST" action="?/remove" {@attach enhance}>
+							<form method="POST" action="?/remove" id="drop-{a.id}" {@attach enhance}>
 								<input type="hidden" name="id" value={a.id} />
-								<Button type="submit" variant="ghost" size="sm">{t('acc.sh.leave')}</Button>
+								<Button type="button" variant="ghost" size="sm" onclick={() => askDrop(a)}>{t('acc.sh.leave')}</Button>
 							</form>
 						{:else if !data.direct}
-							<form method="POST" action="?/remove" {@attach enhance}>
+							<form method="POST" action="?/remove" id="drop-{a.id}" {@attach enhance}>
 								<input type="hidden" name="id" value={a.id} />
-								<Button type="submit" variant="ghost" size="sm">{t('acc.mb.disconnect')}</Button>
+								<Button type="button" variant="ghost" size="sm" onclick={() => askDrop(a)}>{t('acc.mb.disconnect')}</Button>
 							</form>
 						{/if}
+						</span>
 					</li>
 				{/each}
 			</ul>
@@ -202,11 +213,26 @@
 	{/if}
 </div>
 
+<AlertDialog
+	bind:open={asking}
+	title={t(dropping?.shared ? 'acc.sh.leaveTitle' : 'acc.mb.dropTitle', { email: dropping?.email ?? '' })}
+	description={t(dropping?.shared ? 'acc.sh.leaveNote' : 'acc.mb.dropNote')}
+	confirmLabel={t(dropping?.shared ? 'acc.sh.leave' : 'acc.mb.disconnect')}
+	danger
+	onconfirm={() => (document.getElementById(`drop-${dropping?.id}`) as HTMLFormElement | null)?.requestSubmit()}
+/>
+
 <style>
 	.sections { display: grid; gap: 1rem; }
 	.accounts { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.25rem; }
 	.accounts li { display: flex; align-items: center; gap: 0.75rem; padding: 0.5rem 0; border-bottom: 1px solid var(--tern-border); }
 	.accounts li:last-child { border-bottom: 0; }
+	.tools { display: flex; align-items: center; gap: 0.25rem; }
+	@media (max-width: 40rem) {
+		.accounts li { flex-wrap: wrap; }
+		.who { flex-basis: 50%; overflow-wrap: anywhere; }
+		.tools { width: 100%; padding-inline-start: calc(10px + 0.75rem); }
+	}
 	.dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
 	.who { flex: 1; display: grid; min-width: 0; color: inherit; text-decoration: none; }
 	a.who:hover b { text-decoration: underline; }

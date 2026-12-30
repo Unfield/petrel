@@ -190,6 +190,29 @@ test('on a phone', async () => {
 	expect(box!.x + box!.width).toBeLessThanOrEqual(form!.x + form!.width + 1);
 });
 
+test('disconnecting asks first; a page that isn’t there leads back', async () => {
+	await page.setViewportSize({ width: 390, height: 800 });
+	await page.goto('/settings/mailboxes');
+	const off = page.getByRole('button', { name: 'Disconnect' }).first();
+	const b = (await off.boundingBox())!;
+	expect(b.x + b.width).toBeLessThanOrEqual(390);
+	await shot('list-phone');
+	await page.setViewportSize({ width: 1280, height: 860 });
+	await off.click();
+	const box = page.getByRole('alertdialog');
+	await expect(box).toContainText('Disconnect sam@petrel.test?');
+	await shot('disconnect');
+	await box.getByRole('button', { name: 'Cancel' }).click();
+	await expect(off).toBeVisible();
+	await page.getByRole('link', { name: 'Settings', exact: true }).last().click();
+	await page.waitForURL(/mailboxes\/\d+/);
+	await page.goto('/nowhere');
+	await expect(page.getByRole('heading')).toHaveText('This page doesn’t exist');
+	await shot('404');
+	await page.getByRole('link', { name: 'Open your mail' }).click();
+	await page.waitForURL('**/mail');
+});
+
 test('an encryption key is made, and removed only when sure', async () => {
 	await page.setViewportSize({ width: 1280, height: 860 });
 	await page.goto('/settings/encryption');

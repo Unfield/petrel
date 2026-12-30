@@ -2,6 +2,10 @@
 	import { brand } from '$lib/brand.svelte';
 	import { page, t } from '@ternkit/tern';
 	import { Button } from '@ternkit/tern/ui';
+	import Logo from '$lib/Logo.svelte';
+
+	const missing = $derived(page.status === 404);
+	const signedIn = $derived(!!(page.data as { user?: unknown } | undefined)?.user);
 </script>
 
 <svelte:head>
@@ -9,10 +13,14 @@
 </svelte:head>
 
 <main class="error">
-	<p class="status">{page.status}</p>
-	<h1>{page.status === 404 ? t('acc.error.notFound') : t('acc.error.failed')}</h1>
-	{#if page.error?.message && page.status !== 404}<p>{page.error.message}</p>{/if}
-	<Button href="/">{t('acc.error.home')}</Button>
+	<Logo size={56} />
+	<h1>{t(missing ? 'acc.error.notFound' : 'acc.error.failed')}</h1>
+	<p>{missing ? t('acc.error.notFoundNote') : page.error?.message || t('acc.error.failedNote')}</p>
+	<div class="ways">
+		{#if !missing}<Button onclick={() => location.reload()}>{t('acc.error.again')}</Button>{/if}
+		<Button href={signedIn ? '/mail' : '/'} variant={missing ? 'primary' : 'secondary'}>{t(signedIn ? 'home.openMail' : 'acc.error.home')}</Button>
+	</div>
+	<p class="status">{t('acc.error.code', { n: page.status })}</p>
 </main>
 
 <style>
@@ -25,10 +33,15 @@
 		padding: 1rem;
 		text-align: center;
 	}
+	.ways {
+		display: flex;
+		flex-wrap: wrap;
+		justify-content: center;
+		gap: 0.5rem;
+		margin-top: 0.5rem;
+	}
 	.status {
-		margin: 0;
-		color: var(--tern-muted);
-		font-weight: 600;
+		font-size: 0.8125rem;
 	}
 	h1 {
 		margin: 0;
@@ -36,5 +49,8 @@
 	}
 	p {
 		margin: 0;
+		max-width: 28rem;
+		color: var(--tern-muted);
+		line-height: 1.5;
 	}
 </style>

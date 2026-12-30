@@ -776,13 +776,16 @@
 			"schedule": "Planen",
 			"scheduled": "Wird {when} gesendet",
 			"title": "Geplant",
-			"cancel": "Senden abbrechen",
 			"cancelled": "Wieder in den Entwürfen",
 			"now": "Jetzt senden",
 			"sentNow": "Wird gesendet …",
 			"failed": "Senden fehlgeschlagen: {x}",
 			"empty": "Nichts wartet auf den Versand.",
-			"to": "An {x}"
+			"to": "An {x}",
+			"move": "Zeit ändern",
+			"edit": "Bearbeiten",
+			"editing": "Nicht gesendet, wieder ein Entwurf",
+			"cancelHint": "Senden abbrechen: zurück in die Entwürfe"
 		},
 		"tpl": {
 			"title": "Vorlagen",
@@ -1383,7 +1386,10 @@
 				"guess": "Es wurden keine Einstellungen gefunden: Das sind übliche Vermutungen. Prüfe sie bei deinem Anbieter.",
 				"dev": "Einstellungen für den lokalen Test-Mailserver (go run ./cmd/devmail)."
 			},
-			"caldav": "Kalender-Adresse (CalDAV), falls Petrel sie nicht findet"
+			"caldav": "Kalender-Adresse (CalDAV), falls Petrel sie nicht findet",
+			"settings": "Einstellungen",
+			"dropTitle": "{email} trennen?",
+			"dropNote": "Signaturen, Freigaben und E-Mails, die noch auf den Versand warten, gehen verloren. Die E-Mails selbst bleiben auf dem Server, und du kannst das Postfach wieder verbinden."
 		},
 		"login": {
 			"title": "Anmelden",
@@ -1429,7 +1435,11 @@
 		"error": {
 			"notFound": "Diese Seite gibt es nicht",
 			"failed": "Etwas ist schiefgelaufen",
-			"home": "Zur Startseite"
+			"home": "Zur Startseite",
+			"notFoundNote": "Vielleicht ist die Adresse vertippt, oder was hier war, gibt es nicht mehr.",
+			"failedNote": "Das liegt nicht an dir. Versuch es gleich noch einmal.",
+			"again": "Noch einmal versuchen",
+			"code": "Fehler {n}"
 		},
 		"box": {
 			"lead": "Wie Mails von {email} aussehen: die Namen und Adressen, mit denen es sendet, und ihre Signaturen.",
@@ -1673,7 +1683,9 @@
 			"behalfHint": "Was du daraus sendest, kommt vom Postfach, gesendet von dir – „im Auftrag von“, wie in Outlook.",
 			"leave": "Postfach verlassen",
 			"asNote": "Als das Postfach: Der Mailserver muss mit dessen Zugang als diese Adresse senden lassen, was er für die eigene Adresse tut.",
-			"behalfNote": "In deinem Auftrag: Von zeigt das Postfach, Sender zeigt, wer geschrieben hat."
+			"behalfNote": "In deinem Auftrag: Von zeigt das Postfach, Sender zeigt, wer geschrieben hat.",
+			"leaveTitle": "{email} verlassen?",
+			"leaveNote": "Du siehst dieses Postfach erst wieder, wenn es noch einmal mit dir geteilt wird."
 		}
 	},
 	"tern": {
