@@ -380,7 +380,6 @@ test('a sender’s mail is swept: all but the newest, the old, or all with what 
 	await box.getByRole('combobox', { name: 'Age' }).selectOption('30');
 	await expect(box.getByTestId('sweep-old')).toHaveText('1');
 	await expect(box.getByRole('radio', { name: 'Older than' })).toBeChecked();
-	await expect(box.getByTestId('sweep-later')).toBeDisabled();
 	await box.getByLabel('All but the newest').check();
 	await expect(box.getByTestId('sweep-go')).toHaveText('Delete 3 messages');
 	await shot('sweep');
@@ -389,6 +388,38 @@ test('a sender’s mail is swept: all but the newest, the old, or all with what 
 	await expect(all).toHaveCount(2);
 	await expect(mine('four')).toHaveCount(1);
 	await undo();
+	// The same, and on: Undo ends that too.
+	const standing = async () => (await (await page.request.get('/api/mail/sweeps')).json()).filter((s: { email: string }) => s.email === `shop-${tag}@office.test`);
+	const headers = { origin: new URL(page.url()).origin };
+	await page.waitForTimeout(700);
+	await open();
+	await box.getByLabel('All but the newest').check();
+	await box.getByTestId('sweep-later').check();
+	await shot('sweep-goes-on');
+	await box.getByTestId('sweep-go').click();
+	await expect(toast).toContainText('Petrel keeps doing this.');
+	expect(await standing()).toMatchObject([{ keep: 'newest', action: 'trash' }]);
+	await undo();
+	await expect.poll(async () => (await standing()).length).toBe(0);
+	// One that is on shows in the dialog and the settings, and stops there.
+	expect((await page.request.post('/api/mail/sweeps', { headers, data: { accountId: account.id, email: `shop-${tag}@office.test`, name: 'Garden Shop', keep: 'old', days: 0, action: 'archive' } })).status()).toBe(400);
+	expect((await page.request.post('/api/mail/sweeps', { headers, data: { accountId: account.id, email: `Shop-${tag}@office.test`, name: 'Garden Shop', keep: 'old', days: 30, action: 'archive' } })).ok()).toBe(true);
+	await page.waitForTimeout(700);
+	await open();
+	await expect(box.getByTestId('sweep-on')).toContainText('Archived after 30 days');
+	await shot('sweep-on');
+	await page.keyboard.press('Escape');
+	await page.getByRole('button', { name: 'Settings', exact: true }).first().click();
+	await page.getByRole('button', { name: 'Mailboxes', exact: true }).last().click();
+	const kept30 = page.getByTestId('sweeps').locator('.blocked-row').filter({ hasText: `shop-${tag}@office.test` });
+	await expect(kept30).toContainText('Archived after 30 days');
+	await kept30.scrollIntoViewIfNeeded();
+	await shot('sweep-settings');
+	await kept30.getByRole('button', { name: 'Stop' }).click();
+	await expect(kept30).toHaveCount(0);
+	expect(await standing()).toHaveLength(0);
+	await page.goto('/mail');
+	await expect(all).toHaveCount(5);
 	// All of it, and what comes: a filter, gone again with Undo.
 	await page.waitForTimeout(700);
 	await mine('four').click();

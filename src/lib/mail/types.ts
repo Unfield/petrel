@@ -327,3 +327,7 @@ export interface ProfileCard {
 	manager?: { user_id: string; name: string; email: string };
 	direct_reports?: number;
 }
+
+/** A sweep that goes on: of a sender's mail in the inbox, only the newest
+ * stays, or what is younger than some days. */
+export type StandingSweep = { accountId: number; account?: string; email: string; name: string; keep: 'newest' | 'old'; days: number; action: 'archive' | 'trash' };

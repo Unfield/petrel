@@ -43,7 +43,7 @@
 			if (ioFile) ioFile.value = '';
 		}
 	}
-	void untrack(() => store.loadBlocked());
+	void untrack(() => (store.loadBlocked(), store.loadSweeps().catch(() => {})));
 
 	// The settings by category, each with the texts a search looks in.
 	const ROWS: Record<SettingsSection, Record<string, MessageKey[]>> = {
@@ -54,7 +54,7 @@
 		calendar: { workDays: ['m.s.workDays', 'm.s.workDaysSub'], monthWorkDays: ['m.s.monthWork', 'm.s.monthWorkSub'], workHours: ['m.s.workHours', 'm.s.workHoursSub'], zone2: ['m.s.zone2', 'm.s.zone2Sub'] },
 		labels: { labels: ['m.s.labels', 'm.s.labelsSub'], highlights: ['m.hl.title', 'm.hl.sub'] },
 		steps: { steps: ['m.qs.title', 'm.qs.sub'] },
-		boxes: { boxes: ['m.a.mailboxes', 'm.s.boxesSub'], blocked: ['m.s.blocked', 'm.s.blockedNone'], io: ['m.io.title', 'm.io.sub'] },
+		boxes: { boxes: ['m.a.mailboxes', 'm.s.boxesSub'], blocked: ['m.s.blocked', 'm.s.blockedNone'], sweeps: ['m.sw.list', 'm.sw.listNone'], io: ['m.io.title', 'm.io.sub'] },
 	};
 	const ICON: Record<SettingsSection, string> = { look: 'palette', read: 'mailOpen', write: 'pencil', notify: 'bell', calendar: 'calendar', labels: 'tag', steps: 'bolt', boxes: 'inbox' };
 	const SECTIONS = Object.keys(ROWS) as SettingsSection[];
@@ -569,6 +569,23 @@
 										<div class="blocked-row">
 											<div class="blocked-who"><span>{b.email}</span>{#if store.accounts.length > 1}<small>{b.account}</small>{/if}</div>
 											<button class="btn" onclick={() => store.unblock(b)}>{t('m.s.unblock')}</button>
+										</div>
+									{/each}
+								{/if}
+							</div>
+						{/if}
+						{#if rows.has('sweeps')}
+							<div class="s-row" data-testid="sweeps">
+								<div class="s-label">{t('m.sw.list')}</div>
+								{#if store.sweeps === null}
+									<div class="s-hint">…</div>
+								{:else if !store.sweeps.length}
+									<div class="s-hint">{t('m.sw.listNone')}</div>
+								{:else}
+									{#each store.sweeps as s (s.accountId + s.email)}
+										<div class="blocked-row">
+											<div class="blocked-who"><span>{s.email}</span><small>{store.sweepSays(s)}{#if store.accounts.length > 1}{' · '}{s.account}{/if}</small></div>
+											<button class="btn" onclick={() => store.stopSweep(s)} aria-label="{t('m.sw.stop')}: {s.email}">{t('m.sw.stop')}</button>
 										</div>
 									{/each}
 								{/if}

@@ -213,7 +213,10 @@
 			"cleaned": "{n, plural, one {# E-Mail} other {# E-Mails}} im Papierkorb, eine spätere enthält alles davon",
 			"cleanNone": "Nichts aufzuräumen: In jeder E-Mail steht etwas Eigenes",
 			"sweptToo": "Neue gehen den gleichen Weg.",
-			"sweptLater": "Neue E-Mails von {email} landen nicht mehr im Posteingang"
+			"sweptLater": "Neue E-Mails von {email} landen nicht mehr im Posteingang",
+			"sweptOn": "E-Mails von {email} werden ab jetzt aufgeräumt",
+			"sweptGoesOn": "Petrel macht das ab jetzt regelmäßig.",
+			"sweepOff": "E-Mails von {email} werden nicht mehr aufgeräumt"
 		},
 		"undo": "Rückgängig",
 		"empty": {
@@ -1198,7 +1201,24 @@
 			"goTrash": "{n, plural, =0 {Löschen} one {# E-Mail löschen} other {# E-Mails löschen}}",
 			"goArchive": "{n, plural, =0 {Archivieren} one {# E-Mail archivieren} other {# E-Mails archivieren}}",
 			"ruleTrash": "E-Mails von {x} löschen",
-			"ruleArchive": "E-Mails von {x} archivieren"
+			"ruleArchive": "E-Mails von {x} archivieren",
+			"goOn": "Regelmäßig wiederholen",
+			"goOnHint": "Petrel sieht alle paar Minuten nach und lässt dabei markierte und angeheftete E-Mails liegen. Beenden kannst du es hier oder unter Einstellungen › Postfächer.",
+			"on": "Läuft schon:",
+			"stop": "Beenden",
+			"turnOn": "Einschalten",
+			"list": "Absender, die aufgeräumt werden",
+			"listNone": "Keine. Räume über das Menü einer Nachricht einen Absender auf und wähle „Regelmäßig wiederholen“.",
+			"says": {
+				"newest": {
+					"trash": "Nur die neueste bleibt, der Rest wird gelöscht",
+					"archive": "Nur die neueste bleibt, der Rest wird archiviert"
+				},
+				"old": {
+					"trash": "Wird nach {n, plural, one {# Tag} other {# Tagen}} gelöscht",
+					"archive": "Wird nach {n, plural, one {# Tag} other {# Tagen}} archiviert"
+				}
+			}
 		}
 	},
 	"e": {
@@ -1334,7 +1354,9 @@
 		"bookAway": "Buchen geht gerade nicht. Bitte versuche es in ein paar Minuten noch einmal.",
 		"bookTaken": "Diese Zeit ist gerade vergeben worden. Bitte such dir eine andere aus.",
 		"bookOff": "Diese Buchung ist schon abgesagt.",
-		"bookPast": "Dieser Termin hat schon begonnen."
+		"bookPast": "Dieser Termin hat schon begonnen.",
+		"sweepDays": "Wähle, nach wie vielen Tagen die E-Mails verschwinden.",
+		"sweepMany": "Mehr Absender kann Petrel nicht aufräumen. Beende erst einen, unter Einstellungen › Postfächer."
 	},
 	"acc": {
 		"settings": {

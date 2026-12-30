@@ -438,6 +438,40 @@ test('the keyboard stays in dialogs and menus, and comes back', async () => {
 	await expect(rows().first()).toBeFocused();
 });
 
+test('an answer that comes late doesn’t bring an old folder list back', async () => {
+	await page.goto('/mail');
+	const side = page.locator('nav.sidebar');
+	await expect(side.getByRole('button', { name: 'New folder' })).toBeVisible();
+	let hold = true, release = () => {}, late = () => {};
+	const held = new Promise<void>((done) => (release = done)), answered = new Promise<void>((done) => (late = done));
+	await page.route('**/api/mail/accounts', async (route) => {
+		if (!hold) return route.continue();
+		hold = false;
+		const old = await route.fetch(); // as it was before
+		await held;
+		await route.fulfill({ response: old });
+		late();
+	});
+	await page.getByRole('button', { name: 'Refresh' }).click();
+	await expect.poll(() => hold).toBe(false);
+	const name = `Late ${randomUUID().slice(0, 4)}`;
+	await side.getByRole('button', { name: 'New folder' }).click();
+	await page.keyboard.type(name);
+	await page.keyboard.press('Enter');
+	const folder = side.locator(`.nav-item[title="${name}"]`);
+	await expect(folder).toBeVisible();
+	await page.waitForTimeout(1200); // its own refresh is through
+	release();
+	await answered;
+	await page.waitForTimeout(300);
+	await expect(folder).toBeVisible();
+	await page.unroute('**/api/mail/accounts');
+	await folder.click({ button: 'right' });
+	await side.getByRole('menuitem', { name: 'Delete' }).click();
+	await page.getByTestId('ask').getByRole('button', { name: /delete/i }).click();
+	await expect(folder).toHaveCount(0);
+});
+
 test('folders inside others: made, closed, moved, found and deleted', async () => {
 	const side = page.locator('nav.sidebar');
 	const row = (path: string) => side.locator('.folder-row.tree').filter({ has: page.locator(`.nav-item[title="${path}"]`) }).first();

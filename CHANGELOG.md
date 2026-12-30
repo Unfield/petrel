@@ -6,12 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.37.0] - 2026-12-30
+
 ### Added
 
 - Booking pages, as Google Calendar's appointment schedules: Calendar › Booking pages makes a link where others pick a time that is free in your calendars, by their own clock and without an account. Length, bookable hours, gaps, notice, place and a video call are up to you. The booking lands in your calendar, the guest gets an invitation and you get a mail with their message. By a link in the invitation guests move or cancel their booking themselves, and the time of one who declines is free again. While writing, Share availability inserts the link.
+- Sweep can go on by itself, as in Outlook: “Keep doing this” leaves only a sender’s newest message in the inbox, or takes out what is older than some days. Starred and pinned mail stays. Settings › Mailboxes lists these senders and stops them.
 
 ### Fixed
 
+- A folder just made, moved or deleted no longer jumps back when an older answer of the server arrives late.
 - A reminder no longer takes the place of an Undo that is still showing; it waits its turn, and several come one after the other.
 - Deleting an account also deletes its templates, signatures, subscribed calendars, scheduled messages and other leftovers from Petrel's database.
 
@@ -1028,7 +1032,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.36.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.37.0...HEAD
+[0.37.0]: https://github.com/Unfield/petrel/compare/v0.36.0...v0.37.0
 [0.36.0]: https://github.com/Unfield/petrel/compare/v0.35.1...v0.36.0
 [0.35.1]: https://github.com/Unfield/petrel/compare/v0.35.0...v0.35.1
 [0.35.0]: https://github.com/Unfield/petrel/compare/v0.34.0...v0.35.0

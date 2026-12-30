@@ -131,6 +131,10 @@ func Open(logger *slog.Logger) (*App, error) {
 	if err := q.Schedule("sweep-muted", "@every 2m", a.Mail.SweepMuted); err != nil {
 		return nil, err
 	}
+	// Senders whose mail leaves the inbox by itself, but for the newest.
+	if err := q.Schedule("run-sweeps", "@every 10m", a.Mail.RunSweeps); err != nil {
+		return nil, err
+	}
 	// Sent messages waiting for a reply: answered, or due to follow up.
 	if err := q.Schedule("follow-ups", "@every 5m", a.Mail.CheckFollowUps); err != nil {
 		return nil, err

@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Outlook's Sweep: clears a sender's mail out of the inbox. All of it, all
 	// but the newest, or what is older than some days; and what comes later.
+	// All that comes is a filter's to sweep; the other two, Petrel's own.
 	import { t } from '@ternkit/tern';
 	import { modal } from './focus';
 	import Icon from './Icon.svelte';
@@ -23,6 +24,7 @@
 			(e: unknown) => (error = e instanceof Error ? e.message : String(e))
 		);
 		store.runsFilters(who.account).then((yes) => (filters = yes));
+		store.loadSweeps().catch(() => {});
 	});
 
 	const part = $derived.by(() => {
@@ -31,10 +33,14 @@
 		return { all, newest: all.slice(1), old: all.filter((m) => +new Date(m.date) < before) };
 	});
 	const chosen = $derived(part[which]);
-	const later = $derived(which === 'all' && future && filters);
+	const can = $derived(which === 'all' ? filters : store.accounts.find((a) => a.id === who.account)?.protocol !== 'pop3');
+	const later = $derived(future && can);
+	/** What goes on already for this sender. */
+	const on = $derived(store.sweeps?.find((s) => s.accountId === who.account && s.email === who.email.toLowerCase()));
 	function go() {
 		// Closed after it has all it needs: closing takes "who" away.
-		void store.sweep(who.email, to, chosen, later ? who : undefined);
+		const keep = which === 'all' ? null : which;
+		void store.sweep(who.email, to, chosen, later && !keep ? who : undefined, later && keep ? { accountId: who.account, email: who.email, name: who.name, keep, days: keep === 'old' ? days : 0, action: to } : undefined);
 		close();
 	}
 </script>
@@ -67,14 +73,17 @@
 					<div class="sw-row"><label><input type="radio" name="sweep-to" value="trash" bind:group={to} />{t('m.sw.trash')}</label></div>
 					<div class="sw-row"><label><input type="radio" name="sweep-to" value="archive" bind:group={to} />{t('m.sw.archive')}</label></div>
 				</fieldset>
-				{#if filters}
-					<label class={['sw-later', { off: which !== 'all' }]}><input type="checkbox" bind:checked={future} disabled={which !== 'all'} data-testid="sweep-later" /><span>{t('m.sw.later')}<small>{t('m.sw.laterHint')}</small></span></label>
+				{#if can}
+					<label class="sw-later"><input type="checkbox" bind:checked={future} data-testid="sweep-later" /><span>{which === 'all' ? t('m.sw.later') : t('m.sw.goOn')}<small>{which === 'all' ? t('m.sw.laterHint') : t('m.sw.goOnHint')}</small></span></label>
+				{/if}
+				{#if on}
+					<div class="sw-on" data-testid="sweep-on"><span><b>{t('m.sw.on')}</b> {store.sweepSays(on)}</span><button class="btn" onclick={() => (void store.stopSweep(on), close())}>{t('m.sw.stop')}</button></div>
 				{/if}
 			{/if}
 		</div>
 		<div class="sw-foot">
 			<button class="btn" onclick={close}>{t('acc.box.cancel')}</button>
-			<button class="btn primary" disabled={!found || (!chosen.length && !later)} onclick={go} data-testid="sweep-go">{t(to === 'trash' ? 'm.sw.goTrash' : 'm.sw.goArchive', { n: chosen.length })}</button>
+			<button class="btn primary" disabled={!found || (!chosen.length && !later)} onclick={go} data-testid="sweep-go">{!chosen.length && later ? t('m.sw.turnOn') : t(to === 'trash' ? 'm.sw.goTrash' : 'm.sw.goArchive', { n: chosen.length })}</button>
 		</div>
 	</div>
 </div>
@@ -96,7 +105,8 @@
 	.sw-later { display: flex; gap: 10px; padding: 12px 0; border-top: 1px solid var(--border); font-size: 14px; cursor: pointer; }
 	.sw-later input { margin-top: 2px; }
 	.sw-later small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--text-2); }
-	.sw-later.off { color: var(--text-2); cursor: default; }
+	.sw-on { display: flex; align-items: center; gap: 12px; margin-bottom: 14px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); font-size: 13.5px; }
+	.sw-on span { flex: 1; }
 	.sw-foot { display: flex; justify-content: flex-end; gap: 8px; padding: 14px 22px 18px; border-top: 1px solid var(--border); }
 	@media (max-width: 480px) {
 		.sw-foot .btn { flex: 1; justify-content: center; height: 42px; }

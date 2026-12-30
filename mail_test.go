@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/url"
 	"slices"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -1273,6 +1274,67 @@ func TestMute(t *testing.T) {
 	api(t, c, "GET", "/api/mail/mute", nil, &muted)
 	if len(muted) != 0 {
 		t.Errorf("after unmuting: %v", muted)
+	}
+}
+
+// TestStandingSweep: of a sender's mail only the newest stays in the inbox,
+// or what is young enough, each time the job runs.
+func TestStandingSweep(t *testing.T) {
+	t.Setenv("PETREL_ALLOW_PRIVATE_HOSTS", "true")
+	ip, sp, u := mailServer(t)
+	c := newClient(t)
+	c.PostForm("/signup", url.Values{"name": {"Ada"}, "email": {"ada@petrel.test"}, "password": {"a long enough password"}})
+	c.PostForm("/settings/mailboxes?/connect", url.Values{
+		"email": {"ada@example.test"}, "name": {"Ada"}, "password": {"secret"}, "protocol": {"imap"},
+		"host": {"127.0.0.1"}, "port": {strconv.Itoa(ip)}, "security": {"plain"},
+		"smtpHost": {"127.0.0.1"}, "smtpPort": {strconv.Itoa(sp)}, "smtpSecurity": {"plain"},
+	})
+	deliver := func(from, subject string, days int, flags ...imap.Flag) {
+		t.Helper()
+		at := time.Now().AddDate(0, 0, -days)
+		raw := "From: Shop <" + from + ">\r\nTo: ada@example.test\r\nSubject: " + subject + "\r\nDate: " + at.Format(time.RFC1123Z) + "\r\nMessage-ID: <" + subject + "@x.test>\r\n\r\nHi\r\n"
+		if _, err := u.Append("INBOX", lit{bytes.NewReader([]byte(raw)), int64(len(raw))}, &imap.AppendOptions{Time: at, Flags: flags}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	deliver("shop@x.test", "old", 40)
+	deliver("shop@x.test", "starred", 30, imap.FlagFlagged)
+	deliver("shop@x.test", "middle", 12)
+	deliver("shop@x.test", "new", 1)
+	deliver("my-shop@x.test", "other", 50)
+	in := func(box string) string {
+		t.Helper()
+		var got struct{ Messages []struct{ Subject string } }
+		api(t, c, "GET", "/api/mail/messages?mailbox="+box, nil, &got)
+		var out []string
+		for _, m := range got.Messages {
+			out = append(out, m.Subject)
+		}
+		sort.Strings(out)
+		return strings.Join(out, " ")
+	}
+	var accounts []struct{ ID int64 }
+	api(t, c, "GET", "/api/mail/accounts", nil, &accounts)
+	run := func(sweep map[string]any) {
+		t.Helper()
+		sweep["accountId"], sweep["email"] = accounts[0].ID, "Shop@x.test"
+		api(t, c, "POST", "/api/mail/sweeps", sweep, nil)
+		if err := app.Current.Mail.RunSweeps(t.Context()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run(map[string]any{"keep": "old", "days": 20, "action": "archive"})
+	if a, b := in("inbox"), in("archive"); a != "middle new other starred" || b != "old" {
+		t.Errorf("after 20 days: inbox %q, archive %q", a, b)
+	}
+	run(map[string]any{"keep": "newest", "action": "archive"})
+	if a, b := in("inbox"), in("archive"); a != "new other starred" || b != "middle old" {
+		t.Errorf("only the newest: inbox %q, archive %q", a, b)
+	}
+	deliver("shop@x.test", "newer", 0)
+	run(map[string]any{"keep": "newest", "action": "archive", "off": true})
+	if a := in("inbox"); a != "new newer other starred" {
+		t.Errorf("stopped: inbox %q", a)
 	}
 }
 

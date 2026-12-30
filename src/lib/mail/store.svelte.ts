@@ -2,7 +2,7 @@ import { formatAddresses } from './addresses';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
 import { word } from './searchQuery';
-import type { BookingPage, Signature, Vip, Contact, Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule, Proposal, Feed } from './types';
+import type { BookingPage, Signature, Vip, Contact, Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, StandingSweep, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule, Proposal, Feed } from './types';
 import { dataURL, display, escapeHTML, quoteHeader, signatureBlock, signatureOf, dressed, locale, writeStyle, ymd, folderTree, keywordOf, type OwnFolder } from './util';
 import { unnamed } from './held';
 import { findWhen } from './when';
@@ -358,7 +358,7 @@ export class MailStore {
 	/** Mailboxes whose vacation reply is on. */
 	away = $state<{ account: number; from: string; until: string }[]>([]);
 	async loadAway() {
-		this.away = await api<typeof this.away>('/api/mail/away').catch(() => this.away);
+		await this.#newest('away', () => api<typeof this.away>('/api/mail/away'), (l) => (this.away = l)).catch(() => {});
 	}
 	/** Turns a mailbox's vacation reply off or on; its text stays. */
 	async setAway(account: number, enabled: boolean) {
@@ -372,6 +372,18 @@ export class MailStore {
 		}
 	}
 
+	/** Lists are asked for often, and answers can overtake each other: only
+	 * one asked for later than what is shown takes its place. */
+	#asked = 0;
+	#shown = new Map<string, number>();
+	async #newest<T>(what: string, ask: () => Promise<T>, show: (got: T) => void) {
+		const turn = ++this.#asked;
+		const got = await ask();
+		if (turn < (this.#shown.get(what) ?? 0)) return;
+		this.#shown.set(what, turn);
+		show(got);
+	}
+
 	async loadAccounts() {
 		void this.loadAway();
 		void this.loadScheduled();
@@ -379,7 +391,7 @@ export class MailStore {
 		void this.loadFollowUps();
 		void this.loadTasks();
 		try {
-			this.accounts = await api<Account[]>('/api/mail/accounts');
+			await this.#newest('accounts', () => api<Account[]>('/api/mail/accounts'), (l) => (this.accounts = l));
 		} catch (e) {
 			if (unreached(e)) return; // said above everything, once
 			this.notify(t('m.t.error', { x: (e as Error).message }), undefined, true);
@@ -1872,13 +1884,16 @@ export class MailStore {
 
 	/** Sweep, as Outlook has it: mail from one sender leaves the inbox (each
 	 * mailbox's), archived or in the trash; all of it, or the messages given.
-	 * With later, a filter does it for what is to come. Undo takes both back. */
-	async sweep(email: string, action: 'archive' | 'trash', list?: Summary[], later?: { email: string; name: string; account: number }) {
+	 * With later, a filter does it for what is to come; with on, Petrel goes on
+	 * with the same sweep. Undo takes it all back. */
+	async sweep(email: string, action: 'archive' | 'trash', list?: Summary[], later?: { email: string; name: string; account: number }, on?: StandingSweep) {
 		try {
 			const found = list ?? (await this.inboxFrom(email));
-			if (!found.length && !later) return this.notify(t('m.t.sweptNone'));
+			if (!found.length && !later && !on) return this.notify(t('m.t.sweptNone'));
 			// The filter first: without it, nothing is done by halves.
 			const rule = later ? await this.#sweepRule(later, action) : '';
+			const was = on && (await this.loadSweeps()).find((s) => s.accountId === on.accountId && s.email === on.email.toLowerCase());
+			if (on) await this.#setSweep(on);
 			const ids = found.map((m) => m.id);
 			const gone = new Set(ids);
 			const reading = this.openId;
@@ -1890,9 +1905,11 @@ export class MailStore {
 			}
 			this.messages = left(this.messages);
 			const moved = ids.length ? await this.#act(ids, action) : {};
-			const text = !ids.length ? t('m.t.sweptLater', { email }) : t(action === 'archive' ? 'm.t.sweptArchive' : 'm.t.sweptTrash', { n: ids.length, email }) + (later ? ' ' + t('m.t.sweptToo') : '');
+			const text = !ids.length ? t(on ? 'm.t.sweptOn' : 'm.t.sweptLater', { email }) : t(action === 'archive' ? 'm.t.sweptArchive' : 'm.t.sweptTrash', { n: ids.length, email }) + (later ? ' ' + t('m.t.sweptToo') : on ? ' ' + t('m.t.sweptGoesOn') : '');
 			this.notify(text, async () => {
 				try {
+					// Off first, or it would take them again.
+					if (on) await this.#setSweep(was || on, !was);
 					// Back into the inbox each came from.
 					if (ids.length) await this.#act(ids.map((id) => moved[id] ?? id), 'inbox');
 					if (rule) await this.#dropRule(later!.account, rule);
@@ -1907,6 +1924,29 @@ export class MailStore {
 			this.refreshSoon(400);
 		}
 	}
+	/** Senders whose mail Petrel goes on sweeping; null until loaded. */
+	sweeps = $state.raw<StandingSweep[] | null>(null);
+	async loadSweeps(): Promise<StandingSweep[]> {
+		await this.#newest('sweeps', () => api<StandingSweep[]>('/api/mail/sweeps'), (l) => (this.sweeps = l));
+		return this.sweeps ?? [];
+	}
+	async #setSweep(s: StandingSweep, off = false) {
+		await post('/api/mail/sweeps', { ...s, off });
+		await this.loadSweeps();
+	}
+	async stopSweep(s: StandingSweep) {
+		try {
+			await this.#setSweep(s, true);
+			this.notify(t('m.t.sweepOff', { email: s.email }), () => void this.#setSweep(s).catch((e) => this.#failed(e)));
+		} catch (e) {
+			this.#failed(e);
+		}
+	}
+	/** What a standing sweep does, in words. */
+	sweepSays(s: StandingSweep): string {
+		return t(`m.sw.says.${s.keep}.${s.action}` as MessageKey, { n: s.days });
+	}
+
 	/** Adds the filter that sweeps a sender's mail as it comes; answers its ID,
 	 * or '' if there was one like it. */
 	async #sweepRule(who: { email: string; name: string; account: number }, action: 'archive' | 'trash'): Promise<string> {
@@ -3139,7 +3179,7 @@ export class MailStore {
 
 	async loadScheduled() {
 		try {
-			this.scheduled = await api<Scheduled[]>('/api/mail/scheduled');
+			await this.#newest('scheduled', () => api<Scheduled[]>('/api/mail/scheduled'), (l) => (this.scheduled = l));
 		} catch {
 			// Keeps the last list; the next refresh tries again.
 		}
@@ -3198,7 +3238,7 @@ export class MailStore {
 
 	async loadTasks() {
 		try {
-			this.tasks = await api<Task[]>('/api/cal/tasks');
+			await this.#newest('tasks', () => api<Task[]>('/api/cal/tasks'), (l) => (this.tasks = l));
 			if (!this.canTask && !this.tasks.length) {
 				if (!this.calendars.length) await this.loadCalendars();
 				this.canTask = this.calendars.some((c) => !c.shared);
@@ -3337,7 +3377,7 @@ export class MailStore {
 	/** Sent messages waiting for a reply; recheck looks again for replies to due ones. */
 	async loadFollowUps(recheck = false) {
 		try {
-			this.followUps = await api<FollowUp[]>('/api/mail/followups' + (recheck ? '?recheck=1' : ''));
+			await this.#newest('followUps', () => api<FollowUp[]>('/api/mail/followups' + (recheck ? '?recheck=1' : '')), (l) => (this.followUps = l));
 		} catch {
 			// Keeps the last list.
 		}

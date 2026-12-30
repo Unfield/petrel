@@ -213,7 +213,10 @@
 			"cleaned": "{n, plural, one {# message} other {# messages}} in the trash: a later one has all of it",
 			"cleanNone": "Nothing to clean up: every message says something of its own",
 			"sweptToo": "New mail will go the same way.",
-			"sweptLater": "New mail from {email} skips the inbox from now on"
+			"sweptLater": "New mail from {email} skips the inbox from now on",
+			"sweptOn": "Mail from {email} is swept from now on",
+			"sweptGoesOn": "Petrel keeps doing this.",
+			"sweepOff": "Mail from {email} is no longer swept"
 		},
 		"undo": "Undo",
 		"empty": {
@@ -1198,7 +1201,24 @@
 			"goTrash": "{n, plural, =0 {Delete} one {Delete # message} other {Delete # messages}}",
 			"goArchive": "{n, plural, =0 {Archive} one {Archive # message} other {Archive # messages}}",
 			"ruleTrash": "Delete mail from {x}",
-			"ruleArchive": "Archive mail from {x}"
+			"ruleArchive": "Archive mail from {x}",
+			"goOn": "Keep doing this",
+			"goOnHint": "Petrel looks every few minutes, and then leaves starred and pinned mail alone. You can stop it here or in Settings › Mailboxes.",
+			"on": "Already on:",
+			"stop": "Stop",
+			"turnOn": "Turn on",
+			"list": "Senders being swept",
+			"listNone": "None. Sweep a sender’s mail from a message’s menu and choose “Keep doing this”.",
+			"says": {
+				"newest": {
+					"trash": "Only the newest stays, the rest is deleted",
+					"archive": "Only the newest stays, the rest is archived"
+				},
+				"old": {
+					"trash": "Deleted after {n, plural, one {# day} other {# days}}",
+					"archive": "Archived after {n, plural, one {# day} other {# days}}"
+				}
+			}
 		}
 	},
 	"e": {
@@ -1334,7 +1354,9 @@
 		"bookAway": "Booking isn’t possible right now. Please try again in a few minutes.",
 		"bookTaken": "This time was just taken. Please pick another one.",
 		"bookOff": "This booking has already been cancelled.",
-		"bookPast": "This booking has already started."
+		"bookPast": "This booking has already started.",
+		"sweepDays": "Choose after how many days the mail goes.",
+		"sweepMany": "That’s as many senders as Petrel can keep sweeping. Stop one first, in Settings › Mailboxes."
 	},
 	"acc": {
 		"settings": {
