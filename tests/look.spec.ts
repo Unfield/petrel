@@ -137,6 +137,8 @@ test('a wide message is made smaller until it fits', async () => {
 		await expect(body).toContainText('Your trip is confirmed');
 		const over = () => body.evaluate((b) => b.ownerDocument.documentElement.scrollWidth - b.ownerDocument.documentElement.clientWidth);
 		await expect.poll(over).toBeLessThanOrEqual(1);
+		// With the same room on either side.
+		await expect.poll(() => body.evaluate((b) => { const r = b.querySelector('table')!.getBoundingClientRect(); return Math.round(Math.abs(b.ownerDocument.documentElement.clientWidth - r.right - r.left)); })).toBeLessThanOrEqual(2);
 		await expect(page.locator('.fab')).toBeHidden();
 		// All of it shows: the frame is as high as its text.
 		await expect.poll(() => body.evaluate((b) => b.ownerDocument.documentElement.scrollHeight - b.ownerDocument.documentElement.clientHeight)).toBeLessThanOrEqual(1);

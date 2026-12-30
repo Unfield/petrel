@@ -80,6 +80,7 @@ test('an event is drawn, looked at, moved, and moved back', async () => {
 	await expect(ev(t)).toBeVisible();
 	await ev(t).click();
 	await expect(peek()).toContainText('10:00 AM – 11:30 AM');
+	expect(await peek().locator('.clock').evaluate((e) => e.getClientRects().length), 'the time on one line').toBe(1);
 	await expect(peek().getByRole('link', { name: 'https://maps.example.com/x' })).toBeVisible();
 	await shot('peek');
 	await page.keyboard.press('Escape');
@@ -607,13 +608,15 @@ test('everyone in an event is written to, and its place found on a map', async (
 test('the title is whole from phone to desktop, and the form keeps day and time together', async () => {
 	const ctx = await page.context().browser()!.newContext({ locale: 'de-DE', viewport: { width: 820, height: 900 }, storageState: await page.context().storageState() });
 	const p = await ctx.newPage();
-	await p.goto('/mail?view=calendar');
+	// The longest title: a week that ends in another year.
+	await p.goto('/mail?view=calendar&date=2026-12-30');
 	const cut = () => p.locator('.cal-head h2').evaluate((e) => e.scrollWidth - e.clientWidth);
-	for (const width of [390, 700, 740, 820, 900, 1024, 1100, 1280]) {
+	for (const width of [390, 700, 740, 820, 900, 1024, 1100, 1280, 1366, 1440, 1536]) {
 		await p.setViewportSize({ width, height: 900 });
 		for (const v of ['day', 'work', 'week', 'month']) {
 			const pick = p.locator('.view-pick');
 			if (await pick.isVisible()) await pick.selectOption(v);
+			else await p.locator('.views button').nth(['day', 'work', 'week', 'month'].indexOf(v)).click();
 			await p.waitForTimeout(150);
 			await expect.poll(cut, { message: `${width} ${v}` }).toBeLessThanOrEqual(0);
 		}
@@ -628,6 +631,8 @@ test('the title is whole from phone to desktop, and the form keeps day and time 
 			expect(h!.width, 'room for AM and PM').toBeGreaterThan(112);
 			expect(d!.width).toBeGreaterThan(118);
 		}
+		const dots = await box.locator('.ev-colors button').evaluateAll((all) => all.map((b) => Math.round(b.getBoundingClientRect().top)));
+		expect(new Set(dots).size, `${width}: the colors in one row`).toBe(1);
 		if (process.env.SHOTS) await (await p.waitForTimeout(300), p.screenshot({ path: `${process.env.SHOTS}/cal-form-${width}.png` }));
 		if (width === 390) {
 			// It fills the screen, and saving stays in reach however long it gets.
@@ -1338,7 +1343,7 @@ test('a booking page: made, booked by a guest, and told to its owner', async ({ 
 });
 
 test('reminders wait for Undo, and for each other', async () => {
-	test.setTimeout(45_000);
+	test.setTimeout(120_000);
 	const headers = { origin: new URL(page.url()).origin };
 	const calendar = (await (await page.request.get('/api/cal/calendars')).json())[0].id;
 	const ids: string[] = [];
@@ -1357,7 +1362,8 @@ test('reminders wait for Undo, and for each other', async () => {
 	await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
 	await page.waitForTimeout(3500);
 	await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
-	for (const name of names) await expect(toast).toContainText(name, { timeout: 15_000 });
+	// What other tests set off waits its turn as well.
+	for (const name of names) await expect(toast).toContainText(name, { timeout: 45_000 });
 	for (const id of ids) await page.request.post('/api/cal/delete', { data: { id }, headers });
 });
 
@@ -1419,17 +1425,17 @@ test('new events start out as the settings say', async () => {
 test('the address knows the day, and reloading stays there', async () => {
 	await page.goto('/mail?view=calendar&date=2027-03-10');
 	const head = page.locator('.cal-head h2');
-	await expect(head).toHaveText('Mar 7 – Mar 13, 2027');
+	await expect(head).toHaveText('Mar 7 – 13, 2027');
 	await press('j');
 	await expect(page).toHaveURL(/view=calendar&date=2027-03-17$/);
 	await page.reload();
-	await expect(head).toHaveText('Mar 14 – Mar 20, 2027');
+	await expect(head).toHaveText('Mar 14 – 20, 2027');
 	// Today needs no date. A moment is a day by the clock here.
 	await press('t');
 	await expect(page).toHaveURL(/view=calendar$/);
 	const week = (await head.textContent())!;
 	await page.goto('/mail?view=calendar&date=2027-03-10T12:00:00Z');
-	await expect(head).toHaveText('Mar 7 – Mar 13, 2027');
+	await expect(head).toHaveText('Mar 7 – 13, 2027');
 	await page.goto('/mail?view=calendar&date=nonsense');
 	await expect(head).toHaveText(week);
 });

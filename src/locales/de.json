@@ -746,7 +746,9 @@
 			"linkOpen": "Trotzdem öffnen",
 			"trackers": "{n, plural, one {# Zählpixel entfernt} other {# Zählpixel entfernt}}",
 			"trackersSub": "Ein unsichtbares Bild hätte dem Absender verraten, wann und wo du diese E-Mail geöffnet hast.",
-			"sweep": "E-Mails von {x} aufräumen…"
+			"sweep": "E-Mails von {x} aufräumen…",
+			"attachmentCount": "{n} Anhänge",
+			"attachmentOne": "1 Anhang"
 		},
 		"fo": {
 			"new": "Neuer Ordner",

@@ -777,6 +777,7 @@
 									{const zip = $derived(files.length > 1 && !full.pgp?.encrypted)}
 									{#if filePicker.url || zip}
 										<div class="atts-save">
+											<span class="atts-n">{files.length > 1 ? t('m.r.attachmentCount', { n: files.length }) : t('m.r.attachmentOne')}</span>
 											{#if zip}
 												<a class="btn sm" href="/api/mail/attachments?id={encodeURIComponent(m.id)}" download data-testid="download-zip"><Icon name="download" size={14} />{t('m.r.downloadAll')}</a>
 											{/if}

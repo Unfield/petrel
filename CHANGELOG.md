@@ -6,11 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- An HTML message that is only text, as most answers are, no longer sits in a frame within its card. Newsletters and other designed mail keep their sheet of paper.
+- Attachments have a line of their own above them with how many there are, next to downloading or saving them all.
+- A week within one month names it once: "Mar 7 – 13, 2027".
+
 ### Fixed
 
 - A file still uploading in an answer under its conversation was lost when you went to another conversation. It arrives now, and the draft is saved with it.
 - Forwarding a message that couldn't be loaded, such as without a connection, sent only its first lines and none of its files. Petrel says so now instead of opening it.
 - A double click on Reply, or on a draft, could open it twice on a slow connection.
+- The calendar's title was cut off on some screens in a week that spans two years, times broke in the middle in an event's card, and on phones one color stood alone in a second row.
+- Newsletters made smaller to fit touched the right edge of their sheet.
 
 ## [0.42.0] - 2026-12-30
 

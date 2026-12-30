@@ -746,7 +746,9 @@
 			"linkOpen": "Open anyway",
 			"trackers": "{n, plural, one {# tracker removed} other {# trackers removed}}",
 			"trackersSub": "An invisible picture would have told the sender when and where you opened this message.",
-			"sweep": "Sweep mail from {x}…"
+			"sweep": "Sweep mail from {x}…",
+			"attachmentCount": "{n} attachments",
+			"attachmentOne": "1 attachment"
 		},
 		"fo": {
 			"new": "New folder",

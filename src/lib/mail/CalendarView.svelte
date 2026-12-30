@@ -142,6 +142,8 @@
 		if (view === 'year') return String(cursor.getFullYear());
 		if (view === 'day') return fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }, cursor);
 		const last = addDays(range.to, -1);
+		// Within a month it is named once.
+		if (last.getMonth() === range.from.getMonth() && last.getFullYear() === range.from.getFullYear()) return new Intl.DateTimeFormat(locale(), { day: 'numeric', month: 'short', year: 'numeric' }).formatRange(range.from, last);
 		return `${fmt({ day: 'numeric', month: 'short' }, range.from)} – ${fmt({ day: 'numeric', month: 'short', year: 'numeric' }, last)}`;
 	});
 
@@ -1676,6 +1678,10 @@
 		.cal-head .cal-search { flex: 0 1000 auto; min-width: 110px; }
 		.cal-search input { min-width: 0; }
 	}
+	/* The search gives way, not the title. */
+	@container cal (min-width: 1101px) {
+		.cal .cal-head h2 { flex: none; }
+	}
 	.t-short { display: none; }
 	@container cal (min-width: 641px) and (max-width: 760px) {
 		.week-no, .print-cal { display: none; }
@@ -1867,6 +1873,11 @@
 	.ev-dialog .ev-colors { padding: 4px 0; max-width: none; gap: 8px; }
 	.ev-colors button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: var(--c); color: #fff; cursor: pointer; }
 	.ev-colors .usual { background: linear-gradient(135deg, var(--c) 50%, var(--surface-3) 50%); }
+	/* All in one row, on a phone as well. */
+	@media (max-width: 720px) {
+		.ev-dialog .ev-colors { flex-wrap: nowrap; gap: min(8px, 1.3vw); }
+		.ev-dialog .ev-colors button { flex: 0 1 24px; min-width: 0; height: auto; aspect-ratio: 1; }
+	}
 	.ev-colors button:hover, .ev-colors [aria-checked=true] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--c); }
 	.ev-cal { width: 12px; height: 12px; margin: 12px 3px; border-radius: 4px; background: var(--c); }
 	@media (max-width: 720px) {

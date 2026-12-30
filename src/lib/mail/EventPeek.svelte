@@ -104,7 +104,7 @@
 			{#if !readonly}<button class="tb" onclick={ondelete} title={t('cal.delete')} aria-label={t('cal.delete')} data-testid="peek-delete"><Icon name="trash" /></button>{/if}
 			<button class="tb" onclick={onclose} title={t('cal.close')} aria-label={t('cal.close')}><Icon name="x" /></button>
 		</div>
-		<div class="line head"><span class="sq"></span><div><h3 class={{ off: e.cancelled }}>{e.title || t('cal.untitled')}</h3>{#if e.cancelled}<p class="off-note">{t('cal.cancelled')}</p>{/if}<p>{when}</p>{#if e.occurrence}<p class="dim">{e.exception ? t('cal.exception') : e.rule ? ruleText(e.rule, new Date(e.start)) : t(`cal.r.${e.repeat === 'custom' ? 'series' : e.repeat}` as MessageKey)}</p>{/if}</div></div>
+		<div class="line head"><span class="sq"></span><div><h3 class={{ off: e.cancelled }}>{e.title || t('cal.untitled')}</h3>{#if e.cancelled}<p class="off-note">{t('cal.cancelled')}</p>{/if}<p>{#each when.split(' · ') as part, i (i)}{#if i}{' · '}<span class="clock">{part}</span>{:else}{part}{/if}{/each}</p>{#if e.occurrence}<p class="dim">{e.exception ? t('cal.exception') : e.rule ? ruleText(e.rule, new Date(e.start)) : t(`cal.r.${e.repeat === 'custom' ? 'series' : e.repeat}` as MessageKey)}</p>{/if}</div></div>
 		{#if e.url}<div class="line"><Icon name="video" size={17} /><a class="btn primary sm" href={e.url} target="_blank" rel="noopener noreferrer">{isCall(e.url) ? t('cal.join') : t('cal.openLink')}</a></div>{/if}
 		{#if e.location}<div class="line"><Icon name="pin" size={17} /><p>{#each linkParts(e.location) as p, i (i)}{#if p.link}<a href={p.x} target="_blank" rel="noopener noreferrer">{p.x}</a>{:else}{p.x}{/if}{/each}{#if mapped}{' · '}<a href="https://www.openstreetmap.org/search?query={encodeURIComponent(e.location ?? '')}" target="_blank" rel="noopener noreferrer">{t('cal.map')}</a>{/if}</p></div>{/if}
 		{#if people.length}
@@ -136,6 +136,7 @@
 {/key}
 
 <style>
+	.clock { white-space: nowrap; }
 	.peek-scrim { position: fixed; inset: 0; z-index: 60; }
 	.peek { position: fixed; z-index: 61; width: 370px; max-height: min(560px, calc(100dvh - 16px)); overflow-y: auto; box-sizing: border-box; padding: 6px 18px 16px; background: var(--surface); color: var(--text); border: 1px solid var(--border); border-radius: 16px; box-shadow: 0 16px 50px rgb(0 0 0 / .24); outline: none; }
 	.bar { display: flex; justify-content: flex-end; margin-inline-end: -10px; }

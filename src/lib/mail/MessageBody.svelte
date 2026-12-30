@@ -16,6 +16,12 @@
 	// inverted, pictures kept. The page itself is see-through, so the card
 	// behind shows as it is.
 
+	/** Written rather than laid out: nothing in it has a ground of its own, so
+	 * it needs no sheet of paper either and stands as plain text does. */
+	const bare = $derived(!plain && !/<[^>]*(\bbgcolor\s*=|\bbackground(-color|-image)?\s*[:=])/i.test(
+		html.replace(/\b(bgcolor\s*=\s*"?|background(-color)?\s*:\s*)(#fff(fff)?\b|white\b|transparent\b|none\b|initial\b|inherit\b|rgba?\(\s*255\s*,\s*255\s*,\s*255\s*(,\s*1\s*)?\)|rgba\([^)]*,\s*0\s*\))/gi, '')
+	));
+
 	const doc = $derived.by(() => {
 		const origin = typeof location === 'undefined' ? '' : location.origin;
 		// Inline images (cid:) come from Petrel's attachment endpoint.
@@ -34,6 +40,7 @@
 			   a{color:var(--link)} blockquote{margin:.6em 0;padding-inline-start:12px;border-inline-start:3px solid var(--line);color:var(--muted)}
 			   .petrel-plain{white-space:normal}`
 			: `body{margin:0;padding:16px;font:15px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#1f2328;background:#fff;overflow-wrap:anywhere}
+			   ${bare ? 'body{padding:0;display:flow-root;line-height:1.62;background:transparent}' : ''}
 			   img{max-width:100%;height:auto} table{max-width:100%!important} pre{white-space:pre-wrap}` +
 				(dark
 					? `html{filter:invert(1) hue-rotate(180deg);background:transparent} body{background:transparent}
@@ -60,7 +67,10 @@
 		fitted = frame!.clientWidth;
 		d.body.style.zoom = '';
 		const wide = d.documentElement.scrollWidth;
-		if (wide > fitted + 1) d.body.style.zoom = String(Math.max(0.5, Math.floor((fitted / wide) * 1000) / 1000));
+		// What runs over its edge doesn't count the room beyond: it stays as
+		// wide on the right as on the left.
+		const room = bare ? 0 : 16;
+		if (wide > fitted + 1) d.body.style.zoom = String(Math.max(0.5, Math.floor((fitted / (wide + room)) * 1000) / 1000));
 	}
 
 	function measure() {
@@ -348,7 +358,7 @@
 <div class="mbody-box">
 <iframe
 	bind:this={frame}
-	class={['mbody', { paper: !plain, dark: !plain && dark }]}
+	class={['mbody', { paper: !plain, bare, dark: !plain && dark }]}
 	title="Message"
 	srcdoc={doc}
 	sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
