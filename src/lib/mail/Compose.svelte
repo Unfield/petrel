@@ -8,7 +8,7 @@
 	import EmojiPicker from './EmojiPicker.svelte';
 	import { findEmoji, usedEmoji } from './emoji';
 	import { plainText } from './translate';
-	import { emailsOn, formatAddress, isEmail, outsiders, parseAddress, splitAddresses, strangers } from './addresses';
+	import { emailsOn, formatAddress, withCopy, withoutCopy, isEmail, outsiders, parseAddress, splitAddresses, strangers } from './addresses';
 	import { countHeld, hold as holdBack, release, showHeld } from './held';
 	import { aboveBar } from './caret';
 	import { guardQuote } from './quoteguard';
@@ -222,7 +222,7 @@
 	// away before the click.
 	const stay = (e: MouseEvent) => e.preventDefault();
 	function onlySender() {
-		update({ mode: 'reply', to: sender[0] + ', ', cc: '', bcc: '', showCc: false });
+		update({ mode: 'reply', to: sender[0] + ', ', cc: '', bcc: '', showCc: false, ...(c.copy && store.prefs.copyMe && everyone.includes(c.copy) ? withCopy({}, store.prefs.copyMe, c.copy) : {}) });
 		changed();
 	}
 	function hideAll() {
@@ -302,7 +302,8 @@
 			needPass = true;
 			return false;
 		}
-		if (!(c.to + c.cc + c.bcc).trim()) {
+		// A copy to myself alone isn't a message to anyone.
+		if (!(c.to + c.cc + c.bcc).trim() || (c.copy && !c.to.trim() && everyone.every((x) => x === c.copy))) {
 			shake = false;
 			requestAnimationFrame(() => (shake = true));
 			toLine?.focus();
@@ -538,7 +539,7 @@
 	const MORE = [
 		['important', 'important', 'm.c.important', () => !!c.important, () => update({ important: !c.important })],
 		['receipt', 'checkCheck', 'm.c.receipt', () => !!c.receipt, () => update({ receipt: !c.receipt })],
-		['separately', 'user', 'm.c.separately', () => !!c.separately, () => update({ separately: !c.separately })],
+		['separately', 'user', 'm.c.separately', () => !!c.separately, () => update({ separately: !c.separately, ...(c.separately ? {} : withoutCopy(c)) })],
 		['vote', 'list', 'm.vote.add', () => c.vote !== undefined, () => update({ vote: c.vote === undefined ? t('m.vote.yesNo') : undefined })],
 		['table', 'table', 'm.c.table.title', () => false, () => (tableOpen = true)]
 	] as const;
@@ -586,7 +587,9 @@
 			body.insertBefore(document.createElement('br'), before);
 			body.insertBefore(tmp.firstChild!, before);
 		}
-		update({ identityId, accountId: next.accountId, ...(next.accountId !== c.accountId ? { draftId: undefined } : {}), html: html() });
+		// So does the copy to me, unless it was taken off.
+		const copy = c.copy && store.prefs.copyMe && everyone.includes(c.copy) ? withCopy({ ...c, ...withoutCopy(c) }, store.prefs.copyMe, next.email.toLowerCase()) : {};
+		update({ identityId, ...copy, accountId: next.accountId, ...(next.accountId !== c.accountId ? { draftId: undefined } : {}), html: html() });
 		changed();
 	}
 

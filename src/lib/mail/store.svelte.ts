@@ -1,4 +1,4 @@
-import { formatAddresses } from './addresses';
+import { emailsOn, formatAddresses, withCopy } from './addresses';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
 import { word } from './searchQuery';
@@ -2583,6 +2583,9 @@ export class MailStore {
 		const sig = signatureOf(id, !!(c.mode || c.replyTo));
 		if (!c.draftId && !signed && sig) html = '<div><br></div>' + signatureBlock(sig) + html;
 		html = above + html;
+		// A copy for myself, on new messages and answers.
+		const me = this.prefs.copyMe && !c.draftId && !signed ? id?.email.toLowerCase() : undefined;
+		if (me && ![c.to, c.cc, c.bcc].flatMap((l) => emailsOn(l ?? '')).includes(me)) c = { ...c, ...withCopy(c, this.prefs.copyMe!, me) };
 		this.composes = [
 			...this.composes.map((x) => ({ ...x, min: true, max: false })),
 			{ key: ++this.#seq, to: '', cc: '', bcc: '', subject: '', attachments: [], min: false, max: false, showCc: false, ...c, accountId, identityId: id?.id, html }

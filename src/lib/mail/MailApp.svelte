@@ -604,6 +604,7 @@
 	data-mode={store.prefs.mode}
 	data-preset={store.prefs.preset}
 	data-density={store.prefs.density}
+	data-preview={store.prefs.previewLines}
 	dir={store.prefs.rtl ? 'rtl' : 'ltr'}
 	style:--accent={store.prefs.accent}
 	style:--accent-fg={accentFg(store.prefs.accent)}

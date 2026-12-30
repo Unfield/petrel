@@ -1109,3 +1109,81 @@ test('on a phone, recipients fold up, but not a wrong address', async () => {
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/mail');
 });
+
+test('a copy to myself, and as much of a message in the list as the settings say', async () => {
+	const settings = page.getByRole('dialog', { name: 'Settings' });
+	const set = async (at: string, row: string, name: string) => {
+		await page.getByRole('button', { name: 'Settings', exact: true }).first().click();
+		await settings.getByRole('button', { name: at, exact: true }).click();
+		const saved = page.waitForResponse((r) => r.url().includes('/api/mail/prefs') && r.request().method() !== 'GET');
+		await settings.getByTestId(row).getByRole('radio', { name, exact: true }).click();
+		await saved;
+		await settings.getByTestId(row).scrollIntoViewIfNeeded();
+		await shot('set-' + row);
+		await page.keyboard.press('Escape');
+		await expect(settings).toHaveCount(0);
+	};
+	// Another address to write from.
+	const alias = `copy-${randomUUID().slice(0, 4)}@petrel.test`;
+	const accounts = await (await page.request.get('/api/mail/accounts')).json();
+	const own = accounts.find((a: { email: string }) => a.email === 'sam@petrel.test');
+	await page.goto(`/settings/mailboxes/${own.id}`);
+	await page.getByRole('button', { name: 'Add an address to send as' }).click();
+	const form = page.locator('form[action="?/identity"]').last();
+	await form.locator('input[name=email]').fill(alias);
+	await form.locator('button[type=submit]').click();
+	await expect(page.getByRole('button', { name: 'Add an address to send as' })).toBeVisible();
+
+	await page.goto('/mail');
+	await set('Writing', 'copy-me', 'Bcc');
+	await page.locator('.compose-btn').click();
+	await expect(chips('bcc')).toHaveText(['sam@petrel.test']);
+	await expect(line('to').locator('input')).toBeFocused();
+	await shot('copy-me');
+	// To me alone isn't to anyone.
+	await page.getByPlaceholder('Subject').fill('Copy to me');
+	await page.locator('.compose .send, .compose button', { hasText: /^Send$/ }).first().click();
+	await expect(page.locator('.toast.show')).toContainText(/recipient/i);
+	// Written from the other address, that one gets it.
+	const from = page.locator('.compose select.from');
+	await from.selectOption({ label: await from.locator('option', { hasText: alias }).first().innerText() });
+	await expect(chips('bcc')).toHaveText([alias]);
+	// Taken off, it stays off.
+	await line('bcc').locator('.rcpt').first().focus();
+	await page.keyboard.press('Backspace');
+	await expect(chips('bcc')).toHaveCount(0);
+	await from.selectOption({ index: 0 });
+	await expect(chips('bcc')).toHaveCount(0);
+	await page.locator('.compose').getByRole('button', { name: 'Discard draft' }).click();
+	// An answer has it too.
+	await set('Writing', 'copy-me', 'Cc');
+	const flight = '/mail?q=' + encodeURIComponent('subject:"Flight confirmation"');
+	await page.goto(flight);
+	await page.locator('.row', { hasText: 'Flight confirmation' }).first().click();
+	await expect(page.locator('.reader-inner h1')).toContainText('Flight confirmation');
+	await page.keyboard.press('r');
+	await expect(chips('cc')).toHaveText([/sam@petrel\.test|Sam/]);
+	await page.locator('.compose').getByRole('button', { name: 'Discard draft' }).click();
+	await set('Writing', 'copy-me', 'No');
+
+	// Lines in the list.
+	await page.goto(flight);
+	const row = page.locator('.list .row', { hasText: 'Flight confirmation' }).first();
+	const snip = row.locator('.r-snip');
+	const height = async () => (await snip.boundingBox())!.height;
+	await set('Appearance', 'preview-lines', 'None');
+	await expect(row).toBeVisible();
+	await expect(snip).toBeHidden();
+	await set('Appearance', 'preview-lines', '1');
+	const one = await height();
+	await set('Appearance', 'preview-lines', '3');
+	expect(await height()).toBeGreaterThan(one * 1.8);
+	await shot('lines-3');
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto(flight);
+	await expect(row).toBeVisible();
+	await shot('lines-phone');
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto('/mail');
+	await set('Appearance', 'preview-lines', 'Automatic');
+});

@@ -545,7 +545,14 @@
 			"weekStart": "Week starts on",
 			"weekStartSub": "In the calendar and wherever a day is picked.",
 			"keys": "Keyboard shortcuts",
-			"keysSub": "Single keys such as E to archive and R to reply, as in Gmail. Off, arrows, Enter, Delete and Ctrl or ⌘ with a key still work."
+			"keysSub": "Single keys such as E to archive and R to reply, as in Gmail. Off, arrows, Enter, Delete and Ctrl or ⌘ with a key still work.",
+			"preview": "Preview in the list",
+			"previewSub": "How many lines of a message show below its subject.",
+			"asDensity": "Automatic",
+			"previewNone": "None",
+			"copyMe": "Copy to myself",
+			"copyMeSub": "Puts your own address on Cc or Bcc of what you write. You can take it off any message.",
+			"copyMeNone": "No"
 		},
 		"p": {
 			"placeholder": "Type a command, folder or name…",

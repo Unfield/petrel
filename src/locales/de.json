@@ -545,7 +545,14 @@
 			"weekStart": "Woche beginnt am",
 			"weekStartSub": "Im Kalender und überall, wo du einen Tag auswählst.",
 			"keys": "Tastenkürzel",
-			"keysSub": "Einzelne Tasten wie E zum Archivieren und R zum Antworten, wie in Gmail. Auch ausgeschaltet gehen Pfeiltasten, Enter, Entf und Tasten mit Strg oder ⌘."
+			"keysSub": "Einzelne Tasten wie E zum Archivieren und R zum Antworten, wie in Gmail. Auch ausgeschaltet gehen Pfeiltasten, Enter, Entf und Tasten mit Strg oder ⌘.",
+			"preview": "Vorschau in der Liste",
+			"previewSub": "Wie viele Zeilen einer Nachricht unter ihrem Betreff stehen.",
+			"asDensity": "Automatisch",
+			"previewNone": "Keine",
+			"copyMe": "Kopie an mich",
+			"copyMeSub": "Setzt deine eigene Adresse in Cc oder Bcc, wenn du etwas schreibst. Du kannst sie bei jeder Nachricht wieder entfernen.",
+			"copyMeNone": "Nein"
 		},
 		"p": {
 			"placeholder": "Befehl, Ordner oder Name…",

@@ -127,6 +127,8 @@ export type Prefs = {
 	eventMinutes?: number; // how long a new event takes (default 60)
 	eventEarly?: boolean; // and ends five or ten minutes early, as Google's speedy meetings
 	eventReminder?: number; // minutes before a new event it reminds of itself; -1 not at all (default 15)
+	previewLines?: 0 | 1 | 2 | 3; // lines of a message shown in the list below its subject (default as the density has it)
+	copyMe?: 'cc' | 'bcc'; // what I write goes to me too, as Outlook offers
 	clock?: '12' | '24'; // hours of a day, 12 with AM and PM or 24 (default as the language has it)
 	weekStart?: 0 | 1 | 6; // the first day of a week: Sunday, Monday or Saturday (default as the language has it)
 	keysOff?: boolean; // single keys such as E and R do nothing, as Gmail and Outlook offer
@@ -209,6 +211,8 @@ export type Compose = {
 	min: boolean;
 	max: boolean;
 	showCc: boolean;
+	/** My own address, put on Cc or Bcc by the setting for it. */
+	copy?: string;
 };
 
 /** A sent message waiting for a reply ("remind me if there's no reply"). */

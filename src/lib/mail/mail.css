@@ -295,6 +295,16 @@ mark.hit { background: color-mix(in oklab, #f5b400 32%, transparent); color: var
 .pm[data-density=spacious] .r-snip { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.45; }
 .pm[data-density=compact] .r-labels { display: none; }
 
+/* As many lines of the message as the settings say, below its subject. */
+.pm[data-preview="0"] .r-sep, .pm[data-preview="0"] .r-snip { display: none; }
+.pm:is([data-preview="1"], [data-preview="2"], [data-preview="3"]) .r-text { white-space: normal; }
+.pm:is([data-preview="1"], [data-preview="2"], [data-preview="3"]) .r-subj { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pm:is([data-preview="1"], [data-preview="2"], [data-preview="3"]) .r-sep { display: none; }
+.pm:is([data-preview="1"], [data-preview="2"], [data-preview="3"]) .r-snip { display: -webkit-box; -webkit-line-clamp: var(--lines); -webkit-box-orient: vertical; overflow: hidden; line-height: 1.45; }
+.pm[data-preview="1"] { --lines: 1; }
+.pm[data-preview="2"] { --lines: 2; }
+.pm[data-preview="3"] { --lines: 3; }
+
 @container list (min-width: 660px) {
   .pm[data-density=compact] .r-main, .pm[data-density=comfortable] .r-main { grid-template-columns: minmax(130px, 200px) minmax(0, 1fr) auto; align-items: center; }
   .pm[data-density=compact] .r-text, .pm[data-density=comfortable] .r-text { grid-column: 2; grid-row: 1; }

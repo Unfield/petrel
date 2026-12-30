@@ -87,6 +87,10 @@ type Prefs struct {
 	EventMinutes  int  `json:"eventMinutes,omitempty"`
 	EventEarly    bool `json:"eventEarly,omitempty"`
 	EventReminder *int `json:"eventReminder,omitempty"`
+	// Lines of a message in the list, 0 to 3, and a copy to oneself of what
+	// one writes, on cc or bcc.
+	PreviewLines *int   `json:"previewLines,omitempty"`
+	CopyMe       string `json:"copyMe,omitempty"`
 	// 12 or 24 hours, and a week's first day (0 Sunday, 1 Monday, 6 Saturday);
 	// unset as the language has them.
 	Clock     string `json:"clock,omitempty"`
@@ -208,6 +212,12 @@ func readPrefs(ctx *kit.Ctx, userID int64) Prefs {
 	}
 	if n := p.EventReminder; n != nil && (*n < -1 || *n > 4*7*24*60) {
 		p.EventReminder = nil
+	}
+	if n := p.PreviewLines; n != nil && (*n < 0 || *n > 3) {
+		p.PreviewLines = nil
+	}
+	if p.CopyMe != "cc" && p.CopyMe != "bcc" {
+		p.CopyMe = ""
 	}
 	if p.Clock != "12" && p.Clock != "24" {
 		p.Clock = ""

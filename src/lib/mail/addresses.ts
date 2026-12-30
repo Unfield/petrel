@@ -103,3 +103,21 @@ export function meant(email: string): string | undefined {
 		: BIG.find((b) => near(name, b.split('.')[0]) && (b.split('.')[1] === rest[0] || (b.endsWith('.com') && ENDS.test(rest[0]))));
 	return big ? email.slice(0, at + 1) + big : undefined;
 }
+
+type Lines = { cc?: string; bcc?: string; copy?: string };
+
+/** The lines of a message with my own address on Cc or Bcc. */
+export function withCopy(c: Lines, on: 'cc' | 'bcc', email: string) {
+	const line = splitAddresses(c[on] ?? '');
+	return { [on]: [...line, email].join(', ') + ', ', copy: email, showCc: true };
+}
+
+/** And without it. */
+export function withoutCopy(c: Lines): { cc?: string; bcc?: string; copy?: undefined } {
+	if (!c.copy) return {};
+	const off = (l = '') => {
+		const left = splitAddresses(l).filter((x) => parseAddress(x).email.toLowerCase() !== c.copy);
+		return left.length ? left.join(', ') + ', ' : '';
+	};
+	return { cc: off(c.cc), bcc: off(c.bcc), copy: undefined };
+}

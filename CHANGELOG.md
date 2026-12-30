@@ -11,6 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Choose how times are written, 1:00 PM or 13:00, in the settings under Appearance: for the list, messages and the calendar.
 - Choose the day a week starts on, Monday, Sunday or Saturday, in the settings under Calendar.
 - Turn off the keyboard shortcuts with single keys in the settings under Reading, as in Gmail. Arrows, Enter, Delete and Ctrl or ⌘ with a key still work.
+- Choose how many lines of a message the list shows below its subject, from none to three, in the settings under Appearance.
+- Get a copy of what you write: a setting under Writing puts your own address on Cc or Bcc, as in Outlook. It follows the address you write from, and you can take it off any message.
 
 ### Fixed
 
