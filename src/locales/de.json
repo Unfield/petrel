@@ -613,6 +613,7 @@
 			"task": "Zu Aufgaben hinzufügen",
 			"goContacts": "Kontakte",
 			"messages": "Nächste / vorige Nachricht darin",
+			"saveClose": "Entwurf speichern und schließen",
 			"page": "In der Nachricht blättern, dann zur nächsten",
 			"space": "Leertaste",
 			"writing": "Beim Schreiben",
@@ -836,6 +837,7 @@
 			"noDue": "Kein Datum",
 			"allDone": "Alles erledigt",
 			"hint": "Zieh eine E-Mail hierher, um eine Aufgabe daraus zu machen.",
+			"hintTouch": "Mit „Zu Aufgaben hinzufügen“ im ⋯-Menü einer E-Mail wird daraus eine Aufgabe.",
 			"checked": "Aufgabe erledigt",
 			"deleted": "Aufgabe gelöscht",
 			"rep": {

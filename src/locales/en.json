@@ -613,6 +613,7 @@
 			"task": "Add to tasks",
 			"goContacts": "Contacts",
 			"messages": "Next / previous message in it",
+			"saveClose": "Save the draft and close",
 			"page": "Scroll the message, then on to the next",
 			"space": "Space",
 			"writing": "While writing",
@@ -836,6 +837,7 @@
 			"noDue": "No date",
 			"allDone": "All done",
 			"hint": "Drag an email here to make a task of it.",
+			"hintTouch": "“Add to Tasks” in an email's ⋯ menu makes a task of it.",
 			"checked": "Task done",
 			"deleted": "Task deleted",
 			"rep": {

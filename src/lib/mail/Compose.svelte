@@ -845,7 +845,7 @@
 		const how = await store.saveDraft(last, h, x);
 		if (how === 'saved') {
 			store.release(c.key);
-			store.notify(t('m.t.draftSaved'));
+			store.notify(t('m.t.draftSaved'), () => (store.composes = [...store.composes, { ...last, min: false, at: undefined }]));
 			store.refreshSoon(600);
 		} else if (held) {
 			// No connection, or an account that can't keep drafts (POP3):
@@ -1333,6 +1333,15 @@
 		if (e.key === 'Escape' && (fmtOpen || laterOpen || tplOpen || moreOpen)) {
 			e.stopPropagation();
 			fmtOpen = laterOpen = tplOpen = moreOpen = false;
+			return;
+		}
+		// As in Gmail: Esc keeps the draft and closes the window. An answer
+		// under its conversation stays, and the shortcuts work again. A
+		// large window gets small first.
+		if (e.key === 'Escape' && !e.isComposing && (inline || !c.max)) {
+			e.stopPropagation();
+			if (inline) (document.activeElement as HTMLElement | null)?.blur();
+			else if (!min) void close();
 			return;
 		}
 		if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {

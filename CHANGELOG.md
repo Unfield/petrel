@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Esc in the window you write in saves the draft and closes it, as in Gmail; Undo opens it again. In an answer below its conversation, Esc gives the keyboard back to the shortcuts.
+
+### Changed
+
+- On a phone, more than two recipients fold up to the first one and how many more there are once you go on to the subject. An address that can't be right stays in sight.
+
 ## [0.32.0] - 2026-12-30
 
 ### Added

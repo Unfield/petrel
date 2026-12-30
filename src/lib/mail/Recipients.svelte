@@ -4,6 +4,7 @@
 	// its end, so nothing typed is ever left out.
 	import { t } from '@ternkit/tern';
 	import { tick } from 'svelte';
+	import { MediaQuery } from 'svelte/reactivity';
 	import { emailsOn, formatAddress, isEmail, meant, parseAddress, splitAddresses } from './addresses';
 	import { anchored } from './anchored';
 	import Icon from './Icon.svelte';
@@ -42,8 +43,10 @@
 	// The line may change from outside too (an @mention adds someone).
 	const typing = $derived(term && value.endsWith(term) ? term : '');
 	const chips = $derived(splitAddresses(typing ? value.slice(0, -typing.length) : value));
-	const FEW = 4;
-	const shown = $derived(within || chips.length <= FEW ? chips : chips.slice(0, FEW - 1));
+	// Fewer on a phone; one that can't be sent to is always in sight.
+	const phone = new MediaQuery('max-width: 720px');
+	const few = $derived(phone.current ? 2 : 4);
+	const shown = $derived(within || chips.length <= few || chips.slice(few - 1).some((c) => !isEmail(parseAddress(c).email)) ? chips : chips.slice(0, few - 1));
 
 	/** The same address can be on a line twice, in a draft or a link. */
 	const keyed = $derived(shown.map((c, i) => ({ c, key: `${shown.slice(0, i).filter((x) => x === c).length}:${c}` })));
@@ -205,6 +208,7 @@
 			return focusChip(to);
 		}
 		if (picked && (e.key === 'Backspace' || e.key === 'Delete')) return (e.preventDefault(), removePicked());
+		if (e.key === 'Escape' && picked) e.stopPropagation();
 		if (e.key !== 'Shift') picked = null;
 		if (e.key === 'Backspace' || e.key === 'Delete') (e.preventDefault(), void remove(i));
 		else if (e.key === 'Enter' || e.key === 'F2') (e.preventDefault(), void edit(i));
@@ -249,7 +253,7 @@
 	oncut={(e) => copy(e, true)}
 	onpaste={(e) => e.target !== input && (input?.focus(), pasted(e))}
 >
-	<div class={['rcpts', { over, used }]} onclick={(e) => e.target === e.currentTarget && input?.focus()}>
+	<div class={['rcpts', { over, used, line: phone.current && shown.length < chips.length }]} onclick={(e) => e.target === e.currentTarget && input?.focus()}>
 	{#each keyed as { c, key }, i (key)}
 		{const a = $derived(parseAddress(c))}
 		{const bad = $derived(!isEmail(a.email))}
@@ -343,6 +347,21 @@
 	/* No empty line of its own below full ones until it's needed. */
 	.rcpts:not(.used) .rcpt ~ input {
 		flex-basis: 12px;
+		min-width: 0;
+	}
+	/* Folded up on a phone: one line. */
+	.rcpts.line {
+		flex-wrap: nowrap;
+	}
+	.rcpts.line .rcpt {
+		min-width: 0;
+	}
+	.rcpts.line .rest {
+		flex: none;
+	}
+	.rcpts.line .rcpt ~ input {
+		flex: 1 1 0;
+		width: 0;
 		min-width: 0;
 	}
 	.rcpt {

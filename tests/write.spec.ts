@@ -1011,3 +1011,61 @@ test('on a phone the buttons are one row, the rest is in the menu by name', asyn
 	await page.setViewportSize({ width: 1280, height: 860 });
 	await expect(page.getByTestId('availability')).toBeVisible();
 });
+
+test('Esc keeps the draft and closes the window, and Undo opens it again', async () => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await compose();
+	await page.keyboard.type('esc.one@example.com');
+	await page.keyboard.press('Enter');
+	await page.getByPlaceholder('Subject').fill('Closed with Esc');
+	await page.keyboard.press('Tab');
+	await page.keyboard.type('Half a thought');
+	// A menu closes by itself first.
+	await page.locator('.compose').getByRole('button', { name: 'Formatting' }).click();
+	await expect(page.locator('.pop.fmt')).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(page.locator('.pop.fmt')).toHaveCount(0);
+	await expect(page.locator('.compose')).toHaveCount(1);
+	await body().focus();
+	await page.keyboard.press('Escape');
+	await expect(page.locator('.compose')).toHaveCount(0);
+	await expect(page.locator('.toast')).toContainText('Draft saved');
+	await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+	await expect(body()).toContainText('Half a thought');
+	await expect(page.getByPlaceholder('Subject')).toHaveValue('Closed with Esc');
+	await expect(line('to').locator('.rcpt')).toHaveCount(1);
+	// Saved once more, it is still one draft.
+	await body().focus();
+	await page.keyboard.press('Escape');
+	await expect(page.locator('.toast')).toContainText('Draft saved');
+	await page.goto('/mail?folder=drafts');
+	await expect(page.locator('.list .row', { hasText: 'Closed with Esc' })).toHaveCount(1);
+	await page.goto('/mail');
+});
+
+test('on a phone, recipients fold up, but not a wrong address', async () => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/mail');
+	await page.locator('.fab').click();
+	await line('to').locator('input').focus();
+	for (const a of ['anna.margarethe.mustermann@example.com', 'bernd@example.com', 'clara@example.com']) {
+		await page.keyboard.type(a);
+		await page.keyboard.press('Enter');
+	}
+	await expect(line('to').locator('.rcpt')).toHaveCount(3);
+	await page.getByPlaceholder('Subject').focus();
+	await expect(line('to').locator('.rcpt')).toHaveCount(1);
+	await expect(line('to').locator('.rest')).toHaveText('+2 more');
+	await shot('phone-folded');
+	// All on one line, beside each other.
+	expect((await line('to').boundingBox())!.height).toBeLessThan(50);
+	await line('to').locator('.rest').click();
+	await expect(line('to').locator('.rcpt')).toHaveCount(3);
+	await page.keyboard.type('not an address');
+	await page.keyboard.press('Enter');
+	await page.getByPlaceholder('Subject').focus();
+	await expect(line('to').locator('.rcpt.bad')).toBeVisible();
+	await page.locator('.compose').getByRole('button', { name: 'Discard draft' }).click();
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto('/mail');
+});

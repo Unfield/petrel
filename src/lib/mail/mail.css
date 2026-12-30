@@ -825,7 +825,10 @@ button.lchip:hover { filter: brightness(1.08); }
   .atts-save { justify-content: flex-start; padding-inline: 14px; }
 }
 /* Small controls take a finger's width around them. */
+.by-touch { display: none !important; }
 @media (pointer: coarse) {
+  .pm .by-mouse { display: none; }
+  .pm .by-touch { display: revert !important; }
   .r-star { position: relative; }
   .r-star::after { content: ''; position: absolute; inset: -12px -14px -10px -10px; }
   .pm .rcpt button { position: relative; }

@@ -195,7 +195,7 @@
 			</div>
 		{/each}
 		{#if !groups.length}
-			<div class="tk-none"><Icon name="checkSquare" size={26} /><b>{done.length ? t('m.tk.allDone') : t('m.tk.none')}</b><span>{t('m.tk.hint')}</span></div>
+			<div class="tk-none"><Icon name="checkSquare" size={26} /><b>{done.length ? t('m.tk.allDone') : t('m.tk.none')}</b><span class="by-mouse">{t('m.tk.hint')}</span><span class="by-touch">{t('m.tk.hintTouch')}</span></div>
 		{/if}
 		{#if done.length}
 			<button class="tk-more" aria-expanded={doneOpen} onclick={() => (doneOpen = !doneOpen)}>{doneOpen ? '▾' : '▸'} {t('m.tk.doneTitle')} · {done.length}</button>
