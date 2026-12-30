@@ -1420,7 +1420,8 @@ export class MailStore {
 
 	async saveEvent(e: { id: string; calendar: string; title: string; start: string; end: string; allDay: boolean; location: string; description: string; repeat: string; rule?: RepeatRule; away: boolean; focus?: boolean; show?: 'busy' | 'free'; private?: boolean; reminder?: number; uid?: string; url?: string; invite?: boolean; attendees?: Person[]; occurrence?: string; scope?: SeriesScope }, undo?: () => void): Promise<boolean> {
 		try {
-			await post('/api/cal/event', { ...e, zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+			const { id } = await post<{ id: string }>('/api/cal/event', { ...e, zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+			if (e.uid) this.#made = { uid: e.uid, id };
 			this.notify(t('cal.saved'), undo);
 			this.eventsChanged++;
 			// A colleague's calendar says nothing about which mailbox is mine.
@@ -1431,6 +1432,22 @@ export class MailStore {
 			this.#failed(err);
 			return false;
 		}
+	}
+
+	/** The event made last, for Undo. */
+	#made: { uid: string; id: string } | null = null;
+	async dropEvent(uid: string) {
+		if (this.#made?.uid !== uid) return;
+		const { id } = this.#made;
+		this.#made = null;
+		try {
+			await post('/api/cal/delete', { id });
+			this.notify(t('cal.deleted'));
+		} catch (err) {
+			this.#failed(err);
+		}
+		this.eventsChanged++;
+		this.calendarTurn++;
 	}
 
 	/** Answers an invitation in my calendar; the organizer hears by mail. */

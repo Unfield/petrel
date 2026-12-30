@@ -3,6 +3,7 @@
 	import { i18n, t, type MessageKey } from '@ternkit/tern';
 	import EventPeek from './EventPeek.svelte';
 	import EventPeople from './EventPeople.svelte';
+	import EventMenu from './EventMenu.svelte';
 	import { modal } from './focus';
 	import Icon from './Icon.svelte';
 	import { ask } from './question.svelte';
@@ -458,6 +459,54 @@
 		peek = { e, at: (ev.currentTarget as HTMLElement).getBoundingClientRect() };
 	}
 
+	// What else an event does: a menu on right-click, and Delete.
+	let menuFor = $state<{ e: CalEvent; x: number; y: number } | null>(null);
+	const acts = (e: CalEvent) => (el: HTMLElement) => {
+		const menu = (ev: MouseEvent) => {
+			if (ev.shiftKey || e.locked) return; // the browser's own
+			ev.preventDefault();
+			window.dispatchEvent(new CustomEvent('petrel:closemenus'));
+			peek = null;
+			const r = el.getBoundingClientRect();
+			// From the keyboard it has no place of its own.
+			menuFor = { e, x: ev.clientX || r.left + 12, y: ev.clientY || r.bottom };
+		};
+		const key = (ev: KeyboardEvent) => {
+			if ((ev.key !== 'Delete' && ev.key !== 'Backspace') || ev.metaKey || ev.ctrlKey || ev.altKey || ev.repeat || readonly(e)) return;
+			ev.preventDefault();
+			ev.stopPropagation();
+			void remove(e);
+		};
+		el.addEventListener('contextmenu', menu);
+		el.addEventListener('keydown', key);
+		return () => {
+			el.removeEventListener('contextmenu', menu);
+			el.removeEventListener('keydown', key);
+		};
+	};
+	/** Esc while something is dragged leaves it where it was. */
+	function escapable(stop: (e: PointerEvent) => void) {
+		const key = (k: KeyboardEvent) => {
+			if (k.key !== 'Escape') return;
+			k.preventDefault();
+			k.stopImmediatePropagation();
+			off();
+			stop(new PointerEvent('pointercancel'));
+			// Letting go then is no click on it.
+			const eat = (c: Event) => (c.preventDefault(), c.stopPropagation());
+			addEventListener('click', eat, true);
+			addEventListener('pointerup', () => setTimeout(() => removeEventListener('click', eat, true)), { once: true });
+		};
+		const off = () => {
+			removeEventListener('keydown', key, true);
+			removeEventListener('pointerup', off);
+			removeEventListener('pointercancel', off);
+		};
+		addEventListener('keydown', key, true);
+		addEventListener('pointerup', off);
+		addEventListener('pointercancel', off);
+	}
+
 	// Closing the editor asks before it loses what was typed.
 	let before = '';
 	function edit(ed: Edit) {
@@ -551,7 +600,15 @@
 		const scope = editing.id && !(repeats && !editing.exception) ? await scopeFor(editing) : '';
 		if (scope === null || !editing) return;
 		saving = true;
-		if (await persist(repeats || !editing.id ? editing : { ...editing, rule: undefined }, scope)) editing = null;
+		// Undo takes a new event away again, or puts back what one was like.
+		// A series changed as a whole has other occurrences now.
+		const { uid } = editing;
+		const back = !editing.id
+			? () => void store.dropEvent(uid)
+			: !was.occurrence || scope === 'this'
+				? () => void persist(was.occurrence ? { ...was, rule: undefined } : was, scope).then(load)
+				: undefined;
+		if (await persist(repeats || !editing.id ? editing : { ...editing, rule: undefined }, scope, back)) editing = null;
 		saving = false;
 		load();
 	}
@@ -674,6 +731,7 @@
 		addEventListener('pointermove', onmove);
 		addEventListener('pointerup', onup);
 		addEventListener('pointercancel', onup);
+		escapable(onup);
 	}
 
 	/** Moves an event there, shown at once; Undo puts it back. */
@@ -726,6 +784,7 @@
 		addEventListener('pointermove', onmove);
 		addEventListener('pointerup', onup);
 		addEventListener('pointercancel', onup);
+		escapable(onup);
 	}
 
 	// Dragging to another day of the month.
@@ -756,6 +815,7 @@
 		addEventListener('pointermove', onmove);
 		addEventListener('pointerup', onup);
 		addEventListener('pointercancel', onup);
+		escapable(onup);
 	}
 
 	async function remove(e: CalEvent) {
@@ -768,9 +828,12 @@
 	/** The event the editor is open for. */
 	let edited = $state.raw<CalEvent | null>(null);
 	function editPeeked() {
-		if (!peek || readonly(peek.e)) return;
-		edited = peek.e;
-		edit(toEdit(peek.e));
+		if (peek) editThis(peek.e);
+	}
+	function editThis(e: CalEvent) {
+		if (readonly(e)) return;
+		edited = e;
+		edit(toEdit(e));
 		peek = null;
 	}
 
@@ -939,13 +1002,13 @@
 		<div class="gap"></div>
 	{:else if 'bar' in x}
 		{const { e, span, before, after } = $derived(x.bar)}
-		<button class={['chip-ev solid bar', look(e), { before, after, carried: carried?.e === e }]} style:--c={e.color} style:--span={span} onpointerdown={(ev) => carry(ev, e, heldDay(ev, d, span))} onclick={(ev) => open(e, ev)} title={tip(e)}>{#if !e.allDay && !before}<i>{time(new Date(e.start))}</i>{/if}{@render lock(e)}{e.title || t('cal.untitled')}</button>
+		<button class={['chip-ev solid bar', look(e), { before, after, carried: carried?.e === e }]} style:--c={e.color} style:--span={span} onpointerdown={(ev) => carry(ev, e, heldDay(ev, d, span))} onclick={(ev) => open(e, ev)} {@attach acts(e)} title={tip(e)}>{#if !e.allDay && !before}<i>{time(new Date(e.start))}</i>{/if}{@render lock(e)}{e.title || t('cal.untitled')}</button>
 	{:else if 'cake' in x}
 		{@render cake(x.cake)}
 	{:else if 'task' in x}
 		{@render taskChip(x.task, d)}
 	{:else}
-		<button class={['chip-ev', look(x.e), { carried: carried?.e === x.e }]} style:--c={x.e.color} onpointerdown={(ev) => carry(ev, x.e, d)} onclick={(ev) => open(x.e, ev)} title={tip(x.e)}><i>{time(new Date(x.e.start))}</i>{@render lock(x.e)}{x.e.title || t('cal.untitled')}</button>
+		<button class={['chip-ev', look(x.e), { carried: carried?.e === x.e }]} style:--c={x.e.color} onpointerdown={(ev) => carry(ev, x.e, d)} onclick={(ev) => open(x.e, ev)} {@attach acts(x.e)} title={tip(x.e)}><i>{time(new Date(x.e.start))}</i>{@render lock(x.e)}{x.e.title || t('cal.untitled')}</button>
 	{/if}
 {/snippet}
 
@@ -999,7 +1062,7 @@
 					<div class={['aday', { today: sameDay(d, today), past: +new Date(e.end) < Date.now() }]}>
 						<div class="adate"><b>{d.getDate()}</b><span>{fmt({ weekday: 'short', month: 'short', ...(d.getFullYear() !== today.getFullYear() ? { year: 'numeric' } : {}) }, d)}</span></div>
 						<div class="alist">
-							<button class="aev" style:--c={e.color} onclick={(ev) => openFound(e, ev)}>
+							<button class="aev" style:--c={e.color} onclick={(ev) => openFound(e, ev)} {@attach acts(e)}>
 								<span class="dot"></span>
 								<span class="atime">{e.allDay ? t('cal.allDay') : `${time(d)} – ${long(e) ? fmt({ weekday: 'short', hour: 'numeric', minute: '2-digit' }, new Date(e.end)) : time(new Date(e.end))}`}</span>
 								<b>{e.title || t('cal.untitled')}</b>{#if e.repeat}<span class="aloc" title={t('cal.repeats')}><Icon name="refresh" size={13} /></span>{/if}{#if e.location}<span class="aloc">{e.location}</span>{/if}
@@ -1038,7 +1101,7 @@
 						<div class="alist">
 							{#each cakes as b (b.c.email)}{@render cake(b)}{/each}
 							{#each list as e (e.id + e.start)}
-								<button class={['aev', look(e)]} title={tip(e)} style:--c={e.color} onclick={(ev) => open(e, ev)}>
+								<button class={['aev', look(e)]} title={tip(e)} style:--c={e.color} onclick={(ev) => open(e, ev)} {@attach acts(e)}>
 									<span class="dot"></span>
 									<span class="atime">{when(e, d)}</span>
 									<b>{@render lock(e)}{e.title || t('cal.untitled')}</b>{#if e.location}<span class="aloc">{e.location}</span>{/if}
@@ -1094,6 +1157,7 @@
 							style:translate={g?.px ? `${g.px}px 0` : undefined}
 							onpointerdown={(ev) => grab(ev, p.e, key, false)}
 							onclick={(ev) => open(p.e, ev)}
+							{@attach acts(p.e)}
 						>
 							<b>{@render lock(p.e)}{p.e.title || t('cal.untitled')}</b><span>{g ? time(new Date(+new Date(p.e.start) + (g.dy / HOUR) * 3600e3)) + ' – ' + time(new Date(+new Date(p.e.end) + ((g.dy + g.dh) / HOUR) * 3600e3)) : time(new Date(p.e.start))}{p.e.location ? ' · ' + p.e.location : ''}</span>
 							{#if movable}<span class="ev-resize" aria-hidden="true" onpointerdown={(ev) => (ev.stopPropagation(), grab(ev, p.e, key, true))}></span>{/if}
@@ -1222,7 +1286,7 @@
 			<div class="alist">
 				{#each birthdays(d) as b (b.c.email)}{@render cake(b)}{/each}
 				{#each on(d) as e (e.id + e.start)}
-					<button class={['aev', look(e)]} title={tip(e)} style:--c={e.color} onclick={(ev) => open(e, ev)}>
+					<button class={['aev', look(e)]} title={tip(e)} style:--c={e.color} onclick={(ev) => open(e, ev)} {@attach acts(e)}>
 						<span class="dot"></span><span class="atime">{when(e, d, true)}</span><b>{@render lock(e)}{e.title || t('cal.untitled')}</b>
 					</button>
 				{/each}
@@ -1248,6 +1312,23 @@
 		onduplicate={() => duplicate(toEdit(e))}
 		ondelete={() => remove(e)}
 		onclose={() => (peek = null)}
+	/>
+{/if}
+
+{#if menuFor}
+	{const m = $derived(menuFor)}
+	{const me = $derived(myAttendee(toEdit(m.e)))}
+	<EventMenu
+		x={m.x}
+		y={m.y}
+		readonly={readonly(m.e)}
+		copies={!m.e.locked}
+		answers={!readonly(m.e) && !mayInvite(toEdit(m.e)) && !!me}
+		onanswer={(s) => answer(m.e, s)}
+		onedit={() => editThis(m.e)}
+		onduplicate={() => duplicate(toEdit(m.e))}
+		ondelete={() => remove(m.e)}
+		onclose={() => (menuFor = null)}
 	/>
 {/if}
 

@@ -925,3 +925,70 @@ test('an event’s location is suggested from guests, contacts and other events'
 	await expect(options.first()).toBeVisible();
 	await shot('place-phone');
 });
+
+test('an event: undone, right-clicked, double-clicked, deleted by key, and a drag called off', async () => {
+	const t = `Rowan ${tag}`;
+	const undo = page.locator('.toast').getByRole('button', { name: 'Undo' });
+	await page.setViewportSize({ width: 1280, height: 860 });
+	await page.goto('/mail?view=calendar');
+	await press('w');
+	for (let i = 0; i < 3; i++) await press('j'); // a week nothing else is in
+	const make = async () => {
+		await draw(2, 13, 14);
+		await page.keyboard.type(t);
+		await page.keyboard.press('Enter');
+		await expect(dialog()).toHaveCount(0);
+		await expect(ev(t)).toHaveCount(1);
+	};
+	// Making one is undone.
+	await make();
+	await undo.click();
+	await expect(ev(t)).toHaveCount(0);
+	await make();
+	// So is changing one; a double click opens it for that.
+	await ev(t).dblclick();
+	await expect(dialog().locator('.ev-title')).toHaveValue(t);
+	await dialog().getByLabel('Start time').fill('15:00');
+	await dialog().getByRole('button', { name: 'Save' }).click();
+	await expect(ev(t)).toContainText('3:00');
+	await undo.click();
+	await expect(ev(t)).toContainText('1:00');
+	// Esc while dragging: it stays, and letting go opens nothing.
+	const b = (await ev(t).boundingBox())!;
+	await page.mouse.move(b.x + 15, b.y + 12);
+	await page.mouse.down();
+	await page.mouse.move(b.x + 15, b.y + 12 + 2 * HOUR, { steps: 5 });
+	await expect(ev(t)).toContainText('3:00');
+	await page.keyboard.press('Escape');
+	await expect(ev(t)).toContainText('1:00');
+	await page.mouse.up();
+	await page.waitForTimeout(300);
+	await expect(ev(t)).toContainText('1:00');
+	await expect(peek()).toHaveCount(0);
+	// Looked at and closed, the keyboard is back on it.
+	await ev(t).focus();
+	await page.keyboard.press('Enter');
+	await expect(peek()).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(peek()).toHaveCount(0);
+	await expect(ev(t)).toBeFocused();
+	await page.keyboard.press('Delete');
+	await expect(ev(t)).toHaveCount(0);
+	await undo.click();
+	await expect(ev(t)).toHaveCount(1);
+	// The menu.
+	const menu = page.getByTestId('event-menu');
+	await ev(t).click({ button: 'right' });
+	await expect(menu.getByRole('menuitem')).toHaveText(['Edit event', 'Duplicate', 'Delete']);
+	await shot('menu');
+	await page.keyboard.press('Escape');
+	await expect(menu).toHaveCount(0);
+	await ev(t).click({ button: 'right' });
+	await menu.getByRole('menuitem', { name: 'Duplicate' }).click();
+	await expect(dialog().locator('.ev-title')).toHaveValue(new RegExp(t));
+	await page.keyboard.press('Escape');
+	await expect(dialog()).toHaveCount(0);
+	await ev(t).click({ button: 'right' });
+	await menu.getByRole('menuitem', { name: 'Delete' }).click();
+	await expect(ev(t)).toHaveCount(0);
+});

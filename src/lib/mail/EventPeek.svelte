@@ -3,6 +3,7 @@
 	// whom, my answer; editing it is one more click, as in Gmail and Outlook.
 	import { t, type MessageKey } from '@ternkit/tern';
 	import { formatAddresses } from './addresses';
+	import { modal } from './focus';
 	import Icon from './Icon.svelte';
 	import ProposeForm from './ProposeForm.svelte';
 	import type { MailStore } from './store.svelte';
@@ -44,6 +45,7 @@
 	} = $props();
 
 	let proposing = $state(false);
+	const since = performance.now();
 	const fmt = (o: Intl.DateTimeFormatOptions, d: Date) => new Intl.DateTimeFormat(locale(), o).format(d);
 	const when = $derived.by(() => {
 		const s = new Date(e.start);
@@ -93,9 +95,10 @@
 </script>
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-<div class="peek-scrim" onclick={onclose}></div>
+<!-- The second click of a double click lands here: it edits, as in Outlook. -->
+<div class="peek-scrim" onclick={(ev) => (ev.detail === 2 && !readonly && performance.now() - since < 600 ? onedit() : onclose())}></div>
 {#key e.id + e.start}
-	<div class="peek" role="dialog" tabindex="-1" aria-label={e.title || t('cal.untitled')} {@attach place} style:--c={e.color} data-testid="event-peek">
+	<div class="peek" role="dialog" tabindex="-1" aria-label={e.title || t('cal.untitled')} {@attach modal} {@attach place} style:--c={e.color} data-testid="event-peek">
 		<div class="bar">
 			{#if !readonly}<button class="tb" onclick={onedit} title={t('cal.edit')} aria-label={t('cal.edit')} data-testid="peek-edit"><Icon name="edit" /></button>{/if}
 			{#if !e.locked}<button class="tb" onclick={onduplicate} title={readonly ? t('cal.feed.copy') : t('cal.duplicate')} aria-label={readonly ? t('cal.feed.copy') : t('cal.duplicate')}><Icon name="copy" /></button>{/if}
