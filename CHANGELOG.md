@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- A file still uploading in an answer under its conversation was lost when you went to another conversation. It arrives now, and the draft is saved with it.
+- Forwarding a message that couldn't be loaded, such as without a connection, sent only its first lines and none of its files. Petrel says so now instead of opening it.
+- A double click on Reply, or on a draft, could open it twice on a slow connection.
+
 ## [0.42.0] - 2026-12-30
 
 ### Added

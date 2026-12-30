@@ -29,8 +29,9 @@
 
 	let custom = $state('');
 	function go(d: Date) {
+		const which = items;
 		onclose();
-		store.snooze(items, d);
+		store.snooze(which, d);
 	}
 </script>
 

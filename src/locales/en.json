@@ -210,7 +210,8 @@
 			"sweptLater": "New mail from {email} skips the inbox from now on",
 			"sweptOn": "Mail from {email} is swept from now on",
 			"sweptGoesOn": "Petrel keeps doing this.",
-			"sweepOff": "Mail from {email} is no longer swept"
+			"sweepOff": "Mail from {email} is no longer swept",
+			"notLoaded": "The message couldn’t be loaded: {x}"
 		},
 		"undo": "Undo",
 		"empty": {

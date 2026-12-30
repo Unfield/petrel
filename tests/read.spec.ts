@@ -137,6 +137,68 @@ test('what is typed while an answer opens goes into it', async () => {
 	await expect.poll(drafts, { timeout: 10_000 }).toEqual([]);
 });
 
+/** The message itself takes a while, or fails. */
+const slowMessage = (ms: number, fail = false) =>
+	page.evaluate(([ms, fail]) => {
+		const w = window as unknown as { real?: typeof fetch };
+		w.real ??= window.fetch;
+		window.fetch = async (...a) => {
+			if (/\/api\/mail\/message\?/.test(String(a[0]))) {
+				await new Promise((ok) => setTimeout(ok, ms as number));
+				if (fail) throw new TypeError('Failed to fetch');
+			}
+			return w.real!(...a);
+		};
+	}, [ms, fail] as const);
+
+test('a double click on Reply opens one answer, and a forward needs the whole message', async () => {
+	await page.goto('/mail');
+	const row = page.locator('.row', { hasText: 'Q4 roadmap' });
+	await expect(row).toBeVisible();
+	await slowMessage(700);
+	await row.click();
+	await page.locator('.reply-bar').getByRole('button', { name: 'Reply', exact: true }).dblclick();
+	await expect(inline()).toHaveCount(1);
+	await page.waitForTimeout(400);
+	await expect(page.locator('.compose')).toHaveCount(1);
+	await page.locator('.c-foot > .tb').last().click();
+	await expect(page.locator('.compose')).toHaveCount(0);
+	await page.goto('/mail');
+	await expect(row).toBeVisible();
+	await slowMessage(100, true);
+	await row.click();
+	await page.locator('.reply-bar').getByRole('button', { name: 'Forward', exact: true }).click();
+	await expect(page.locator('.toast.show')).toContainText('couldn’t be loaded');
+	await expect(page.locator('.compose')).toHaveCount(0);
+});
+
+test('a file arrives in an answer left meanwhile', async () => {
+	await roadmap();
+	await page.locator('.reply-bar').getByRole('button', { name: 'Reply', exact: true }).click();
+	await expect(inline()).toHaveCount(1);
+	await page.keyboard.type('Numbers attached');
+	let go = () => {};
+	const wait = new Promise<void>((ok) => (go = ok));
+	await page.route('**/api/mail/upload', async (r) => (await wait, r.continue()));
+	await page.locator('.compose input[type=file]').first().setInputFiles({ name: 'numbers.txt', mimeType: 'text/plain', buffer: Buffer.from('1 2 3') });
+	await expect(page.locator('.compose')).toContainText('numbers.txt');
+	await page.locator('.row', { hasText: 'API rate limits' }).click();
+	await expect(page.locator('.reader-inner h1')).toContainText('API rate limits');
+	const drafted = page.waitForRequest((r) => r.url().endsWith('/api/mail/draft') && r.postDataJSON().attachments.length === 1, { timeout: 12_000 });
+	go();
+	const draft = (await drafted).postDataJSON();
+	expect(draft.attachments[0].upload).toBeTruthy();
+	expect(draft.text).toContain('Numbers attached');
+	await page.unrouteAll({ behavior: 'wait' });
+	await page.locator('.row', { hasText: 'Q4 roadmap' }).click();
+	await expect(inline()).toContainText('numbers.txt');
+	await expect(body()).toContainText('Numbers attached');
+	await page.locator('.c-foot > .tb').last().click();
+	await expect(inline()).toHaveCount(0);
+	const left = async () => ((await (await page.request.get('/api/mail/messages?account=all&mailbox=drafts&limit=50')).json()).messages as { preview: string }[]).filter((m) => m.preview.includes('Numbers attached')).length;
+	await expect.poll(left, { timeout: 10_000 }).toBe(0);
+});
+
 test('an unfinished answer is kept as one draft, and never twice', async () => {
 	await roadmap();
 	await page.locator('.reply-bar').getByRole('button', { name: 'Reply', exact: true }).click();

@@ -495,6 +495,7 @@
 		const start = store.starting;
 		if (start && !mod && (e.key.length === 1 || e.key === 'Backspace')) {
 			e.preventDefault(); // nor does Space press the button again
+			if (e.repeat && e.key !== 'Backspace') return; // the shortcut, held down
 			start.typed = e.key === 'Backspace' ? start.typed.slice(0, -1) : start.typed + e.key;
 			return;
 		}

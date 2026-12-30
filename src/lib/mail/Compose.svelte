@@ -1,3 +1,9 @@
+<script module lang="ts">
+	/** Files on their way, to try again those that didn't arrive: also when
+	 * the message has moved to another window meanwhile. */
+	const sources = new Map<number, File>();
+</script>
+
 <script lang="ts">
 	import { t } from '@ternkit/tern';
 	import { onDestroy, onMount, untrack } from 'svelte';
@@ -31,6 +37,11 @@
 	import { FONTS as FONT_CSS, writeStyle, escapeHTML, fmtSize, isMac, isPicture, locale, pictureURL, smallerPicture, signatureBlock, signatureOf, fileExt } from './util';
 
 	let { store, c, inline = false }: { store: MailStore; c: Compose; inline?: boolean } = $props();
+	// Under a conversation c goes with it, or is another's: what still runs
+	// then, such as an upload, finds its message by this.
+	const me = untrack(() => c.key);
+	let gone = false;
+	onDestroy(() => (gone = true));
 	// A begun answer whose conversation isn't open waits as a minimized window.
 	const min = $derived(!inline && (c.min || (!!c.at && store.inline)));
 	let root = $state<HTMLDivElement>();
@@ -52,7 +63,7 @@
 	let saveTimer: ReturnType<typeof setTimeout>;
 	let seq = 0;
 
-	const update = (patch: Partial<Compose>) => store.updateCompose(c.key, patch);
+	const update = (patch: Partial<Compose>) => store.updateCompose(me, patch);
 	const html = () => nestLists(release(body?.innerHTML ?? ''));
 	/** Someone else's HTML, its pictures held until they may load. */
 	const guard = (h: string) => (c.images ? h : holdBack(h, store.identities.map((i) => i.signature + (i.replySignature ?? '')).join('') + store.signatures.map((s) => s.html).join('')));
@@ -65,16 +76,18 @@
 	onMount(() => {
 		void store.loadSignatures();
 		const el = body!;
-		el.innerHTML = guard(store.editors.get(c.key)?.() ?? c.html);
+		el.innerHTML = guard(store.editors.get(me)?.() ?? c.html);
 		held = countHeld(el);
 		const mine = () => release(el.innerHTML);
-		store.editors.set(c.key, mine);
-		if (store.unsaved.delete(c.key)) changed();
-		const focus = (e: Event) => (e as CustomEvent<number>).detail === c.key && (writeOn(), root?.scrollIntoView({ block: 'nearest' }));
+		store.editors.set(me, mine);
+		if (store.unsaved.delete(me)) changed();
+		const focus = (e: Event) => (e as CustomEvent<number>).detail === me && (writeOn(), root?.scrollIntoView({ block: 'nearest' }));
 		addEventListener('petrel:focuscompose', focus);
+		const elsewhere = (e: Event) => (e as CustomEvent<number>).detail === me && changed();
+		addEventListener('petrel:draftchanged', elsewhere);
 		const quote = (e: Event) => {
 			const d = (e as CustomEvent<{ key: number; html: string }>).detail;
-			if (d.key !== c.key) return;
+			if (d.key !== me) return;
 			writeOn();
 			document.execCommand('insertHTML', false, guard(d.html));
 			writeOn();
@@ -86,12 +99,13 @@
 		if (!min) start();
 		return () => {
 			removeEventListener('petrel:focuscompose', focus);
+			removeEventListener('petrel:draftchanged', elsewhere);
 			removeEventListener('petrel:quote', quote);
 			// Its text stays for the next place it's shown in, unless it was
 			// closed or sent, or that place has it already.
-			if (store.editors.get(c.key) !== mine) return;
+			if (store.editors.get(me) !== mine) return;
 			const last = mine();
-			store.editors.set(c.key, () => last);
+			store.editors.set(me, () => last);
 		};
 	});
 	function start() {
@@ -128,8 +142,10 @@
 	// Every change is kept in the store at once, and saved to the server's
 	// Drafts a few seconds after typing stops.
 	function changed() {
+		store.unsaved.add(me);
+		// The window it is in now has the text, and saves it.
+		if (gone) return void dispatchEvent(new CustomEvent('petrel:draftchanged', { detail: me }));
 		dirty = true;
-		store.unsaved.add(c.key);
 		hasSig = !!body?.querySelector('[data-signature]');
 		clearTimeout(editTimer);
 		editTimer = setTimeout(() => {
@@ -145,7 +161,7 @@
 	const filesKey = () => c.attachments.map((a) => a.key).join();
 
 	/** Keeps the text in this browser until the server has it. */
-	const hold = () => ((c.to + c.subject).trim() || text()) && store.keepDraft(store.composes.find((x) => x.key === c.key) ?? c, html(), plain());
+	const hold = () => ((c.to + c.subject).trim() || text()) && store.keepDraft(store.composes.find((x) => x.key === me) ?? c, html(), plain());
 
 	/** The last save didn't reach the server: it's tried again. */
 	let unsaved = $state(false);
@@ -155,20 +171,20 @@
 		if (c.attachments.some((a) => a.progress !== undefined)) return void (saveTimer = setTimeout(save, 2000));
 		saving = true;
 		dirty = false;
-		store.unsaved.delete(c.key);
-		const latest = store.composes.find((x) => x.key === c.key);
+		store.unsaved.delete(me);
+		const latest = store.composes.find((x) => x.key === me);
 		const saved = filesKey();
 		const how = latest ? await store.saveDraft(latest, html(), plain()) : 'saved';
 		saving = false;
-		if (!store.composes.some((x) => x.key === c.key)) return; // closed or sent meanwhile
+		if (gone || !store.composes.some((x) => x.key === me)) return; // closed or sent meanwhile
 		unsaved = how === 'later';
 		if (how === 'saved') {
 			savedAt = new Date();
 			draftFiles = saved;
-			if (!dirty) store.release(c.key);
+			if (!dirty) store.release(me);
 		} else if (how === 'later') {
 			dirty = true;
-			store.unsaved.add(c.key);
+			store.unsaved.add(me);
 			hold();
 			clearTimeout(saveTimer);
 			saveTimer = setTimeout(save, 30_000);
@@ -872,7 +888,7 @@
 	// ─── Attachments ──────────────────────────────────────
 
 	function patchFile(key: number, patch: Partial<OutFile>) {
-		const cur = store.composes.find((x) => x.key === c.key);
+		const cur = store.composes.find((x) => x.key === me);
 		if (cur) update({ attachments: cur.attachments.map((a) => (a.key === key ? { ...a, ...patch } : a)) });
 	}
 
@@ -953,13 +969,11 @@
 				continue;
 			}
 			const key = Date.now() * 100 + seq++;
-			update({ attachments: [...(store.composes.find((x) => x.key === c.key)?.attachments ?? []), { key, name: f.name, size: f.size, type: f.type, progress: 0 }] });
+			update({ attachments: [...(store.composes.find((x) => x.key === me)?.attachments ?? []), { key, name: f.name, size: f.size, type: f.type, progress: 0 }] });
 			sources.set(key, f);
 			upload(key, f);
 		}
 	}
-	// Kept to try again those that didn't arrive.
-	const sources = new Map<number, File>();
 	function upload(key: number, f: File) {
 		const form = new FormData();
 		form.append('file', f);
@@ -1051,7 +1065,7 @@
 				const small = await smallerPicture(f);
 				tried = [...tried, a.key];
 				// Taken away meanwhile, it stays away.
-				if (!small || !store.composes.find((x) => x.key === c.key)?.attachments.some((x) => x.key === a.key)) continue;
+				if (!small || !store.composes.find((x) => x.key === me)?.attachments.some((x) => x.key === a.key)) continue;
 				whole = [...whole.filter((w) => w.key !== a.key), a];
 				sources.set(a.key, small);
 				patchFile(a.key, { name: small.name, size: small.size, type: small.type, progress: 0, upload: undefined, message: undefined, part: undefined });
@@ -1161,7 +1175,7 @@
 		e.preventDefault();
 		const part = e.dataTransfer?.getData(PART_TYPE);
 		if (part) {
-			store.attachPart(c.key, JSON.parse(part) as DraggedPart);
+			store.attachPart(me, JSON.parse(part) as DraggedPart);
 			return changed();
 		}
 		const files = [...(e.dataTransfer?.files ?? [])];
@@ -1177,8 +1191,8 @@
 	type Option = { name?: string; email: string; members?: { name?: string; email: string }[] };
 	/** A recipient dragged to another line leaves this one. */
 	function take(from: string, addresses: string[]) {
-		const f = (['to', 'cc', 'bcc'] as const).find((x) => from === x + c.key);
-		const cur = store.composes.find((x) => x.key === c.key);
+		const f = (['to', 'cc', 'bcc'] as const).find((x) => from === x + me);
+		const cur = store.composes.find((x) => x.key === me);
 		if (!f || !cur) return;
 		const left = splitAddresses(cur[f]).filter((x) => !addresses.includes(x));
 		update({ [f]: left.length ? left.join(', ') + ', ' : '' });

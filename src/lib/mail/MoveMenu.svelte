@@ -33,8 +33,9 @@
 
 	function go(f: Target | undefined) {
 		if (!f) return;
+		const which = items;
 		onclose();
-		store.dropOn(items, f.id);
+		store.dropOn(which, f.id);
 	}
 
 	function key(e: KeyboardEvent) {

@@ -2727,22 +2727,38 @@ export class MailStore {
 		}
 		// Written under the conversation while that is open.
 		const at = this.inline && this.conversation()?.msgs.some((x) => x.id === m.id) ? m.id : undefined;
+		await this.#begin(`${mode} ${m.id} ${above}`, () => this.#answer(m, mode, above, at));
+	}
+	/** Opens a message to write, once however often it is asked for meanwhile. */
+	async #begin(what: string, open: () => Promise<unknown>) {
+		if (this.#opening.has(what)) return;
+		this.#opening.add(what);
 		const start = (this.starting = { typed: '' });
 		try {
-			await this.#answer(m, mode, above, at);
+			await open();
 			await tick();
 			const el = document.activeElement as HTMLElement | null;
 			if (start.typed && el?.matches('input, textarea, [contenteditable="true"]')) document.execCommand('insertText', false, start.typed);
 		} finally {
+			this.#opening.delete(what);
 			if (this.starting === start) this.starting = null;
 		}
+	}
+	#opening = new Set<string>();
+	/** A whole message, or word that it can't be had. */
+	async #whole(id: string): Promise<Message | undefined> {
+		await this.load(id);
+		const full = this.full.get(id);
+		if (!full) this.notify(t('m.t.notLoaded', { x: this.failed.get(id) ?? '' }), undefined, true);
+		return full;
 	}
 	/** An answer on its way, whose text is still being fetched: what is typed
 	 * meanwhile is meant for it, and no shortcut. */
 	starting: { typed: string } | null = null;
 	async #answer(m: Summary, mode: 'reply' | 'replyAll' | 'forward', above: string, at?: string) {
-		await this.load(m.id);
-		const full = this.full.get(m.id);
+		// Forwarded, it needs all of it: the preview is not the message.
+		const full = mode === 'forward' ? await this.#whole(m.id) : (await this.load(m.id), this.full.get(m.id));
+		if (!full && mode === 'forward') return;
 		const body = full ? unnamed(await this.#withImages(m.id, full.body.html, full.attachments)) : escapeHTML(m.preview);
 		const images = this.shownImages.has(m.id) || this.prefs.images.includes(m.from[0]?.email ?? '');
 		const subj = (m.subject || '').replace(/^((re|fwd?|aw|wg)\s*:\s*)+/i, '');
@@ -3139,8 +3155,10 @@ export class MailStore {
 	 * only, it goes just to those: the ones it didn't reach. A wrong
 	 * address stands there without its name, to see and correct it. */
 	async editAsNew(m: Pick<Summary, 'id' | 'accountId'>, only?: { email: string; why?: string }[]) {
-		await this.load(m.id);
-		const full = this.full.get(m.id);
+		await this.#begin('again ' + m.id, () => this.#asNew(m, only));
+	}
+	async #asNew(m: Pick<Summary, 'id' | 'accountId'>, only?: { email: string; why?: string }[]) {
+		const full = await this.#whole(m.id);
 		if (!full) return;
 		const shown = (a: Attachment) => a.inline && a.cid && full.body.html.includes('cid:' + a.cid);
 		const html = await this.#withImages(m.id, full.body.html, full.attachments);
@@ -3187,8 +3205,10 @@ export class MailStore {
 	async editDraft(m: Pick<Summary, 'id' | 'accountId'>) {
 		const open = this.composes.find((c) => c.draftId === m.id || this.#idsOf(c.key).has(m.id));
 		if (open) return this.updateCompose(open.key, { min: false, at: undefined });
-		await this.load(m.id);
-		const full = this.full.get(m.id);
+		await this.#begin('draft ' + m.id, () => this.#openDraft(m));
+	}
+	async #openDraft(m: Pick<Summary, 'id' | 'accountId'>) {
+		const full = await this.#whole(m.id);
 		if (!full) return;
 		// Its images in the text stay there, not as attachments.
 		const shown = (a: Attachment) => a.inline && a.cid && full.body.html.includes('cid:' + a.cid);
