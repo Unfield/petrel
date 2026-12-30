@@ -408,7 +408,8 @@
 			"sigOwn": "Of {x}",
 			"sigNone": "No signature",
 			"sigManage": "Manage signatures",
-			"hidden": "Your address isn’t on this message. If you answer everyone, they all see that you got it."
+			"hidden": "Your address isn’t on this message. If you answer everyone, they all see that you got it.",
+			"recipients": "{n, plural, one {# recipient} other {# recipients}}"
 		},
 		"s": {
 			"title": "Settings",
@@ -2156,7 +2157,8 @@
 			"ask": "{n, plural, one {Remind the one who hasn’t answered} other {Remind the # who haven’t answered}}",
 			"subject": "Reminder: {title}",
 			"text": "Hello,\n\nI haven’t had your answer to the invitation to “{title}” yet: {when}.\n\nCan you make it?\n"
-		}
+		},
+		"count": "{n, plural, one {# event} other {# events}}"
 	},
 	"native": {
 		"title": "Signed in. Back to the app…",

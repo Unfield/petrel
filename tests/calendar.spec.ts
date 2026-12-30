@@ -1410,6 +1410,10 @@ test('the calendar shows the public holidays of the place chosen', async () => {
 	await view('month');
 	await expect(holiday('Whit Monday')).toBeVisible();
 	await expect(holiday('Ascension Day')).toBeVisible();
+	const mini = page.getByTestId('mini-month');
+	await expect(mini.getByRole('button', { name: /May 12, 2027, \d+ events$/ })).toHaveClass(/busy/);
+	await expect(mini.getByRole('button', { name: 'Monday, May 17, 2027, Whit Monday' })).toHaveClass(/off/);
+	await expect(mini.getByRole('button', { name: 'Thursday, May 20, 2027', exact: true })).not.toHaveClass(/busy|off/);
 	await shot('holidays-month');
 	await page.emulateMedia({ media: 'print' });
 	await page.evaluate(() => dispatchEvent(new Event('beforeprint')));

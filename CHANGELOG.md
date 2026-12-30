@@ -6,11 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.41.0] - 2026-12-30
+
 ### Added
 
 - When the organizer moves or changes an event you have, opening the mail brings your calendar up to date, as in Gmail and Outlook. The message shows what it was before, and your answer stands unless the time changed. If the mail doesn't surely come from the organizer, Petrel asks you first.
 - An invitation that is out of date says so, and when the event is now.
 - When someone answers your invitation, the message shows how everyone answered so far. One click there, or on the event in your calendar, writes a reminder to those who haven't.
+- The small month beside the calendar has a dot on days with events, as Outlook marks them, and shows public holidays in red.
+- Pick several recipients of a message with Shift and a click, and drag them together to another line, such as from To to Bcc.
 
 ### Fixed
 
@@ -1111,7 +1115,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.40.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.41.0...HEAD
+[0.41.0]: https://github.com/Unfield/petrel/compare/v0.40.0...v0.41.0
 [0.40.0]: https://github.com/Unfield/petrel/compare/v0.39.0...v0.40.0
 [0.39.0]: https://github.com/Unfield/petrel/compare/v0.38.2...v0.39.0
 [0.38.2]: https://github.com/Unfield/petrel/compare/v0.38.1...v0.38.2

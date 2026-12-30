@@ -27,8 +27,8 @@
 		/** Those outside my company, while colleagues are on it too. */
 		outside?: string[];
 		onchange: (value: string) => void;
-		/** A chip from another line was dropped here: that line gives it up. */
-		ontake?: (from: string, address: string) => void;
+		/** Chips from another line were dropped here: that line gives them up. */
+		ontake?: (from: string, addresses: string[]) => void;
 	} = $props();
 
 	let root = $state<HTMLDivElement>();
@@ -226,10 +226,37 @@
 		if (!raw) return;
 		e.preventDefault();
 		e.stopPropagation();
-		const { from, address } = JSON.parse(raw) as { from: string; address: string };
+		const { from, addresses } = JSON.parse(raw) as { from: string; addresses: string[] };
 		if (from === id) return;
-		add([address], typing);
-		ontake?.(from, address);
+		add(addresses, typing);
+		ontake?.(from, addresses);
+	}
+	/** Takes hold of a chip, or of all those picked with it. */
+	function dragged(e: DragEvent, i: number) {
+		menu = -1;
+		const addresses = isPicked(i) ? chips.filter((_, n) => isPicked(n)) : [chips[i]];
+		e.dataTransfer?.setData(DRAG, JSON.stringify({ from: id, addresses }));
+		e.dataTransfer?.setData('text/plain', addresses.join(', '));
+		if (addresses.length < 2) return;
+		// How many there are: the browser would show the one alone.
+		const el = document.createElement('div');
+		el.className = 'drag-count';
+		el.textContent = t('m.c.recipients', { n: addresses.length });
+		root?.append(el);
+		e.dataTransfer?.setDragImage(el, -12, -8);
+		setTimeout(() => el.remove());
+	}
+	/** Where a pick with Shift begins: the chip clicked before. */
+	let anchor = 0;
+	function clicked(e: MouseEvent, i: number) {
+		if (e.shiftKey) {
+			menu = -1;
+			picked = { from: Math.min(picked?.from ?? anchor, chips.length - 1), to: i };
+			return focusChip(i);
+		}
+		anchor = i;
+		picked = null;
+		menu = menu === i ? -1 : i;
 	}
 	function left(e: FocusEvent) {
 		if (root?.contains(e.relatedTarget as Node)) return;
@@ -266,8 +293,8 @@
 			title={bad ? t('m.c.badAddress', { x: a.email }) : (a.name ? `${a.name} <${a.email}>` : a.email) + (out ? ' · ' + t('card.external') : '')}
 			draggable="true"
 			aria-haspopup="menu"
-			onclick={() => ((picked = null), (menu = menu === i ? -1 : i))}
-			ondragstart={(e) => ((menu = -1), e.dataTransfer?.setData(DRAG, JSON.stringify({ from: id, address: c })), e.dataTransfer?.setData('text/plain', c))}
+			onclick={(e) => clicked(e, i)}
+			ondragstart={(e) => dragged(e, i)}
 			onkeydown={(e) => chipKeys(e, i)}
 			ondblclick={() => edit(i)}
 		>
@@ -379,6 +406,18 @@
 		font-size: 13.5px;
 		cursor: default;
 		user-select: none;
+	}
+	.ac :global(.drag-count) {
+		position: fixed;
+		top: -100px;
+		left: 0;
+		padding: 5px 12px;
+		border-radius: 999px;
+		background: var(--accent-fill);
+		color: var(--accent-fg);
+		font-size: 14px;
+		font-weight: 600;
+		white-space: nowrap;
 	}
 	.rcpt .who {
 		min-width: 0;

@@ -408,7 +408,8 @@
 			"sigOwn": "Von {x}",
 			"sigNone": "Keine Signatur",
 			"sigManage": "Signaturen verwalten",
-			"hidden": "Deine Adresse steht nicht in dieser E-Mail. Antwortest du allen, sehen alle, dass du sie bekommen hast."
+			"hidden": "Deine Adresse steht nicht in dieser E-Mail. Antwortest du allen, sehen alle, dass du sie bekommen hast.",
+			"recipients": "{n, plural, one {# Empfänger} other {# Empfänger}}"
 		},
 		"s": {
 			"title": "Einstellungen",
@@ -2475,7 +2476,8 @@
 			"ask": "{n, plural, one {An die fehlende Antwort erinnern} other {An # fehlende Antworten erinnern}}",
 			"subject": "Erinnerung: {title}",
 			"text": "Hallo,\n\nzur Einladung „{title}“ fehlt mir noch deine Antwort: {when}.\n\nBist du dabei?\n"
-		}
+		},
+		"count": "{n, plural, one {# Termin} other {# Termine}}"
 	},
 	"native": {
 		"title": "Angemeldet. Zurück zur App …",

@@ -1176,11 +1176,11 @@
 	type Field = 'to' | 'cc' | 'bcc';
 	type Option = { name?: string; email: string; members?: { name?: string; email: string }[] };
 	/** A recipient dragged to another line leaves this one. */
-	function take(from: string, address: string) {
+	function take(from: string, addresses: string[]) {
 		const f = (['to', 'cc', 'bcc'] as const).find((x) => from === x + c.key);
 		const cur = store.composes.find((x) => x.key === c.key);
 		if (!f || !cur) return;
-		const left = splitAddresses(cur[f]).filter((x) => x !== address);
+		const left = splitAddresses(cur[f]).filter((x) => !addresses.includes(x));
 		update({ [f]: left.length ? left.join(', ') + ', ' : '' });
 	}
 

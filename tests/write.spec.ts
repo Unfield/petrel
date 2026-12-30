@@ -79,6 +79,17 @@ test('recipients become chips that can be changed and moved', async () => {
 	await expect(chips('cc')).toHaveText(['Dora']);
 	await to.focus();
 	await expect(chips('to')).toHaveCount(4);
+	// Several at once: from the one clicked to the one clicked with Shift.
+	const names = await chips('to').allTextContents();
+	await line('to').locator('.rcpt').nth(1).click();
+	await line('to').locator('.rcpt').nth(3).click({ modifiers: ['Shift'] });
+	await expect(page.getByTestId('chip-menu')).toHaveCount(0);
+	await expect(line('to').locator('.rcpt.picked')).toHaveCount(3);
+	await shot('picked');
+	await line('to').locator('.rcpt').nth(2).dragTo(line('cc'));
+	await expect(chips('cc')).toHaveText(['Dora', ...names.slice(1)]);
+	await to.focus();
+	await expect(chips('to')).toHaveText(names.slice(0, 1));
 });
 
 test('a suggestion is chosen with the keyboard', async () => {

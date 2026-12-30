@@ -550,6 +550,35 @@ test('folders inside others: made, closed, moved, found and deleted', async () =
 	await page.getByRole('button', { name: 'Cancel' }).click();
 });
 
+// Here, after the one above: made at the same time in the same mailbox, one
+// test's folder moved the other's away from under the mouse.
+test('a filter follows its folder, and rests when that is deleted', async () => {
+	const side = page.locator('nav.sidebar');
+	const item = (n: string) => side.locator(`.folder-row.tree .nav-item[title="${n}"]`);
+	const [account] = await (await page.request.get('/api/mail/accounts')).json();
+	const rule = async () => (await (await page.request.get(`/api/mail/rules?account=${account.id}`)).json()).rules.find((r: { name: string }) => r.name === 'Follows');
+	await page.goto('/mail');
+	await side.getByRole('button', { name: 'New folder' }).click();
+	await page.keyboard.type('Bills');
+	await page.keyboard.press('Enter');
+	await expect(item('Bills')).toBeVisible();
+	const res = await page.request.post('/api/mail/rules', { headers: { origin: new URL(page.url()).origin }, data: { account: account.id, rule: { name: 'Follows', if: [{ field: 'subject', op: 'contains', value: 'bill' }], then: [{ type: 'move', value: 'Bills' }] } } });
+	expect(res.status()).toBe(200);
+	await item('Bills').click({ button: 'right' });
+	await side.getByRole('menuitem', { name: 'Rename' }).click();
+	await page.keyboard.press('ControlOrMeta+a');
+	await page.keyboard.type('Invoices');
+	await page.keyboard.press('Enter');
+	await expect(item('Invoices')).toBeVisible();
+	expect(await rule()).toMatchObject({ enabled: true, then: [{ type: 'move', value: 'Invoices' }] });
+	await item('Invoices').click({ button: 'right' });
+	await side.getByRole('menuitem', { name: 'Delete folder' }).click();
+	await page.getByRole('button', { name: 'Delete', exact: true }).click();
+	await expect(page.locator('.toast.show')).toContainText('The filter that used it is off now.');
+	await shot('filter-off');
+	expect(await rule()).toMatchObject({ enabled: false });
+});
+
 test('hours, the first day of a week and the shortcuts are as the settings say', async () => {
 	const settings = page.getByRole('dialog', { name: 'Settings' });
 	const set = async (at: string, row: string, name?: string) => {
