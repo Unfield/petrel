@@ -78,6 +78,9 @@ func readTask(comp *ical.Component, href, calendar string) Task {
 
 // TaskInput is a to-do to save.
 type TaskInput struct {
+	// Back is how many seconds ago a new task counts as made: several made
+	// at once keep their order.
+	Back     int
 	Href     string // "" for a new one
 	Calendar string
 	Parent   string // for a new one: the UID of the task it is a step of
@@ -117,7 +120,7 @@ func (c *Client) SaveTask(ctx context.Context, in TaskInput) (string, error) {
 		comp = ical.NewComponent(ical.CompToDo)
 		uid := newUID()
 		comp.Props.SetText(ical.PropUID, uid)
-		comp.Props.SetDateTime(ical.PropCreated, now)
+		comp.Props.SetDateTime(ical.PropCreated, now.Add(-time.Duration(in.Back)*time.Second))
 		if in.Parent != "" {
 			comp.Props.SetText(ical.PropRelatedTo, in.Parent)
 		}

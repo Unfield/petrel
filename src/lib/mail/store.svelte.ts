@@ -3049,17 +3049,23 @@ export class MailStore {
 
 	/** Adds a task typed in, due on a day or not. */
 	async newTask(title: string, due?: string): Promise<boolean> {
-		if (!title.trim()) return false;
+		return !!title.trim() && this.newTasks([{ title, due }]);
+	}
+	/** Several at once, the first on top. */
+	async newTasks(list: { title: string; due?: string }[]): Promise<boolean> {
 		try {
 			// Where the mailbox last used has a calendar, else the first that does.
 			if (!this.calendars.length) await this.loadCalendars();
 			const own = this.calendars.filter((c) => !c.shared);
 			const at = own.find((c) => c.account === this.defaultAccount()) ?? own[0];
-			await post('/api/cal/tasks', { account: at?.account ?? this.defaultAccount(), title, due: due ?? null });
+			const account = at?.account ?? this.defaultAccount();
+			for (const [back, x] of list.entries()) await post('/api/cal/tasks', { account, title: x.title, due: x.due ?? null, back });
 			await this.loadTasks();
 			return true;
 		} catch (e) {
 			this.#failed(e);
+			// Some may be there.
+			if (list.length > 1) await this.loadTasks();
 			return false;
 		}
 	}
@@ -3093,10 +3099,11 @@ export class MailStore {
 		this.tasks = this.tasks.map((x) => (x.id === task.id ? next : x));
 		try {
 			const save = this.#taskSaves.then(() => post('/api/cal/tasks', { id: task.id, title: next.title, note: next.note ?? '', due: next.due || null, done: next.done, repeat: next.repeat ?? '', today: ymd(new Date()) }));
-			this.#taskSaves = save.catch(() => {});
+			const mine = (this.#taskSaves = save.catch(() => {}));
 			await save;
-			// Done, it is back for its next day.
-			if (patch.done && next.repeat) await this.loadTasks();
+			// Done, it is back for its next day; open again or on another day,
+			// it goes to its place in the list, once nothing else is on its way.
+			if ((patch.done && next.repeat) || ((patch.done === false || 'due' in patch) && this.#taskSaves === mine)) await this.loadTasks();
 		} catch (e) {
 			this.#failed(e);
 			await this.loadTasks();

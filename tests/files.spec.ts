@@ -99,6 +99,24 @@ test('downloaded, and sent on in a new email', async () => {
 	await expect(page.getByRole('heading', { name: /Photos from Sunday/ })).toBeVisible();
 });
 
+test('the menu of a right-click', async () => {
+	const menu = page.getByTestId('file-menu');
+	await page.getByTestId('nav-files').click();
+	await card('IMG_2041.png').click({ button: 'right' });
+	await expect(menu.getByRole('menuitem').first()).toHaveText('Open');
+	await shot('menu');
+	const down = page.waitForEvent('download');
+	await menu.getByRole('menuitem', { name: 'Download' }).click();
+	expect((await down).suggestedFilename()).toBe('IMG_2041.png');
+	await expect(menu).toHaveCount(0);
+	await card('IMG_2041.png').click({ button: 'right' });
+	await menu.getByRole('menuitem', { name: 'Open' }).click();
+	await expect(page.getByTestId('lightbox')).toContainText('IMG_2041.png');
+	await page.keyboard.press('Escape');
+	await expect(page.getByTestId('lightbox')).toHaveCount(0);
+	await page.goto('/mail');
+});
+
 test('a search goes on through older mail, and says how far', async () => {
 	const asked: number[] = [];
 	await page.route('**/api/mail/messages?*attachments=true*', async (route) => {

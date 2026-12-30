@@ -3,7 +3,7 @@
 	import { i18n, t, type MessageKey } from '@ternkit/tern';
 	import EventPeek from './EventPeek.svelte';
 	import EventPeople from './EventPeople.svelte';
-	import EventMenu from './EventMenu.svelte';
+	import PointerMenu from './PointerMenu.svelte';
 	import { modal } from './focus';
 	import Icon from './Icon.svelte';
 	import { ask } from './question.svelte';
@@ -460,7 +460,7 @@
 	}
 
 	// What else an event does: a menu on right-click, and Delete.
-	let menuFor = $state<{ e: CalEvent; x: number; y: number } | null>(null);
+	let menuFor = $state.raw<{ e: CalEvent; x: number; y: number } | null>(null);
 	const acts = (e: CalEvent) => (el: HTMLElement) => {
 		const menu = (ev: MouseEvent) => {
 			if (ev.shiftKey || e.locked) return; // the browser's own
@@ -1318,17 +1318,23 @@
 {#if menuFor}
 	{const m = $derived(menuFor)}
 	{const me = $derived(myAttendee(toEdit(m.e)))}
-	<EventMenu
+	{const readOnly = $derived(readonly(m.e))}
+	{const asked = $derived(!readOnly && !mayInvite(toEdit(m.e)) && !!me)}
+	<PointerMenu
 		x={m.x}
 		y={m.y}
-		readonly={readonly(m.e)}
-		copies={!m.e.locked}
-		answers={!readonly(m.e) && !mayInvite(toEdit(m.e)) && !!me}
-		onanswer={(s) => answer(m.e, s)}
-		onedit={() => editThis(m.e)}
-		onduplicate={() => duplicate(toEdit(m.e))}
-		ondelete={() => remove(m.e)}
+		testid="event-menu"
 		onclose={() => (menuFor = null)}
+		items={[
+			asked && { icon: 'check', label: t('cal.accept'), run: () => answer(m.e, 'accepted') },
+			asked && { icon: 'clock', label: t('cal.maybe'), run: () => answer(m.e, 'tentative') },
+			asked && { icon: 'x', label: t('cal.decline'), run: () => answer(m.e, 'declined') },
+			asked && 'line',
+			!readOnly && { icon: 'edit', label: t('cal.edit'), run: () => editThis(m.e) },
+			!m.e.locked && { icon: 'copy', label: readOnly ? t('cal.feed.copy') : t('cal.duplicate'), run: () => duplicate(toEdit(m.e)) },
+			!readOnly && 'line',
+			!readOnly && { icon: 'trash', label: t('cal.delete'), danger: true, run: () => remove(m.e) }
+		]}
 	/>
 {/if}
 

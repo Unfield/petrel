@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Right-click a task to mark it done, move it to today, tomorrow or next week, or delete it; and a file to open it, download it, send it on or go to its email.
+- The arrows go through your tasks, X marks one done and Delete deletes it.
+- Paste a list into the field for a new task, and each line becomes one. Undo takes them all away again.
+
+### Fixed
+
+- A task opened again, or moved to another day, goes to its place in the list at once.
+- Screen readers call the title of a task its title.
+
 ## [0.33.0] - 2026-12-30
 
 ### Added

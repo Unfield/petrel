@@ -4,8 +4,10 @@
 	// calendar keeps them, so its apps and any CalDAV client show the same
 	// list.
 	import { goto, t } from '@ternkit/tern';
+	import { tick } from 'svelte';
 	import { DRAG_TYPE } from './drag';
 	import Icon from './Icon.svelte';
+	import PointerMenu from './PointerMenu.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Task } from './types';
 	import { carryTask } from './taskdrag';
@@ -85,7 +87,75 @@
 		if (!(await store.addStep(x, v)) && !step) step = v;
 	}
 	/** Opens a task to its note and dates; what had the focus is saved. */
-	const toggle = (x: Task) => (store.taskOpen = store.taskOpen === x.id ? '' : x.id);
+	function toggle(x: Task, byKey = false) {
+		const shut = store.taskOpen === x.id;
+		store.taskOpen = shut ? '' : x.id;
+		// The keyboard goes along.
+		if (byKey) void tick().then(() => panel?.querySelector<HTMLElement>(`[data-task="${CSS.escape(x.id)}"] ${shut ? '.tk-open' : 'textarea.tk-title'}`)?.focus());
+	}
+	let panel = $state<HTMLElement>();
+	/** The tasks to go through, as they stand. */
+	const stops = () => [...(panel?.querySelectorAll<HTMLElement>('.tk-open') ?? [])];
+	/** Does something to a task that takes it off the list; the next one is on then. */
+	async function gone(x: Task, act: (x: Task) => unknown) {
+		const all = stops(), at = all.findIndex((el) => el.closest<HTMLElement>('[data-task]')?.dataset.task === x.id);
+		const next = (all[at + 1] ?? all[at - 1])?.closest<HTMLElement>('[data-task]')?.dataset.task;
+		void act(x);
+		await tick();
+		if (next) panel?.querySelector<HTMLElement>(`[data-task="${CSS.escape(next)}"] .tk-open`)?.focus();
+		else field?.focus();
+	}
+	let field = $state<HTMLInputElement>();
+	function keys(e: KeyboardEvent) {
+		const el = e.target as HTMLElement;
+		if (e.key === 'Escape') {
+			e.stopPropagation();
+			const x = store.tasks.find((y) => y.id === store.taskOpen);
+			if (x) toggle(x, true);
+			else close();
+			return;
+		}
+		if (e.metaKey || e.ctrlKey || e.altKey) return;
+		const by = { ArrowDown: 1, ArrowUp: -1, j: 1, k: -1 }[e.key];
+		if (el === field ? e.key === 'ArrowDown' : by && el.matches('.tk-open')) {
+			e.preventDefault();
+			e.stopPropagation();
+			const all = stops();
+			const to = all.indexOf(el) + by!;
+			(to < 0 ? field : all[Math.min(to, all.length - 1)])?.focus();
+			return;
+		}
+		if (!el.matches('.tk-open') || e.repeat) return;
+		const x = store.tasks.find((y) => y.id === el.closest<HTMLElement>('[data-task]')?.dataset.task);
+		if (!x || !['x', 'Delete', 'Backspace', '#'].includes(e.key)) return;
+		e.preventDefault();
+		e.stopPropagation();
+		void gone(x, e.key === 'x' ? (y) => store.checkTask(y) : (y) => store.deleteTask(y));
+	}
+
+	let menuFor = $state.raw<{ x: Task; at: [number, number] } | null>(null);
+	function context(e: MouseEvent, x: Task) {
+		// The browser's own, and the one for text.
+		if (e.shiftKey || (e.target as HTMLElement).closest('input, textarea, select')) return;
+		e.preventDefault();
+		window.dispatchEvent(new CustomEvent('petrel:closemenus'));
+		const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+		menuFor = { x, at: [e.clientX || r.left + 12, e.clientY || r.bottom] };
+	}
+
+	/** Lines pasted become a task each, as in Microsoft To Do. */
+	async function pasted(e: ClipboardEvent) {
+		const lines = (e.clipboardData?.getData('text/plain') ?? '').split(/\r?\n/).map((l) => l.replace(/^\s*(?:[-*•‣◦–]|\d{1,3}[.)]|\[[ x]?\])\s+(?:\[[ x]?\]\s+)?/i, '').trim().slice(0, 500)).filter(Boolean).slice(0, 50);
+		if (lines.length < 2 || title.trim()) return;
+		e.preventDefault();
+		const had = new Set(store.tasks.map((x) => x.id));
+		await store.newTasks(lines.map((l) => {
+			const w = takeWhen(l);
+			return { title: w?.rest || l, due: w ? utc(ymd(w.date)) : undefined };
+		}));
+		const made = store.tasks.filter((x) => !had.has(x.id));
+		if (made.length) store.notify(t('m.tk.pasted', { n: made.length }), () => store.removeEvent(made[0], '', t('m.tk.unpasted', { n: made.length }), made.slice(1).map((x) => x.id)));
+	}
 	const grow = (el: HTMLTextAreaElement) => {
 		const fit = () => ((el.style.height = 'auto'), (el.style.height = el.scrollHeight + 'px'));
 		fit();
@@ -108,13 +178,13 @@
 {#snippet row(x: Task)}
 	{const active = $derived(store.taskOpen === x.id)}
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-	<li class={{ done: x.done, active }} data-task={x.id} onpointerdown={(e) => !active && !x.done && carryTask(e, x.title, (at) => ymd(new Date(at)), (due) => dueOn(x, due))}>
+	<li class={{ done: x.done, active }} data-task={x.id} oncontextmenu={(e) => context(e, x)} onpointerdown={(e) => !active && !x.done && carryTask(e, x.title, (at) => ymd(new Date(at)), (due) => dueOn(x, due))}>
 		<button class="tk-check" role="checkbox" aria-checked={x.done} aria-label={t('m.tk.done')} onclick={() => store.checkTask(x)}>
 			<Icon name={x.done ? 'checkSquare' : 'square'} size={19} />
 		</button>
 		<div class="tk-main">
 			{#if active}
-				<textarea class="tk-title" rows="1" value={x.title} aria-label={t('m.tk.title')} maxlength="500" enterkeyhint="done" onchange={(e) => { const v = e.currentTarget.value.replace(/\s+/g, ' ').trim(); if (v) store.saveTask(x, { title: v }); }} onkeydown={(e) => e.key === 'Enter' && !e.isComposing && (e.preventDefault(), e.currentTarget.blur(), toggle(x))} {@attach reveal}></textarea>
+				<textarea class="tk-title" rows="1" value={x.title} aria-label={t('m.tk.name')} maxlength="500" enterkeyhint="done" onchange={(e) => { const v = e.currentTarget.value.replace(/\s+/g, ' ').trim(); if (v) store.saveTask(x, { title: v }); }} onkeydown={(e) => e.key === 'Enter' && !e.isComposing && (e.preventDefault(), e.currentTarget.blur(), toggle(x, true))} {@attach reveal}></textarea>
 				<textarea class="tk-note" rows="1" maxlength="10000" placeholder={t('m.tk.note')} aria-label={t('m.tk.note')} value={x.note ?? ''} onchange={(e) => store.saveTask(x, { note: e.currentTarget.value.trim() })} {@attach grow}></textarea>
 				<ul class="steps" aria-label={t('m.tk.steps')}>
 					{#each store.steps(x) as s (s.id)}
@@ -146,7 +216,7 @@
 					<button class="tb" onclick={() => store.deleteTask(x)} title={t('m.tk.delete')} aria-label={t('m.tk.delete')}><Icon name="trash" size={16} /></button>
 				</div>
 			{:else}
-				<button class="tk-open" onclick={() => toggle(x)}>
+				<button class="tk-open" onclick={(e) => toggle(x, e.detail === 0)}>
 					<span class="tk-title">{x.title}</span>
 					{#if x.note}<span class="tk-sum">{x.note}</span>{/if}
 				</button>
@@ -169,12 +239,8 @@
 	class={['tasks', { docked, over }]}
 	aria-label={t('m.tk.title')}
 	data-testid="tasks"
-	onkeydown={(e) => {
-		if (e.key !== 'Escape') return;
-		e.stopPropagation();
-		if (store.taskOpen) store.taskOpen = '';
-		else close();
-	}}
+	bind:this={panel}
+	onkeydown={keys}
 	ondragover={(e) => ours(e) && (e.preventDefault(), (over = true))}
 	ondragleave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && (over = false)}
 	ondrop={drop}
@@ -182,7 +248,7 @@
 	<div class="tk-head"><h2>{t('m.tk.title')}</h2><button class="icon-btn" onclick={close} aria-label={t('cal.share.close')}><Icon name="x" /></button></div>
 	<form class="tk-new" onsubmit={add}>
 		<Icon name="plus" size={18} />
-		<input bind:value={title} oninput={() => !title && (plain = false)} placeholder={t('m.tk.new')} aria-label={t('m.tk.new')} maxlength="500" enterkeyhint="done" />
+		<input bind:this={field} bind:value={title} onpaste={pasted} oninput={() => !title && (plain = false)} placeholder={t('m.tk.new')} aria-label={t('m.tk.new')} maxlength="500" enterkeyhint="done" />
 		{#if found}
 			<button type="button" class="tk-when" onclick={() => (plain = true)} title={t('m.tk.noDue')} aria-label={t('m.tk.noDue')}>{dueText(ymd(found.date))}<Icon name="x" size={12} /></button>
 		{/if}
@@ -204,6 +270,27 @@
 		<p class="tk-lead">{t('m.tk.lead')}</p>
 	</div>
 </aside>
+{#if menuFor}
+	{const m = $derived(menuFor)}
+	{const due = $derived(m.x.due?.slice(0, 10) ?? '')}
+	<PointerMenu
+		x={m.at[0]}
+		y={m.at[1]}
+		testid="task-menu"
+		onclose={() => (menuFor = null)}
+		items={[
+			{ icon: m.x.done ? 'square' : 'checkSquare', label: m.x.done ? t('m.tk.reopen') : t('m.tk.finish'), run: () => store.checkTask(m.x) },
+			!!m.x.message && { icon: 'mail', label: t('m.tk.open'), run: () => show(m.x) },
+			!m.x.done && 'line',
+			!m.x.done && due !== day(0) && { icon: 'calendar', label: t('m.tk.today'), run: () => dueOn(m.x, day(0)) },
+			!m.x.done && due !== day(1) && { icon: 'calendar', label: t('m.tk.tomorrow'), run: () => dueOn(m.x, day(1)) },
+			!m.x.done && due !== nextWeek() && { icon: 'calendar', label: t('m.tk.nextWeek'), run: () => dueOn(m.x, nextWeek()) },
+			!m.x.done && !!due && { icon: 'x', label: t('m.tk.noDue'), run: () => dueOn(m.x, '') },
+			'line',
+			{ icon: 'trash', label: t('m.tk.delete'), danger: true, run: () => store.deleteTask(m.x) }
+		]}
+	/>
+{/if}
 
 <style>
 	.tasks { position: fixed; inset-block: 0; inset-inline-end: 0; z-index: 55; width: min(360px, 100vw); box-sizing: border-box; display: flex; flex-direction: column; min-height: 0; background: var(--surface); color: var(--text); border-inline-start: 1px solid var(--border); box-shadow: 0 0 50px rgb(0 0 0 / .18); padding-bottom: env(safe-area-inset-bottom); }

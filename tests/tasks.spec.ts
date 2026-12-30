@@ -295,3 +295,62 @@ test('the command palette starts, goes and searches', async () => {
 	await expect(page.locator('.list-head')).toContainText('Search results');
 	await expect(rows().filter({ hasText: 'roadmap' }).first()).toBeVisible();
 });
+
+test('a pasted list, the keyboard and the menu of a right-click', async () => {
+	const undo = page.locator('.toast').getByRole('button', { name: 'Undo' });
+	await page.goto('/mail');
+	await expect(rows().first()).toBeVisible();
+	if (!(await panel().isVisible())) await page.getByTestId('tasks-nav').click();
+	const field = panel().getByRole('textbox', { name: /New task/ });
+	const paste = () => field.evaluate((el, text) => { const d = new DataTransfer(); d.setData('text/plain', text); el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: d, bubbles: true, cancelable: true })); }, `- Oak ${tag}\n2. Birch ${tag} tomorrow\n\n[ ] Cedar ${tag}\n`);
+	await paste();
+	for (const x of ['Oak', 'Birch', 'Cedar']) await expect(task(`${x} ${tag}`)).toHaveCount(1);
+	await expect(group('Tomorrow')).toContainText(`Birch ${tag}`);
+	await expect(panel().locator('.tk-open', { hasText: `Oak ${tag}` })).toHaveText(`Oak ${tag}`);
+	// In the order they were in.
+	expect((await panel().locator('.tk-open').allTextContents()).map((x) => x.trim()).filter((x) => /^(Oak|Cedar)/.test(x))).toEqual([`Oak ${tag}`, `Cedar ${tag}`]);
+	await undo.click();
+	for (const x of ['Oak', 'Birch', 'Cedar']) await expect(task(`${x} ${tag}`)).toHaveCount(0);
+	await paste();
+	await expect(task(`Cedar ${tag}`)).toHaveCount(1);
+	// Through the list from the field, into one and back.
+	const on = () => page.evaluate(() => document.activeElement?.closest('[data-task]')?.textContent?.trim() ?? '');
+	await field.focus();
+	await page.keyboard.press('ArrowDown');
+	const first = await on();
+	expect(first).not.toBe('');
+	await page.keyboard.press('ArrowDown');
+	expect(await on()).not.toBe(first);
+	await page.keyboard.press('ArrowUp');
+	await page.keyboard.press('ArrowUp');
+	await expect(field).toBeFocused();
+	const oak = task(`Oak ${tag}`).locator('.tk-open');
+	await oak.focus();
+	await page.keyboard.press('Enter');
+	await expect(panel().getByRole('textbox', { name: 'Title' })).toBeFocused();
+	await page.keyboard.press('Escape');
+	await expect(oak).toBeFocused();
+	// Done, and the next one is on.
+	await page.keyboard.press('x');
+	await expect(oak).toHaveCount(0);
+	expect(await on()).not.toBe('');
+	await undo.click();
+	await expect(oak).toHaveCount(1);
+	// Back in its place.
+	await expect.poll(async () => (await panel().locator('.tk-open').allTextContents()).map((x) => x.trim()).filter((x) => /^(Oak|Cedar)/.test(x))).toEqual([`Oak ${tag}`, `Cedar ${tag}`]);
+	await oak.focus();
+	await page.keyboard.press('Delete');
+	await expect(oak).toHaveCount(0);
+	await undo.click();
+	await expect(oak).toHaveCount(1);
+	const menu = page.getByTestId('task-menu');
+	await oak.click({ button: 'right' });
+	await expect(menu.getByRole('menuitem')).toHaveText(['Mark as done', 'Today', 'Tomorrow', 'Next week', 'Delete task']);
+	await shot('menu');
+	await menu.getByRole('menuitem', { name: 'Tomorrow' }).click();
+	await expect(menu).toHaveCount(0);
+	await expect(group('Tomorrow')).toContainText(`Oak ${tag}`);
+	await oak.click({ button: 'right' });
+	await menu.getByRole('menuitem', { name: 'Mark as done' }).click();
+	await expect(oak).toHaveCount(0);
+});

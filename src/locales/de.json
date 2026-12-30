@@ -856,7 +856,12 @@
 			"stepAdd": "Schritt hinzufügen",
 			"stepDelete": "Schritt löschen",
 			"stepDeleted": "Schritt gelöscht",
-			"stepsDone": "{n} von {all}"
+			"stepsDone": "{n} von {all}",
+			"finish": "Als erledigt markieren",
+			"reopen": "Als offen markieren",
+			"pasted": "{n, plural, one {# Aufgabe hinzugefügt} other {# Aufgaben hinzugefügt}}",
+			"unpasted": "{n, plural, one {Aufgabe entfernt} other {# Aufgaben entfernt}}",
+			"name": "Titel"
 		},
 		"cat": {
 			"label": "Posteingangs-Kategorien",
@@ -1047,7 +1052,8 @@
 			"send": "In neuer E-Mail senden",
 			"looking": "Ältere E-Mails werden durchsucht …",
 			"back": "Durchsucht bis {x}.",
-			"older": "Weiter zurück suchen"
+			"older": "Weiter zurück suchen",
+			"open": "Öffnen"
 		},
 		"vote": {
 			"ask": "Der Absender bittet dich um eine Abstimmung.",

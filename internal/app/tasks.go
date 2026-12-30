@@ -99,6 +99,8 @@ func messageOf(link string) string {
 
 // TaskInput is a to-do to save, with global IDs.
 type TaskInput struct {
+	// Back is how many seconds ago a new task counts as made.
+	Back     int        `json:"back" validate:"min=0,max=100"`
 	ID       string     `json:"id"`                        // "" for a new one
 	Calendar string     `json:"calendar"`                  // for a new one: "" for the account's first calendar
 	Account  int64      `json:"account"`                   // for a new one without Calendar
@@ -151,7 +153,7 @@ func (m *MailAccounts) SaveTask(ctx context.Context, userID int64, in TaskInput)
 	if strings.TrimSpace(in.Title) == "" {
 		return "", kit.Error(http.StatusBadRequest, tr(ctx, "e.taskTitle"))
 	}
-	ti := cal.TaskInput{Href: href, Calendar: path, Parent: in.Parent, Title: strings.TrimSpace(in.Title), Note: in.Note, Due: in.Due, Done: in.Done, Repeat: in.Repeat}
+	ti := cal.TaskInput{Back: in.Back, Href: href, Calendar: path, Parent: in.Parent, Title: strings.TrimSpace(in.Title), Note: in.Note, Due: in.Due, Done: in.Done, Repeat: in.Repeat}
 	ti.Today, _ = time.Parse(time.DateOnly, in.Today)
 	if in.Message != "" {
 		ti.URL = taskLink(in.Message)

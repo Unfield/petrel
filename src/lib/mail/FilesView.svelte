@@ -7,6 +7,7 @@
 	import { t, type MessageKey } from '@ternkit/tern';
 	import Icon from './Icon.svelte';
 	import Lightbox from './Lightbox.svelte';
+	import PointerMenu from './PointerMenu.svelte';
 	import { viewable } from './viewer';
 	import AttachedMessage from './AttachedMessage.svelte';
 	import { filePicker } from './filepicker.svelte';
@@ -243,6 +244,15 @@
 	const send = (e: Entry) =>
 		withFile(e, (a) => store.compose({ accountId: e.m.accountId, subject: a.name.replace(/\.[^.]+$/, ''), attachments: [{ key: Date.now(), name: a.name, size: a.size, type: a.type, message: e.m.id, part: a.id }] }));
 
+	let menuFor = $state.raw<{ e: Entry; x: number; y: number } | null>(null);
+	function context(ev: MouseEvent, e: Entry) {
+		if (ev.shiftKey) return; // the browser's own
+		ev.preventDefault();
+		window.dispatchEvent(new CustomEvent('petrel:closemenus'));
+		const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+		menuFor = { e, x: ev.clientX || r.left + 12, y: ev.clientY || r.top + 40 };
+	}
+
 	// The keyboard: / searches, the arrows (J and K) go through the files.
 	let grid = $state<HTMLElement>();
 	let search = $state<HTMLInputElement>();
@@ -310,7 +320,8 @@
 			{const head = $derived(headOf(e))}
 			{const src = $derived(thumb(e))}
 			{#if head && (i === 0 || head !== headOf(shown[i - 1]))}<h3>{head}</h3>{/if}
-			<div class={['fcard', { pic: SHOWN.test(e.name) }]} {@attach preview(e)}>
+			<!-- svelte-ignore a11y_no_static_element_interactions -->
+			<div class={['fcard', { pic: SHOWN.test(e.name) }]} oncontextmenu={(ev) => context(ev, e)} {@attach preview(e)}>
 				<button class="fcard-main" onclick={() => open(e)} title={e.name} disabled={busy === keyOf(e)}>
 					<span class="fcard-top">
 						{#if src}<img {src} alt="" loading="lazy" onerror={() => pics.set(keyOf(e), null)} />{:else}<span class="att-ic k-{kindOf(e.name)}">{#if fileExt(e.name)}{fileExt(e.name)}{:else}<Icon name="file" size={18} />{/if}</span>{/if}
@@ -344,6 +355,24 @@
 	{/if}
 </section>
 {#if lightbox}<Lightbox files={boxed} bind:index={lightbox.index} close={() => (lightbox = null)} {store} />{/if}
+{#if menuFor}
+	{const m = $derived(menuFor)}
+	<PointerMenu
+		x={m.x}
+		y={m.y}
+		testid="file-menu"
+		onclose={() => (menuFor = null)}
+		items={[
+			{ icon: 'file', label: t('m.files.open'), run: () => open(m.e) },
+			{ icon: 'mail', label: t('m.files.showMail'), run: () => store.showMessage(m.e.m) },
+			'line',
+			{ icon: 'download', label: t('m.a.download'), run: () => withFile(m.e, save) },
+			{ icon: 'send', label: t('m.files.send'), run: () => send(m.e) },
+			editable(m.e.name) && { icon: 'edit', label: t('m.r.editCopy', { x: filePicker.name }), run: () => editCopy(store, attachment(m.e)) },
+			!!filePicker.url && { icon: 'folder', label: t('m.r.saveTo', { x: filePicker.name }), run: () => keepFiles(store, attachment(m.e).then((a) => [a])) }
+		]}
+	/>
+{/if}
 {#if attached}<AttachedMessage {...attached} {store} dark={store.dark} close={() => (attached = null)} />{/if}
 
 <style>

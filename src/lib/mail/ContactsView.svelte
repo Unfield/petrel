@@ -4,10 +4,10 @@
 	import { t } from '@ternkit/tern';
 	import { onMount, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
-	import { atPointer } from './anchored';
 	import { birthdayText, readBirthday, writeBirthday } from './birthday';
 	import { apartPairs, byWeight, duplicates } from './duplicates';
 	import Icon from './Icon.svelte';
+	import PointerMenu from './PointerMenu.svelte';
 	import { ask } from './question.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Contact, ContactDetails, ProfileCard, Summary } from './types';
@@ -269,7 +269,7 @@
 		if (person && known.has(person)) picked.add((anchor = person.email));
 	}
 	// Right-click, for one of them or for all that are selected.
-	let menuFor = $state<{ who: Contact[]; x: number; y: number } | null>(null);
+	let menuFor = $state.raw<{ who: Contact[]; x: number; y: number } | null>(null);
 	function context(e: MouseEvent, c: Contact) {
 		if (e.shiftKey) return; // the browser's own
 		e.preventDefault();
@@ -277,10 +277,6 @@
 		const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
 		menuFor = { who: picked.has(c.email) ? chosen : [c], x: e.clientX || r.left + 12, y: e.clientY || r.bottom };
 	}
-	const run = (fn: () => void) => () => {
-		fn();
-		menuFor = null;
-	};
 	async function editThis(c: Contact) {
 		if (!(await leave())) return;
 		store.openPerson(c.email);
@@ -625,20 +621,21 @@
 
 {#if menuFor}
 	{const m = $derived(menuFor)}
-	<div class="pop-wrap at-pointer" {@attach atPointer(m.x, m.y, () => (menuFor = null))} data-testid="contact-menu">
-		<div class="pop" role="menu">
-			<button role="menuitem" disabled={!store.accounts.length} onclick={run(() => write(m.who))}><Icon name="mail" size={16} />{t('acc.c.write')}</button>
-			{#if m.who.length === 1}<button role="menuitem" onclick={run(() => editThis(m.who[0]))}><Icon name="edit" size={16} />{t('acc.c.edit')}</button>{/if}
-			{#if m.who.every((c) => known.has(c))}<hr /><button role="menuitem" class="risky" onclick={run(() => remove(m.who))}><Icon name="trash" size={16} />{t('acc.c.remove')}</button>{/if}
-		</div>
-	</div>
+	<PointerMenu
+		x={m.x}
+		y={m.y}
+		testid="contact-menu"
+		onclose={() => (menuFor = null)}
+		items={[
+			{ icon: 'mail', label: t('acc.c.write'), disabled: !store.accounts.length, run: () => write(m.who) },
+			m.who.length === 1 && { icon: 'edit', label: t('acc.c.edit'), run: () => editThis(m.who[0]) },
+			m.who.every((c) => known.has(c)) && 'line',
+			m.who.every((c) => known.has(c)) && { icon: 'trash', label: t('acc.c.remove'), danger: true, run: () => remove(m.who) }
+		]}
+	/>
 {/if}
 
 <style>
-	.at-pointer { position: fixed; z-index: 61; }
-	.at-pointer .pop { position: static; }
-	.at-pointer hr { border: 0; border-top: 1px solid var(--border); margin: 5px 4px; }
-	.at-pointer .risky, .at-pointer .risky:hover { color: var(--danger); }
 	.contacts { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; min-width: 0; height: 100%; }
 	.contacts.wide { grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 10px; }
 	.contacts :global(ul) { list-style: none; margin: 0; padding: 0; }

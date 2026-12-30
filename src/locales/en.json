@@ -856,7 +856,12 @@
 			"stepAdd": "Add step",
 			"stepDelete": "Delete step",
 			"stepDeleted": "Step deleted",
-			"stepsDone": "{n} of {all}"
+			"stepsDone": "{n} of {all}",
+			"finish": "Mark as done",
+			"reopen": "Mark as not done",
+			"pasted": "{n, plural, one {# task added} other {# tasks added}}",
+			"unpasted": "{n, plural, one {Task removed} other {# tasks removed}}",
+			"name": "Title"
 		},
 		"cat": {
 			"label": "Inbox categories",
@@ -1047,7 +1052,8 @@
 			"send": "Send in a new email",
 			"looking": "Searching older mail…",
 			"back": "Searched back to {x}.",
-			"older": "Search older mail"
+			"older": "Search older mail",
+			"open": "Open"
 		},
 		"vote": {
 			"ask": "The sender asks you to vote.",
