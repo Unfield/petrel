@@ -56,6 +56,10 @@ func TestSearchOnServer(t *testing.T) {
 		"-cc:eve":                            "BC",
 		"filename:plan":                      "A",
 		"filename:.pdf -filename:menu":       "A",
+		"has:pdf":                            "AC",
+		"has:pdf from:tom":                   "C",
+		"has:image":                          "",
+		"has:pdf OR from:eve":                "ABC",
 		"on:today subject:b":                 "B",
 		"(from:bob plan) OR (from:eve plan)": "A",
 	} {

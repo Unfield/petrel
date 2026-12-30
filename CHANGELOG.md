@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.39.0] - 2026-12-30
+
 ### Added
 
 - All mail in the sidebar, as in Gmail: every folder but Trash and Spam in one list, with the folder on each message that isn't in the inbox. What you archive there stays in the list.
@@ -13,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Petrel warns before you answer everyone on a message you got as a blind copy, and offers to answer the sender only.
 - Give a single event a color of its own, as in Google Calendar and Outlook: in the event, or with a right-click in the calendar. It is kept in the calendar itself (COLOR, RFC 7986), and only you see it on an event you're invited to.
 - A cancelled event that is still in the calendar is struck through and says so. It no longer reminds you, and its time counts as free.
+- Search by kind of file, as in Gmail: `has:pdf`, `has:document`, `has:spreadsheet`, `has:presentation`, `has:image`, `has:video` and `has:audio`, also with a minus. Outlook's `hasattachments:yes` and `received:today` work too.
+- The search options have the folder to look in, words to leave out, a range of days and the kind of attachment.
 
 ### Changed
 
@@ -1082,7 +1086,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.38.2...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.39.0...HEAD
+[0.39.0]: https://github.com/Unfield/petrel/compare/v0.38.2...v0.39.0
 [0.38.2]: https://github.com/Unfield/petrel/compare/v0.38.1...v0.38.2
 [0.38.1]: https://github.com/Unfield/petrel/compare/v0.38.0...v0.38.1
 [0.38.0]: https://github.com/Unfield/petrel/compare/v0.37.1...v0.38.0

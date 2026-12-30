@@ -134,6 +134,42 @@ func TestSearchEither(t *testing.T) {
 	}
 }
 
+func TestSearchKinds(t *testing.T) {
+	for search, want := range map[string]string{
+		"has:pdf": "Plan.PDF", "has:image": "me.jpeg", "has:tabelle": "sums.csv", "has:document OR has:pdf": "Plan.PDF pdf.docx",
+		"has:attachment -has:pdf": "me.jpeg sums.csv pdf.docx", "hasattachments:no": "-", "hasattachments:yes has:image": "me.jpeg", "has:video": "",
+	} {
+		var q Query
+		ParseSearch(search, time.Now()).Apply(&q)
+		var got []string
+		for _, f := range []string{"Plan.PDF", "me.jpeg", "sums.csv", "pdf.docx", "-"} {
+			s := Summary{Files: []string{f}, HasAttachment: true}
+			if f == "-" {
+				s = Summary{}
+			}
+			if q.meets(s) {
+				got = append(got, f)
+			}
+		}
+		if strings.Join(got, " ") != want {
+			t.Errorf("%s: %v, want %s", search, got, want)
+		}
+	}
+	for _, name := range []string{"snoozed", "zurückgestellt"} {
+		box := Mailbox{Name: "Snoozed"}
+		if _, ok := ParseSearch("in:"+name, time.Now()).InBox(box); !ok {
+			t.Errorf("in:%s doesn't find it", name)
+		}
+		if _, ok := ParseSearch("-in:"+name, time.Now()).InBox(box); ok {
+			t.Errorf("-in:%s finds it", name)
+		}
+	}
+	now := time.Date(2026, 12, 22, 12, 0, 0, 0, time.Local)
+	if s := ParseSearch("received:yesterday has:nothing", now); s.Since.Day() != 21 || s.Before.Day() != 22 || !slices.Equal(s.Text, []string{"has:nothing"}) {
+		t.Errorf("%+v", s)
+	}
+}
+
 func TestSearchOpposites(t *testing.T) {
 	s := ParseSearch("-has:attachment -is:starred -label:work -cc:bob -filename:pdf -larger:1K filename:plan", time.Now())
 	if !s.Unattached || !s.Unflagged || s.Smaller != 1025 || !slices.Equal(s.Not.Labels, []string{"work"}) || len(s.Text)+len(s.Not.Text) > 0 {

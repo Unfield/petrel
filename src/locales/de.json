@@ -638,7 +638,8 @@
 			"bold": "Fett",
 			"italic": "Kursiv",
 			"underline": "Unterstrichen",
-			"clear": "Formatierung entfernen"
+			"clear": "Formatierung entfernen",
+			"sType": "Nach Art (document, spreadsheet, image …)"
 		},
 		"snoozed": "Zurückgestellt",
 		"labels": "Labels",
@@ -948,7 +949,24 @@
 			"unread": "Ungelesen",
 			"starred": "Markiert",
 			"clear": "Leeren",
-			"search": "Suchen"
+			"search": "Suchen",
+			"without": "Enthält nicht",
+			"folder": "Suchen in",
+			"anywhere": "Auch Papierkorb und Spam",
+			"range": "Von … bis …",
+			"firstDay": "Erster Tag",
+			"lastDay": "Letzter Tag",
+			"file": "Anhang",
+			"anyFile": "Mit oder ohne",
+			"kinds": {
+				"pdf": "PDF",
+				"document": "Dokument",
+				"spreadsheet": "Tabelle",
+				"presentation": "Präsentation",
+				"image": "Bild",
+				"video": "Video",
+				"audio": "Ton"
+			}
 		},
 		"tr": {
 			"translate": "Übersetzen",

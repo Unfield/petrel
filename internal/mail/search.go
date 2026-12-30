@@ -12,7 +12,7 @@ import (
 
 // Search is a search box's text read the way Gmail reads it: words to find
 // anywhere, and operators such as from:ada, to:bob, subject:"Q3 plan",
-// has:attachment, is:unread, is:starred, before:2026-12-01, after:…,
+// has:attachment, has:pdf, is:unread, is:starred, before:2026-12-01, after:…,
 // newer_than:7d, older_than:1m, larger:10M and smaller:500K. German names work too (von:, an:,
 // betreff:, is:ungelesen, has:anhang, größer: …). Quotes keep a phrase together,
 // a minus leaves out (-word, -from:ada), in:sent looks in one folder.
@@ -111,7 +111,7 @@ func searchAge(s string, now time.Time) (time.Time, bool) {
 var searchKeys = map[string]bool{}
 
 func init() {
-	for _, k := range strings.Fields("from von to an cc subject betreff has hat filename datei in category kategorie label l is ist after since nach seit before vor on am larger size größer groesser smaller kleiner newer_than newer older_than older") {
+	for _, k := range strings.Fields("from von to an cc subject betreff has hat hasattachment hasattachments filename datei in category kategorie label l is ist after since nach seit before vor on am received empfangen larger size größer groesser smaller kleiner newer_than newer older_than older") {
 		searchKeys[k] = true
 	}
 }
@@ -179,6 +179,17 @@ func (s *Search) operator(key, val string, minus bool, now time.Time) bool {
 		case "attachment", "attachments", "anhang", "anhänge":
 			return flag(&s.Attached, &s.Unattached)
 		}
+		if kind := fileKind(val); kind != "" {
+			val = kindMark + kind
+			return field(&s.Files, &s.Not.Files)
+		}
+	case "hasattachment", "hasattachments": // as Outlook writes it
+		switch strings.ToLower(val) {
+		case "yes", "true", "ja":
+			return flag(&s.Attached, &s.Unattached)
+		case "no", "false", "nein":
+			return flag(&s.Unattached, &s.Attached)
+		}
 	case "is", "ist":
 		switch strings.ToLower(val) {
 		case "unread", "ungelesen":
@@ -218,7 +229,7 @@ func (s *Search) operator(key, val string, minus bool, now time.Time) bool {
 	case "before", "vor":
 		t, good := searchDate(val, now)
 		return span(t, good, false)
-	case "on", "am":
+	case "on", "am", "received", "empfangen":
 		t, good := searchDate(val, now)
 		if good && !minus {
 			since(t)
@@ -270,6 +281,8 @@ func searchFolder(s string) string {
 		return RoleTrash
 	case "spam", "junk":
 		return RoleJunk
+	case "zurückgestellt": // the server knows it by its name alone
+		return "name:snoozed"
 	}
 	switch s = strings.ToLower(s); s {
 	case anywhere, "überall":
@@ -508,10 +521,49 @@ func (q Query) Matches(s Summary) bool {
 // LabelKeyword is a label's keyword on the server, for a label's name.
 func LabelKeyword(name string) string { return labelKeyword(name) }
 
+// fileKinds are the kinds of files has: finds, as Gmail's has:pdf, by how
+// their names end.
+var fileKinds = map[string][]string{
+	"pdf":          {"pdf"},
+	"document":     {"doc", "docx", "docm", "dot", "dotx", "odt", "rtf", "pages", "txt", "md"},
+	"spreadsheet":  {"xls", "xlsx", "xlsm", "xlsb", "ods", "csv", "tsv", "numbers"},
+	"presentation": {"ppt", "pptx", "pptm", "pps", "ppsx", "odp", "key"},
+	"image":        {"jpg", "jpeg", "png", "gif", "webp", "heic", "heif", "avif", "bmp", "tif", "tiff", "svg"},
+	"video":        {"mp4", "m4v", "mov", "avi", "mkv", "webm", "mpg", "mpeg", "wmv"},
+	"audio":        {"mp3", "m4a", "wav", "ogg", "oga", "opus", "flac", "aac", "wma"},
+}
+
+// kindMark starts a kind among the names of files to find.
+const kindMark = "\x00"
+
+// fileKind is the kind has: names, in English or German, or "".
+func fileKind(s string) string {
+	switch s = strings.ToLower(s); s {
+	case "dokument", "doc":
+		return "document"
+	case "tabelle":
+		return "spreadsheet"
+	case "präsentation":
+		return "presentation"
+	case "bild", "foto", "photo", "picture":
+		return "image"
+	}
+	if fileKinds[s] == nil {
+		return ""
+	}
+	return s
+}
+
 // filesMatch checks what only a message's own parts tell: the names of its
 // attachments, and whether it has any.
 func (q Query) filesMatch(s Summary) bool {
 	named := func(w string) bool {
+		if kind, ok := strings.CutPrefix(w, kindMark); ok {
+			return slices.ContainsFunc(s.Files, func(f string) bool {
+				i := strings.LastIndexByte(f, '.')
+				return i >= 0 && slices.Contains(fileKinds[kind], strings.ToLower(f[i+1:]))
+			})
+		}
 		return slices.ContainsFunc(s.Files, func(f string) bool { return containsFold(f, w) })
 	}
 	for _, w := range q.Files {

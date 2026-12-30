@@ -638,7 +638,8 @@
 			"bold": "Bold",
 			"italic": "Italic",
 			"underline": "Underline",
-			"clear": "Clear formatting"
+			"clear": "Clear formatting",
+			"sType": "By kind (document, spreadsheet, image …)"
 		},
 		"snoozed": "Snoozed",
 		"labels": "Labels",
@@ -948,7 +949,24 @@
 			"unread": "Unread",
 			"starred": "Starred",
 			"clear": "Clear",
-			"search": "Search"
+			"search": "Search",
+			"without": "Doesn’t have",
+			"folder": "Search in",
+			"anywhere": "Trash and Spam, too",
+			"range": "From … to …",
+			"firstDay": "First day",
+			"lastDay": "Last day",
+			"file": "Attachment",
+			"anyFile": "With or without",
+			"kinds": {
+				"pdf": "PDF",
+				"document": "Document",
+				"spreadsheet": "Spreadsheet",
+				"presentation": "Presentation",
+				"image": "Picture",
+				"video": "Video",
+				"audio": "Sound"
+			}
 		},
 		"tr": {
 			"translate": "Translate",

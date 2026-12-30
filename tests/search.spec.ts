@@ -212,6 +212,41 @@ test('OR, groups, names of files and spaces after a colon', async () => {
 	await expect(rows().filter({ hasText: 'Roadmap-Q4.pdf' })).toHaveCount(0);
 });
 
+test('the options write a search with folder, days, kind and words left out', async () => {
+	await inbox();
+	const panel = page.getByTestId('search-options-panel');
+	await page.getByTestId('search-options').click();
+	await panel.getByLabel('Has the words').fill('roadmap');
+	await panel.getByLabel('Doesn’t have').fill('lunch "no plan"');
+	await panel.getByLabel('Search in').selectOption({ label: 'Inbox' });
+	await panel.getByRole('combobox', { name: 'Date' }).selectOption('range');
+	await panel.getByLabel('First day', { exact: true }).fill('2020-01-01');
+	await panel.getByLabel('Last day', { exact: true }).fill('2030-12-31');
+	await panel.getByRole('combobox', { name: 'Attachment' }).selectOption({ label: 'PDF' });
+	await shot('options');
+	expect(await panel.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+	await page.getByTestId('search-options-go').click();
+	await expect(box()).toHaveValue('in:inbox after:2020-01-01 before:2031-01-01 has:pdf roadmap -lunch -"no plan"');
+	await expect(rows().first()).toContainText('Roadmap-Q4.pdf');
+	await expect(rows()).toHaveCount(1);
+	// Opened again, the fields say the same.
+	await page.getByTestId('search-options').click();
+	await expect(panel.getByLabel('Doesn’t have')).toHaveValue('lunch "no plan"');
+	await expect(panel.getByLabel('Search in')).toHaveValue('inbox');
+	await expect(panel.getByLabel('Last day', { exact: true })).toHaveValue('2030-12-31');
+	await expect(panel.getByRole('combobox', { name: 'Attachment' })).toHaveValue('pdf');
+	await panel.getByRole('combobox', { name: 'Attachment' }).selectOption({ label: 'Video' });
+	await page.getByTestId('search-options-go').click();
+	await expect(rows()).toHaveCount(0);
+	await page.setViewportSize({ width: 390, height: 780 });
+	if (!(await box().isVisible())) await page.getByRole('button', { name: /search/i }).first().click();
+	await page.getByTestId('search-options').click();
+	await shot('options-phone');
+	expect(await panel.evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+	await page.keyboard.press('Escape');
+	await page.setViewportSize({ width: 1280, height: 800 });
+});
+
 test('folders in a search: in OR, left out, and offered by name', async () => {
 	await inbox();
 	const find = async (q: string) => {

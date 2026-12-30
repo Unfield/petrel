@@ -164,7 +164,7 @@
 	{/if}
 	{#if store.search}<button class="icon-btn sm" onclick={() => search('')} aria-label={t('m.a.clear')}><Icon name="x" /></button>{/if}
 	<kbd class="kbd">/</kbd>
-	{#if !disabled}<SearchOptions query={store.search} onsearch={search} />{/if}
+	{#if !disabled}<SearchOptions {store} query={store.search} onsearch={search} />{/if}
 </div>
 
 <style>
