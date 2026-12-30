@@ -90,13 +90,7 @@
 			"size": "Largest first",
 			"from": "Sender (A–Z)"
 		},
-		"all": {
-			"view": "Select all in this view",
-			"here": "{n, plural, one {# conversation is} other {All # loaded are}} selected.",
-			"every": "Select all {n} messages",
-			"newest": "Select the newest {n} messages",
-			"loading": "Loading …"
-		},
+		"all": "All mail",
 		"convCount": "{n, plural, one {# conversation} other {# conversations}}",
 		"msgCount": "{n, plural, one {# message} other {# messages}}",
 		"unreadCount": "{n} unread",
@@ -260,6 +254,10 @@
 				"trash": {
 					"title": "Trash is empty",
 					"sub": "Deleted emails end up here."
+				},
+				"all": {
+					"title": "No mail yet",
+					"sub": "Emails from every folder but Trash and Spam show here."
 				}
 			}
 		},
@@ -409,7 +407,8 @@
 			"sigPick": "Signature",
 			"sigOwn": "Of {x}",
 			"sigNone": "No signature",
-			"sigManage": "Manage signatures"
+			"sigManage": "Manage signatures",
+			"hidden": "Your address isn’t on this message. If you answer everyone, they all see that you got it."
 		},
 		"s": {
 			"title": "Settings",
@@ -1225,6 +1224,13 @@
 					"archive": "Archived after {n, plural, one {# day} other {# days}}"
 				}
 			}
+		},
+		"selAll": {
+			"view": "Select all in this view",
+			"here": "{n, plural, one {# conversation is} other {All # loaded are}} selected.",
+			"every": "Select all {n} messages",
+			"newest": "Select the newest {n} messages",
+			"loading": "Loading …"
 		}
 	},
 	"e": {

@@ -23,6 +23,7 @@
 		ROLE_FOLDERS.filter(
 			(f) =>
 				f.id === 'starred' ||
+				f.id === 'all' ||
 				(f.id === 'snoozed' ? store.accounts.some((a) => (!acc || a.id === acc.id) && a.mailboxes.some((b) => b.role === 'snoozed')) : !acc || acc.mailboxes.some((b) => b.role === f.id))
 		)
 	);
@@ -231,7 +232,7 @@
 		}
 		const role = ROLE_FOLDERS.find((r) => r.id === v.f);
 		if (role) {
-			if (acc && role.id !== 'starred' && !acc.mailboxes.some((b) => b.role === role.id)) return;
+			if (acc && role.id !== 'starred' && role.id !== 'all' && !acc.mailboxes.some((b) => b.role === role.id)) return;
 			if (!acc && role.id === 'inbox') return { ...v, key, name: t('m.allInboxes'), sub: '', icon: 'layers', n: store.unread('inbox', 'all') };
 			return { ...v, key, name: t(`m.${role.id}`), sub: where, icon: role.icon, n: count(role.id, v.a) };
 		}
@@ -263,7 +264,7 @@
 	}
 	/** A mailbox's folders by role. */
 	const rolesOf = (a: Account) =>
-		ROLE_FOLDERS.filter((r) => r.id === 'starred' || a.mailboxes.some((b) => b.role === r.id)).map((r) => ({ id: r.id as string, name: t(`m.${r.id}`), icon: r.icon as string, n: count(r.id, a.id) }));
+		ROLE_FOLDERS.filter((r) => r.id === 'starred' || r.id === 'all' || a.mailboxes.some((b) => b.role === r.id)).map((r) => ({ id: r.id as string, name: t(`m.${r.id}`), icon: r.icon as string, n: count(r.id, a.id) }));
 
 	/** Asks for a calendar file, whose events go in one calendar. */
 	function importTo(calendar: string) {

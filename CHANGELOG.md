@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- All mail in the sidebar, as in Gmail: every folder but Trash and Spam in one list, with the folder on each message that isn't in the inbox. What you archive there stays in the list.
+- An answer or a forwarded message comes from the address the mail was written to, if that is another address of the mailbox, as in Gmail and Outlook.
+- Petrel warns before you answer everyone on a message you got as a blind copy, and offers to answer the sender only.
+
+### Changed
+
+- Messages you sent show who they went to in search results, too.
+
+### Fixed
+
+- Answering everyone no longer puts your own other addresses on Cc.
+
 ## [0.38.2] - 2026-12-30
 
 ### Fixed

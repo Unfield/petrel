@@ -206,6 +206,7 @@
 	// and new mail to many shows each of them everybody's address.
 	const MANY = 20, SHOWN = 10;
 	let crowdFine = $state(false);
+	let hiddenFine = $state(false);
 	const crowd = $derived.by(() => {
 		if (crowdFine || c.separately) return;
 		if (c.mode === 'replyAll') {
@@ -1434,7 +1435,17 @@
 			<button class="tb" onmousedown={stay} onclick={() => (fine = [...fine, ...news])} title={t('m.c.outsideFine')} aria-label={t('m.c.outsideFine')}><Icon name="x" size={14} /></button>
 		</div>
 	{/if}
-	{#if crowd}
+	{#if c.hidden && c.mode === 'replyAll' && !hiddenFine}
+		<div class="pgp-line outside-line" role="status" data-testid="hidden-copy">
+			<Icon name="alert" size={15} />
+			<span>{t('m.c.hidden')}</span>
+			{#if sender.length === 1}
+				{const x = $derived(parseAddress(sender[0]))}
+				<button class="btn sm" onmousedown={stay} onclick={onlySender}>{t('m.c.onlyTo', { x: x.name || x.email })}</button>
+			{/if}
+			<button class="tb" onmousedown={stay} onclick={() => (hiddenFine = true)} title={t('m.c.outsideFine')} aria-label={t('m.c.outsideFine')}><Icon name="x" size={14} /></button>
+		</div>
+	{:else if crowd}
 		<div class="pgp-line outside-line" role="status" data-testid="crowd">
 			<Icon name="users" size={15} />
 			<span>{t(crowd.kind === 'answer' ? 'm.c.crowdAnswer' : 'm.c.crowdShown', { n: crowd.n })}</span>

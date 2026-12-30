@@ -90,13 +90,7 @@
 			"size": "Größte zuerst",
 			"from": "Absender (A–Z)"
 		},
-		"all": {
-			"view": "Alle in dieser Ansicht auswählen",
-			"here": "{n, plural, one {# Konversation ist} other {Alle # geladenen sind}} ausgewählt.",
-			"every": "Alle {n} Nachrichten auswählen",
-			"newest": "Die neuesten {n} Nachrichten auswählen",
-			"loading": "Wird geladen …"
-		},
+		"all": "Alle E-Mails",
 		"convCount": "{n, plural, one {# Konversation} other {# Konversationen}}",
 		"msgCount": "{n, plural, one {# Nachricht} other {# Nachrichten}}",
 		"unreadCount": "{n} ungelesen",
@@ -260,6 +254,10 @@
 				"trash": {
 					"title": "Der Papierkorb ist leer",
 					"sub": "Gelöschte E-Mails landen hier."
+				},
+				"all": {
+					"title": "Noch keine E-Mails",
+					"sub": "Hier stehen die E-Mails aus allen Ordnern außer Papierkorb und Spam."
 				}
 			}
 		},
@@ -409,7 +407,8 @@
 			"sigPick": "Signatur",
 			"sigOwn": "Von {x}",
 			"sigNone": "Keine Signatur",
-			"sigManage": "Signaturen verwalten"
+			"sigManage": "Signaturen verwalten",
+			"hidden": "Deine Adresse steht nicht in dieser E-Mail. Antwortest du allen, sehen alle, dass du sie bekommen hast."
 		},
 		"s": {
 			"title": "Einstellungen",
@@ -1225,6 +1224,13 @@
 					"archive": "Wird nach {n, plural, one {# Tag} other {# Tagen}} archiviert"
 				}
 			}
+		},
+		"selAll": {
+			"view": "Alle in dieser Ansicht auswählen",
+			"here": "{n, plural, one {# Konversation ist} other {Alle # geladenen sind}} ausgewählt.",
+			"every": "Alle {n} Nachrichten auswählen",
+			"newest": "Die neuesten {n} Nachrichten auswählen",
+			"loading": "Wird geladen …"
 		}
 	},
 	"e": {

@@ -40,6 +40,7 @@ export const ROLE_FOLDERS = [
 	{ id: 'drafts', icon: 'file' },
 	{ id: 'sent', icon: 'send' },
 	{ id: 'archive', icon: 'archive' },
+	{ id: 'all', icon: 'mail' }, // every folder but Trash and Spam, as Gmail's All Mail
 	{ id: 'junk', icon: 'spam' },
 	{ id: 'trash', icon: 'trash' }
 ] as const;
@@ -2090,6 +2091,13 @@ export class MailStore {
 	/** What moving conversations moves. The one being read shows messages
 	 * the list doesn't have, as after a search: those in the same folders go
 	 * along, or half of it would stay behind. */
+	/** Of conversations in All Mail, what an action moves: not what is there
+	 * already, nor what was sent, which stays in Sent. */
+	#movable(msgs: Summary[], action: string, mailbox?: string): Summary[] {
+		const rest = msgs.filter((m) => !['sent', 'drafts', 'scheduled', action].includes(m.mailboxRole) && m.mailboxId !== mailbox);
+		return rest.length || action !== 'move' ? rest : msgs.filter((m) => m.mailboxId !== mailbox);
+	}
+
 	#moving(itemIds: string[], action: string): Summary[] {
 		const msgs = this.idsOf(itemIds);
 		if (action === 'report' || itemIds.length !== 1 || itemIds[0] !== this.openId || !this.prefs.threads) return msgs;
@@ -2121,8 +2129,12 @@ export class MailStore {
 
 	/** Removes items from the view, moves their messages, and offers undo. */
 	move(itemIds: string[], action: 'archive' | 'trash' | 'junk' | 'inbox' | 'delete' | 'move' | 'snooze' | 'report', toast: MessageKey, mailbox?: string, extra: Record<string, unknown> = {}, alsoUndo?: () => void, answered?: (r: Answer) => MessageKey) {
-		const msgs = this.#moving(itemIds, action);
-		if (!msgs.length) return;
+		const all = this.#moving(itemIds, action);
+		if (!all.length) return;
+		// All Mail goes on showing what only changes its folder.
+		const stays = this.folder === 'all' && !this.shown && ['archive', 'inbox', 'move'].includes(action) && !['trash', 'junk'].includes(this.boxRole(mailbox ?? ''));
+		const msgs = stays ? this.#movable(all, action, mailbox) : all;
+		if (!msgs.length) return this.notify(t(toast, { x: mailbox ? this.boxName(mailbox) : '', n: itemIds.length, when: '' }));
 		let ids = msgs.map((m) => m.id);
 		// A draft open in a window: the window closes, and its newest copy
 		// goes once its saves are done (the list may show an older one).
@@ -2135,7 +2147,7 @@ export class MailStore {
 		const before = this.messages;
 		const from = this.#listQuery;
 		const gone = new Set([...ids, ...this.idsOf(itemIds).map((m) => m.id)]);
-		this.messages = this.messages.filter((m) => !gone.has(m.id));
+		if (!stays) this.messages = this.messages.filter((m) => !gone.has(m.id));
 		this.checked.clear();
 		// A window of its own closes once the server has done it.
 		const leave = this.solo && !!this.openId && itemIds.includes(this.openId);
@@ -2152,7 +2164,11 @@ export class MailStore {
 			return ids.length ? this.#act(ids, action, mailbox, extra, (r) => (toast = answered?.(r) ?? toast)) : {};
 		};
 		const done = go();
-		done.then(() => (leave ? window.close() : this.refreshSoon())).catch((e) => {
+		done.then((moved) => {
+			if (leave) return window.close();
+			if (stays) this.#renamed(from, new Map(Object.entries(moved)));
+			this.refreshSoon(stays ? 0 : undefined);
+		}).catch((e) => {
 			this.#putBack(from, before);
 			this.#failed(e);
 		});
@@ -2405,7 +2421,7 @@ export class MailStore {
 		if (!to) return;
 		try {
 			await post('/api/mail/send', {
-				accountId: m.accountId, identityId: 0, to, cc: '', bcc: '', subject: `${choice}: ${m.subject.trim()}`,
+				accountId: m.accountId, identityId: this.answersAs(m) ?? 0, to, cc: '', bcc: '', subject: `${choice}: ${m.subject.trim()}`,
 				html: `<p>${escapeHTML(choice)}</p>`, text: choice, replyTo: m.id, attachments: [], draftId: ''
 			});
 			this.votes.set(m.id, choice);
@@ -2571,12 +2587,25 @@ export class MailStore {
 		return ids.find((i) => i.id === id) ?? ids.find((i) => i.default) ?? ids[0];
 	}
 
+	/** What an answer to a message is sent as, as in Gmail and Outlook: the
+	 * address it was written to, or the one it was sent from. */
+	answersAs(m: Summary): number | undefined {
+		const ids = this.accountById(m.accountId)?.identities ?? [];
+		const on = [...(this.isMe(m.from[0]?.email) ? m.from : []), ...m.to, ...m.cc].map((a) => a.email.toLowerCase());
+		const first = on.find((e) => ids.some((i) => i.email.toLowerCase() === e));
+		return this.identity(m.accountId, ids.find((i) => i.default && i.email.toLowerCase() === first)?.id ?? ids.find((i) => i.email.toLowerCase() === first)?.id)?.id;
+	}
+
 	/** Every identity of every mailbox, for the From menu. */
 	get identities(): Identity[] {
 		return this.accounts.flatMap((a) => a.identities ?? []);
 	}
 
-	isMe = (email?: string) => this.accounts.some((a) => a.email === email?.toLowerCase());
+	/** Whether an address is mine: a mailbox's, or another I write from. */
+	isMe = (email?: string) => {
+		const e = email?.toLowerCase();
+		return !!e && (this.accounts.some((a) => a.email === e) || this.identities.some((i) => i.email.toLowerCase() === e));
+	};
 
 	/** Opens a reply, reply-all or forward of a message, quoting it. */
 	/** `above` is HTML put first in the reply, above the signature: a Smart Reply. */
@@ -2607,7 +2636,7 @@ export class MailStore {
 				...(m.cc.length ? [`${escapeHTML(t('m.c.cc'))}: ${people(m.cc)}`] : [])
 			].join('<br>');
 			const attachments = (full?.attachments ?? []).filter((a) => !a.inline || !a.cid).map((a) => ({ key: ++this.#seq, name: a.name, size: a.size, type: a.type, message: m.id, part: a.id }));
-			this.compose({ at, mode, images, accountId: m.accountId, subject: 'Fwd: ' + subj, html: `${EMPTY_LINES}<div>${head}<br><br>${body}</div>`, attachments });
+			this.compose({ at, mode, images, accountId: m.accountId, identityId: this.answersAs(m), subject: 'Fwd: ' + subj, html: `${EMPTY_LINES}<div>${head}<br><br>${body}</div>`, attachments });
 			return;
 		}
 		const replyTo = full?.replyTo?.length ? full.replyTo : m.from;
@@ -2615,11 +2644,16 @@ export class MailStore {
 		// Everyone once, and nobody who is on To already.
 		const seen = new Set(to.map((a) => a.email.toLowerCase()));
 		const cc = mode === 'replyAll' ? [...m.to, ...m.cc].filter((a) => !this.isMe(a.email) && !seen.has(a.email.toLowerCase()) && seen.add(a.email.toLowerCase())) : [];
+		// Got as a blind copy: an answer to all tells everyone. On a list, one's
+		// own address is never there.
+		const hidden = mode === 'replyAll' && !this.isMe(from?.email) && !full?.unsubscribe && ![...m.to, ...m.cc].some((a) => this.isMe(a.email));
 		this.compose({
 			at,
 			mode,
+			hidden,
 			images,
 			accountId: m.accountId,
+			identityId: this.answersAs(m),
 			to: formatAddresses(to),
 			cc: formatAddresses(cc),
 			showCc: cc.length > 0,
@@ -2667,7 +2701,7 @@ export class MailStore {
 		const text = t('m.react.text', { name: who, emoji });
 		try {
 			await post('/api/mail/send', {
-				accountId: m.accountId, identityId: 0, to: to.join(', '), cc: cc.join(', '), bcc: '',
+				accountId: m.accountId, identityId: this.answersAs(m) ?? 0, to: to.join(', '), cc: cc.join(', '), bcc: '',
 				subject: 'Re: ' + (m.subject || '').replace(/^((re|aw)\s*:\s*)+/i, ''),
 				html: `<p>${escapeHTML(text)}</p>`, text, replyTo: m.id, reaction: emoji, attachments: [], draftId: ''
 			});

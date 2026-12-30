@@ -189,6 +189,8 @@ export type Compose = {
 	/** The message this answers or forwards, while it's written under it. */
 	at?: string;
 	mode?: 'reply' | 'replyAll' | 'forward';
+	/** Answers a message that came without my address on it, as a blind copy does. */
+	hidden?: boolean;
 	/** The pictures of the message quoted may load. */
 	images?: boolean;
 	draftId?: string;

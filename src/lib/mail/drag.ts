@@ -6,7 +6,7 @@ import type { MailStore } from './store.svelte';
 export const DRAG_TYPE = 'application/x-petrel-items';
 
 /** Folders that can't take messages dropped on them. */
-const CLOSED = new Set(['drafts', 'sent', 'snoozed', 'scheduled']);
+const CLOSED = new Set(['drafts', 'sent', 'snoozed', 'scheduled', 'all']);
 
 export function canDrop(target: string) {
 	return !CLOSED.has(target);

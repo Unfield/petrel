@@ -935,6 +935,77 @@ test('answers of the same second are in order, and one to many people says so', 
 	await expect(page.locator('.rcpt .who')).toHaveText(['Mira Vogel']);
 });
 
+test('a blind copy warns before an answer to all', async () => {
+	const at = new Date().toUTCString();
+	await deliver({ From: PEOPLE[0], To: 'Board <board@office.test>, Jo <jo@office.test>', Subject: `Hidden ${tag}`, 'Message-ID': `<hidden-${tag}@office.test>`, Date: at }, 'Between us.');
+	await deliver({ From: PEOPLE[0], To: 'Board <board@office.test>, Jo <jo@office.test>', Subject: `Listed ${tag}`, 'Message-ID': `<listed-${tag}@office.test>`, 'List-Unsubscribe': '<mailto:leave@office.test>', Date: at }, 'To the list.');
+	await page.goto('/mail?folder=all');
+	const note = page.getByTestId('hidden-copy');
+	await rows().filter({ hasText: `Hidden ${tag}` }).click();
+	await page.locator('.reply-bar').getByRole('button', { name: 'Reply all' }).click();
+	await expect(note).toContainText('Your address isn’t on this message.');
+	await shot('hidden-copy');
+	await note.getByRole('button', { name: 'Only to Mira Vogel' }).click();
+	await expect(note).toHaveCount(0);
+	await expect(page.locator('.rcpt .who')).toHaveText(['Mira Vogel']);
+	await rows().filter({ hasText: `Listed ${tag}` }).click();
+	await page.locator('.reply-bar').getByRole('button', { name: 'Reply all' }).click();
+	await expect(page.locator('.rcpt .who').first()).toBeVisible();
+	await expect(note).toHaveCount(0);
+});
+
+test('an answer comes from the address that was written to', async () => {
+	const alias = `sales-${tag}@petrel.test`;
+	const accounts = await (await page.request.get('/api/mail/accounts')).json();
+	const own = accounts.find((a: { email: string }) => a.email === 'sam@petrel.test');
+	await page.goto(`/settings/mailboxes/${own.id}`);
+	await page.getByRole('button', { name: 'Add an address to send as' }).click();
+	const form = page.locator('form[action="?/identity"]').last();
+	await form.locator('input[name=email]').fill(alias);
+	await form.locator('button[type=submit]').click();
+	await expect(page.getByRole('button', { name: 'Add an address to send as' })).toBeVisible(); // saved: the form is gone
+	await deliver({ From: PEOPLE[0], To: `Jo <jo@office.test>, ${alias}`, Subject: `Offer ${tag}`, 'Message-ID': `<offer-${tag}@office.test>`, Date: new Date().toUTCString() }, 'How much?');
+	await page.goto('/mail');
+	await rows().filter({ hasText: `Offer ${tag}` }).click();
+	await page.locator('.reply-bar').getByRole('button', { name: 'Reply all' }).click();
+	await expect(page.locator('select.from option:checked')).toContainText(alias);
+	// Written to me, by that address: no blind copy, and I'm not on Cc.
+	await expect(page.getByTestId('hidden-copy')).toHaveCount(0);
+	await expect(page.locator('.rcpt .who')).toHaveText(['Mira Vogel', 'Jo']);
+	await shot('alias');
+	await rows().filter({ hasText: `Same second ${tag}` }).click();
+	await page.locator('.reply-bar').getByRole('button', { name: 'Reply', exact: true }).click();
+	await expect(page.getByTestId('inline-reply').locator('select.from option:checked')).toContainText('sam@petrel.test');
+});
+
+test('All mail has every folder, and keeps what is archived', async () => {
+	await deliver({ From: PEOPLE[0], To: 'sam@petrel.test', Subject: `Everywhere ${tag}`, 'Message-ID': `<every-${tag}@office.test>`, Date: new Date().toUTCString() }, 'Find me again.');
+	await page.goto('/mail');
+	const it = rows().filter({ hasText: `Everywhere ${tag}` });
+	await expect(it).toBeVisible();
+	await page.locator('.sidebar').getByRole('button', { name: 'All mail', exact: true }).click();
+	await expect(page.locator('.list-title')).toHaveText('All mail');
+	await expect(it).toBeVisible();
+	await expect(it.locator('.lchip.box')).toHaveCount(0);
+	const act = () => page.waitForResponse((r) => r.url().endsWith('/api/mail/actions') && r.request().method() === 'POST');
+	let done = act();
+	await it.click({ button: 'right' });
+	await page.getByTestId('rm-archive').click();
+	await done;
+	await expect(it.locator('.lchip.box')).toHaveText('Archive');
+	await shot('all-mail');
+	// Undone, it's in the inbox again; the ID it has now is the one used.
+	done = act();
+	await page.locator('.toast.show:not(.news) button').first().click();
+	await done;
+	await expect(it.locator('.lchip.box')).toHaveCount(0);
+	done = act();
+	await it.click({ button: 'right' });
+	await page.getByRole('menuitem', { name: 'Delete' }).click();
+	expect((await done).ok()).toBe(true);
+	await expect(it).toHaveCount(0);
+});
+
 test('PowerPoint files open in Petrel, slide by slide', async () => {
 	const pixel = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64');
 	const root = (tag: string, inner: string) => `<?xml version="1.0"?><p:${tag} xmlns:p="p" xmlns:a="a" xmlns:r="r">${inner}</p:${tag}>`;

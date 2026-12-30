@@ -261,7 +261,7 @@
 		return n > 1 ? n : 0;
 	});
 	const inlined = $derived(store.inlineReply(it));
-	const isMe = (email?: string) => store.accounts.some((a) => a.email === email?.toLowerCase());
+	const isMe = (email?: string) => store.isMe(email);
 
 	// Messages that joined the conversation while it's open and haven't been
 	// on screen: a button leads to them, and only seeing them makes them read.

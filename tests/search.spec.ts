@@ -96,7 +96,7 @@ test('minus and in: narrow a search', async () => {
 	const answered = page.waitForResponse((r) => r.url().includes('from%3Aanna'));
 	await page.keyboard.press('Enter');
 	await answered;
-	await expect(page.locator('.r-from .name', { hasText: /Anna|Jonas/ })).toHaveCount(0);
+	await expect(page.locator('.r-from .name', { hasText: /^(Anna|Jonas)/ })).toHaveCount(0); // “To: Anna” is mine
 	await box().fill('in:sent roadmap');
 	await page.keyboard.press('Enter');
 	await expect(rows().first()).toContainText('Sent');

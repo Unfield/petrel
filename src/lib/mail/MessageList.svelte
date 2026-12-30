@@ -25,9 +25,10 @@
 	const pickedUnread = $derived(store.items.some((i) => store.checked.has(i.id) && i.msgs.some((m) => !m.seen)));
 	const words = $derived(markedWords(store.shown));
 	/** The folder whose own words an empty list shows. */
-	const empty = $derived((['starred', 'snoozed', 'drafts', 'sent', 'archive', 'junk', 'trash'] as const).find((f) => f === store.folder));
+	const empty = $derived((['starred', 'snoozed', 'drafts', 'sent', 'archive', 'all', 'junk', 'trash'] as const).find((f) => f === store.folder));
 	const filtered = $derived(!!store.search.trim() || store.filters.size > 0);
-	const outgoing = $derived(store.folder === 'sent' || store.folder === 'drafts');
+	// What I sent alone is named by who it went to.
+	const outgoing = (it: Item) => store.folder === 'sent' || store.folder === 'drafts' || it.msgs.every((m) => m.mailboxRole === 'sent');
 	let spinning = $state(false);
 	let bulkMenu = $state<'' | 'move' | 'label' | 'snooze' | 'sort' | 'save'>('');
 	let rowMenu = $state<{ item: Item; x: number; y: number } | null>(null);
@@ -107,11 +108,11 @@
 	}
 
 	function names(it: Item): string {
-		if (outgoing) return t('m.toX', { x: it.latest.to.map(display).join(', ') || '—' });
+		if (outgoing(it)) return t('m.toX', { x: it.latest.to.map(display).join(', ') || '—' });
 		const list: string[] = [];
 		for (const m of it.msgs) {
 			const s = m.from[0];
-			const me = store.accounts.some((a) => a.email === s?.email?.toLowerCase());
+			const me = store.isMe(s?.email);
 			const nm = me ? t('m.me') : it.msgs.length > 1 ? first(s) : display(s);
 			if (nm && !list.includes(nm)) list.push(nm);
 		}
@@ -119,8 +120,8 @@
 	}
 
 	function who(it: Item) {
-		if (outgoing) return it.latest.to[0] ?? it.latest.from[0];
-		const other = it.msgs.find((m) => !store.accounts.some((a) => a.email === m.from[0]?.email?.toLowerCase()));
+		if (outgoing(it)) return it.latest.to[0] ?? it.latest.from[0];
+		const other = it.msgs.find((m) => !store.isMe(m.from[0]?.email));
 		return (other ?? it.latest).from[0] ?? { email: '?' };
 	}
 
@@ -205,9 +206,9 @@
 	{/if}
 	{#if allChecked && store.hasMore && store.messages.length < MailStore.SELECT_MAX}
 		<div class="all-bar" role="status">
-			<span>{t('m.all.here', { n: store.items.length })}</span>
+			<span>{t('m.selAll.here', { n: store.items.length })}</span>
 			<button class="link" onclick={() => store.checkEverything()} disabled={store.selectingAll} data-testid="select-everything"
-				>{store.selectingAll ? t('m.all.loading') : store.filters.has('att') ? t('m.all.view') : store.total > MailStore.SELECT_MAX ? t('m.all.newest', { n: MailStore.SELECT_MAX.toLocaleString(locale()) }) : t('m.all.every', { n: store.total.toLocaleString(locale()) })}</button
+				>{store.selectingAll ? t('m.selAll.loading') : store.filters.has('att') ? t('m.selAll.view') : store.total > MailStore.SELECT_MAX ? t('m.selAll.newest', { n: MailStore.SELECT_MAX.toLocaleString(locale()) }) : t('m.selAll.every', { n: store.total.toLocaleString(locale()) })}</button
 			>
 		</div>
 	{/if}
@@ -289,7 +290,7 @@
 				{const p = $derived(who(it))}
 				{const account = $derived(store.accountById(it.latest.accountId))}
 				{const tint = $derived(store.highlight(it))}
-				{const where = $derived(store.search.trim() && store.searchEverywhere && it.latest.mailboxRole !== 'inbox' ? store.boxName(it.latest.mailboxId) : '')}
+				{const where = $derived((store.search.trim() ? store.searchEverywhere && it.latest.mailboxRole !== 'inbox' : store.folder === 'all' && !it.msgs.some((m) => m.mailboxRole === 'inbox')) ? store.boxName(it.latest.mailboxId) : '')}
 				<div
 					class={['row', { unread, open: store.openId === it.id, cursor: store.cursorId === it.id && store.openId !== it.id, checked: store.checked.has(it.id), tinted: !!tint }]}
 					style:--tint={tint}
@@ -319,7 +320,7 @@
 							{#if unread}<span class="udot"></span>{/if}
 							{#if it.latest.mailboxRole === 'drafts'}<span class="draft-tag">{t('m.draftTag')}</span>{/if}
 							<span class="name">{@render found(names(it))}</span>
-							{#if !outgoing && it.msgs.some((m) => store.isVip(m.from[0]?.email))}<span class="vip" title={t('m.vip.title')}>VIP</span>{/if}
+							{#if !outgoing(it) && it.msgs.some((m) => store.isVip(m.from[0]?.email))}<span class="vip" title={t('m.vip.title')}>VIP</span>{/if}
 							{#if it.msgs.length > 1}<span class="r-count">{it.msgs.length}</span>{/if}
 						</div>
 						<div class="r-meta">
