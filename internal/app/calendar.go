@@ -738,7 +738,7 @@ func (m *MailAccounts) RespondInvite(ctx context.Context, userID int64, message,
 	if calErr != nil {
 		return calError(ctx, calErr)
 	}
-	if err := client.TakeInto(ctx, cals, held, raw, me, name, status); err != nil {
+	if err := client.TakeInto(cal.Answered(ctx), cals, held, raw, me, name, status); err != nil {
 		return calError(ctx, err)
 	}
 	return nil
@@ -931,7 +931,7 @@ func (m *MailAccounts) AnswerEvent(ctx context.Context, userID int64, id, status
 		return kit.Error(http.StatusBadRequest, tr(ctx, "e.calNotInvite"))
 	}
 	// The calendar's server may tell the organizer when it is changed there.
-	if !organizing && (other != nil || !strings.EqualFold(me, acc.Email) || !client.RepliesTo(ctx, raw, me, status)) {
+	if !organizing && (other != nil || !strings.EqualFold(me, acc.Email) || !client.RepliesTo(ctx, href, raw, me, status)) {
 		msg, err := inviteAnswer(ctx, raw, ev, me, name, &status, other)
 		if err != nil {
 			return err
@@ -940,6 +940,7 @@ func (m *MailAccounts) AnswerEvent(ctx context.Context, userID int64, id, status
 		if err != nil {
 			return MailError(ctx, err)
 		}
+		ctx = cal.Answered(ctx)
 	}
 	if err := client.PutAt(ctx, href, cal.Accepted(raw, me, name, status)); err != nil {
 		return calError(ctx, err)

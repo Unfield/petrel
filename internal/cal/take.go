@@ -91,8 +91,8 @@ func (c *Client) Held(ctx context.Context, calendars []Calendar, inv *ical.Calen
 // one: servers that schedule do when my status on the whole event changes
 // (RFC 6638, 3.2.2), not for one new to them or a single date.
 func (c *Client) Replies(ctx context.Context, h Held, inv *ical.Calendar, me, status string) bool {
-	if h.o == nil {
-		return false
+	if h.o == nil || IsShared(h.o.path) {
+		return false // servers don't write in the name of a calendar's owner
 	}
 	now, _ := split(inv)
 	was, _ := split(h.o.data)
@@ -110,9 +110,9 @@ func (c *Client) Replies(ctx context.Context, h Held, inv *ical.Calendar, me, st
 	return false
 }
 
-// RepliesTo is Replies for an event answered in the calendar.
-func (c *Client) RepliesTo(ctx context.Context, data *ical.Calendar, me, status string) bool {
-	return c.Replies(ctx, Held{&object{data: data}}, data, me, status)
+// RepliesTo is Replies for the event at href, answered in the calendar.
+func (c *Client) RepliesTo(ctx context.Context, href string, data *ical.Calendar, me, status string) bool {
+	return c.Replies(ctx, Held{&object{href, data}}, data, me, status)
 }
 
 // byServer: nobody else was put in charge of an organizer's or guest's mail.

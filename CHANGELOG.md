@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.38.2] - 2026-12-30
+
+### Fixed
+
+- An answer given in a calendar someone shared reaches the organizer again; 0.38.1 left it to the calendar server, which sends none there.
+- Proposing another time for an event the calendar already has sends one message, not a "maybe" as well, on servers that can be asked not to (Schedule-Reply).
+
 ## [0.38.1] - 2026-12-30
 
 ### Fixed
@@ -1058,7 +1065,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.38.1...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.38.2...HEAD
+[0.38.2]: https://github.com/Unfield/petrel/compare/v0.38.1...v0.38.2
 [0.38.1]: https://github.com/Unfield/petrel/compare/v0.38.0...v0.38.1
 [0.38.0]: https://github.com/Unfield/petrel/compare/v0.37.1...v0.38.0
 [0.37.1]: https://github.com/Unfield/petrel/compare/v0.37.0...v0.37.1

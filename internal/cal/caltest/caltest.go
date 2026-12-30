@@ -68,7 +68,7 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if s.manage(w, r, user) {
 		return
 	}
-	(&caldav.Handler{Backend: &backend{s: s, user: user}, Prefix: "/dav"}).ServeHTTP(w, r)
+	(&caldav.Handler{Backend: &backend{s: s, user: user, quiet: r.Header.Get("Schedule-Reply") == "F"}, Prefix: "/dav"}).ServeHTTP(w, r)
 }
 
 func calendar(path, name string) caldav.Calendar {
@@ -146,6 +146,8 @@ func (s *Server) manage(w http.ResponseWriter, r *http.Request, user string) boo
 type backend struct {
 	s    *Server
 	user string
+	// quiet: the request asks not to tell the organizer.
+	quiet bool
 }
 
 func (b *backend) CurrentUserPrincipal(context.Context) (string, error) { return principal, nil }
@@ -229,7 +231,7 @@ func (b *backend) QueryCalendarObjects(ctx context.Context, path string, q *cald
 func (b *backend) PutCalendarObject(_ context.Context, path string, c *ical.Calendar, _ *caldav.PutCalendarObjectOptions) (*caldav.CalendarObject, error) {
 	b.s.mu.Lock()
 	defer b.s.mu.Unlock()
-	if was := b.s.users[b.user][path]; b.s.Schedules && was != nil {
+	if was := b.s.users[b.user][path]; b.s.Schedules && was != nil && !b.quiet && !strings.Contains(path, "/shared-") {
 		if s := status(c, b.user); s != "" && s != status(was, b.user) {
 			b.s.Replied = append(b.s.Replied, s)
 		}

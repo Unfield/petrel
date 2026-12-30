@@ -1679,7 +1679,7 @@ func TestInvitation(t *testing.T) {
 // changed answer, Petrel doesn't as well.
 func TestOneAnswer(t *testing.T) {
 	t.Setenv("PETREL_ALLOW_PRIVATE_HOSTS", "true")
-	dav := &caltest.Server{Password: "secret", Calendars: []string{"Personal"}, Schedules: true}
+	dav := &caltest.Server{Password: "secret", Calendars: []string{"Personal", "shared-team"}, Schedules: true}
 	srv := httptest.NewServer(dav)
 	defer srv.Close()
 	ip, sp, u := mailServer(t)
@@ -1718,7 +1718,7 @@ func TestOneAnswer(t *testing.T) {
 		api(t, c, "GET", "/api/mail/messages?mailbox=inbox", nil, &in)
 		n := 0
 		for _, m := range in.Messages {
-			if strings.HasSuffix(m.Subject, ": Review") {
+			if strings.HasSuffix(m.Subject, "Review") {
 				n++
 			}
 		}
@@ -1767,6 +1767,30 @@ func TestOneAnswer(t *testing.T) {
 	put("One date", "RECURRENCE-ID:"+day+"T140000Z\r\n")
 	respond(find("One date"), map[string]any{"status": "declined"})
 	expect("a single date", 3, "TENTATIVE", "DECLINED", "ACCEPTED")
+	// A proposal is the one mail, though it makes my answer a maybe.
+	at := time.Now().UTC().AddDate(0, 0, 4)
+	respond(id, map[string]any{"status": "tentative", "other": map[string]any{"start": at, "end": at.Add(time.Hour), "when": "later"}})
+	expect("a proposal", 4, "TENTATIVE", "DECLINED", "ACCEPTED")
+	// In a calendar shared with me the server tells nobody.
+	req, _ := http.NewRequest("PUT", srv.URL+"/dav/me/calendars/shared-team/team.ics", strings.NewReader(
+		"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nBEGIN:VEVENT\r\nUID:team\r\nDTSTAMP:20261117T100000Z\r\nDTSTART:"+day+"T160000Z\r\nDTEND:"+day+"T170000Z\r\nSUMMARY:Team Review\r\nORGANIZER:mailto:lena@example.com\r\nATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:ada@example.test\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"))
+	req.SetBasicAuth("ada@example.test", "secret")
+	req.Header.Set("Content-Type", "text/calendar")
+	res, err := http.DefaultClient.Do(req)
+	if err != nil || res.StatusCode >= 300 {
+		t.Fatalf("put: %v %v", res, err)
+	}
+	res.Body.Close()
+	events = nil
+	api(t, c, "GET", "/api/cal/events?from="+url.QueryEscape(from.Format(time.RFC3339))+"&to="+url.QueryEscape(from.AddDate(0, 0, 7).Format(time.RFC3339)), nil, &events)
+	i := slices.IndexFunc(events, func(e app.EventView) bool { return e.UID == "team" })
+	if i < 0 {
+		t.Fatalf("events: %+v", events)
+	}
+	if s := api(t, c, "POST", "/api/cal/answer", map[string]any{"id": events[i].ID, "status": "accepted"}, nil); s != 200 {
+		t.Fatalf("answer: %d", s)
+	}
+	expect("answered in a shared calendar", 5, "TENTATIVE", "DECLINED", "ACCEPTED")
 }
 
 // TestSendLater: a message kept to send at a time, listed, cancelled back

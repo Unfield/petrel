@@ -95,7 +95,18 @@ func (a authed) Do(req *http.Request) (*http.Response, error) {
 	if err := a.auth(req); err != nil {
 		return nil, err
 	}
+	if req.Method == http.MethodPut && req.Context().Value(answered{}) != nil {
+		req.Header.Set("Schedule-Reply", "F")
+	}
 	return a.c.Do(req)
+}
+
+type answered struct{}
+
+// Answered is ctx for saving an answer the organizer was mailed already: a
+// server that would do so too is asked not to (RFC 6638, 8.1).
+func Answered(ctx context.Context) context.Context {
+	return context.WithValue(ctx, answered{}, true)
 }
 
 // Client is a connection to an account's calendars.
