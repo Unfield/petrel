@@ -2462,6 +2462,14 @@
 			"spring": "Spring Bank Holiday",
 			"summer": "Summer Bank Holiday",
 			"boxing": "Boxing Day"
+		},
+		"changed": {
+			"title": "Geänderte Einladung",
+			"before": "Vorher",
+			"taken": "Dein Kalender ist aktualisiert.",
+			"behind": "In deinem Kalender steht der Termin noch wie vorher.",
+			"take": "Kalender aktualisieren",
+			"old": "Diese Einladung ist überholt. Der Termin ist jetzt: {when}."
 		}
 	},
 	"native": {

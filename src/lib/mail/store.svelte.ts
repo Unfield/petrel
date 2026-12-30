@@ -1631,6 +1631,27 @@ export class MailStore {
 		}
 	}
 
+	#taking = new Set<string>();
+	/** Brings the calendar up to date with a changed invitation; by itself
+	 * when it surely is the organizer's. */
+	async takeUpdate(id: string, part: string, asked = false) {
+		if (this.#taking.has(id)) return;
+		this.#taking.add(id);
+		try {
+			const { status } = await post<{ status: string }>('/api/cal/update', { id, part });
+			this.calendarTurn++;
+			const m = this.full.get(id);
+			if (m?.invite) this.full.set(id, { ...m, invite: { ...m.invite, taken: true, status: status || m.invite.status } });
+		} catch (err) {
+			// Not asked for: the card still offers it.
+			const m = this.full.get(id);
+			if (m?.invite) this.full.set(id, { ...m, invite: { ...m.invite, trusted: false } });
+			if (asked) this.#failed(err);
+		} finally {
+			this.#taking.delete(id);
+		}
+	}
+
 	/** Takes an event called off in a message out of the calendar. */
 	async dropCancelled(id: string, part: string) {
 		try {
@@ -1651,7 +1672,7 @@ export class MailStore {
 			this.notify(other ? t('cal.proposeSent') : t(`cal.sent.${status}`));
 			this.calendarTurn++;
 			const m = this.full.get(id);
-			if (m?.invite) this.full.set(id, { ...m, invite: { ...m.invite, status: status.toUpperCase() } });
+			if (m?.invite) this.full.set(id, { ...m, invite: { ...m.invite, status: status.toUpperCase(), taken: m.invite.change === 'new' || m.invite.taken } });
 			return true;
 		} catch (err) {
 			this.#failed(err);

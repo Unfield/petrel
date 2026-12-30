@@ -460,8 +460,27 @@ type InviteView struct {
 	Conflicts []string `json:"conflicts,omitempty"`
 	// Held: a cancelled event that is still in my calendar.
 	Held bool `json:"held,omitempty"`
+	// Revised: a later version of the event, not the first invitation.
+	Revised bool `json:"revised,omitempty"`
+	// Change compares it with the event in my calendar: "new" when the
+	// organizer changed it since, "old" when this invitation is out of
+	// date. Was is the event as the calendar has it.
+	Change string   `json:"change,omitempty"`
+	Was    *WasView `json:"was,omitempty"`
+	// Trusted: it surely comes from the organizer, so the calendar takes a
+	// change over by itself, as in Gmail and Outlook.
+	Trusted bool `json:"trusted,omitempty"`
 
 	raw *ical.Calendar
+}
+
+// WasView is what of an event people are told when it changes.
+type WasView struct {
+	Title    string    `json:"title"`
+	Location string    `json:"location"`
+	Start    time.Time `json:"start"`
+	End      time.Time `json:"end"`
+	AllDay   bool      `json:"allDay"`
 }
 
 // conflicts fills in which of my events overlap an invitation. Untitled
@@ -538,7 +557,7 @@ func (m *MailAccounts) invite(ctx context.Context, p mail.Provider, id string, a
 		if err != nil {
 			continue
 		}
-		v := &InviteView{Invite: *inv, Part: a.ID, raw: raw}
+		v := &InviteView{Invite: *inv, Part: a.ID, Revised: inv.Method == "REQUEST" && cal.Revised(raw), raw: raw}
 		for _, at := range inv.Event.Attendees {
 			for _, e := range me {
 				if strings.EqualFold(at.Email, e) {
@@ -703,16 +722,7 @@ func (m *MailAccounts) RespondInvite(ctx context.Context, userID int64, message,
 		return kit.Error(http.StatusBadRequest, tr(ctx, "e.calNotInvite"))
 	}
 	// Answer as whichever of my addresses was invited.
-	me, name := acc.Email, acc.DisplayName
-	if ids, err := m.Identities(ctx, userID); err == nil {
-		for _, at := range inv.Event.Attendees {
-			for _, i := range ids {
-				if i.AccountID == account && strings.EqualFold(i.Email, at.Email) {
-					me, name = i.Email, i.Name
-				}
-			}
-		}
-	}
+	me, name := m.invited(ctx, userID, account, acc, inv)
 	msg, err := inviteAnswer(ctx, raw, &inv.Event, me, name, &status, other)
 	if err != nil {
 		return err
@@ -760,6 +770,88 @@ func (m *MailAccounts) heldCancelled(ctx context.Context, userID, account int64,
 		return
 	}
 	v.Held, _ = client.HasCancelled(ctx, cals, v.raw)
+}
+
+// changedInvite compares an invitation with the event in my calendar.
+func (m *MailAccounts) changedInvite(ctx context.Context, userID, account int64, msg *mail.Message, role string, v *InviteView) {
+	if v.Method != "REQUEST" || v.Event.Organizer == nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	client, cals, err := m.calClient(ctx, userID, account)
+	if err != nil {
+		return
+	}
+	held, err := client.Held(ctx, cals, v.raw)
+	if err != nil {
+		return
+	}
+	ch := held.Changed(v.raw)
+	if ch == nil {
+		return
+	}
+	v.Change = "old"
+	if ch.Newer {
+		v.Change = "new"
+	}
+	v.Was = &WasView{Title: ch.Was.Title, Location: ch.Was.Location, Start: ch.Was.Start, End: ch.Was.End, AllDay: ch.Was.AllDay}
+	v.Trusted = !msg.Spoofed && role != "spam" && role != "trash" && len(msg.From) == 1 && strings.EqualFold(msg.From[0].Email, v.Event.Organizer.Email)
+}
+
+// TakeUpdate brings an event in my calendar up to date with a later
+// invitation to it. Nobody is told: it is no answer. It returns my answer as
+// the calendar has it then.
+func (m *MailAccounts) TakeUpdate(ctx context.Context, userID int64, message, part string) (string, error) {
+	account, id, ok := SplitID(message)
+	if !ok {
+		return "", kit.NotFound()
+	}
+	p, acc, err := m.Provider(ctx, userID, account)
+	if err != nil {
+		return "", MailError(ctx, err)
+	}
+	data, err := calendarPart(ctx, p, id, part)
+	if err != nil {
+		return "", err
+	}
+	inv, raw, err := cal.ParseInvite(data)
+	if err != nil || inv.Method != "REQUEST" || inv.Event.Organizer == nil {
+		return "", kit.Error(http.StatusBadRequest, tr(ctx, "e.calNotInvite"))
+	}
+	me, name := m.invited(ctx, userID, account, acc, inv)
+	client, cals, err := m.calClient(ctx, userID, account)
+	if err != nil {
+		return "", calError(ctx, err)
+	}
+	held, err := client.Held(ctx, cals, raw)
+	if err != nil {
+		return "", calError(ctx, err)
+	}
+	ch := held.Changed(raw)
+	if ch == nil || !ch.Newer {
+		return held.StatusOf(me), nil // done before, or out of date by now
+	}
+	status := held.StatusAfter(ch, raw, me)
+	if err := client.TakeInto(cal.Answered(ctx), cals, held, raw, me, name, status); err != nil {
+		return "", calError(ctx, err)
+	}
+	return status, nil
+}
+
+// invited is which of my addresses in an account an invitation is for.
+func (m *MailAccounts) invited(ctx context.Context, userID, account int64, acc *MailAccount, inv *cal.Invite) (me, name string) {
+	me, name = acc.Email, acc.DisplayName
+	if ids, err := m.Identities(ctx, userID); err == nil {
+		for _, at := range inv.Event.Attendees {
+			for _, i := range ids {
+				if i.AccountID == account && strings.EqualFold(i.Email, at.Email) {
+					me, name = i.Email, i.Name
+				}
+			}
+		}
+	}
+	return me, name
 }
 
 // DropCancelled takes an event called off in a message out of the calendar.

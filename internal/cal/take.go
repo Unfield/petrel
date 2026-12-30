@@ -198,17 +198,7 @@ func (c *Client) cancelled(ctx context.Context, calendars []Calendar, inv *ical.
 	if err != nil || o == nil {
 		return nil, err
 	}
-	by := func(data *ical.Calendar) string {
-		for _, ch := range data.Children {
-			if ch.Name == ical.CompEvent {
-				if p := ch.Props.Get(ical.PropOrganizer); p != nil {
-					return person(p).Email
-				}
-			}
-		}
-		return ""
-	}
-	if by(o.data) != by(inv) {
+	if organizerOf(o.data) != organizerOf(inv) {
 		return nil, nil
 	}
 	whole, dates := split(inv)

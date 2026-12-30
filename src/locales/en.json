@@ -2143,6 +2143,14 @@
 			"spring": "Spring bank holiday",
 			"summer": "Summer bank holiday",
 			"boxing": "Boxing Day"
+		},
+		"changed": {
+			"title": "Updated invitation",
+			"before": "Before",
+			"taken": "Your calendar is up to date.",
+			"behind": "Your calendar still has the event as it was.",
+			"take": "Update calendar",
+			"old": "This invitation is out of date. The event is now: {when}."
 		}
 	},
 	"native": {

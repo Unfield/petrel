@@ -271,3 +271,63 @@ test('one date of a series moves and is called off, then all of it', async () =>
 	await expect(drop).toHaveCount(0);
 	expect(await dates()).toEqual([]);
 });
+
+test('a changed invitation says what changed, and the calendar follows', async () => {
+	const from = day(9, 9), to = day(9, 14);
+	const lines = (seq: number, at: Date, more: string[] = [], by = 'mia@example.com') => [`UID:up-${tag}`, `SEQUENCE:${seq}`, `DTSTART:${utc(at)}`, `DTEND:${utc(new Date(+at + 3600e3))}`, `SUMMARY:Kickoff ${tag}`, `ORGANIZER;CN=Mia Winter:mailto:${by}`, 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:empty@petrel.test', ...more];
+	const mine = async (uid = `up-${tag}`) => (await events(day(8, 0), day(11, 0))).filter((e) => e.uid === uid) as (Ev & { location?: string; attendees?: { email: string; status?: string }[] })[];
+	const answer = async () => (await mine())[0].attendees!.find((a) => a.email === 'empty@petrel.test')!.status;
+	const yes = async () => {
+		const said = page.waitForResponse('**/api/cal/respond');
+		await card().getByRole('button', { name: 'Yes' }).click();
+		expect((await said).ok()).toBe(true);
+	};
+	await arrive(`Kick one ${tag}`, 'REQUEST', ics('REQUEST', lines(0, from)));
+	await expect(card()).toContainText('Invitation');
+	await yes();
+	expect(new Date((await mine())[0].start)).toEqual(from);
+
+	// Another time: the calendar has it by itself, and asks for an answer.
+	await arrive(`Kick two ${tag}`, 'REQUEST', ics('REQUEST', lines(1, to, ['LOCATION:Room 4'])));
+	await expect(card()).toContainText('Updated invitation');
+	await expect(card().locator('s')).toContainText('9:00');
+	await expect(card().getByTestId('invite-taken')).toBeVisible();
+	await shot('changed');
+	await page.emulateMedia({ colorScheme: 'dark' });
+	await shot('changed-dark');
+	await page.emulateMedia({ colorScheme: 'light' });
+	const [e] = await mine();
+	expect([new Date(e.start), e.location]).toEqual([to, 'Room 4']);
+	expect(await answer()).toBe('NEEDS-ACTION');
+	await yes();
+	expect(await answer()).toBe('ACCEPTED');
+	await page.reload();
+	await expect(card()).toContainText('Updated invitation');
+	await expect(card().locator('s')).toHaveCount(0);
+
+	// The first one is out of date.
+	await page.goto('/mail');
+	await page.locator('.list .row', { hasText: `Kick one ${tag}` }).first().click();
+	await expect(card().getByTestId('invite-old')).toContainText('2:00');
+	await shot('old');
+
+	// Only the place: the answer stands.
+	await arrive(`Kick three ${tag}`, 'REQUEST', ics('REQUEST', lines(2, to, ['LOCATION:Room 7'])));
+	await expect(card().locator('s')).toHaveText('Room 4');
+	await expect(card().getByTestId('invite-taken')).toBeVisible();
+	expect(await answer()).toBe('ACCEPTED');
+	expect((await mine())[0].location).toBe('Room 7');
+
+	// Sent by someone else than the organizer: only when asked to.
+	const other = (seq: number, at: Date) => lines(seq, at, [], 'eve@example.com').map((l) => l.replace(`UID:up-`, 'UID:eve-'));
+	await arrive(`Eve one ${tag}`, 'REQUEST', ics('REQUEST', other(0, from)));
+	await yes();
+	await arrive(`Eve two ${tag}`, 'REQUEST', ics('REQUEST', other(1, to)));
+	const behind = card().getByTestId('invite-new');
+	await expect(behind).toBeVisible();
+	await shot('behind');
+	expect(new Date((await mine(`eve-${tag}`))[0].start)).toEqual(from);
+	await behind.getByRole('button', { name: 'Update calendar' }).click();
+	await expect(card().getByTestId('invite-taken')).toBeVisible();
+	expect(new Date((await mine(`eve-${tag}`))[0].start)).toEqual(to);
+});

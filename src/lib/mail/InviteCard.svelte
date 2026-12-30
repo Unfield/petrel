@@ -23,7 +23,7 @@
 	const kind = $derived.by(() => {
 		const name = guest?.name || guest?.email || '';
 		if (inv.method === 'CANCEL') return t('cal.cancelled');
-		if (inv.method === 'REQUEST') return t('cal.invite');
+		if (inv.method === 'REQUEST') return t(inv.revised || inv.change === 'new' ? 'cal.changed.title' : 'cal.invite');
 		if (inv.method === 'COUNTER') return t('cal.proposes', { name });
 		if (inv.method === 'REPLY' && guest) {
 			if (guest.status === 'ACCEPTED') return t('cal.repliedYes', { name });
@@ -35,12 +35,19 @@
 
 	/** Everything on it is over: a cancelled event has nothing to join. */
 	const on = $derived(inv.method !== 'CANCEL' && inv.method !== 'REPLY');
-	const when = $derived.by(() => {
-		const from = new Date(ev.start), to = new Date(ev.end);
-		if (!ev.allDay) return timeSpan(from, to);
+	function span(e: { start: string; end: string; allDay: boolean }) {
+		const from = new Date(e.start), to = new Date(e.end);
+		if (!e.allDay) return timeSpan(from, to);
 		const f = new Intl.DateTimeFormat(locale(), { dateStyle: 'full', timeZone: 'UTC' });
 		const last = new Date(+to - 864e5); // it ends as the day after begins
 		return last > from ? `${f.format(from)} – ${f.format(last)}` : f.format(from);
+	}
+	const when = $derived(span(ev));
+	/** What the calendar had, where the organizer changed it. */
+	const was = $derived(inv.change === 'new' ? inv.was : undefined);
+	const wasWhen = $derived(was && span(was) !== when ? span(was) : '');
+	$effect(() => {
+		if (inv.change === 'new' && inv.trusted && !inv.taken) void store.takeUpdate(id, inv.part);
 	});
 	const repeats = $derived(ev.occurrence ? t('cal.r.series') : ev.rule ? ruleText(ev.rule, new Date(ev.start)) : ev.repeat ? t(`cal.r.${ev.repeat === 'custom' ? 'series' : ev.repeat}` as MessageKey) : '');
 	const files = $derived(on ? (ev.files ?? []).filter((f) => f.url) : []);
@@ -69,13 +76,23 @@
 	<div class="about">
 		<div class="kind">{kind}</div>
 		<b class={{ struck: inv.method === 'CANCEL' }}>{ev.title || t('cal.untitled')}</b>
-		<span>{when}</span>
+		{#if was?.title && was.title !== ev.title}{@render before(was.title)}{/if}
+		{#if wasWhen}{@render before(wasWhen)}{/if}
+		<span class={{ fresh: wasWhen }}>{when}</span>
 		{#if repeats}<span class="rep"><Icon name="repeat" size={14} />{repeats}</span>{/if}
-		{#if ev.location}<span>{#each linkParts(ev.location) as p, i (i)}{#if p.link}<a href={p.x} target="_blank" rel="noopener noreferrer">{p.x}</a>{:else}{p.x}{/if}{/each}</span>{/if}
+		{#if was?.location && was.location !== ev.location}{@render before(was.location)}{/if}
+		{#if ev.location}<span class={{ fresh: was && was.location !== ev.location }}>{#each linkParts(ev.location) as p, i (i)}{#if p.link}<a href={p.x} target="_blank" rel="noopener noreferrer">{p.x}</a>{:else}{p.x}{/if}{/each}</span>{/if}
 		{#if ev.organizer && (inv.method === 'REQUEST' || inv.method === 'CANCEL')}<span>{t('cal.organizer')}: {ev.organizer.name || ev.organizer.email}</span>{/if}
 		{#if guests.length > 1}<span data-testid="invite-guests">{t('cal.guests')}: {who.join(', ')}{#if who.length < guests.length}{' '}<button class="more" onclick={() => (all = true)}>{t('cal.more', { n: guests.length - who.length })}</button>{/if}</span>{/if}
 		{#if files.length}<div class="files"><EventFiles {store} {files} /></div>{/if}
 		{#if inv.checked && (inv.method === 'REQUEST' || inv.status !== 'ACCEPTED')}<Overlaps titles={inv.conflicts ?? []} test="invite" />{/if}
+		{#if inv.change === 'old' && inv.was}
+			<span class="note line" data-testid="invite-old"><Icon name="alert" size={15} /><span>{t('cal.changed.old', { when: span(inv.was) })}</span></span>
+		{:else if inv.change === 'new' && inv.taken}
+			<span class="note ok" role="status" data-testid="invite-taken"><Icon name="check" size={15} />{t('cal.changed.taken')}</span>
+		{:else if inv.change === 'new' && !inv.trusted}
+			<span class="note" data-testid="invite-new"><Icon name="alert" size={15} />{t('cal.changed.behind')} <button class="btn sm" disabled={busy} onclick={() => run(() => store.takeUpdate(id, inv.part, true))}>{t('cal.changed.take')}</button></span>
+		{/if}
 		{#if inv.method === 'REQUEST'}
 			<div class="actions">
 				{#each ANSWERS as [s, label, code] (s)}
@@ -101,6 +118,8 @@
 	</div>
 </div>
 
+{#snippet before(x: string)}<span class="was"><span class="sr">{t('cal.changed.before')}: </span><s>{x}</s></span>{/snippet}
+
 {#snippet links()}
 	{#if on && ev.url}<a class="btn sm" href={ev.url} target="_blank" rel="noopener noreferrer"><Icon name={isCall(ev.url) ? 'video' : 'link'} size={14} />{isCall(ev.url) ? t('cal.join') : t('cal.openLink')}</a>{/if}
 	{#if store.calendars.length}<button class="btn sm" onclick={showDay} data-testid="invite-day"><Icon name="calendar" size={14} />{t('cal.showDay')}</button>{/if}
@@ -114,6 +133,13 @@
 	.about { display: grid; gap: 2px; flex: 1; font-size: 13px; color: var(--text-2); min-width: 0; overflow-wrap: anywhere; }
 	.about > b { font-size: 15px; color: var(--text); }
 	.about > b.struck { text-decoration: line-through; }
+	.was { color: var(--text-3); }
+	.fresh { color: var(--text); font-weight: 600; }
+	.note { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; color: var(--text); }
+	.note.line { flex-wrap: nowrap; align-items: flex-start; }
+	.note.line :global(.ic) { margin-top: 2px; }
+	.note :global(.ic) { flex: none; color: #d97706; }
+	.note.ok :global(.ic) { color: var(--accent-ink); }
 	.kind { font-size: 12px; color: var(--text-3); font-weight: 600; }
 	.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 	.actions a { text-decoration: none; }
