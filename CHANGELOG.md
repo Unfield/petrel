@@ -10,6 +10,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - When the organizer moves or changes an event you have, opening the mail brings your calendar up to date, as in Gmail and Outlook. The message shows what it was before, and your answer stands unless the time changed. If the mail doesn't surely come from the organizer, Petrel asks you first.
 - An invitation that is out of date says so, and when the event is now.
+- When someone answers your invitation, the message shows how everyone answered so far. One click there, or on the event in your calendar, writes a reminder to those who haven't.
+
+### Fixed
+
+- An answer to your invitation is put on the event when you open the mail, on calendar servers that don't do so themselves (keel's does).
 
 ## [0.40.0] - 2026-12-30
 

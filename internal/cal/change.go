@@ -1,6 +1,7 @@
 package cal
 
 import (
+	"context"
 	"slices"
 	"strings"
 	"time"
@@ -104,6 +105,87 @@ func changed(was, now Event, order int, sameRule bool) *Change {
 		return nil
 	}
 	return &Change{Newer: order > 0, Was: was, Moved: moved}
+}
+
+// Answered is the event a guest's answer is about, as my calendar has it,
+// with the answer on it. It is nil when there is none, or someone else's.
+// fresh tells that the calendar doesn't have the answer yet: not every
+// server puts it there. One given later stands.
+func (h Held) Answered(reply *ical.Calendar) (ev *Event, fresh bool) {
+	about, answer := h.answered(reply)
+	if about == nil || answer == nil {
+		return nil, false
+	}
+	e := read(about)
+	if at := dateOf(answer); !at.IsZero() && about.Props.Get(ical.PropRecurrenceID) == nil {
+		e.Start, e.End = at, at.Add(e.End.Sub(e.Start))
+	}
+	for i, p := range news(about, answer) {
+		e.Attendees[i].Status, fresh = p, true
+	}
+	return &e, fresh
+}
+
+// news are the answers an event lacks, by the place of the guest on it.
+func news(about, answer *ical.Component) map[int]string {
+	out := map[int]string{}
+	if sequence(answer) < sequence(about) {
+		return out // to an earlier version
+	}
+	for _, p := range answer.Props[ical.PropAttendee] {
+		who := person(&p)
+		for i, a := range about.Props[ical.PropAttendee] {
+			if a := person(&a); strings.EqualFold(a.Email, who.Email) && (a.Status == "" || a.Status == "NEEDS-ACTION") && Answers[who.Status] {
+				out[i] = who.Status
+			}
+		}
+	}
+	return out
+}
+
+// TakeAnswer puts a guest's answer on my event, if it lacks it.
+func (c *Client) TakeAnswer(ctx context.Context, h Held, reply *ical.Calendar) error {
+	about, answer := h.answered(reply)
+	if about == nil || answer == nil {
+		return ErrGone
+	}
+	got := news(about, answer)
+	if len(got) == 0 {
+		return nil
+	}
+	if at := dateOf(answer); !at.IsZero() && about.Props.Get(ical.PropRecurrenceID) == nil {
+		_, had := split(h.o.data)
+		about = exception(h.o.data, about, had, at, zoneOf(about, ""))
+		if start, end := read(about).Start, read(about).End; !start.Equal(at) {
+			date, loc := isDate(about.Props.Get(ical.PropDateTimeStart)), zoneOf(about, "")
+			about.Props.Set(timeProp(ical.PropDateTimeStart, at, date, loc))
+			about.Props.Set(timeProp(ical.PropDateTimeEnd, at.Add(end.Sub(start)), date, loc))
+			about.Props.Del(ical.PropDuration)
+		}
+		addZones(h.o.data)
+	}
+	for i, s := range got {
+		about.Props[ical.PropAttendee][i].Params.Set(ical.ParamParticipationStatus, s)
+		about.Props[ical.PropAttendee][i].Params.Del(ical.ParamRSVP)
+	}
+	return c.PutAt(ctx, h.o.path, h.o.data)
+}
+
+// answered finds what of my event a guest's answer is about.
+func (h Held) answered(reply *ical.Calendar) (about, answer *ical.Component) {
+	if h.o == nil || !strings.EqualFold(organizerOf(reply), organizerOf(h.o.data)) {
+		return nil, nil
+	}
+	about, had := split(h.o.data)
+	answer, dates := split(reply)
+	if answer == nil && len(dates) > 0 {
+		answer = dates[0]
+		at := dateOf(answer)
+		if i := slices.IndexFunc(had, func(x *ical.Component) bool { return dateOf(x).Equal(at) }); i >= 0 {
+			about = had[i]
+		}
+	}
+	return about, answer
 }
 
 // StatusOf is how me answered the event the calendar has, or "".

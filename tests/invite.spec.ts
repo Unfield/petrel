@@ -331,3 +331,37 @@ test('a changed invitation says what changed, and the calendar follows', async (
 	await expect(card().getByTestId('invite-taken')).toBeVisible();
 	expect(new Date((await mine(`eve-${tag}`))[0].start)).toEqual(to);
 });
+
+test('an answer shows how everyone answered, and the others are reminded', async () => {
+	const at = day(10, 9);
+	const headers = { 'Content-Type': 'text/calendar', Authorization: 'Basic ' + Buffer.from('empty@petrel.test:petrel').toString('base64') };
+	const guest = (name: string, status: string) => `ATTENDEE;CN=${name};PARTSTAT=${status}:mailto:${name.split(' ')[0].toLowerCase()}@example.com`;
+	const event = [`UID:own-${tag}`, `DTSTART:${utc(at)}`, `DTEND:${utc(day(10, 10))}`, `SUMMARY:Offsite ${tag}`, 'ORGANIZER;CN=Sam Taylor:mailto:empty@petrel.test'];
+	const res = await page.request.put(`http://127.0.0.1:1180/dav/me/calendars/personal/own-${tag}.ics`, { headers, data: ics('', [...event, 'ATTENDEE;PARTSTAT=ACCEPTED:mailto:empty@petrel.test', guest('Mia Winter', 'NEEDS-ACTION'), guest('Tom Becker', 'DECLINED'), guest('Jo Lind', 'NEEDS-ACTION'), guest('Kim Roth', 'NEEDS-ACTION')]) });
+	expect(res.ok()).toBe(true);
+	await arrive(`Own ${tag}`, 'REPLY', ics('REPLY', [...event, guest('Mia Winter', 'ACCEPTED')]));
+	await expect(card()).toContainText('Mia Winter accepted');
+	const answers = card().getByTestId('guest-answers');
+	await expect(answers).toContainText('2 accepted, 1 declined, 2 haven’t answered');
+	await expect(card().getByTestId('invite-taken')).toBeVisible();
+	await shot('answers-so-far');
+	await answers.getByRole('button', { name: 'Remind the 2 who haven’t answered' }).click();
+	const write = page.locator('.compose');
+	await expect(write.locator('.rcpt .who')).toHaveText(['Jo Lind', 'Kim Roth']);
+	await expect(write.getByRole('textbox', { name: 'Subject' })).toHaveValue(`Reminder: Offsite ${tag}`);
+	await expect(write.locator('[contenteditable=true]').first()).toContainText(`“Offsite ${tag}” yet: `);
+	await shot('remind');
+	await page.keyboard.press('Escape');
+	// From the calendar too.
+	await page.goto(`/mail?view=calendar&date=${ymd(at)}`);
+	await page.getByRole('button', { name: new RegExp(`Offsite ${tag}`) }).first().click();
+	const peek = page.getByTestId('event-peek');
+	await expect(peek.getByTestId('remind-guests')).toBeVisible();
+	await shot('remind-peek');
+	await peek.getByTestId('remind-guests').click();
+	await expect(peek).toBeHidden();
+	await expect(page.locator('.compose').last().locator('.rcpt .who')).toHaveText(['Jo Lind', 'Kim Roth']); // Mia's is in the calendar
+	// An older answer opened again changes nothing.
+	await arrive(`Older ${tag}`, 'REPLY', ics('REPLY', [...event, guest('Mia Winter', 'DECLINED')]));
+	await expect(card().getByTestId('guest-answers')).toContainText('2 accepted, 1 declined, 2 haven’t answered');
+});

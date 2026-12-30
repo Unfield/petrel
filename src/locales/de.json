@@ -2470,6 +2470,11 @@
 			"behind": "In deinem Kalender steht der Termin noch wie vorher.",
 			"take": "Kalender aktualisieren",
 			"old": "Diese Einladung ist überholt. Der Termin ist jetzt: {when}."
+		},
+		"remind": {
+			"ask": "{n, plural, one {An die fehlende Antwort erinnern} other {An # fehlende Antworten erinnern}}",
+			"subject": "Erinnerung: {title}",
+			"text": "Hallo,\n\nzur Einladung „{title}“ fehlt mir noch deine Antwort: {when}.\n\nBist du dabei?\n"
 		}
 	},
 	"native": {

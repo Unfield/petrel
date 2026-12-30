@@ -2151,6 +2151,11 @@
 			"behind": "Your calendar still has the event as it was.",
 			"take": "Update calendar",
 			"old": "This invitation is out of date. The event is now: {when}."
+		},
+		"remind": {
+			"ask": "{n, plural, one {Remind the one who hasn’t answered} other {Remind the # who haven’t answered}}",
+			"subject": "Reminder: {title}",
+			"text": "Hello,\n\nI haven’t had your answer to the invitation to “{title}” yet: {when}.\n\nCan you make it?\n"
 		}
 	},
 	"native": {

@@ -116,3 +116,57 @@ func TestChanged(t *testing.T) {
 	expect("moved before that", "old", date("1", "12"))
 	expect("the series again", "same", series())
 }
+
+func TestTakeAnswer(t *testing.T) {
+	ctx := context.Background()
+	c, home := connect(t)
+	cals, _ := c.Calendars(ctx)
+	object := func(method string, lines ...string) *ical.Calendar {
+		t.Helper()
+		lines = append(lines, "UID:own1", "SUMMARY:Standup", "ORGANIZER:mailto:sam@petrel.test")
+		_, raw, err := cal.ParseInvite([]byte(strings.Replace(ics(vevent(lines...)), "PUBLISH", method, 1)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return raw
+	}
+	mia := func(status string) string { return "ATTENDEE;PARTSTAT=" + status + ":mailto:mia@example.com" }
+	own := object("REQUEST", "SEQUENCE:1", "DTSTART;TZID=Europe/Berlin:20270503T090000", "DURATION:PT1H", "RRULE:FREQ=DAILY;COUNT=3", "ATTENDEE;PARTSTAT=ACCEPTED:mailto:sam@petrel.test", mia("NEEDS-ACTION"))
+	if _, err := c.PutRaw(ctx, home, cal.Accepted(own, "sam@petrel.test", "", "ACCEPTED")); err != nil {
+		t.Fatal(err)
+	}
+	show := func() string {
+		t.Helper()
+		list, err := c.Events(ctx, home, time.Date(2027, 5, 1, 0, 0, 0, 0, time.UTC), time.Date(2027, 5, 9, 0, 0, 0, 0, time.UTC))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out := []string{}
+		for _, e := range list {
+			out = append(out, e.Start.UTC().Format("2. 15h")+" "+e.Attendees[1].Status[:1])
+		}
+		return strings.Join(out, ", ")
+	}
+	answer := func(what, want string, fresh bool, reply *ical.Calendar) {
+		t.Helper()
+		h, err := c.Held(ctx, cals, reply)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, got := h.Answered(reply); got != fresh {
+			t.Errorf("%s: fresh %v", what, got)
+		}
+		if err := c.TakeAnswer(ctx, h, reply); err != nil {
+			t.Fatal(what, err)
+		}
+		if got := show(); got != want {
+			t.Errorf("%s: %s, want %s", what, got, want)
+		}
+	}
+	answer("to an earlier version", "3. 07h N, 4. 07h N, 5. 07h N", false, object("REPLY", "SEQUENCE:0", "DTSTART;TZID=Europe/Berlin:20270503T090000", mia("ACCEPTED")))
+	answer("one date", "3. 07h N, 4. 07h D, 5. 07h N", true, object("REPLY", "SEQUENCE:1", "RECURRENCE-ID;TZID=Europe/Berlin:20270504T090000", "DTSTART;TZID=Europe/Berlin:20270504T090000", mia("DECLINED")))
+	answer("all of it", "3. 07h A, 4. 07h D, 5. 07h A", true, object("REPLY", "SEQUENCE:1", "DTSTART;TZID=Europe/Berlin:20270503T090000", mia("ACCEPTED")))
+	answer("another one", "3. 07h A, 4. 07h D, 5. 07h A", false, object("REPLY", "SEQUENCE:1", "DTSTART;TZID=Europe/Berlin:20270503T090000", mia("TENTATIVE")))
+	eve := object("REPLY", "SEQUENCE:1", "DTSTART;TZID=Europe/Berlin:20270503T090000", "ATTENDEE;PARTSTAT=ACCEPTED:mailto:eve@example.com")
+	answer("nobody invited", "3. 07h A, 4. 07h D, 5. 07h A", false, eve)
+}

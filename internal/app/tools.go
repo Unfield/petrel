@@ -503,6 +503,7 @@ func (m *MailAccounts) message(ctx context.Context, userID int64, message string
 			m.answeredInvite(ctx, userID, account, msg, v.Invite)
 			m.conflicts(ctx, userID, v.Invite)
 			m.heldCancelled(ctx, userID, account, v.Invite)
+			m.answersSoFar(ctx, userID, account, msg, v.MailboxRole, me, v.Invite)
 			m.changedInvite(ctx, userID, account, msg, v.MailboxRole, v.Invite)
 		}
 	}

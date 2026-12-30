@@ -5,6 +5,7 @@
 	import { formatAddresses } from './addresses';
 	import { modal } from './focus';
 	import EventFiles from './EventFiles.svelte';
+	import GuestAnswers from './GuestAnswers.svelte';
 	import Icon from './Icon.svelte';
 	import ProposeForm from './ProposeForm.svelte';
 	import type { MailStore } from './store.svelte';
@@ -76,9 +77,6 @@
 		!!e.location && !/https?:/.test(e.location) && !people.some((p) => p.kind && p.name === e.location) &&
 			(/,\s*\S/.test(e.location) || /\b\d{5}\b/.test(e.location) || /(stra(ß|ss)e|str\.|platz|allee|gasse|\bweg|\b(street|st|road|rd|avenue|ave|lane|square))\s*\d*/i.test(e.location))
 	);
-	const counts = $derived(
-		(['ACCEPTED', 'TENTATIVE', 'DECLINED', 'NEEDS-ACTION'] as const).map((s) => [s, people.filter((p) => (p.status || 'NEEDS-ACTION') === s).length] as const).filter((c) => c[1])
-	);
 
 	// Right of the event, left of it, or wherever it fits.
 	function place(el: HTMLElement) {
@@ -112,9 +110,7 @@
 		{#if people.length}
 			<div class="line"><Icon name="user" size={17} />
 				<div class="who">
-					<p class="dim">{counts.map(([s, n]) => (s === 'NEEDS-ACTION' ? t('cal.unanswered', { n }) : `${n} ${t(`cal.ps.${s}` as MessageKey)}`)).join(', ')}</p>
-					{#each people.slice(0, 8) as p (p.email)}<p title={p.email}><span class={['st', (p.status || 'NEEDS-ACTION').toLowerCase()]}></span>{p.name || p.email}{#if e.organizer?.email === p.email}<span class="dim">{' · '}{t('cal.organizer')}</span>{/if}</p>{/each}
-					{#if people.length > 8}<p class="dim">{t('cal.more', { n: people.length - 8 })}</p>{/if}
+					<GuestAnswers {store} {people} event={{ ...e, when, account: store.calendars.find((c) => c.id === e.calendar)?.account, organizer: e.organizer }} mine={mine && !readonly && !e.cancelled} onwrite={onclose} />
 					{#if others.length && store.accounts.length}<button class="btn sm" onclick={write} data-testid="peek-write"><Icon name="mail" size={14} />{t('cal.writeGuests')}</button>{/if}
 				</div>
 			</div>
@@ -155,10 +151,6 @@
 	.who .btn { margin-top: 6px; }
 	.dim { color: var(--text-3); }
 	.desc { white-space: pre-wrap; }
-	.st { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-inline-end: 8px; border: 1.5px solid var(--text-3); box-sizing: border-box; }
-	.st.accepted { background: #2f9e44; border-color: #2f9e44; }
-	.st.declined { background: var(--danger); border-color: var(--danger); }
-	.st.tentative { background: #f5b400; border-color: #f5b400; }
 	.answer { display: flex; align-items: center; gap: 6px; font-size: 13.5px; border-top: 1px solid var(--border); margin-top: 8px; padding-top: 12px; }
 	.propose { margin-top: 8px; }
 	.answer span { margin-inline-end: auto; }

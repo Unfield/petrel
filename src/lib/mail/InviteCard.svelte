@@ -4,6 +4,7 @@
 	import { t } from '@ternkit/tern';
 	import type { MessageKey } from '@ternkit/tern';
 	import EventFiles from './EventFiles.svelte';
+	import GuestAnswers from './GuestAnswers.svelte';
 	import Icon from './Icon.svelte';
 	import Overlaps from './Overlaps.svelte';
 	import ProposeForm from './ProposeForm.svelte';
@@ -44,7 +45,7 @@
 	}
 	const when = $derived(span(ev));
 	/** What the calendar had, where the organizer changed it. */
-	const was = $derived(inv.change === 'new' ? inv.was : undefined);
+	const was = $derived(inv.change === 'new' && inv.method === 'REQUEST' ? inv.was : undefined);
 	const wasWhen = $derived(was && span(was) !== when ? span(was) : '');
 	$effect(() => {
 		if (inv.change === 'new' && inv.trusted && !inv.taken) void store.takeUpdate(id, inv.part);
@@ -86,6 +87,7 @@
 		{#if guests.length > 1}<span data-testid="invite-guests">{t('cal.guests')}: {who.join(', ')}{#if who.length < guests.length}{' '}<button class="more" onclick={() => (all = true)}>{t('cal.more', { n: guests.length - who.length })}</button>{/if}</span>{/if}
 		{#if files.length}<div class="files"><EventFiles {store} {files} /></div>{/if}
 		{#if inv.checked && (inv.method === 'REQUEST' || inv.status !== 'ACCEPTED')}<Overlaps titles={inv.conflicts ?? []} test="invite" />{/if}
+		{#if inv.guests?.length && inv.was}<div class="answers"><GuestAnswers {store} people={inv.guests} most={6} mine event={{ ...inv.was, when: span(inv.was), organizer: ev.organizer, account: store.calendars.find((c) => c.email === ev.organizer?.email)?.account }} /></div>{/if}
 		{#if inv.change === 'old' && inv.was}
 			<span class="note line" data-testid="invite-old"><Icon name="alert" size={15} /><span>{t('cal.changed.old', { when: span(inv.was) })}</span></span>
 		{:else if inv.change === 'new' && inv.taken}
@@ -146,6 +148,7 @@
 	.about span a { color: var(--accent-ink); }
 	.rep { display: inline-flex; align-items: center; gap: 6px; }
 	.about .more { display: inline; width: auto; height: auto; min-height: 0; border: 0; padding: 0; background: none; font: inherit; color: var(--accent-ink); cursor: pointer; }
+	.answers { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
 	.files { --surface-2: var(--surface); margin: 6px 0 2px; max-width: 420px; }
 	.taken { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--text); }
 </style>

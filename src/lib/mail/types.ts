@@ -283,7 +283,7 @@ export type SeriesScope = '' | 'this' | 'following';
 
 /** An event in a message: method is REQUEST for an invitation, CANCEL, REPLY
  * for an answer, COUNTER for another time proposed, or PUBLISH or nothing. */
-export type Invite = { method: string; part: string; status?: string; event: CalEvent; checked?: boolean; conflicts?: string[]; /** Cancelled, and still in my calendar. */ held?: boolean; /** A later version of the event. */ revised?: boolean; /** Next to my calendar's event: changed since, or out of date. */ change?: 'new' | 'old'; was?: { title: string; location: string; start: string; end: string; allDay: boolean }; /** Surely from the organizer. */ trusted?: boolean; /** My calendar has the change by now. */ taken?: boolean };
+export type Invite = { method: string; part: string; status?: string; event: CalEvent; checked?: boolean; conflicts?: string[]; /** Cancelled, and still in my calendar. */ held?: boolean; /** A later version of the event. */ revised?: boolean; /** Next to my calendar's event: changed since, or out of date. */ change?: 'new' | 'old'; was?: { title: string; location: string; start: string; end: string; allDay: boolean }; /** Surely from the organizer. */ trusted?: boolean; /** On an answer to an invitation of mine: how everyone answered so far; was is the event then. */ guests?: Person[]; /** My calendar has the change by now. */ taken?: boolean };
 
 export type CalendarInfo = { id: string; account: number; email: string; name: string; color: string; shared?: boolean; meetings?: boolean; kept?: boolean };
 

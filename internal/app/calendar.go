@@ -470,6 +470,9 @@ type InviteView struct {
 	// Trusted: it surely comes from the organizer, so the calendar takes a
 	// change over by itself, as in Gmail and Outlook.
 	Trusted bool `json:"trusted,omitempty"`
+	// Guests of my event, with their answers so far, when this is one of
+	// them. Was is the event then.
+	Guests []cal.Person `json:"guests,omitempty"`
 
 	raw *ical.Calendar
 }
@@ -772,6 +775,32 @@ func (m *MailAccounts) heldCancelled(ctx context.Context, userID, account int64,
 	v.Held, _ = client.HasCancelled(ctx, cals, v.raw)
 }
 
+// answersSoFar adds to a guest's answer how the others answered.
+func (m *MailAccounts) answersSoFar(ctx context.Context, userID, account int64, msg *mail.Message, role string, me []string, v *InviteView) {
+	if v.Method != "REPLY" || v.Event.Organizer == nil || !slices.ContainsFunc(me, func(e string) bool { return strings.EqualFold(e, v.Event.Organizer.Email) }) {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	client, cals, err := m.calClient(ctx, userID, account)
+	if err != nil {
+		return
+	}
+	held, err := client.Held(ctx, cals, v.raw)
+	if err != nil {
+		return
+	}
+	ev, fresh := held.Answered(v.raw)
+	if ev == nil || len(ev.Attendees) == 0 {
+		return
+	}
+	v.Guests = ev.Attendees
+	if guest := v.Event.Attendees; fresh && len(guest) == 1 {
+		v.Change, v.Trusted = "new", surely(msg, role, guest[0].Email)
+	}
+	v.Was = &WasView{Title: ev.Title, Location: ev.Location, Start: ev.Start, End: ev.End, AllDay: ev.AllDay}
+}
+
 // changedInvite compares an invitation with the event in my calendar.
 func (m *MailAccounts) changedInvite(ctx context.Context, userID, account int64, msg *mail.Message, role string, v *InviteView) {
 	if v.Method != "REQUEST" || v.Event.Organizer == nil {
@@ -796,11 +825,16 @@ func (m *MailAccounts) changedInvite(ctx context.Context, userID, account int64,
 		v.Change = "new"
 	}
 	v.Was = &WasView{Title: ch.Was.Title, Location: ch.Was.Location, Start: ch.Was.Start, End: ch.Was.End, AllDay: ch.Was.AllDay}
-	v.Trusted = !msg.Spoofed && role != "spam" && role != "trash" && len(msg.From) == 1 && strings.EqualFold(msg.From[0].Email, v.Event.Organizer.Email)
+	v.Trusted = surely(msg, role, v.Event.Organizer.Email)
+}
+
+// surely tells whether nothing speaks against a message being from email.
+func surely(msg *mail.Message, role, email string) bool {
+	return !msg.Spoofed && role != "spam" && role != "trash" && len(msg.From) == 1 && strings.EqualFold(msg.From[0].Email, email)
 }
 
 // TakeUpdate brings an event in my calendar up to date with a later
-// invitation to it. Nobody is told: it is no answer. It returns my answer as
+// invitation to it, or with a guest's answer. Nobody is told: it is no answer. It returns my answer as
 // the calendar has it then.
 func (m *MailAccounts) TakeUpdate(ctx context.Context, userID int64, message, part string) (string, error) {
 	account, id, ok := SplitID(message)
@@ -816,7 +850,7 @@ func (m *MailAccounts) TakeUpdate(ctx context.Context, userID int64, message, pa
 		return "", err
 	}
 	inv, raw, err := cal.ParseInvite(data)
-	if err != nil || inv.Method != "REQUEST" || inv.Event.Organizer == nil {
+	if err != nil || inv.Method != "REQUEST" && inv.Method != "REPLY" || inv.Event.Organizer == nil {
 		return "", kit.Error(http.StatusBadRequest, tr(ctx, "e.calNotInvite"))
 	}
 	me, name := m.invited(ctx, userID, account, acc, inv)
@@ -827,6 +861,12 @@ func (m *MailAccounts) TakeUpdate(ctx context.Context, userID int64, message, pa
 	held, err := client.Held(ctx, cals, raw)
 	if err != nil {
 		return "", calError(ctx, err)
+	}
+	if inv.Method == "REPLY" {
+		if err := client.TakeAnswer(cal.Answered(ctx), held, raw); err != nil {
+			return "", calError(ctx, err)
+		}
+		return "", nil
 	}
 	ch := held.Changed(raw)
 	if ch == nil || !ch.Newer {
