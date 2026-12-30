@@ -510,6 +510,7 @@
 							<a role="menuitem" href="/mail/print?id={encodeURIComponent(last.id)}{imagesOn(last) ? '&images=1' : ''}" target="_blank" rel="noopener" onclick={() => (moreOpen = false)}><Icon name="printer" size={16} />{t('m.r.print')}</a>
 							{#if it.msgs.length > 1}
 								<a role="menuitem" href="/mail/print?{it.msgs.map((x) => 'id=' + encodeURIComponent(x.id)).join('&')}{imagesOn(last) ? '&images=1' : ''}" target="_blank" rel="noopener" onclick={() => (moreOpen = false)} data-testid="print-all"><Icon name="printer" size={16} />{t('m.r.printAll', { n: it.msgs.length })}</a>
+								{#if role !== 'trash' && role !== 'junk'}<button role="menuitem" onclick={() => ((moreOpen = false), store.cleanUp(it.id))} title={t('m.a.cleanUpHint')} data-testid="clean-up"><Icon name="sparkles" size={16} />{t('m.a.cleanUp')}</button>{/if}
 							{/if}
 							<hr />
 							{#if canSummarize()}

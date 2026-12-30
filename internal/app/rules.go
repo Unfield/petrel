@@ -136,6 +136,7 @@ func (m *MailAccounts) SaveFilters(ctx context.Context, userID, accountID int64,
 			_, _ = rand.Read(b)
 			rules[i].ID = hex.EncodeToString(b)
 		}
+		asKeywords(&rules[i])
 		if why := rules[i].Valid(); why != "" {
 			return kit.FormError(tr(ctx, "e.rule", map[string]any{"name": rules[i].Name}))
 		}
@@ -208,6 +209,81 @@ func (m *MailAccounts) SaveFilters(ctx context.Context, userID, accountID int64,
 // and those inside it. A rule whose folder is gone, "" in now, is turned
 // off: its server would only stumble over it. Answers how many changed.
 func (m *MailAccounts) followFolder(ctx context.Context, userID, accountID int64, now map[string]string) (int, error) {
+	return m.changeRules(ctx, userID, accountID, func(r *mail.Rule) bool {
+		was, hit := r.Enabled, false
+		for j, a := range r.Then {
+			to, ok := now[a.Value]
+			if !ok || (a.Type != "move" && a.Type != "copy") {
+				continue
+			}
+			if to != "" {
+				r.Then[j].Value = to
+			} else if !was {
+				continue
+			} else {
+				r.Enabled = false
+			}
+			hit = true
+		}
+		return hit
+	})
+}
+
+// FixLabelRules saves the filters again whose labels were kept under names
+// mail servers don't take, or not as Petrel looks for them ("Büro"): their
+// servers left the label out. It runs now and then, for those a server
+// couldn't be reached for; once saved there is nothing left to do.
+func (m *MailAccounts) FixLabelRules(ctx context.Context) error {
+	rows, err := m.db.QueryContext(ctx, `SELECT account_id, user_id, rules FROM mail_rules WHERE rules LIKE '%"label"%'`)
+	if err != nil {
+		return err
+	}
+	type box struct{ account, user int64 }
+	var list []box
+	for rows.Next() {
+		var b box
+		var raw string
+		var rules []mail.Rule
+		if rows.Scan(&b.account, &b.user, &raw) != nil || json.Unmarshal([]byte(raw), &rules) != nil {
+			continue
+		}
+		for i := range rules {
+			if asKeywords(&rules[i]) {
+				list = append(list, b)
+				break
+			}
+		}
+	}
+	rows.Close()
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	for _, b := range list {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if _, err := m.changeRules(ctx, b.user, b.account, asKeywords); err != nil {
+			m.logger.Warn("mail: saving filters with their labels' keywords", "account", b.account, "err", err)
+		}
+	}
+	return nil
+}
+
+// asKeywords has a rule name its labels as servers keep them, and tells
+// whether it didn't.
+func asKeywords(r *mail.Rule) bool {
+	hit := false
+	for i, a := range r.Then {
+		if k := mail.Keyword(a.Value); a.Type == "label" && k != "" && k != a.Value {
+			r.Then[i].Value, hit = k, true
+		}
+	}
+	return hit
+}
+
+// changeRules changes a mailbox's saved rules, and has its server run them
+// if one that was on changed. Answers how many changed.
+func (m *MailAccounts) changeRules(ctx context.Context, userID, accountID int64, change func(*mail.Rule) bool) (int, error) {
 	var raw, vac string
 	err := m.db.QueryRowContext(ctx, `SELECT rules, vacation FROM mail_rules WHERE account_id = ? AND user_id = ?`, accountID, userID).Scan(&raw, &vac)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -222,23 +298,9 @@ func (m *MailAccounts) followFolder(ctx context.Context, userID, accountID int64
 	}
 	_ = json.Unmarshal([]byte(vac), &v)
 	n, live := 0, false
-	for i, r := range rules {
-		was, hit := r.Enabled, false
-		for j, a := range r.Then {
-			to, ok := now[a.Value]
-			if !ok || (a.Type != "move" && a.Type != "copy") {
-				continue
-			}
-			if to != "" {
-				rules[i].Then[j].Value = to
-			} else if !was {
-				continue
-			} else {
-				rules[i].Enabled = false
-			}
-			hit = true
-		}
-		if hit {
+	for i := range rules {
+		was := rules[i].Enabled
+		if change(&rules[i]) {
 			n++
 			live = live || was
 		}

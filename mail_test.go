@@ -646,6 +646,27 @@ func TestIdentities(t *testing.T) {
 	if s := api(t, c, "GET", "/api/mail/rules?account=999999", nil, nil); s == 200 {
 		t.Error("another user's mailbox answered")
 	}
+	// Filters with labels as they were once kept: one that is off is put
+	// right in place, one that is on waits until its server takes it.
+	kept := func(on bool) string {
+		if _, err := app.Current.DB.Exec(`INSERT OR REPLACE INTO mail_rules (account_id, user_id, rules, vacation, updated_at) SELECT id, user_id, json_array(json_object('id', 'x', 'name', 'B', 'enabled', json(?), 'if', json('[{"field":"from","op":"contains","value":"a"}]'), 'then', json('[{"type":"label","value":"Büro"}]'))), '{}', 0 FROM mail_accounts WHERE id = ?`, fmt.Sprint(on), acc); err != nil {
+			t.Fatal(err)
+		}
+		if err := app.Current.Mail.FixLabelRules(context.Background()); err != nil {
+			t.Fatal(err)
+		}
+		var raw string
+		_ = app.Current.DB.QueryRow(`SELECT rules FROM mail_rules WHERE account_id = ?`, acc).Scan(&raw)
+		return raw
+	}
+	if raw := kept(false); !strings.Contains(raw, `"buero"`) {
+		t.Errorf("label of a filter: %s", raw)
+	}
+	if raw := kept(true); !strings.Contains(raw, "Büro") {
+		t.Errorf("a filter its server doesn't have yet: %s", raw)
+	}
+	_, _ = app.Current.DB.Exec(`DELETE FROM mail_rules`)
+
 	// Run now: no Sieve needed. The mail from Ada at work gets read and starred.
 	run := map[string]any{"account": acc, "applyOnly": true, "rule": map[string]any{"name": "Ada", "if": []any{map[string]any{"field": "from", "op": "contains", "value": "ADA.WORK@"}}, "then": []any{map[string]any{"type": "read"}, map[string]any{"type": "star"}, map[string]any{"type": "forward", "value": "x@example.test"}}}}
 	var ran struct {

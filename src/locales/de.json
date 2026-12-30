@@ -168,7 +168,9 @@
 			"pinnedHint": "Oben im Posteingang angeheftet",
 			"forwardAtt": "Als Anhang weiterleiten",
 			"editAsNew": "Als neue Nachricht bearbeiten",
-			"mailFrom": "E-Mails von {x} finden"
+			"mailFrom": "E-Mails von {x} finden",
+			"cleanUp": "Unterhaltung aufräumen",
+			"cleanUpHint": "Legt ältere E-Mails in den Papierkorb, die eine spätere vollständig zitiert. Ungelesene, markierte und solche mit Label oder Anhang bleiben."
 		},
 		"dnd": {
 			"starred": "{n, plural, one {Markiert} other {# markiert}}",
@@ -207,7 +209,9 @@
 			"pinned": "Oben im Posteingang angeheftet",
 			"unpinned": "Gelöst",
 			"sentSeparately": "Einzeln an {n} Empfänger gesendet",
-			"trashedMessage": "Nachricht in den Papierkorb verschoben"
+			"trashedMessage": "Nachricht in den Papierkorb verschoben",
+			"cleaned": "{n, plural, one {# E-Mail} other {# E-Mails}} im Papierkorb, eine spätere enthält alles davon",
+			"cleanNone": "Nichts aufzuräumen: In jeder E-Mail steht etwas Eigenes"
 		},
 		"undo": "Rückgängig",
 		"empty": {

@@ -141,6 +141,10 @@ func Open(logger *slog.Logger) (*App, error) {
 	}); err != nil {
 		return nil, err
 	}
+	// Filters from before labels had one spelling are put right.
+	if err := q.Schedule("fix-label-rules", "@every 30m", a.Mail.FixLabelRules); err != nil {
+		return nil, err
+	}
 	if err := a.setUpOAuth(); err != nil {
 		return nil, err
 	}

@@ -115,6 +115,53 @@ test('scrolling loads more, and a refresh keeps it', async () => {
 	expect(new Set(ids).size).toBe(ids.length);
 });
 
+test('a message further down, deleted and put back, can still be opened', async () => {
+	await archive();
+	await rows().last().scrollIntoViewIfNeeded();
+	await expect.poll(() => rows().count()).toBeGreaterThanOrEqual(100);
+	const text = (await rows().nth(70).locator('.r-subj').textContent())!.trim();
+	const row = page.locator(`.list .row[data-id="${await rows().nth(70).getAttribute('data-id')}"]`);
+	await expect(row).toHaveCount(1);
+	await row.locator('.av-btn').click();
+	await page.keyboard.press('#');
+	await expect(row).toHaveCount(0);
+	const back = page.waitForResponse((r) => r.url().includes('/api/mail/messages?') && r.url().includes('offset=0'));
+	await page.locator('.toast.show:not(.news)').getByRole('button', { name: 'Undo' }).click();
+	await expect(row).toHaveCount(1);
+	await back;
+	await page.waitForTimeout(500);
+	// It has a new ID since: what is asked for is there.
+	const read = page.waitForResponse((r) => r.url().includes('/api/mail/message?'));
+	await row.click();
+	expect((await read).status()).toBe(200);
+	await expect(page.locator('.reader-inner h1')).toHaveText(text);
+	await expect(page.locator('.reader-inner .msg')).toHaveCount(1);
+});
+
+test('a refresh keeps mail whose date is older than when it came in', async () => {
+	// 53 messages in the order they came in; the 50th was held up on its way
+	// and is older than two of those below it.
+	const list = await (await page.request.get('/api/mail/messages?account=all&mailbox=archive&limit=1')).json();
+	const day = (n: number) => new Date(Date.now() - n * 864e5).toISOString();
+	const all = Array.from({ length: 53 }, (_, i) => ({ ...list.messages[0], id: `x~${i}`, threadId: `x${i}`, subject: `Came in ${i}`, date: day(i === 49 ? 51.5 : i) }));
+	await page.route('**/api/mail/messages?*', async (r) => {
+		const from = Number(new URL(r.request().url()).searchParams.get('offset'));
+		const messages = all.slice(from, from + 50);
+		await r.fulfill({ json: { messages, total: all.length, next: from + messages.length, errors: [] } });
+	});
+	await page.goto('/mail?folder=archive');
+	await expect(rows().first()).toBeVisible();
+	await rows().last().scrollIntoViewIfNeeded();
+	await expect(rows()).toHaveCount(53);
+	await expect(rows().nth(51)).toContainText('Came in 49');
+	const refreshed = page.waitForResponse((r) => r.url().includes('/api/mail/messages?') && r.url().includes('offset=0'));
+	await page.locator('.list-head .tb').last().click();
+	await refreshed;
+	await page.waitForTimeout(300);
+	await expect(rows()).toHaveCount(53);
+	await page.unroute('**/api/mail/messages?*');
+});
+
 test('a whole folder is selected and moved, and back', async () => {
 	await archive();
 	await page.locator('.list-head > .icon-btn').click();

@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Clean up a conversation, as in Outlook: More › Clean up conversation puts earlier messages in the trash that a later one quotes completely. Unread, starred and labeled ones stay, and those with files; Undo brings the others back.
+
+### Fixed
+
+- Filters that set a label with umlauts, capitals or spaces, saved before 0.35.1, are put right by themselves; there's no need to save them again.
+- A long list no longer loses messages when it refreshes. It happened below the first 50, with mail whose date is older than when it came in, as imported or delayed mail has.
+- A message from further down a long list opens again after it was deleted or archived and Undo brought it back.
+
 ## [0.35.1] - 2026-12-30
 
 ### Fixed

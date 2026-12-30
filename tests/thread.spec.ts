@@ -1116,3 +1116,49 @@ test('the note about new mail says whose it is, and opens it', async () => {
 	await expect(note.getByRole('button', { name: 'Open' })).toHaveCount((await note.innerText()).includes('2 new emails') ? 0 : 1);
 	if (process.env.SHOTS) await (await page.waitForTimeout(300), page.screenshot({ path: `${process.env.SHOTS}/thread-news.png` }));
 });
+
+test('a conversation is cleaned up: what a later message quotes in full goes, the rest stays', async () => {
+	await page.setViewportSize({ width: 1280, height: 860 });
+	const subject = `Summer party ${tag}`;
+	const mid = (n: number) => `<party-${tag}-${n}@office.test>`;
+	const at = (n: number) => new Date(Date.now() - (9 - n) * 3600e3).toUTCString();
+	const send = (n: number, from: string, body: string) =>
+		deliver({ From: from, To: 'sam@petrel.test', Subject: (n ? 'Re: ' : '') + subject, 'Message-ID': mid(n), Date: at(n), ...(n ? { 'In-Reply-To': mid(n - 1), References: mid(0) } : {}), 'Content-Type': 'text/plain; charset=utf-8' }, body);
+	const quote = (who: string, s: string) => `On Monday, ${who} wrote:\n` + s.split('\n').map((l) => '> ' + l).join('\n');
+	const one = 'Shall we have the party in the garden this year?';
+	const two = `Yes, and Tom brings the grill.\n\n${quote('Mira Vogel <mira@office.test>', one)}`;
+	await send(0, PEOPLE[0], one);
+	await send(1, PEOPLE[1], two);
+	await send(2, PEOPLE[2], 'I have to cancel, sorry. Something of my own here.'); // nobody quotes it
+	await send(3, PEOPLE[0], `Then it is settled.\n\n${quote('Tom Becker <tom@office.test>', two)}`);
+	await page.goto('/mail');
+	const conv = rows().filter({ hasText: subject });
+	await expect(conv).toContainText('4');
+	await conv.click();
+	const msgs = page.locator('.reader-inner .msg');
+	const more = async (what: string) => {
+		await page.locator('.tb[title="More"]').click();
+		await page.getByTestId(what).click();
+	};
+	const toast = page.locator('.toast.show:not(.news)');
+	// Unread ones stay.
+	await more('expand-all');
+	await expect(msgs).toHaveCount(4);
+	await expect.poll(() => page.locator('.reader-inner .msg.collapsed').count()).toBe(0);
+	await page.waitForTimeout(600);
+	await page.locator('.tb[title="More"]').click();
+	await shot('cleanup-menu');
+	await page.getByTestId('clean-up').click();
+	await expect(toast).toContainText('2 messages in the trash');
+	await expect(msgs).toHaveCount(2);
+	await expect(msgs.first()).toContainText('Aylin Kaya');
+	await shot('cleanup');
+	await toast.getByRole('button', { name: 'Undo' }).click();
+	await expect(msgs).toHaveCount(4);
+	await more('clean-up');
+	await expect(msgs).toHaveCount(2);
+	await page.waitForTimeout(600);
+	await more('clean-up');
+	await expect(toast).toContainText('Nothing to clean up');
+	await page.goto('/mail');
+});

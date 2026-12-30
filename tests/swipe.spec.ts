@@ -48,6 +48,13 @@ test('swiping archives, deletes, and lets go when too short', async () => {
 	await page.goto('/mail');
 	await expect(rows().first()).toBeVisible();
 	const row = (s: string) => rows().filter({ hasText: s });
+	// Other tests' mail may have pushed the older ones off the first page.
+	const more = page.getByRole('button', { name: 'Load more' });
+	await expect(async () => {
+		if (!(await row('Book club').count()) || !(await row('Photos from Sunday').count())) await more.click({ timeout: 1000 });
+		await expect(row('Book club')).toHaveCount(1, { timeout: 1500 });
+		await expect(row('Photos from Sunday')).toHaveCount(1, { timeout: 1500 });
+	}).toPass({ timeout: 15_000 });
 	await swipe(row('Book club'), 60);
 	await page.waitForTimeout(400);
 	await expect(row('Book club')).toHaveCount(1);
