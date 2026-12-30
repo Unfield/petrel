@@ -345,6 +345,9 @@ func NearestDay(t time.Time) time.Time {
 	return t.UTC().Add(12 * time.Hour).Truncate(24 * time.Hour)
 }
 
+// NewUID makes a UID for a new event.
+func NewUID() string { return newUID() }
+
 func newUID() string {
 	b := make([]byte, 16)
 	_, _ = rand.Read(b)

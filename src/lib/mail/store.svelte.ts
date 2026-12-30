@@ -2,7 +2,7 @@ import { formatAddresses } from './addresses';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
 import { word } from './searchQuery';
-import type { Signature, Vip, Contact, Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule, Proposal, Feed } from './types';
+import type { BookingPage, Signature, Vip, Contact, Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule, Proposal, Feed } from './types';
 import { dataURL, display, escapeHTML, quoteHeader, signatureBlock, signatureOf, dressed, locale, writeStyle, ymd, folderTree, keywordOf, type OwnFolder } from './util';
 import { unnamed } from './held';
 import { findWhen } from './when';
@@ -194,7 +194,7 @@ export class MailStore {
 	toast = $state<Toast | null>(null);
 	/** The app is dark: HTML mail is shown dark too, unless asked not to. */
 	dark = $state(false);
-	ui = $state({ settings: false, settingsAt: '' as SettingsSection | '', palette: false, help: false, drawer: false, share: '', scheduled: false, followUps: false, tasks: false, subscriptions: false });
+	ui = $state({ settings: false, settingsAt: '' as SettingsSection | '', palette: false, help: false, drawer: false, share: '', booking: false, scheduled: false, followUps: false, tasks: false, subscriptions: false });
 	tasks = $state<Task[]>([]);
 	scheduled = $state<Scheduled[]>([]);
 	followUps = $state<FollowUp[]>([]);
@@ -3049,6 +3049,38 @@ export class MailStore {
 			this.signatures = await api<Signature[]>('/api/mail/signatures');
 		} catch {
 			this.#signaturesAsked = false; // the address's own is there; asked again next time
+		}
+	}
+
+	// ─── Booking pages ─────────────────────────────────────
+
+	bookings = $state.raw<BookingPage[] | null>(null); // null: not loaded yet
+	bookingsFailed = $state('');
+	async loadBookings() {
+		try {
+			this.bookings = await api<BookingPage[]>('/api/cal/booking');
+			this.bookingsFailed = '';
+		} catch (e) {
+			this.bookingsFailed = (e as Error).message;
+		}
+	}
+	/** Makes or changes a page; throws what went wrong. */
+	async saveBooking(b: BookingPage) {
+		const now = await post<BookingPage>('/api/cal/booking', b);
+		const list = this.bookings ?? [];
+		this.bookings = b.id ? list.map((x) => (x.id === b.id ? now : x)) : [...list, now];
+	}
+	async dropBooking(id: number) {
+		await post('/api/cal/booking', { id, delete: true });
+		this.bookings = (this.bookings ?? []).filter((x) => x.id !== id);
+	}
+	bookingURL = (b: BookingPage) => `${location.origin}/book/${b.slug}`;
+	async copyBooking(b: BookingPage) {
+		try {
+			await navigator.clipboard.writeText(this.bookingURL(b));
+			this.notify(t('book.copied'));
+		} catch {
+			this.notify(this.bookingURL(b)); // no clipboard: to copy by hand
 		}
 	}
 

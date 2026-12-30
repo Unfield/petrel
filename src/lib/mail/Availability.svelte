@@ -5,6 +5,7 @@
 	import { dayLabel, freeTimes, rangeLabel, type Free } from './availability';
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
+	import type { BookingPage } from './types';
 	import { locale } from './util';
 
 	/** With a button of its own, or at the one given. */
@@ -26,6 +27,7 @@
 		days = null;
 		failed = false;
 		for (const k of Object.keys(picked)) delete picked[k];
+		void store.loadBookings();
 		try {
 			const now = new Date();
 			events = await store.myEvents(now, new Date(now.getTime() + 15 * 86400000));
@@ -48,6 +50,12 @@
 		if (!rows.length) return;
 		const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
 		insert(`<div>${t('m.av.intro', { tz })}</div><ul>${rows.join('')}</ul><br>`);
+		open = false;
+	}
+	const pages = $derived((store.bookings ?? []).filter((b) => b.active));
+	const esc = (s: string) => s.replace(/[&<>"]/g, (c) => `&#${c.charCodeAt(0)};`);
+	function addPage(b: BookingPage) {
+		insert(`<div>${t('book.offer')} <a href="${esc(store.bookingURL(b))}">${esc(b.title)}</a></div><br>`);
 		open = false;
 	}
 	const from = $derived(store.prefs.workStart ?? 9);
@@ -115,6 +123,12 @@
 			<span class="av-hint">{t('m.av.hint')}</span>
 			<button class="btn primary" disabled={!count} onclick={add} data-testid="availability-insert">{t('m.av.insert')}</button>
 		</div>
+		{#if pages.length}
+			<div class="av-pages">
+				<span class="av-hint">{t('book.orLink')}</span>
+				{#each pages as b (b.id)}<button class="av-page" onclick={() => addPage(b)}><Icon name="link" size={15} /><span>{b.title}</span></button>{/each}
+			</div>
+		{/if}
 	</div>
 {/if}
 
@@ -131,6 +145,10 @@
 	.av-chip:hover { background: var(--surface-2); }
 	.av-chip.on { background: var(--accent-fill); border-color: var(--accent); color: var(--accent-fg); }
 	.av-empty { padding: 12px 0; color: var(--text-3); font-size: 13px; }
+	.av-pages { display: grid; justify-items: start; gap: 2px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--border); }
+	.av-page { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; min-height: 34px; padding: 4px 8px; margin-inline: -8px; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 13.5px; cursor: pointer; text-align: start; }
+	.av-page:hover { background: var(--surface-2); }
+	.av-page span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 	.av-foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; }
 	.av-hint { flex: 1; font-size: 12px; color: var(--text-3); }
 </style>

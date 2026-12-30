@@ -409,9 +409,29 @@ func (f pop3Flags) SetFlags(ctx context.Context, uidls []string, seen, flagged *
 	return nil
 }
 
+// userTables are Petrel's tables with rows of a user, asked of the database
+// so that a new one can't be forgotten. Tern looks after its own.
+func (m *MailAccounts) userTables(ctx context.Context) ([]string, error) {
+	rows, err := m.db.QueryContext(ctx, `SELECT t.name FROM sqlite_master t JOIN pragma_table_info(t.name) c
+		WHERE t.type = 'table' AND c.name = 'user_id' AND t.name NOT LIKE 'tern!_%' ESCAPE '!' ORDER BY t.name`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []string
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		out = append(out, name)
+	}
+	return out, rows.Err()
+}
+
 // DeleteUser removes everything Petrel keeps for a user whose account is
 // deleted: their mailboxes and the passwords for them, contacts, settings,
-// snoozes and uploads. Their mail stays on the mail servers.
+// booking pages, uploads and whatever else is theirs. Their mail stays on the mail servers.
 func (m *MailAccounts) DeleteUser(ctx context.Context, userID int64) error {
 	list, err := m.List(ctx, userID)
 	if err != nil {
@@ -427,7 +447,11 @@ func (m *MailAccounts) DeleteUser(ctx context.Context, userID int64) error {
 			_ = m.keel.revoke(ctx, g.RefreshToken)
 		}
 	}
-	for _, table := range []string{"oauth_grants", "uploads", "contacts", "user_prefs", "snoozes", "identities", "mail_rules", "pgp_keys", "pgp_public"} {
+	tables, err := m.userTables(ctx)
+	if err != nil {
+		return err
+	}
+	for _, table := range tables {
 		if _, err := m.db.ExecContext(ctx, `DELETE FROM `+table+` WHERE user_id = ?`, userID); err != nil {
 			return err
 		}

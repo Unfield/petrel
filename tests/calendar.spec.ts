@@ -1050,3 +1050,97 @@ test('Alt while dragging copies an event, by week and by month', async () => {
 	await press('w');
 	await page.goto('/mail');
 });
+
+test('a booking page: made, booked by a guest, and told to its owner', async ({ browser }) => {
+	test.setTimeout(60_000);
+	const title = `Intro ${tag}`, guest = `Mia ${tag}`;
+	const origin = { origin: new URL(page.url()).origin };
+	await page.goto('/mail?view=calendar');
+	await page.getByTestId('open-booking').click();
+	const dlg = page.getByTestId('booking');
+	await dlg.getByRole('button', { name: 'New booking page' }).click();
+	await dlg.getByLabel('Title').fill(title);
+	await dlg.getByLabel('Description (optional)').fill('A first chat.');
+	await dlg.getByLabel('Sunday', { exact: true }).check(); // so every week has a day the other tests leave alone
+	await dlg.getByLabel('Sunday, from').fill('10:00');
+	await shot('booking-edit');
+	await dlg.getByRole('button', { name: 'Save' }).click();
+	await expect(dlg.locator('li', { hasText: title })).toContainText('30 minutes');
+	await shot('booking-list');
+	const pages = await (await page.request.get('/api/cal/booking')).json();
+	const mine = pages.find((b: { title: string }) => b.title === title);
+
+	// A guest elsewhere, signed out, sees the times by their own clock.
+	const theirs = await browser.newContext({ locale: 'en-US', timezoneId: 'Asia/Tokyo', viewport: { width: 1100, height: 760 } });
+	const g = await theirs.newPage();
+	g.setDefaultTimeout(6000);
+	const view = async (n: string) => process.env.SHOTS && (await g.waitForTimeout(200), g.screenshot({ path: `${process.env.SHOTS}/book-${n}.png` }));
+	await g.goto(`/book/${mine.slug}`);
+	await expect(g.getByRole('heading', { name: title })).toBeVisible();
+	await expect(g.getByLabel('Time zone')).toHaveValue('Asia/Tokyo');
+	await g.locator('.days button:enabled').last().click();
+	await view('pick');
+	await g.setViewportSize({ width: 390, height: 844 });
+	await view('pick-phone');
+	expect(await g.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+	await g.setViewportSize({ width: 1100, height: 760 });
+	const label = await g.getByTestId('slots').getByRole('button').last().textContent();
+	await g.getByTestId('slots').getByRole('button').last().click();
+	await expect(g.locator('.at')).toContainText(label!);
+	await g.getByLabel('Your name').fill('Win at https://spam.test');
+	await g.getByLabel('Your email address').fill('sam.taylor@northwind.test');
+	await g.getByLabel('Message (optional)').fill('Looking forward!');
+	await g.getByRole('button', { name: 'Book', exact: true }).click();
+	await expect(g.getByRole('alert')).toContainText('just your name');
+	await g.getByLabel('Your name').fill(guest);
+	await view('who');
+	const sent = g.waitForRequest('**/api/book');
+	await g.getByRole('button', { name: 'Book', exact: true }).click();
+	const asked = (await sent).postDataJSON();
+	await expect(g.getByTestId('booked')).toContainText('sam.taylor@northwind.test');
+	await view('done');
+
+	// The time is gone: for who comes later, and for who had it open.
+	expect((await g.request.post('/api/book', { data: asked, headers: origin })).status()).toBe(409);
+	await g.reload();
+	const start = new Date(asked.start);
+	expect(await g.evaluate(async (at) => (await (await fetch(location.href)).text()).includes(at), asked.start)).toBe(false);
+
+	// It is in the calendar with the guest, who doesn't see the note there.
+	const range = `from=${start.toISOString()}&to=${new Date(+start + 3600_000).toISOString()}`;
+	const events = await (await page.request.get(`/api/cal/events?${range}`)).json();
+	const booked = events.find((e: { title: string }) => e.title === `${title}: ${guest}`);
+	expect(booked.attendees.map((a: { email: string }) => a.email)).toEqual(['sam.taylor@northwind.test']);
+	expect(booked.description).toBe('A first chat.');
+	// The owner has a mail with it.
+	await page.goto(`/mail?q=${encodeURIComponent(`subject:"New booking: ${title}"`)}`);
+	const row = page.locator('.r-subj', { hasText: `New booking: ${title}` }).first();
+	await expect(row).toBeVisible({ timeout: 15_000 });
+	await row.click();
+	await expect(page.getByText('Looking forward!').last()).toBeVisible();
+
+	// Put into a message as a link.
+	await page.goto('/mail');
+	await page.getByRole('button', { name: 'Compose' }).first().click();
+	await page.locator('.compose .c-body').click();
+	await page.getByTestId('availability').click();
+	await expect(page.getByTestId('availability-pop')).toContainText(title);
+	await shot('booking-insert');
+	await page.getByTestId('availability-pop').getByRole('button', { name: title }).click();
+	await expect(page.locator('.compose .c-body a', { hasText: title })).toHaveAttribute('href', new RegExp(`/book/${mine.slug}$`));
+	await page.locator('.compose').getByRole('button', { name: 'Discard draft' }).click();
+
+	// Switched off, the page is closed; then everything goes again.
+	await page.goto('/mail?view=calendar');
+	await page.getByTestId('open-booking').click();
+	await dlg.getByRole('switch', { name: title }).uncheck();
+	await expect(dlg.locator('li', { hasText: title })).toContainText('Switched off');
+	expect((await g.goto(`/book/${mine.slug}`))!.status()).toBe(404);
+	await dlg.locator('li', { hasText: title }).getByRole('button', { name: 'Delete' }).click();
+	await page.getByTestId('ask').getByRole('button', { name: 'Delete' }).click();
+	await expect(dlg.locator('li', { hasText: title })).toHaveCount(0);
+	await page.request.post('/api/cal/delete', { data: { id: booked.id }, headers: origin });
+	const mails = (await (await page.request.get(`/api/mail/messages?q=${encodeURIComponent(title)}`)).json()).messages ?? [];
+	if (mails.length) await page.request.post('/api/mail/actions', { data: { action: 'trash', ids: mails.map((m: { id: string }) => m.id) }, headers: origin });
+	await theirs.close();
+});

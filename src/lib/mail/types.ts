@@ -267,6 +267,10 @@ export type CalendarInfo = { id: string; account: number; email: string; name: s
 /** A calendar subscribed to by its address, read-only. */
 export type Feed = { id: string; name: string; color: string; url: string };
 
+/** A page where others book a time; hours are those of Sunday to Saturday,
+ * in minutes after midnight. */
+export type BookingPage = { id: number; slug: string; active: boolean; title: string; note: string; calendar: string; minutes: number; hours: { on: boolean; from: number; to: number }[]; zone: string; buffer: number; notice: number; horizon: number; location: string; video: boolean };
+
 export type CalendarShare = { email: string; name?: string; write: boolean };
 
 /** With news it is about mail that came: who wrote it, and what opens it. */

@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"github.com/Unfield/Tern/kit/kittest"
+
+	"petrel/internal/app"
 )
 
 // These tests run the whole app, as a browser would use it, against a
@@ -94,5 +96,36 @@ func TestNativePick(t *testing.T) {
 	}
 	if s := api(t, c, "POST", "/api/native/handoff", map[string]string{"mode": "save"}, nil); s != 400 {
 		t.Errorf("save without a file: %d", s)
+	}
+}
+
+// TestDeleteUserLeavesNothing: every table with rows of a user is emptied of
+// them when the account goes, also those added later; others keep theirs.
+func TestDeleteUserLeavesNothing(t *testing.T) {
+	newClient(t)
+	db, ctx := app.Current.DB, t.Context()
+	for _, user := range []int64{71, 72} {
+		for _, q := range []string{
+			`INSERT INTO signatures (user_id, name, html, created_at) VALUES (?, 'A', '', 0)`,
+			`INSERT INTO booking_pages (user_id, slug, data, created_at) VALUES (?, 'slug' || ?1, '{}', 0)`,
+			`INSERT INTO calendar_feeds (user_id, url, name, color, created_at) VALUES (?, 'https://x.test', 'X', '#000', 0)`,
+			`INSERT INTO user_prefs (user_id, prefs, updated_at) VALUES (?, '{}', 0)`,
+		} {
+			if _, err := db.Exec(q, user); err != nil {
+				t.Fatal(q, err)
+			}
+		}
+	}
+	if err := app.Current.Mail.DeleteUser(ctx, 71); err != nil {
+		t.Fatal(err)
+	}
+	for _, table := range []string{"signatures", "booking_pages", "calendar_feeds", "user_prefs"} {
+		var gone, kept int
+		if err := db.QueryRow(`SELECT COALESCE(SUM(user_id = 71), 0), COALESCE(SUM(user_id = 72), 0) FROM `+table).Scan(&gone, &kept); err != nil {
+			t.Fatal(err)
+		}
+		if gone != 0 || kept != 1 {
+			t.Errorf("%s: %d left, %d of the other's", table, gone, kept)
+		}
 	}
 }

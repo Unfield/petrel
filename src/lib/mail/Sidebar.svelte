@@ -393,6 +393,9 @@
 		<Icon name="calendar" /><span class="label">{t('cal.title')}</span>
 	</button>
 	{#if store.view === 'calendar'}<MiniMonth {store} />{/if}
+	{#if store.view === 'calendar' && store.calendars.length}
+		<button class="nav-item" onclick={() => ((store.ui.booking = true), (store.ui.drawer = false))} data-testid="open-booking"><Icon name="link" /><span class="label">{t('book.title')}</span></button>
+	{/if}
 	{#if store.view === 'calendar'}
 		<div class="nav-section sec-row">
 			<span>{t('cal.manage.section')}</span>

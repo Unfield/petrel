@@ -78,6 +78,13 @@ type Busy struct {
 // ErrNoFreeBusy: the server does not answer free/busy requests.
 var ErrNoFreeBusy = errors.New("cal: the server does not tell free/busy times")
 
+// Invites reports whether the server sends invitations by itself when an
+// event with attendees is saved (RFC 6638).
+func (c *Client) Invites(ctx context.Context) bool {
+	_, err := c.principalHref(ctx, "urn:ietf:params:xml:ns:caldav", "schedule-outbox-URL")
+	return err == nil
+}
+
 // FreeBusy asks the server for the busy times of people between from and
 // to (RFC 6638 §5). People the server doesn't know are left out.
 func (c *Client) FreeBusy(ctx context.Context, organizer string, emails []string, from, to time.Time) (map[string][]Busy, error) {

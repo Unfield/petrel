@@ -12,6 +12,7 @@
 	import FilesView from './FilesView.svelte';
 	import Compose from './Compose.svelte';
 	import Help from './Help.svelte';
+	import Booking from './Booking.svelte';
 	import ShareCalendar from './ShareCalendar.svelte';
 	import ScheduledList from './ScheduledList.svelte';
 	import FollowUpList from './FollowUpList.svelte';
@@ -699,6 +700,7 @@
 	{#if store.ui.palette}<Palette {store} />{/if}
 	{#if store.ui.help}<Help {store} />{/if}
 	{#if store.ui.share}<ShareCalendar {store} />{/if}
+	{#if store.ui.booking}<Booking {store} />{/if}
 	{#if store.ui.scheduled}<ScheduledList {store} />{/if}
 	{#if store.ui.followUps}<FollowUpList {store} />{/if}
 	{#if store.ui.subscriptions}<SubscriptionList {store} />{/if}
