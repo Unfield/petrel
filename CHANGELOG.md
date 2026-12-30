@@ -6,14 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.38.0] - 2026-12-30
+
 ### Added
 
 - Settings › Calendar says how new events start out: their length, their reminder, and whether they end 5 or 10 minutes early, as Google Calendar's speedy meetings.
 - Files of an event: link to them from the provider's file picker or by their address, and open them from the event. Files that came inside an invitation, as Outlook sends them, can be downloaded.
+- An invitation in a message says how often it repeats, all of its days, who else is invited and which files it has, and leads to its video call and to its day in the calendar.
+- An event called off by mail can be taken out of the calendar from the message, for servers that leave it there.
 
 ### Fixed
 
 - The calendar keeps the day it shows when the page is loaded again, and the address can be shared or bookmarked. A reminder's notification opens the day of its event, not today.
+- Accepting a change to one date of a series no longer replaces the whole series in the calendar with that date. Reminders set on an event stay when its invitation is answered again, and declining marks an event the calendar already has.
 
 ## [0.37.1] - 2026-12-30
 
@@ -1047,7 +1052,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.37.1...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.38.0...HEAD
+[0.38.0]: https://github.com/Unfield/petrel/compare/v0.37.1...v0.38.0
 [0.37.1]: https://github.com/Unfield/petrel/compare/v0.37.0...v0.37.1
 [0.37.0]: https://github.com/Unfield/petrel/compare/v0.36.0...v0.37.0
 [0.36.0]: https://github.com/Unfield/petrel/compare/v0.35.1...v0.36.0

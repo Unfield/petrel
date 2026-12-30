@@ -32,7 +32,9 @@ func ParseInvite(data []byte) (*Invite, *ical.Calendar, error) {
 	}
 	for _, ch := range c.Children {
 		if ch.Name == ical.CompEvent {
-			inv.Event = read(ch)
+			inv.Event = read(ch) // one date of a series
+			at := dateOf(ch)
+			inv.Event.Occurrence, inv.Event.Exception = &at, true
 			return inv, c, nil
 		}
 	}

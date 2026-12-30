@@ -502,6 +502,7 @@ func (m *MailAccounts) message(ctx context.Context, userID int64, message string
 		if v.Invite != nil {
 			m.answeredInvite(ctx, userID, account, msg, v.Invite)
 			m.conflicts(ctx, userID, v.Invite)
+			m.heldCancelled(ctx, userID, account, v.Invite)
 		}
 	}
 	return v, nil

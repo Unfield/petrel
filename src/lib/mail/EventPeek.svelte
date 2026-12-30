@@ -10,7 +10,7 @@
 	import type { MailStore } from './store.svelte';
 	import type { CalEvent, Proposal } from './types';
 	import { ruleText } from './repeat';
-	import { locale } from './util';
+	import { isCall, linkParts, locale } from './util';
 
 	type Answer = 'accepted' | 'tentative' | 'declined';
 	let {
@@ -79,8 +79,6 @@
 	const counts = $derived(
 		(['ACCEPTED', 'TENTATIVE', 'DECLINED', 'NEEDS-ACTION'] as const).map((s) => [s, people.filter((p) => (p.status || 'NEEDS-ACTION') === s).length] as const).filter((c) => c[1])
 	);
-	/** Text with its links to click. */
-	const parts = (s: string) => s.split(/(https?:\/\/[^\s<>"]+)/).map((x, i) => ({ x, link: i % 2 === 1 }));
 
 	// Right of the event, left of it, or wherever it fits.
 	function place(el: HTMLElement) {
@@ -109,8 +107,8 @@
 			<button class="tb" onclick={onclose} title={t('cal.close')} aria-label={t('cal.close')}><Icon name="x" /></button>
 		</div>
 		<div class="line head"><span class="sq"></span><div><h3>{e.title || t('cal.untitled')}</h3><p>{when}</p>{#if e.occurrence}<p class="dim">{e.exception ? t('cal.exception') : e.rule ? ruleText(e.rule, new Date(e.start)) : t(`cal.r.${e.repeat === 'custom' ? 'series' : e.repeat}` as MessageKey)}</p>{/if}</div></div>
-		{#if e.url}<div class="line"><Icon name="video" size={17} /><a class="btn primary sm" href={e.url} target="_blank" rel="noopener noreferrer">{e.url.includes('://chat.') ? t('cal.join') : t('cal.openLink')}</a></div>{/if}
-		{#if e.location}<div class="line"><Icon name="pin" size={17} /><p>{#each parts(e.location) as p, i (i)}{#if p.link}<a href={p.x} target="_blank" rel="noopener noreferrer">{p.x}</a>{:else}{p.x}{/if}{/each}{#if mapped}{' · '}<a href="https://www.openstreetmap.org/search?query={encodeURIComponent(e.location ?? '')}" target="_blank" rel="noopener noreferrer">{t('cal.map')}</a>{/if}</p></div>{/if}
+		{#if e.url}<div class="line"><Icon name="video" size={17} /><a class="btn primary sm" href={e.url} target="_blank" rel="noopener noreferrer">{isCall(e.url) ? t('cal.join') : t('cal.openLink')}</a></div>{/if}
+		{#if e.location}<div class="line"><Icon name="pin" size={17} /><p>{#each linkParts(e.location) as p, i (i)}{#if p.link}<a href={p.x} target="_blank" rel="noopener noreferrer">{p.x}</a>{:else}{p.x}{/if}{/each}{#if mapped}{' · '}<a href="https://www.openstreetmap.org/search?query={encodeURIComponent(e.location ?? '')}" target="_blank" rel="noopener noreferrer">{t('cal.map')}</a>{/if}</p></div>{/if}
 		{#if people.length}
 			<div class="line"><Icon name="user" size={17} />
 				<div class="who">
@@ -121,7 +119,7 @@
 				</div>
 			</div>
 		{/if}
-		{#if e.description}<div class="line"><Icon name="list" size={17} /><p class="desc">{#each parts(e.description) as p, i (i)}{#if p.link}<a href={p.x} target="_blank" rel="noopener noreferrer">{p.x}</a>{:else}{p.x}{/if}{/each}</p></div>{/if}
+		{#if e.description}<div class="line"><Icon name="list" size={17} /><p class="desc">{#each linkParts(e.description) as p, i (i)}{#if p.link}<a href={p.x} target="_blank" rel="noopener noreferrer">{p.x}</a>{:else}{p.x}{/if}{/each}</p></div>{/if}
 		{#if files.length}<div class="line"><Icon name="clip" size={17} /><div><EventFiles {store} {files} event={e.id} /></div></div>{/if}
 		{#if e.private}<div class="line dim"><Icon name="lock" size={17} /><p>{e.locked ? t('cal.privateLocked') : t('cal.private')}</p></div>{/if}
 		{#if e.away || e.focus || e.show === 'free'}<div class="line dim"><Icon name={e.focus ? 'moon' : 'clock'} size={17} /><p>{e.away ? t('cal.show.away') : e.focus ? t('cal.show.focus') : t('cal.show.free')}</p></div>{/if}

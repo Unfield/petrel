@@ -133,7 +133,7 @@ test('a calendar file is dropped on the calendar', async () => {
 test('another time is proposed from the calendar', async () => {
 	const at = day(4, 10);
 	await arrive(`Review ${tag}`, 'REQUEST', ics('REQUEST', [`UID:review-${tag}`, `DTSTART:${utc(at)}`, `DTEND:${utc(day(4, 11))}`, `SUMMARY:Review ${tag}`, 'ORGANIZER;CN=Mia Winter:mailto:mia@example.com', 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:empty@petrel.test']));
-	await card().getByRole('button', { name: 'Yes', exact: true }).or(card().getByRole('button', { name: 'Accept' })).first().click();
+	await card().getByRole('button', { name: 'Yes', exact: true }).or(card().getByRole('button', { name: 'Yes' })).first().click();
 	await expect.poll(async () => (await events(day(4, 0), day(5, 0))).some((e) => e.title === `Review ${tag}`)).toBe(true);
 	await page.goto('/mail?view=calendar');
 	await expect(page.locator('.cal-item').first()).toBeVisible();
@@ -217,4 +217,57 @@ test('the calendar shows how an invitation was answered', async () => {
 	await menu.getByRole('menuitem').first().click();
 	expect((await sent).ok()).toBe(true);
 	await expect(ev('NEEDS-ACTION')).not.toHaveClass(/open|maybe|declined/);
+});
+
+test('an invitation says all about the event, and leads to its day', async () => {
+	const at = day(8, 10);
+	await arrive(`Jour fixe ${tag}`, 'REQUEST', ics('REQUEST', [`UID:jf-${tag}`, `DTSTART:${utc(at)}`, `DTEND:${utc(day(8, 11))}`, 'RRULE:FREQ=WEEKLY;INTERVAL=2;COUNT=5', `SUMMARY:Jour fixe ${tag}`, 'LOCATION:Room 4\\, https://maps.test/room4', 'X-GOOGLE-CONFERENCE:https://meet.google.com/abc-defg', 'ATTACH;FILENAME=Agenda.docx:https://files.test/agenda', 'ORGANIZER;CN=Mia Winter:mailto:mia@example.com', 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:empty@petrel.test', ...['Tom Becker', 'Aylin Kaya', 'Jo Lind', 'Kim Roth', 'Ed Voss', 'Una Sand'].map((n) => `ATTENDEE;CN=${n}:mailto:${n.split(' ')[0].toLowerCase()}@example.com`)]));
+	await expect(card()).toContainText('Every 2 weeks, 5 times');
+	await expect(card().getByRole('link', { name: 'https://maps.test/room4' })).toBeVisible();
+	await expect(card().getByRole('link', { name: 'Join' })).toHaveAttribute('href', 'https://meet.google.com/abc-defg');
+	await expect(card().getByRole('link', { name: 'Agenda.docx' })).toHaveAttribute('href', 'https://files.test/agenda');
+	const guests = card().getByTestId('invite-guests');
+	await expect(guests).toHaveText('Guests: You, Tom Becker, Aylin Kaya, Jo Lind 3 more');
+	await shot('all');
+	await guests.getByRole('button').click();
+	await expect(guests).toHaveText('Guests: You, Tom Becker, Aylin Kaya, Jo Lind, Kim Roth, Ed Voss, Una Sand');
+	const said = page.waitForResponse('**/api/cal/respond');
+	await card().getByRole('button', { name: 'Yes' }).click();
+	expect((await said).ok()).toBe(true);
+	await card().getByTestId('invite-day').click();
+	await expect(page).toHaveURL(new RegExp(`view=calendar&date=${ymd(at)}$`));
+	await expect(page.getByRole('button', { name: new RegExp(`Jour fixe ${tag}`) }).first()).toBeVisible();
+	// Days as they are: the last one is the day before the end.
+	await arrive(`Fair ${tag}`, 'REQUEST', ics('REQUEST', [`UID:fair-${tag}`, 'DTSTART;VALUE=DATE:20270510', 'DTEND;VALUE=DATE:20270513', `SUMMARY:Fair ${tag}`, 'ORGANIZER:mailto:mia@example.com', 'ATTENDEE:mailto:empty@petrel.test']));
+	await expect(card()).toContainText('Monday, May 10, 2027 – Wednesday, May 12, 2027');
+});
+
+test('one date of a series moves and is called off, then all of it', async () => {
+	const second = day(22, 10), moved = day(23, 15);
+	const dates = async () => (await events(day(7, 0), day(80, 0))).filter((e) => e.uid === `jf-${tag}`).map((e) => new Date(e.start).toISOString()).sort();
+	const all = await dates();
+	expect(all).toHaveLength(5);
+	const who = [`SUMMARY:Jour fixe ${tag}`, 'ORGANIZER;CN=Mia Winter:mailto:mia@example.com', 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:empty@petrel.test'];
+	const one = [`UID:jf-${tag}`, `RECURRENCE-ID:${all[1].replace(/[-:]|\.\d+/g, '')}`, 'SEQUENCE:1', `DTSTART:${utc(moved)}`, `DTEND:${utc(day(23, 16))}`, ...who];
+	expect(Math.abs(+new Date(all[1]) - +second)).toBeLessThanOrEqual(3600e3); // the clocks may change
+	await arrive(`Moved date ${tag}`, 'REQUEST', ics('REQUEST', one));
+	await expect(card()).toContainText('Part of a series');
+	const said = page.waitForResponse('**/api/cal/respond');
+	await card().getByRole('button', { name: 'Yes' }).click();
+	expect((await said).ok()).toBe(true);
+	expect(await dates()).toEqual([all[0], moved.toISOString(), ...all.slice(2)].sort());
+	await arrive(`Off date ${tag}`, 'CANCEL', ics('CANCEL', one));
+	const drop = card().getByTestId('invite-drop');
+	await shot('cancelled');
+	await drop.click();
+	await expect(page.locator('.toast')).toContainText('Removed from your calendar');
+	await expect(drop).toHaveCount(0);
+	expect(await dates()).toEqual([all[0], ...all.slice(2)]);
+	await page.reload();
+	await expect(card()).toContainText('Cancelled');
+	await expect(drop).toHaveCount(0);
+	await arrive(`Off all ${tag}`, 'CANCEL', ics('CANCEL', [`UID:jf-${tag}`, 'SEQUENCE:2', `DTSTART:${utc(day(8, 10))}`, ...who]));
+	await drop.click();
+	await expect(drop).toHaveCount(0);
+	expect(await dates()).toEqual([]);
 });

@@ -1622,6 +1622,19 @@ export class MailStore {
 		}
 	}
 
+	/** Takes an event called off in a message out of the calendar. */
+	async dropCancelled(id: string, part: string) {
+		try {
+			await post('/api/cal/cancelled', { id, part });
+			this.notify(t('cal.dropped'));
+			this.calendarTurn++;
+			const m = this.full.get(id);
+			if (m?.invite) this.full.set(id, { ...m, invite: { ...m.invite, held: false } });
+		} catch (err) {
+			this.#failed(err);
+		}
+	}
+
 	/** Answers an invitation in a message, or proposes another time. */
 	async respond(id: string, part: string, status: 'accepted' | 'tentative' | 'declined', other?: Proposal): Promise<boolean> {
 		try {

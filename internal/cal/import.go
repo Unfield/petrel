@@ -163,10 +163,8 @@ func (c *Client) find(ctx context.Context, calendar, uid string) (*object, error
 	// Where Petrel puts the events it makes and takes.
 	href := strings.TrimSuffix(calendar, "/") + "/" + url.PathEscape(strings.ReplaceAll(uid, "/", "_")) + ".ics"
 	if data, err := c.get(ctx, href); err == nil {
-		if master, _ := split(data); master != nil {
-			if id, _ := master.Props.Text(ical.PropUID); id == uid {
-				return &object{href, data}, nil
-			}
+		if uidIn(data) == uid {
+			return &object{href, data}, nil
 		}
 	}
 	list, err := c.query(ctx, calendar, ical.CompEvent, time.Time{}, time.Time{})
@@ -174,10 +172,8 @@ func (c *Client) find(ctx context.Context, calendar, uid string) (*object, error
 		return nil, err
 	}
 	for _, o := range list {
-		if master, _ := split(o.data); master != nil {
-			if id, _ := master.Props.Text(ical.PropUID); id == uid {
-				return &o, nil
-			}
+		if uidIn(o.data) == uid {
+			return &o, nil
 		}
 	}
 	return nil, nil
@@ -222,7 +218,10 @@ func (c *Client) Lookup(ctx context.Context, calendars []Calendar, uid string) (
 		if o == nil {
 			continue
 		}
-		master, _ := split(o.data)
+		master, dates := split(o.data)
+		if master == nil {
+			master = dates[0] // invited to single dates of a series
+		}
 		e := read(master)
 		e.Href, e.Calendar = o.path, k.ID
 		return &e, nil
@@ -245,7 +244,7 @@ func (c *Client) Move(ctx context.Context, calendars []Calendar, uid string, sta
 			continue
 		}
 		master, exceptions := split(o.data)
-		if len(exceptions) > 0 || master.Props.Get(ical.PropRecurrenceRule) != nil {
+		if master == nil || len(exceptions) > 0 || master.Props.Get(ical.PropRecurrenceRule) != nil {
 			return ErrSeries
 		}
 		loc := zoneOf(master, "")

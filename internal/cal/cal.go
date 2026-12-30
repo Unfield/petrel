@@ -196,9 +196,7 @@ func read(comp *ical.Component) Event {
 	e.Away, e.Focus = IsAway(comp), IsFocus(comp)
 	e.Show, e.Private = Show(comp), IsPrivate(comp)
 	e.Reminder = Reminder(comp)
-	if p := comp.Props.Get(ical.PropURL); p != nil {
-		e.URL = p.Value
-	}
+	e.URL = linkOf(comp)
 	e.Files = Files(comp)
 	ev := &ical.Event{Component: comp}
 	e.Start, _ = ev.DateTimeStart(time.Local)
@@ -521,9 +519,15 @@ func (c *Client) SaveKeep(ctx context.Context, in Input) (Saved, error) {
 	comp.Props.SetText(ical.PropSummary, in.Title)
 	setOptional(comp, ical.PropLocation, in.Location)
 	setOptional(comp, ical.PropDescription, in.Description)
-	if in.URL == "" {
-		comp.Props.Del(ical.PropURL)
-	} else {
+	if in.URL != linkOf(comp) {
+		// The old one goes; one that isn't a web address was never shown.
+		for _, name := range append([]string{ical.PropURL}, callLinks...) {
+			if p := comp.Props.Get(name); p != nil && webLink(strings.TrimSpace(p.Value)) {
+				comp.Props.Del(name)
+			}
+		}
+	}
+	if in.URL != "" && in.URL != linkOf(comp) {
 		up := ical.NewProp(ical.PropURL)
 		up.SetValueType(ical.ValueURI)
 		up.Value = in.URL

@@ -280,6 +280,12 @@ export function timeSpan(from: Date, to: Date): string {
 	return `${full.format(from)} – ${from.toDateString() === to.toDateString() ? new Intl.DateTimeFormat(locale(), { timeStyle: 'short' }).format(to) : full.format(to)}`;
 }
 
+/** Text in pieces, its web addresses to click apart. */
+export const linkParts = (s: string) => s.split(/(https?:\/\/[^\s<>"]+)/).map((x, i) => ({ x, link: i % 2 === 1 }));
+
+/** Whether an event's link is a video call. */
+export const isCall = (url: string) => /^https?:\/\/(chat\.|meet\.|teams\.(microsoft|live)\.com|([\w-]+\.)*(zoom\.us|webex\.com|whereby\.com|jitsi\.\w+)\/)/i.test(url);
+
 /** Files let go where nothing takes them: without this the browser leaves
  * Petrel to show them. */
 export function keepFiles(e: DragEvent) {

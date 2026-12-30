@@ -2,12 +2,15 @@
 	// An event that came by mail: an invitation to answer or to propose
 	// another time for, someone's answer or proposal, or an event to keep.
 	import { t } from '@ternkit/tern';
+	import type { MessageKey } from '@ternkit/tern';
+	import EventFiles from './EventFiles.svelte';
 	import Icon from './Icon.svelte';
 	import Overlaps from './Overlaps.svelte';
 	import ProposeForm from './ProposeForm.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Invite } from './types';
-	import { locale, timeSpan } from './util';
+	import { ruleText } from './repeat';
+	import { isCall, linkParts, locale, timeSpan } from './util';
 
 	let { store, id, inv }: { store: MailStore; id: string; inv: Invite } = $props();
 
@@ -30,6 +33,28 @@
 		return t('cal.event');
 	});
 
+	/** Everything on it is over: a cancelled event has nothing to join. */
+	const on = $derived(inv.method !== 'CANCEL' && inv.method !== 'REPLY');
+	const when = $derived.by(() => {
+		const from = new Date(ev.start), to = new Date(ev.end);
+		if (!ev.allDay) return timeSpan(from, to);
+		const f = new Intl.DateTimeFormat(locale(), { dateStyle: 'full', timeZone: 'UTC' });
+		const last = new Date(+to - 864e5); // it ends as the day after begins
+		return last > from ? `${f.format(from)} – ${f.format(last)}` : f.format(from);
+	});
+	const repeats = $derived(ev.occurrence ? t('cal.r.series') : ev.rule ? ruleText(ev.rule, new Date(ev.start)) : ev.repeat ? t(`cal.r.${ev.repeat === 'custom' ? 'series' : ev.repeat}` as MessageKey) : '');
+	const files = $derived(on ? (ev.files ?? []).filter((f) => f.url) : []);
+	const guests = $derived(on ? (ev.attendees ?? []).filter((a) => !a.kind && a.email !== ev.organizer?.email) : []);
+	const FEW = 4;
+	let all = $state(false);
+	const who = $derived(guests.slice(0, all || guests.length <= FEW + 1 ? undefined : FEW).map((a) => (store.isMe(a.email) ? t('cal.me') : a.name || a.email)));
+	/** The day it is on, in my calendar. */
+	function showDay() {
+		const d = new Date(ev.start);
+		store.calDate = ev.allDay ? new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()) : new Date(d.getFullYear(), d.getMonth(), d.getDate());
+		store.showCalendar();
+	}
+
 	let proposing = $state(false);
 	let busy = $state(false);
 	async function run(what: () => Promise<unknown>) {
@@ -44,9 +69,12 @@
 	<div class="about">
 		<div class="kind">{kind}</div>
 		<b class={{ struck: inv.method === 'CANCEL' }}>{ev.title || t('cal.untitled')}</b>
-		<span>{ev.allDay ? fmt({ dateStyle: 'full', timeZone: 'UTC' }, new Date(ev.start)) : timeSpan(new Date(ev.start), new Date(ev.end))}</span>
-		{#if ev.location}<span>{ev.location}</span>{/if}
+		<span>{when}</span>
+		{#if repeats}<span class="rep"><Icon name="repeat" size={14} />{repeats}</span>{/if}
+		{#if ev.location}<span>{#each linkParts(ev.location) as p, i (i)}{#if p.link}<a href={p.x} target="_blank" rel="noopener noreferrer">{p.x}</a>{:else}{p.x}{/if}{/each}</span>{/if}
 		{#if ev.organizer && (inv.method === 'REQUEST' || inv.method === 'CANCEL')}<span>{t('cal.organizer')}: {ev.organizer.name || ev.organizer.email}</span>{/if}
+		{#if guests.length > 1}<span data-testid="invite-guests">{t('cal.guests')}: {who.join(', ')}{#if who.length < guests.length}{' '}<button class="more" onclick={() => (all = true)}>{t('cal.more', { n: guests.length - who.length })}</button>{/if}</span>{/if}
+		{#if files.length}<div class="files"><EventFiles {store} {files} /></div>{/if}
 		{#if inv.checked && (inv.method === 'REQUEST' || inv.status !== 'ACCEPTED')}<Overlaps titles={inv.conflicts ?? []} test="invite" />{/if}
 		{#if inv.method === 'REQUEST'}
 			<div class="actions">
@@ -54,6 +82,7 @@
 					<button class={['btn sm', { primary: inv.status === code }]} onclick={() => store.respond(id, inv.part, s)}>{t(label)}</button>
 				{/each}
 				{#if !ev.allDay && !ev.repeat}<button class="btn sm" aria-expanded={proposing} onclick={() => (proposing = !proposing)} data-testid="invite-propose"><Icon name="clock" size={14} />{t('cal.propose')}</button>{/if}
+				{@render links()}
 			</div>
 			{#if proposing}
 				<ProposeForm {store} event={ev} send={async (p) => (await store.respond(id, inv.part, 'tentative', p)) && (proposing = false)} />
@@ -62,12 +91,20 @@
 			<div class="actions">
 				{#if inv.status === 'ACCEPTED'}<span class="taken"><Icon name="check" size={15} />{t('cal.taken')}</span>
 				{:else}<button class="btn primary sm" disabled={busy} onclick={() => run(() => store.takeProposal(id, inv.part))}>{t('cal.take')}</button>{/if}
+				{@render links()}
 			</div>
 		{:else if inv.method === '' || inv.method === 'PUBLISH'}
-			<div class="actions"><button class="btn sm" disabled={busy} onclick={() => run(() => store.importEvents({ id, part: inv.part }))}><Icon name="calendar" size={14} />{t('cal.addTo')}</button></div>
+			<div class="actions"><button class="btn sm" disabled={busy} onclick={() => run(() => store.importEvents({ id, part: inv.part }))}><Icon name="calendar" size={14} />{t('cal.addTo')}</button>{@render links()}</div>
+		{:else if inv.method === 'CANCEL' && inv.held}
+			<div class="actions"><button class="btn sm" disabled={busy} onclick={() => run(() => store.dropCancelled(id, inv.part))} data-testid="invite-drop"><Icon name="trash" size={14} />{t('cal.drop')}</button>{@render links()}</div>
 		{/if}
 	</div>
 </div>
+
+{#snippet links()}
+	{#if on && ev.url}<a class="btn sm" href={ev.url} target="_blank" rel="noopener noreferrer"><Icon name={isCall(ev.url) ? 'video' : 'link'} size={14} />{isCall(ev.url) ? t('cal.join') : t('cal.openLink')}</a>{/if}
+	{#if store.calendars.length}<button class="btn sm" onclick={showDay} data-testid="invite-day"><Icon name="calendar" size={14} />{t('cal.showDay')}</button>{/if}
+{/snippet}
 
 <style>
 	.invite { display: flex; gap: 14px; margin: 0 18px 12px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px; background: var(--surface-2); }
@@ -79,5 +116,10 @@
 	.about > b.struck { text-decoration: line-through; }
 	.kind { font-size: 12px; color: var(--text-3); font-weight: 600; }
 	.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+	.actions a { text-decoration: none; }
+	.about span a { color: var(--accent-ink); }
+	.rep { display: inline-flex; align-items: center; gap: 6px; }
+	.about .more { display: inline; width: auto; height: auto; min-height: 0; border: 0; padding: 0; background: none; font: inherit; color: var(--accent-ink); cursor: pointer; }
+	.files { --surface-2: var(--surface); margin: 6px 0 2px; max-width: 420px; }
 	.taken { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; color: var(--text); }
 </style>

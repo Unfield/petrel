@@ -455,6 +455,10 @@ type InviteView struct {
 	// titles of my events at the same time (requests only).
 	Checked   bool     `json:"checked,omitempty"`
 	Conflicts []string `json:"conflicts,omitempty"`
+	// Held: a cancelled event that is still in my calendar.
+	Held bool `json:"held,omitempty"`
+
+	raw *ical.Calendar
 }
 
 // conflicts fills in which of my events overlap an invitation. Untitled
@@ -527,11 +531,11 @@ func (m *MailAccounts) invite(ctx context.Context, p mail.Provider, id string, a
 		}
 		data, _ := io.ReadAll(io.LimitReader(body, 1<<20))
 		body.Close()
-		inv, _, err := cal.ParseInvite(data)
+		inv, raw, err := cal.ParseInvite(data)
 		if err != nil {
 			continue
 		}
-		v := &InviteView{Invite: *inv, Part: a.ID}
+		v := &InviteView{Invite: *inv, Part: a.ID, raw: raw}
 		for _, at := range inv.Event.Attendees {
 			for _, e := range me {
 				if strings.EqualFold(at.Email, e) {
@@ -718,14 +722,54 @@ func (m *MailAccounts) RespondInvite(ctx context.Context, userID int64, message,
 		_, _ = m.db.ExecContext(ctx, `INSERT OR REPLACE INTO invite_answers (user_id, account_id, message_id, status, created_at) VALUES (?, ?, ?, ?, ?)`,
 			userID, account, receiptKey(msg), status, time.Now().Unix())
 	}
-	if status == "DECLINED" {
-		return nil
-	}
 	client, cals, err := m.calClient(ctx, userID, account)
 	if err != nil || len(cals) == 0 {
 		return nil // answered; there's no calendar to put it in
 	}
-	if _, err := client.PutRaw(ctx, cals[0].ID, cal.Accepted(raw, me, name, status)); err != nil {
+	if err := client.Take(ctx, cals, raw, me, name, status); err != nil {
+		return calError(ctx, err)
+	}
+	return nil
+}
+
+// heldCancelled tells whether what a cancellation calls off is still in my
+// calendars: not every server takes it out.
+func (m *MailAccounts) heldCancelled(ctx context.Context, userID, account int64, v *InviteView) {
+	if v.Method != "CANCEL" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	client, cals, err := m.calClient(ctx, userID, account)
+	if err != nil {
+		return
+	}
+	v.Held, _ = client.HasCancelled(ctx, cals, v.raw)
+}
+
+// DropCancelled takes an event called off in a message out of the calendar.
+func (m *MailAccounts) DropCancelled(ctx context.Context, userID int64, message, part string) error {
+	account, id, ok := SplitID(message)
+	if !ok {
+		return kit.NotFound()
+	}
+	p, _, err := m.Provider(ctx, userID, account)
+	if err != nil {
+		return MailError(ctx, err)
+	}
+	data, err := calendarPart(ctx, p, id, part)
+	if err != nil {
+		return err
+	}
+	inv, raw, err := cal.ParseInvite(data)
+	if err != nil || inv.Method != "CANCEL" {
+		return kit.Error(http.StatusBadRequest, tr(ctx, "e.calNotInvite"))
+	}
+	client, cals, err := m.calClient(ctx, userID, account)
+	if err != nil {
+		return calError(ctx, err)
+	}
+	if err := client.DropCancelled(ctx, cals, raw); err != nil && !errors.Is(err, cal.ErrGone) {
 		return calError(ctx, err)
 	}
 	return nil

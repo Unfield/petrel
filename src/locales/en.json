@@ -2012,7 +2012,12 @@
 			"wrong": "That isn't a web address.",
 			"link": "Add link",
 			"asLink": "{x} didn't give a link. An event can only link to files."
-		}
+		},
+		"me": "You",
+		"guests": "Guests",
+		"showDay": "Show in calendar",
+		"drop": "Remove from calendar",
+		"dropped": "Removed from your calendar"
 	},
 	"native": {
 		"title": "Signed in. Back to the app…",

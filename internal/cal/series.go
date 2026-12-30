@@ -410,7 +410,12 @@ func (c *Client) DeleteOccurrence(ctx context.Context, href string, at time.Time
 	if err != nil {
 		return err
 	}
-	master, _ := split(data)
+	master, dates := split(data)
+	if master == nil && scope == ScopeThis && len(dates) > 1 {
+		// Invited to single dates of a series: the others stay.
+		data.Children = slices.DeleteFunc(data.Children, func(ch *ical.Component) bool { return ch.Name == ical.CompEvent && dateOf(ch).Equal(at) })
+		return c.PutAt(ctx, href, data)
+	}
 	if master == nil || master.Props.Get(ical.PropRecurrenceRule) == nil {
 		return c.Delete(ctx, href)
 	}

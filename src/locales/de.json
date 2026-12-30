@@ -2331,7 +2331,12 @@
 			"wrong": "Das ist keine Webadresse.",
 			"link": "Link hinzufügen",
 			"asLink": "{x} hat keinen Link geliefert. Ein Termin kann nur auf Dateien verweisen."
-		}
+		},
+		"me": "Du",
+		"guests": "Gäste",
+		"showDay": "Im Kalender zeigen",
+		"drop": "Aus dem Kalender entfernen",
+		"dropped": "Aus dem Kalender entfernt"
 	},
 	"native": {
 		"title": "Angemeldet. Zurück zur App …",
