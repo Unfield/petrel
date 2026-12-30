@@ -659,7 +659,9 @@
 			"sType": "Nach Art (document, spreadsheet, image …)",
 			"off": "Tastenkürzel mit einzelnen Tasten sind ausgeschaltet.",
 			"turnOn": "Einschalten",
-			"calClip": "Termin kopieren, ausschneiden, einfügen"
+			"calClip": "Termin kopieren, ausschneiden, einfügen",
+			"calPick": "Mehrere Termine auswählen",
+			"click": "Klick"
 		},
 		"snoozed": "Zurückgestellt",
 		"labels": "Labels",
@@ -2484,11 +2486,21 @@
 		},
 		"count": "{n, plural, one {# Termin} other {# Termine}}",
 		"clip": {
-			"copied": "Termin kopiert. {key} fügt ihn dort ein, wo der Mauszeiger steht.",
-			"cut": "Termin ausgeschnitten. {key} verschiebt ihn dorthin, wo der Mauszeiger steht.",
+			"copied": "{n, plural, one {Termin} other {# Termine}} kopiert. {key} fügt dort ein, wo der Mauszeiger steht.",
+			"cut": "{n, plural, one {Termin} other {# Termine}} ausgeschnitten. {key} verschiebt dorthin, wo der Mauszeiger steht.",
 			"copyIt": "Kopieren",
 			"cutIt": "Ausschneiden",
-			"paste": "„{x}“ einfügen"
+			"paste": "„{x}“ einfügen",
+			"pasteAll": "{n} Termine einfügen"
+		},
+		"many": {
+			"picked": "{n, plural, one {# Termin} other {# Termine}} ausgewählt",
+			"moved": "{n, plural, one {# Termin} other {# Termine}} verschoben",
+			"copied": "{n, plural, one {# Termin} other {# Termine}} kopiert",
+			"deleted": "{n, plural, one {# Termin} other {# Termine}} gelöscht",
+			"painted": "{n, plural, one {# Termin} other {# Termine}} umgefärbt",
+			"delete": "{n} Termine löschen",
+			"none": "Diese Termine kannst du nicht ändern"
 		}
 	},
 	"native": {

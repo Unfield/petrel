@@ -838,9 +838,9 @@
 
 	function discard() {
 		clearTimeout(saveTimer);
-		const keep = { ...c, html: html() };
-		store.closeCompose(c.key);
-		store.discardDraft(c);
+		const keep = { ...c, html: html() }; // under a conversation, c goes with its window
+		store.closeCompose(keep.key);
+		store.discardDraft(keep);
 		store.notify(t('m.t.discarded'), () => (store.composes = [...store.composes, { ...keep, draftId: undefined, min: false }]));
 	}
 
@@ -848,14 +848,14 @@
 		clearTimeout(saveTimer);
 		update({ html: html() });
 		const hasContent = (c.to + c.subject).trim() || text() || c.attachments.length;
-		store.closeCompose(c.key);
-		if (!hasContent) return;
 		const last = { ...c, html: html() };
 		const [h, x] = [html(), plain()];
+		store.closeCompose(last.key);
+		if (!hasContent) return;
 		const held = store.keepDraft(last, h, x);
 		const how = await store.saveDraft(last, h, x);
 		if (how === 'saved') {
-			store.release(c.key);
+			store.release(last.key);
 			store.notify(t('m.t.draftSaved'), () => (store.composes = [...store.composes, { ...last, min: false, at: undefined }]));
 			store.refreshSoon(600);
 		} else if (held) {

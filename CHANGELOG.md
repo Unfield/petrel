@@ -6,15 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.42.0] - 2026-12-30
+
 ### Added
 
 - Drag a message to another tab of the inbox, as in Gmail, and all mail from its sender goes there from then on. "Move to…" (V) offers the tabs as well. Settings › Reading lists the senders you sorted, to change or undo.
 - Copy, cut and paste events in the calendar with Ctrl or ⌘ and C, X and V, as in Outlook and Google Calendar: they go where the pointer is, to another time, day or week. A right-click on an event or on free time offers the same.
+- Select several events in the calendar with Ctrl or ⌘ and a click, or all shown with Ctrl+A or ⌘A, as in Outlook: drag, copy, cut, recolor or delete them together, with one Undo for all. Of a repeating event only the days you selected change.
 
 ### Fixed
 
 - Mail from senders with a word such as "alerts" or "notify" in their name or domain, but not before the @, was in none of the inbox's tabs on IMAP mailboxes. It is under Notifications now.
 - A task ticked off just while the list was being refreshed could show as open again until the next refresh.
+- New mail was not announced when another message was read or deleted elsewhere, such as on your phone, at the same moment.
+- What you typed right after Reply, while the answer was still opening, was taken for shortcuts: an E could archive the conversation. It goes into the answer now.
+- Discarding an answer written under its conversation left its draft in Drafts.
 
 ## [0.41.1] - 2026-12-30
 
@@ -1131,7 +1137,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.41.1...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.42.0...HEAD
+[0.42.0]: https://github.com/Unfield/petrel/compare/v0.41.1...v0.42.0
 [0.41.1]: https://github.com/Unfield/petrel/compare/v0.41.0...v0.41.1
 [0.41.0]: https://github.com/Unfield/petrel/compare/v0.40.0...v0.41.0
 [0.40.0]: https://github.com/Unfield/petrel/compare/v0.39.0...v0.40.0

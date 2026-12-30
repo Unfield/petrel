@@ -1,3 +1,4 @@
+import { tick } from 'svelte';
 import { emailsOn, formatAddresses, withCopy } from './addresses';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
@@ -1529,9 +1530,10 @@ export class MailStore {
 	/** When the focus time that is on now ends, or 0. */
 	focusUntil = $state(0);
 
-	async saveEvent(e: { id: string; calendar: string; title: string; start: string; end: string; allDay: boolean; location: string; description: string; repeat: string; rule?: RepeatRule; away: boolean; focus?: boolean; show?: 'busy' | 'free'; private?: boolean; tint?: string; reminder?: number; uid?: string; url?: string; files?: EventFile[]; invite?: boolean; attendees?: Person[]; occurrence?: string; scope?: SeriesScope }, undo?: () => void): Promise<boolean> {
+	async saveEvent(e: { id: string; calendar: string; title: string; start: string; end: string; allDay: boolean; location: string; description: string; repeat: string; rule?: RepeatRule; away: boolean; focus?: boolean; show?: 'busy' | 'free'; private?: boolean; tint?: string; reminder?: number; uid?: string; url?: string; files?: EventFile[]; invite?: boolean; attendees?: Person[]; occurrence?: string; scope?: SeriesScope }, undo?: () => void, /** One of several: told its id, it says nothing itself. */ each?: (id: string) => void): Promise<boolean> {
 		try {
 			const { id, before } = await post<{ id: string; before?: string }>('/api/cal/event', { ...e, zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+			if (each) return (each(id), true);
 			if (e.uid) this.#made = { uid: e.uid, id };
 			// A series is put back as it was, with what differs in it.
 			this.notify(t('cal.saved'), undo ?? (before ? () => void this.#restoreSeries(e.id, before, id === e.id ? '' : id) : undefined));
@@ -1605,6 +1607,48 @@ export class MailStore {
 			},
 			forget
 		);
+	}
+
+	/** Deletes several events as removeEvent does one; of a series only the
+	 * ones given. */
+	removeEvents(list: { id: string; occurrence?: string }[], said: string) {
+		const mine: MailStore['removing'] = list.map((e) => ({ id: e.id, occurrence: e.occurrence, scope: e.occurrence ? 'this' : '', steps: [] }));
+		this.removing.push(...mine);
+		const same = (x: { id: string; occurrence?: string }, y: { id: string; occurrence?: string }) => x.id === y.id && x.occurrence === y.occurrence;
+		const waiting = new Set(mine);
+		this.#later(
+			said,
+			async () => {
+				// Those of one series are one file on the server: one after the other.
+				const files = Map.groupBy(mine, (x) => x.id);
+				const all = await Promise.allSettled(
+					[...files.values()].map(async (rs) => {
+						for (const r of rs) {
+							await post('/api/cal/delete', { id: r.id, occurrence: r.occurrence, scope: r.scope }, true);
+							waiting.delete(r);
+							const x = this.removing.find((y) => same(y, r));
+							if (x) x.done = true;
+						}
+					})
+				);
+				this.eventsChanged++;
+				const no = all.find((x) => x.status === 'rejected');
+				if (no) throw no.reason;
+			},
+			() => (this.removing = this.removing.filter((x) => ![...waiting].some((y) => same(x, y))))
+		);
+	}
+
+	/** Takes copies just made away again. */
+	async dropEvents(ids: string[]) {
+		try {
+			for (const id of ids) await post('/api/cal/delete', { id });
+			this.notify(t('cal.undone'));
+		} catch (err) {
+			this.#failed(err);
+		}
+		this.eventsChanged++;
+		this.calendarTurn++;
 	}
 
 	/** Whether an event is one of those being deleted. */
@@ -2683,6 +2727,20 @@ export class MailStore {
 		}
 		// Written under the conversation while that is open.
 		const at = this.inline && this.conversation()?.msgs.some((x) => x.id === m.id) ? m.id : undefined;
+		const start = (this.starting = { typed: '' });
+		try {
+			await this.#answer(m, mode, above, at);
+			await tick();
+			const el = document.activeElement as HTMLElement | null;
+			if (start.typed && el?.matches('input, textarea, [contenteditable="true"]')) document.execCommand('insertText', false, start.typed);
+		} finally {
+			if (this.starting === start) this.starting = null;
+		}
+	}
+	/** An answer on its way, whose text is still being fetched: what is typed
+	 * meanwhile is meant for it, and no shortcut. */
+	starting: { typed: string } | null = null;
+	async #answer(m: Summary, mode: 'reply' | 'replyAll' | 'forward', above: string, at?: string) {
 		await this.load(m.id);
 		const full = this.full.get(m.id);
 		const body = full ? unnamed(await this.#withImages(m.id, full.body.html, full.attachments)) : escapeHTML(m.preview);

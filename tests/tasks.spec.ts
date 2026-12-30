@@ -119,7 +119,8 @@ test('tasks stand in the calendar, and move there', async () => {
 	const t = `Send report ${tag}`;
 	await page.goto('/mail?view=calendar');
 	await page.locator('.cal-head .spinner').waitFor({ state: 'hidden' });
-	await page.keyboard.press('m');
+	// Not before the page listens.
+	await expect(async () => (await page.keyboard.press('m'), await expect(page.locator('.mday').first()).toBeVisible({ timeout: 700 }))).toPass();
 	const chip = page.locator('.chip-task', { hasText: t });
 	await expect(page.locator('.mday.today', { has: chip })).toBeVisible();
 	const cells = page.locator('.mday');

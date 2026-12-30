@@ -176,13 +176,20 @@
 			const change = async () => {
 				// Not counted yet, just after opening: nothing to compare with.
 				const before = store.accounts.some((a) => a.mailboxes.length) ? store.unread('inbox', 'all') : Infinity;
+				for (const m of store.messages) known.add(same(m));
 				clearTimeout(liveTimer);
 				liveTimer = setTimeout(async () => {
 					await store.loadAccounts();
 					await store.loadList({ silent: true });
-					const n = store.unread('inbox', 'all') - before;
+					let n = store.unread('inbox', 'all') - before;
+					const list = await arrived();
+					// The count stays the same when one is read elsewhere just as
+					// another comes: what came since then is new all the same.
+					const since = Math.max(opened, Date.now() - 10 * 60e3);
+					const fresh = list.filter((m) => !known.has(same(m)) && +new Date(m.date) > since);
+					for (const m of list) known.add(same(m));
+					if (n <= 0) n = fresh.length;
 					if (n > 0) {
-						const list = await arrived();
 						// Not over a note that is showing: its Undo would be gone.
 						if (!store.toast) store.notifyNews(n, list.slice(0, n));
 						desktop(list);
@@ -259,6 +266,10 @@
 	// A desktop notification, while Petrel is in the background, for the
 	// newest unread message when the inbox is open.
 	let toldAt = Date.now();
+	const opened = Date.now();
+	/** Mail seen here already; its ID changes with its folder. */
+	const known = new Set<string>();
+	const same = (m: Summary) => [m.accountId, m.date, m.from[0]?.email, m.subject].join(' ');
 	/** The unread mail in the inboxes, the newest first, whatever is shown. */
 	const arrived = () =>
 		fetch('/api/mail/messages?account=all&mailbox=inbox&unread=true&limit=20')
@@ -480,7 +491,14 @@
 			return;
 		}
 		const el = e.target as HTMLElement;
-		if (el.closest?.('input, textarea, select, [contenteditable="true"]') || e.altKey) return;
+		if (el.closest?.('input, textarea, select, [contenteditable="true"]')) return;
+		const start = store.starting;
+		if (start && !mod && (e.key.length === 1 || e.key === 'Backspace')) {
+			e.preventDefault(); // nor does Space press the button again
+			start.typed = e.key === 'Backspace' ? start.typed.slice(0, -1) : start.typed + e.key;
+			return;
+		}
+		if (e.altKey) return;
 		// Ctrl+A is for the list, as in Outlook; in a message it's for its text.
 		if (mod && !e.shiftKey && e.key.toLowerCase() === 'a' && store.view === 'mail' && store.items.length && !store.stale && !el.closest?.('.reader-scroll') && !(layout === 'off' && store.openId)) {
 			e.preventDefault();

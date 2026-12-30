@@ -108,6 +108,35 @@ test('an answer is written under the conversation', async () => {
 	await shot('answered');
 });
 
+test('what is typed while an answer opens goes into it', async () => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto('/mail');
+	await expect(page.locator('.row', { hasText: 'Q4 roadmap' })).toBeVisible();
+	// However long the message takes to come.
+	await page.evaluate(() => {
+		const w = window as unknown as { real: typeof fetch };
+		w.real = window.fetch;
+		window.fetch = async (...a) => (/\/api\/mail\/(message|attachment|part)\b/.test(String(a[0])) && (await new Promise((ok) => setTimeout(ok, 900))), w.real(...a));
+	});
+	const acted: string[] = [];
+	page.on('request', (r) => r.url().endsWith('/api/mail/actions') && acted.push(r.postData() ?? ''));
+	await page.locator('.row', { hasText: 'Q4 roadmap' }).click();
+	await page.locator('.reply-bar').getByRole('button', { name: 'Reply', exact: true }).click();
+	await page.keyboard.type('Hello # there');
+	await expect(inline()).toHaveCount(1);
+	await page.keyboard.type(', we agree');
+	await expect(body()).toContainText('Hello # there, we agree');
+	await expect(page.locator('.reader-inner h1')).toContainText('Q4 roadmap');
+	expect(acted.filter((x) => /archive|delete|move/.test(x))).toEqual([]);
+	await page.evaluate(() => (window.fetch = (window as unknown as { real: typeof fetch }).real));
+	// Saved once, thrown away, and gone from the server too.
+	await expect(page.locator('.compose')).toContainText('Draft saved', { timeout: 10_000 });
+	await page.locator('.c-foot > .tb').last().click();
+	await expect(inline()).toHaveCount(0);
+	const drafts = async () => ((await (await page.request.get('/api/mail/messages?account=all&mailbox=drafts&limit=50')).json()).messages as { preview: string }[]).filter((m) => m.preview.includes('Hello # there'));
+	await expect.poll(drafts, { timeout: 10_000 }).toEqual([]);
+});
+
 test('an unfinished answer is kept as one draft, and never twice', async () => {
 	await roadmap();
 	await page.locator('.reply-bar').getByRole('button', { name: 'Reply', exact: true }).click();

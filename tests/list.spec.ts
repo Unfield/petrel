@@ -371,7 +371,7 @@ test('Ctrl+A selects the conversations, and a search hands over the keys', async
 	await page.keyboard.press('j');
 	await expect(page.locator('.reader-inner h1')).toContainText('Flight');
 	await expect(page.locator('.msearch input')).toHaveValue('flight');
-	await page.unroute('**/api/mail/messages?**');
+	await page.unrouteAll({ behavior: 'wait' });
 	await page.keyboard.press('Escape');
 	await expect(page.locator('.msearch input')).toHaveValue('');
 	await expect(all).toHaveCount(n);

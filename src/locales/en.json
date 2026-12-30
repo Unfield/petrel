@@ -659,7 +659,9 @@
 			"sType": "By kind (document, spreadsheet, image …)",
 			"off": "Single-key shortcuts are turned off.",
 			"turnOn": "Turn on",
-			"calClip": "Copy, cut, paste an event"
+			"calClip": "Copy, cut, paste an event",
+			"calPick": "Select several events",
+			"click": "Click"
 		},
 		"snoozed": "Snoozed",
 		"labels": "Labels",
@@ -2165,11 +2167,21 @@
 		},
 		"count": "{n, plural, one {# event} other {# events}}",
 		"clip": {
-			"copied": "Event copied. {key} pastes it where the pointer is.",
-			"cut": "Event cut. {key} moves it to where the pointer is.",
+			"copied": "{n, plural, one {Event} other {# events}} copied. {key} pastes where the pointer is.",
+			"cut": "{n, plural, one {Event} other {# events}} cut. {key} moves to where the pointer is.",
 			"copyIt": "Copy",
 			"cutIt": "Cut",
-			"paste": "Paste “{x}”"
+			"paste": "Paste “{x}”",
+			"pasteAll": "Paste {n} events"
+		},
+		"many": {
+			"picked": "{n, plural, one {# event} other {# events}} selected",
+			"moved": "{n, plural, one {# event} other {# events}} moved",
+			"copied": "{n, plural, one {# event} other {# events}} copied",
+			"deleted": "{n, plural, one {# event} other {# events}} deleted",
+			"painted": "{n, plural, one {# event} other {# events}} recolored",
+			"delete": "Delete {n} events",
+			"none": "You can’t change these events"
 		}
 	},
 	"native": {

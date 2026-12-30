@@ -1072,6 +1072,107 @@ test('events are copied, cut and pasted', async () => {
 	await press('w');
 });
 
+test('several events are picked, and moved, copied, painted and deleted together', async () => {
+	test.setTimeout(60_000); // Undo has its time twice
+	await page.goto('/mail?view=calendar&date=2027-10-13');
+	await expect(cols()).toHaveCount(7);
+	await expect(page.locator('.cal-head .spinner')).toBeHidden();
+	const t = 'Set ' + randomUUID().slice(0, 4);
+	const bar = page.getByTestId('picked-bar');
+	const undo = page.locator('.toast.show:not(.news)').getByRole('button', { name: 'Undo' });
+	const times = async () => {
+		const list = (await (await page.request.get(`/api/cal/events?from=${new Date(2027, 9, 1).toISOString()}&to=${new Date(2027, 10, 1).toISOString()}`)).json()) as { title: string; start: string; tint?: string }[];
+		return list.filter((e) => e.title.startsWith(t)).map((e) => { const d = new Date(e.start); return `${e.title.slice(-1)} ${d.getDate()} ${d.getHours()}${e.tint ? ' ' + e.tint : ''}`; }).sort();
+	};
+	for (const [n, day, hour] of [['A', 1, 9], ['B', 2, 11], ['C', 3, 9]] as const) {
+		await draw(day, hour, hour + 1);
+		await dialog().locator('.ev-title').fill(`${t} ${n}`);
+		await dialog().getByRole('button', { name: 'Save', exact: true }).click();
+		await expect(ev(`${t} ${n}`)).toHaveCount(1);
+	}
+	const at = ['A 11 9', 'B 12 11', 'C 13 9'];
+	await expect.poll(times).toEqual(at);
+	// The one open is the first; a click on free time lets go, and makes nothing.
+	await ev(`${t} C`).click();
+	await expect(peek()).toBeVisible();
+	const c = (await ev(`${t} A`).boundingBox())!;
+	await page.keyboard.down('ControlOrMeta');
+	await page.mouse.click(c.x + c.width - 8, c.y + 30);
+	await page.keyboard.up('ControlOrMeta');
+	await expect(peek()).toHaveCount(0);
+	await expect(bar).toContainText('2 events selected');
+	await ev(`${t} B`).click({ modifiers: ['ControlOrMeta'] });
+	await expect(bar).toContainText('3 events selected');
+	await ev(`${t} C`).click({ modifiers: ['ControlOrMeta'] });
+	await shot('picked');
+	const free = (await cols().nth(5).boundingBox())!;
+	await page.mouse.click(free.x + 20, free.y + 14 * HOUR);
+	await expect(bar).toHaveCount(0);
+	await expect(dialog()).toHaveCount(0);
+	// Dragged together.
+	await ev(`${t} A`).click({ modifiers: ['ControlOrMeta'] });
+	await ev(`${t} B`).click({ modifiers: ['ControlOrMeta'] });
+	await drag(`${t} A`, 1, 2);
+	await expect.poll(times).toEqual(['A 12 11', 'B 13 13', 'C 13 9']);
+	await expect(page.locator('.toast.show:not(.news)')).toContainText('2 events moved');
+	await undo.click();
+	await expect.poll(times).toEqual(at);
+	// Copied into the next week, from the first one's new place on.
+	await expect(bar).toContainText('2 events selected');
+	await page.keyboard.press('ControlOrMeta+c');
+	await page.keyboard.press('j');
+	await expect(ev(t)).toHaveCount(0);
+	const b = (await cols().nth(2).boundingBox())!;
+	await page.mouse.move(b.x + 20, b.y + 13 * HOUR + 6);
+	await page.keyboard.press('ControlOrMeta+v');
+	await expect.poll(times).toEqual(['A 11 9', 'A 19 13', 'B 12 11', 'B 20 15', 'C 13 9']);
+	await undo.click();
+	await expect.poll(times).toEqual(at);
+	await page.keyboard.press('k');
+	await expect(ev(t)).toHaveCount(3);
+	// Painted and deleted from the menu.
+	for (const n of ['A', 'B', 'C']) await ev(`${t} ${n}`).click({ modifiers: ['ControlOrMeta'] });
+	await ev(`${t} B`).click({ button: 'right' });
+	const menu = page.getByTestId('events-menu');
+	await expect(menu.getByRole('menuitem')).toHaveText(['Cut', 'Copy', 'Delete 3 events']);
+	await shot('picked-menu');
+	await menu.getByRole('radio', { name: 'Red' }).click();
+	await expect.poll(async () => (await times()).every((x) => x.split(' ').length === 4)).toBe(true);
+	await undo.click();
+	await expect.poll(times).toEqual(at);
+	await ev(`${t} B`).click({ button: 'right' });
+	await menu.getByRole('menuitem', { name: 'Delete' }).click();
+	await expect(ev(t)).toHaveCount(0);
+	await undo.click();
+	await expect(ev(t)).toHaveCount(3);
+	// Gone for good once Undo has had its time.
+	for (const n of ['A', 'B', 'C']) await ev(`${t} ${n}`).click({ modifiers: ['ControlOrMeta'] });
+	await page.keyboard.press('Delete');
+	await expect(ev(t)).toHaveCount(0);
+	await expect.poll(times, { timeout: 9000 }).toEqual([]);
+	// Of a series only the days picked: moved, put back, and deleted.
+	await draw(1, 9, 10);
+	await dialog().locator('.ev-title').fill(`${t} D`);
+	await dialog().getByRole('combobox', { name: 'Repeat' }).selectOption('daily');
+	await dialog().getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(ev(`${t} D`)).toHaveCount(6);
+	const days = async () => (await times()).filter((x) => /^D 1[1-6] /.test(x));
+	const daily = ['D 11 9', 'D 12 9', 'D 13 9', 'D 14 9', 'D 15 9', 'D 16 9'];
+	await expect.poll(days).toEqual(daily);
+	for (const n of [1, 3]) await cols().nth(n).locator('.ev', { hasText: `${t} D` }).click({ modifiers: ['ControlOrMeta'] });
+	await expect(bar).toContainText('2 events selected');
+	await drag(`${t} D`, 0, 3);
+	await expect.poll(days).toEqual(['D 11 12', 'D 12 9', 'D 13 12', 'D 14 9', 'D 15 9', 'D 16 9']);
+	await expect(page.locator('.toast.show:not(.news)')).toContainText('2 events moved');
+	await undo.click();
+	await expect.poll(days).toEqual(daily);
+	await expect(bar).toContainText('2 events selected');
+	await bar.getByRole('button', { name: 'Delete' }).click();
+	await expect(ev(`${t} D`)).toHaveCount(4);
+	await expect.poll(days, { timeout: 9000 }).toEqual(['D 12 9', 'D 14 9', 'D 15 9', 'D 16 9']);
+	await expect(page.locator('.toast.show.error')).toHaveCount(0);
+});
+
 test('Alt while dragging copies an event, by week and by month', async () => {
 	await page.goto('/mail?view=calendar&date=2027-06-16');
 	await expect(cols()).toHaveCount(7);
