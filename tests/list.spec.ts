@@ -44,6 +44,10 @@ test('a label with an umlaut and a cup is set, found and taken off', async () =>
 	await page.goto('/mail');
 	await expect(same).toContainText('Büro ☕');
 	await shot('label-umlaut');
+	// It stands before the subject, and takes no line of its own.
+	const [chip, text] = [(await same.locator('.r-subj .lchip').boundingBox())!, (await same.locator('.r-text').boundingBox())!];
+	expect(chip.y).toBeGreaterThanOrEqual(text.y - 1);
+	expect(chip.y + chip.height).toBeLessThanOrEqual(text.y + text.height + 1);
 	await same.locator('.av-btn').click();
 	await page.keyboard.press('l');
 	await menu.getByRole('menuitemcheckbox', { name: 'Büro ☕' }).click();

@@ -134,7 +134,8 @@
 		for (const m of [...it.msgs].reverse()) for (const f of m.files ?? []) if (!out.includes(f)) out.push(f);
 		return out;
 	}
-	function fileIcon(name: string): 'image' | 'file' {
+	function fileIcon(name: string): 'image' | 'file' | 'calendar' {
+		if (/\.ics$/i.test(name)) return 'calendar';
 		return /\.(png|jpe?g|gif|webp|heic|svg)$/i.test(name) ? 'image' : 'file';
 	}
 </script>
@@ -335,19 +336,13 @@
 							</button>
 						</div>
 						<div class="r-text">
-							<span class="r-subj">{@render found(it.latest.subject || t('m.noSubject'))}</span>{#if it.latest.preview}<span class="r-sep"> — </span><span class="r-snip">{@render found(it.latest.preview)}</span>{/if}
+							<span class="r-subj">{@render labels(kwsOf(it), where)}{@render found(it.latest.subject || t('m.noSubject'))}</span>{#if it.latest.preview}<span class="r-sep"> — </span><span class="r-snip">{@render found(it.latest.preview)}</span>{/if}
 						</div>
 						{#if !store.shown && store.nudge(it)}<div class="r-nudge" data-testid="row-nudge"><Icon name="reply" size={13} />{t('m.nudge', { n: store.nudge(it) })}</div>{/if}
 						{#if store.prefs.density !== 'compact' && filesOf(it).length}
 							<div class="r-files" data-testid="row-files">
 								{#each filesOf(it).slice(0, 2) as f, i (i)}<button class="fchip" title={f} onclick={(e) => (e.stopPropagation(), (store.wantFile = f), store.open(it.id))} data-testid="file-chip"><Icon name={fileIcon(f)} size={13} /><span>{f}</span></button>{/each}
 								{#if filesOf(it).length > 2}<span class="fchip more">+{filesOf(it).length - 2}</span>{/if}
-							</div>
-						{/if}
-						{#if kwsOf(it).length || where}
-							<div class="r-labels">
-								{#if where}<span class="lchip box">{where}</span>{/if}
-								{#each kwsOf(it) as k (k)}<span class="lchip" style:--c={store.labelColor(k)}>{store.labelName(k)}</span>{/each}
 							</div>
 						{/if}
 					</div>
@@ -367,6 +362,12 @@
 
 
 {#each rowMenu ? [rowMenu] : [] as m (m)}<RowMenu {store} item={m.item} x={m.x} y={m.y} close={() => (rowMenu = null)} />{/each}
+
+<!-- Before the subject, as in Gmail: a line of their own would cost every such row its height. -->
+{#snippet labels(kws: string[], where: string | undefined)}
+	{const most = $derived(where ? 1 : 2)}
+	{#if where}<span class="lchip box">{where}</span>{/if}{#each kws.slice(0, most) as k (k)}<span class="lchip" style:--c={store.labelColor(k)} title={store.labelName(k)}>{store.labelName(k)}</span>{/each}{#if kws.length > most}<span class="lchip box" title={kws.slice(most).map((k) => store.labelName(k)).join(', ')}>+{kws.length - most}</span>{/if}
+{/snippet}
 
 <style>
 	/* The last list's messages, until this one's are here. */

@@ -176,7 +176,6 @@
 			const change = async () => {
 				// Not counted yet, just after opening: nothing to compare with.
 				const before = store.accounts.some((a) => a.mailboxes.length) ? store.unread('inbox', 'all') : Infinity;
-				for (const m of store.messages) known.add(same(m));
 				clearTimeout(liveTimer);
 				liveTimer = setTimeout(async () => {
 					await store.loadAccounts();
@@ -187,7 +186,8 @@
 					// another comes: what came since then is new all the same.
 					const since = Math.max(opened, Date.now() - 10 * 60e3);
 					const fresh = list.filter((m) => !known.has(same(m)) && +new Date(m.date) > since);
-					for (const m of list) known.add(same(m));
+					// Only now: the list can have a message before word of it comes.
+					for (const m of [...list, ...store.messages]) known.add(same(m));
 					if (n <= 0) n = fresh.length;
 					if (n > 0) {
 						// Not over a note that is showing: its Undo would be gone.

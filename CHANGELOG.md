@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Labels, and the folder of a message found, stand before the subject in the list, as in Gmail. They had a line of their own, so more messages fit on the screen now, and the compact list shows them too.
+- An invitation's file has a calendar as its symbol in the list.
+
+### Fixed
+
+- In a narrow reading pane the notes above a message, such as that you don't often hear from its sender, stood further in than its text.
+- A new message could go without its notification when the list had loaded it already and another was read at that moment.
+
 ## [0.43.0] - 2026-12-30
 
 ### Added
