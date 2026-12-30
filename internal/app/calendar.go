@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io"
@@ -274,6 +275,9 @@ type EventInput struct {
 	UID string `json:"uid" validate:"max=255"`
 	// URL is the event's link, such as its video call.
 	URL string `json:"url" validate:"omitempty,url,max=2000"`
+	// Files the event links to; left out, it keeps them. Files inside the
+	// event always stay.
+	Files []cal.File `json:"files" validate:"max=100,dive"`
 	// Invite sets the attendees (I become the organizer); without it the
 	// attendees stay as they are.
 	Invite    bool         `json:"invite"`
@@ -368,7 +372,7 @@ func (m *MailAccounts) SaveEvent(ctx context.Context, userID int64, in EventInpu
 	}
 	ci := cal.Input{Href: href, Calendar: path, Title: in.Title, Start: in.Start, End: in.End, AllDay: in.AllDay,
 		Location: in.Location, Description: in.Description, Repeat: in.Repeat, Rule: in.Rule, Away: in.Away, UID: in.UID, URL: in.URL, Reminder: in.Reminder,
-		Scope: in.Scope, Zone: in.Zone, Show: in.Show, Private: in.Private, Focus: in.Focus}
+		Scope: in.Scope, Zone: in.Zone, Show: in.Show, Private: in.Private, Focus: in.Focus, Files: in.Files}
 	if in.Away {
 		ci.Show = cal.ShowBusy
 	}
@@ -399,6 +403,26 @@ func (m *MailAccounts) SaveEvent(ctx context.Context, userID int64, in EventInpu
 		out.Before = string(saved.Before)
 	}
 	return out, nil
+}
+
+// EventFile sends a file that is inside an event.
+func (m *MailAccounts) EventFile(ctx *kit.Ctx, userID int64, event, file string) error {
+	account, href, ok := SplitID(event)
+	if !ok || file == "" {
+		return kit.NotFound()
+	}
+	client, _, err := m.calClient(ctx, userID, account)
+	if err != nil {
+		return calError(ctx, err)
+	}
+	f, data, err := client.File(ctx, href, file)
+	if err != nil {
+		return calError(ctx, err)
+	}
+	if f.Name == "" {
+		f.Name = "file"
+	}
+	return ServeFile(ctx, f.Name, f.Type, bytes.NewReader(data))
 }
 
 // DeleteEvent deletes an event: every occurrence of it, only the one named,

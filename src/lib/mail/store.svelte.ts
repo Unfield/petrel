@@ -2,7 +2,7 @@ import { formatAddresses } from './addresses';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
 import { word } from './searchQuery';
-import type { BookingPage, Signature, Vip, Contact, Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, StandingSweep, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule, Proposal, Feed } from './types';
+import type { BookingPage, Signature, Vip, Contact, Account, Attachment, Busy, ProfileCard, CalEvent, EventFile, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, StandingSweep, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule, Proposal, Feed } from './types';
 import { dataURL, display, escapeHTML, quoteHeader, signatureBlock, signatureOf, dressed, locale, writeStyle, ymd, folderTree, keywordOf, type OwnFolder } from './util';
 import { unnamed } from './held';
 import { findWhen } from './when';
@@ -1494,7 +1494,7 @@ export class MailStore {
 	/** When the focus time that is on now ends, or 0. */
 	focusUntil = $state(0);
 
-	async saveEvent(e: { id: string; calendar: string; title: string; start: string; end: string; allDay: boolean; location: string; description: string; repeat: string; rule?: RepeatRule; away: boolean; focus?: boolean; show?: 'busy' | 'free'; private?: boolean; reminder?: number; uid?: string; url?: string; invite?: boolean; attendees?: Person[]; occurrence?: string; scope?: SeriesScope }, undo?: () => void): Promise<boolean> {
+	async saveEvent(e: { id: string; calendar: string; title: string; start: string; end: string; allDay: boolean; location: string; description: string; repeat: string; rule?: RepeatRule; away: boolean; focus?: boolean; show?: 'busy' | 'free'; private?: boolean; reminder?: number; uid?: string; url?: string; files?: EventFile[]; invite?: boolean; attendees?: Person[]; occurrence?: string; scope?: SeriesScope }, undo?: () => void): Promise<boolean> {
 		try {
 			const { id, before } = await post<{ id: string; before?: string }>('/api/cal/event', { ...e, zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
 			if (e.uid) this.#made = { uid: e.uid, id };

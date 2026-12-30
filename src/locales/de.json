@@ -2321,7 +2321,17 @@
 		"map": "Karte",
 		"writeGuests": "E-Mail an alle",
 		"openDay": "Tag öffnen",
-		"undone": "Änderung zurückgenommen"
+		"undone": "Änderung zurückgenommen",
+		"file": {
+			"list": "Dateien",
+			"unnamed": "Datei",
+			"remove": "Datei entfernen",
+			"address": "Adresse des Links",
+			"add": "Hinzufügen",
+			"wrong": "Das ist keine Webadresse.",
+			"link": "Link hinzufügen",
+			"asLink": "{x} hat keinen Link geliefert. Ein Termin kann nur auf Dateien verweisen."
+		}
 	},
 	"native": {
 		"title": "Angemeldet. Zurück zur App …",

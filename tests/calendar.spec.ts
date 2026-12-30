@@ -1267,3 +1267,64 @@ test('the address knows the day, and reloading stays there', async () => {
 	await page.goto('/mail?view=calendar&date=nonsense');
 	await expect(head).toHaveText(week);
 });
+
+test('files of an event: linked, picked, opened and removed', async () => {
+	const t = `Files ${tag}`;
+	await page.goto('/mail?view=calendar&date=2027-05-12');
+	await expect(cols()).toHaveCount(7);
+	const files = dialog().getByTestId('event-files').locator('li');
+	await draw(6, 9, 10);
+	await dialog().locator('.ev-title').fill(t);
+	await dialog().getByRole('button', { name: 'Add link' }).click();
+	const address = dialog().getByLabel('Link address');
+	await address.fill('javascript:alert(1)');
+	await address.press('Enter');
+	await expect(dialog().getByRole('alert')).toHaveText("That isn't a web address.");
+	await address.fill('files.test/a/Budget%202027.xlsx');
+	await address.press('Enter');
+	await expect(files).toHaveText(['Budget 2027.xlsx']);
+	let n = 1;
+	// With the provider's file picker (PETREL_FILES=keel Office=https://office.test/pick).
+	if (await dialog().getByTestId('event-pick').count()) {
+		await page.context().route('https://office.test/**', (r) => r.fulfill({ contentType: 'text/html', body: `<script>
+			opener.postMessage({ type: 'filepicker.ready', mode: 'open' }, '*');
+			opener.postMessage({ type: 'filepicker.links', links: [{ name: 'Agenda.docx', url: 'https://office.test/s/agenda' }] }, '*');
+			close();
+		</script>` }));
+		await dialog().getByTestId('event-pick').click();
+		await expect(files).toHaveText(['Budget 2027.xlsx', 'Agenda.docx']);
+		await page.context().unroute('https://office.test/**');
+		n++;
+	}
+	// One still being typed is saved too.
+	await dialog().getByRole('button', { name: 'Add link' }).click();
+	await address.fill('https://files.test/notes');
+	await shot('files-edit');
+	await dialog().getByRole('button', { name: 'Save' }).click();
+	await expect(dialog()).toHaveCount(0);
+	await ev(t).click();
+	await expect(peek().getByTestId('event-files').locator('li')).toHaveCount(n + 1);
+	await expect(peek().getByRole('link', { name: 'Budget 2027.xlsx' })).toHaveAttribute('href', 'https://files.test/a/Budget%202027.xlsx');
+	await shot('files-peek');
+	await page.getByTestId('peek-edit').click();
+	await dialog().getByRole('button', { name: 'Remove file: Budget 2027.xlsx' }).click();
+	await dialog().getByRole('button', { name: 'Save' }).click();
+	await expect(dialog()).toHaveCount(0);
+	await ev(t).click();
+	await expect(peek().getByTestId('event-files').locator('li')).toHaveCount(n);
+	await page.keyboard.press('Escape');
+
+	// One inside the event, as Outlook sends it.
+	const cal = await page.evaluate(async () => (await (await fetch('/api/cal/calendars')).json())[0].id as string);
+	const put = await page.request.post(`/api/cal/import?calendar=${encodeURIComponent(cal)}`, { headers: { 'content-type': 'text/calendar', origin: new URL(page.url()).origin }, data: `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nBEGIN:VEVENT\r\nUID:in-${tag}\r\nDTSTAMP:20270501T000000Z\r\nDTSTART:20270515T140000Z\r\nDTEND:20270515T150000Z\r\nSUMMARY:Inside ${tag}\r\nATTACH;FMTTYPE=text/html;ENCODING=BASE64;VALUE=BINARY;X-FILENAME=page.html:PGI+SGk8L2I+\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n` });
+	expect(put.ok()).toBe(true);
+	await page.reload();
+	await ev(`Inside ${tag}`).click();
+	const inside = peek().getByRole('link', { name: 'page.html' });
+	const got = await page.request.get((await inside.getAttribute('href'))!);
+	expect(await got.text()).toBe('<b>Hi</b>');
+	expect(got.headers()['content-disposition']).toContain('attachment');
+	expect(got.headers()['content-type']).toBe('application/octet-stream');
+	await page.keyboard.press('Escape');
+	expect((await page.request.get('/api/cal/file?event=1~/x&file=abc')).status()).toBeGreaterThanOrEqual(400);
+});

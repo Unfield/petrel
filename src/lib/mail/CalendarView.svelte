@@ -2,6 +2,7 @@
 	import { flushSync, onMount, untrack } from 'svelte';
 	import { i18n, t, type MessageKey } from '@ternkit/tern';
 	import EventPeek from './EventPeek.svelte';
+	import EventFiles from './EventFiles.svelte';
 	import EventPeople from './EventPeople.svelte';
 	import PointerMenu from './PointerMenu.svelte';
 	import { modal } from './focus';
@@ -15,7 +16,7 @@
 	import PlaceField from './PlaceField.svelte';
 	import RepeatEditor from './RepeatEditor.svelte';
 	import { WORKDAYS, nthOf, weekdayOf, weekNumber } from './repeat';
-	import type { CalEvent, Contact, Proposal, RepeatRule, SeriesScope, Task } from './types';
+	import type { CalEvent, Contact, EventFile, Proposal, RepeatRule, SeriesScope, Task } from './types';
 	import { locale, weekStartsOn, ymd } from './util';
 
 	let { store }: { store: MailStore } = $props();
@@ -81,6 +82,7 @@
 		reminder: number;
 		uid: string;
 		url: string;
+		files: EventFile[];
 		organizer?: CalEvent['organizer'];
 		attendees: NonNullable<CalEvent['attendees']>;
 	};
@@ -448,7 +450,7 @@
 		if (!cal) return store.notify(t('cal.noCalendars'), undefined, true);
 		const end = until ?? (allDay ? start : usualEnd(start));
 		peek = null;
-		edit({ id: '', calendar: cal.id, title: '', date: ymd(start), start: hm(start), endDate: ymd(end), end: hm(end), allDay, location: '', description: '', repeat: '', away: false, focus: false, show: allDay ? 'free' : 'busy', private: false, reminder: allDay ? -1 : reminder, uid: crypto.randomUUID(), url: '', attendees: [] });
+		edit({ id: '', calendar: cal.id, title: '', date: ymd(start), start: hm(start), endDate: ymd(end), end: hm(end), allDay, location: '', description: '', repeat: '', away: false, focus: false, show: allDay ? 'free' : 'busy', private: false, reminder: allDay ? -1 : reminder, uid: crypto.randomUUID(), url: '', files: [], attendees: [] });
 	}
 
 	function open(e: CalEvent, ev: MouseEvent) {
@@ -564,7 +566,7 @@
 		const s = new Date(e.start);
 		// All-day events end at the start of the day after.
 		const en = e.allDay ? addDays(new Date(e.end), -1) : new Date(e.end);
-		return { id: e.id, occurrence: e.occurrence, exception: e.exception, calendar: e.calendar, title: e.title, date: ymd(s), start: hm(s), endDate: ymd(en), end: hm(en), allDay: e.allDay, location: e.location ?? '', description: e.description ?? '', repeat: e.repeat ?? '', rule: e.rule && $state.snapshot(e.rule), away: !!e.away, focus: !!e.focus, show: e.show, private: !!e.private, reminder: e.reminder ?? -1, uid: e.uid, url: e.url ?? '', organizer: e.organizer, attendees: e.attendees ?? [] };
+		return { id: e.id, occurrence: e.occurrence, exception: e.exception, calendar: e.calendar, title: e.title, date: ymd(s), start: hm(s), endDate: ymd(en), end: hm(en), allDay: e.allDay, location: e.location ?? '', description: e.description ?? '', repeat: e.repeat ?? '', rule: e.rule && $state.snapshot(e.rule), away: !!e.away, focus: !!e.focus, show: e.show, private: !!e.private, reminder: e.reminder ?? -1, uid: e.uid, url: e.url ?? '', files: $state.snapshot(e.files ?? []), organizer: e.organizer, attendees: e.attendees ?? [] };
 	}
 
 	function setShow(s: string) {
@@ -595,8 +597,9 @@
 		}
 	}
 
+	let fileField = $state<EventFiles>();
 	async function save() {
-		if (!editing || saving) return;
+		if (!editing || saving || !(fileField?.flush() ?? true)) return;
 		// Another repetition is the series' own.
 		const was = JSON.parse(before) as Edit;
 		const repeats = editing.repeat !== was.repeat || JSON.stringify(editing.rule) !== JSON.stringify(was.rule);
@@ -623,7 +626,7 @@
 		let end = ed.allDay ? addDays(new Date(`${ed.endDate}T00:00`), 1) : new Date(`${ed.endDate}T${ed.end}`);
 		if (end <= start) end = ed.allDay ? addDays(start, 1) : new Date(+start + 3600e3);
 		const invite = mayInvite(ed);
-		const ok = await store.saveEvent({ id: ed.id, calendar: ed.calendar, title: ed.title, start: start.toISOString(), end: end.toISOString(), allDay: ed.allDay, location: ed.location, description: ed.description, repeat: ed.repeat, rule: ed.repeat === 'custom' ? ed.rule : undefined, away: ed.away, focus: ed.focus, show: ed.show, private: ed.private, reminder: ed.reminder, uid: ed.id ? undefined : ed.uid, url: ed.url, invite, attendees: invite ? ed.attendees : undefined, occurrence: ed.occurrence, scope }, undo);
+		const ok = await store.saveEvent({ id: ed.id, calendar: ed.calendar, title: ed.title, start: start.toISOString(), end: end.toISOString(), allDay: ed.allDay, location: ed.location, description: ed.description, repeat: ed.repeat, rule: ed.repeat === 'custom' ? ed.rule : undefined, away: ed.away, focus: ed.focus, show: ed.show, private: ed.private, reminder: ed.reminder, uid: ed.id ? undefined : ed.uid, url: ed.url, files: ed.files.filter((f) => f.url).map(({ name, url }) => ({ name, url })), invite, attendees: invite ? ed.attendees : undefined, occurrence: ed.occurrence, scope }, undo);
 		// New colleagues on the list join the event's chat room too.
 		if (ok && invite && ed.url && calOf(ed.calendar)?.meetings) {
 			void store.meeting({ calendar: ed.calendar, uid: ed.uid, title: ed.title, start: start.toISOString(), end: end.toISOString(), attendees: ed.attendees.filter((a) => !a.kind).map((a) => a.email) });
@@ -685,7 +688,7 @@
 			ed = { ...ed, calendar: mine.id };
 		}
 		peek = null;
-		edit({ ...ed, id: '', occurrence: undefined, exception: undefined, uid: crypto.randomUUID(), title: t('cal.copyOf', { x: ed.title }), url: '', organizer: undefined, attendees: mayInvite(ed) ? ed.attendees.map((a) => ({ ...a, status: 'NEEDS-ACTION' })) : [] });
+		edit({ ...ed, id: '', occurrence: undefined, exception: undefined, uid: crypto.randomUUID(), title: t('cal.copyOf', { x: ed.title }), url: '', files: ed.files.filter((f) => f.url), organizer: undefined, attendees: mayInvite(ed) ? ed.attendees.map((a) => ({ ...a, status: 'NEEDS-ACTION' })) : [] });
 	}
 
 	// Dragging an event, as in Gmail and Outlook: its body moves it (to
@@ -1257,6 +1260,9 @@
 		</div></div>
 		<div class="f"><Icon name="list" size={18} /><div>
 		<textarea bind:value={editing.description} rows="3" placeholder={t('cal.description')}></textarea>
+		</div></div>
+		<div class="f"><Icon name="clip" size={18} /><div>
+		<EventFiles bind:this={fileField} {store} bind:files={editing.files} event={editing.id} editable />
 		</div></div>
 		<div class="f"><span class="ev-cal" style:--c={calOf(editing.calendar)?.color}></span><div>
 		<div class="ev-row">

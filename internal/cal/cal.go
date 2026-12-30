@@ -75,6 +75,8 @@ type Event struct {
 	Private bool `json:"private,omitempty"`
 	// URL is the event's link, such as its video call (keel Chat).
 	URL string `json:"url,omitempty"`
+	// Files are links to files, and files inside the event.
+	Files []File `json:"files,omitempty"`
 	// Reminder is how many minutes before the start a reminder goes off.
 	Reminder  *int     `json:"reminder,omitempty"`
 	Organizer *Person  `json:"organizer,omitempty"`
@@ -197,6 +199,7 @@ func read(comp *ical.Component) Event {
 	if p := comp.Props.Get(ical.PropURL); p != nil {
 		e.URL = p.Value
 	}
+	e.Files = Files(comp)
 	ev := &ical.Event{Component: comp}
 	e.Start, _ = ev.DateTimeStart(time.Local)
 	e.End, _ = ev.DateTimeEnd(time.Local)
@@ -371,6 +374,7 @@ type Input struct {
 	Private     *bool  // nil keeps what the event has
 	UID         string // for a new event: its UID ("" makes one)
 	URL         string // the event's link (video call); "" removes it
+	Files       []File // the files it links to; nil keeps what the event has
 	// Reminder: minutes before the start; NoReminder removes it, nil keeps
 	// what the event has.
 	Reminder *int
@@ -524,6 +528,15 @@ func (c *Client) SaveKeep(ctx context.Context, in Input) (Saved, error) {
 		up.SetValueType(ical.ValueURI)
 		up.Value = in.URL
 		comp.Props.Set(up)
+	}
+	if in.Files != nil {
+		was := Files(comp)
+		SetLinks(comp, in.Files)
+		if !one {
+			for _, ch := range exceptions {
+				followLinks(ch, was, in.Files)
+			}
+		}
 	}
 	SetAway(comp, in.Away)
 	if in.Focus != nil {

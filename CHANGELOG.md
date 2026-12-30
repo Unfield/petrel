@@ -9,6 +9,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Settings › Calendar says how new events start out: their length, their reminder, and whether they end 5 or 10 minutes early, as Google Calendar's speedy meetings.
+- Files of an event: link to them from the provider's file picker or by their address, and open them from the event. Files that came inside an invitation, as Outlook sends them, can be downloaded.
 
 ### Fixed
 

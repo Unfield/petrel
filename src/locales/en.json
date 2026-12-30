@@ -2002,7 +2002,17 @@
 		"map": "Map",
 		"writeGuests": "Email everyone",
 		"openDay": "Open the day",
-		"undone": "Change undone"
+		"undone": "Change undone",
+		"file": {
+			"list": "Files",
+			"unnamed": "File",
+			"remove": "Remove file",
+			"address": "Link address",
+			"add": "Add",
+			"wrong": "That isn't a web address.",
+			"link": "Add link",
+			"asLink": "{x} didn't give a link. An event can only link to files."
+		}
 	},
 	"native": {
 		"title": "Signed in. Back to the app…",

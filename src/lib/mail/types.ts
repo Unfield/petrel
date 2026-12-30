@@ -220,6 +220,9 @@ export type Busy = { start: string; end: string };
 export type RepeatRule = { freq: 'daily' | 'weekly' | 'monthly' | 'yearly'; interval: number; days?: number[]; nth?: number; until?: string; count?: number };
 
 /** An event, or one occurrence of a repeating one. */
+/** A file of an event: a link, or one inside the event, which has an id. */
+export type EventFile = { name: string; url?: string; id?: string; type?: string; size?: number };
+
 export type CalEvent = {
 	id: string;
 	href: string;
@@ -252,6 +255,7 @@ export type CalEvent = {
 	locked?: boolean;
 	/** The event's link, such as its video call in keel Chat. */
 	url?: string;
+	files?: EventFile[];
 	/** Minutes before the start a reminder goes off (VALARM). */
 	reminder?: number;
 	organizer?: Person;

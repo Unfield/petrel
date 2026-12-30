@@ -4,6 +4,7 @@
 	import { t, type MessageKey } from '@ternkit/tern';
 	import { formatAddresses } from './addresses';
 	import { modal } from './focus';
+	import EventFiles from './EventFiles.svelte';
 	import Icon from './Icon.svelte';
 	import ProposeForm from './ProposeForm.svelte';
 	import type { MailStore } from './store.svelte';
@@ -57,6 +58,8 @@
 		return `${fmt({ ...date, ...clock }, s)} – ${fmt({ ...date, ...clock }, en)}`;
 	});
 	const people = $derived(e.attendees ?? []);
+	/** One inside an event of a calendar subscribed to can't be asked for. */
+	const files = $derived((e.files ?? []).filter((f) => f.url || !readonly));
 	/** Everyone on it but me and the rooms, to write to. */
 	const others = $derived.by(() => {
 		const all = [...(e.organizer ? [e.organizer] : []), ...people.filter((p) => !p.kind)];
@@ -119,6 +122,7 @@
 			</div>
 		{/if}
 		{#if e.description}<div class="line"><Icon name="list" size={17} /><p class="desc">{#each parts(e.description) as p, i (i)}{#if p.link}<a href={p.x} target="_blank" rel="noopener noreferrer">{p.x}</a>{:else}{p.x}{/if}{/each}</p></div>{/if}
+		{#if files.length}<div class="line"><Icon name="clip" size={17} /><div><EventFiles {store} {files} event={e.id} /></div></div>{/if}
 		{#if e.private}<div class="line dim"><Icon name="lock" size={17} /><p>{e.locked ? t('cal.privateLocked') : t('cal.private')}</p></div>{/if}
 		{#if e.away || e.focus || e.show === 'free'}<div class="line dim"><Icon name={e.focus ? 'moon' : 'clock'} size={17} /><p>{e.away ? t('cal.show.away') : e.focus ? t('cal.show.focus') : t('cal.show.free')}</p></div>{/if}
 		{#if calendar}<div class="line dim"><Icon name="calendar" size={17} /><p>{calendar.name}{#if calendar.email}{' · '}{calendar.email}{/if}</p></div>{/if}
