@@ -20,6 +20,9 @@ export type Account = {
 	shared?: { owner: string; ownerMail: string; send: string } | null;
 };
 
+/** A signature kept by name, besides those of the addresses. */
+export type Signature = { id: number; name: string; html: string };
+
 /** A name and address a mailbox sends as, with its signature (HTML). */
 export type Identity = { id: number; accountId: number; name: string; email: string; replyTo: string; signature: string; replyUse?: 'same' | 'none' | 'own'; replySignature?: string; default: boolean };
 

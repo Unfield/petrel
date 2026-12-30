@@ -4,6 +4,7 @@
 	import { Alert, Badge, Button, Card } from '@ternkit/tern/ui';
 	import SignatureEditor from '$lib/SignatureEditor.svelte';
 	import Filters from '$lib/Filters.svelte';
+	import Signatures from '$lib/Signatures.svelte';
 	import type { PageProps } from './$types';
 
 	let { data, form }: PageProps = $props();
@@ -126,6 +127,10 @@
 	{/each}
 
 	{#if !shared}
+	<div id="signatures" class="place">
+	<Card title={t('acc.sig.title')} level={2}><Signatures /></Card>
+	</div>
+
 	<div id="sharing" class="place">
 	<Card title={t('acc.sh.title')} level={2}>
 		<p class="muted intro">{t('acc.sh.lead')}</p>

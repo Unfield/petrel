@@ -177,6 +177,77 @@ test('replies end with a signature of their own, or none', async () => {
 	await save();
 });
 
+test('several signatures, one picked while writing', async () => {
+	const more = part('signatures');
+	await page.goto('/settings/mailboxes');
+	await page.getByRole('link', { name: 'sam@petrel.test' }).first().click();
+	for (const [name, text] of [['Short', 'Cheers, S.'], ['Sales', 'Sam Taylor, Sales']]) {
+		await more.getByRole('button', { name: 'Add a signature' }).click();
+		await more.getByLabel('Name').fill(name);
+		await more.getByRole('textbox', { name: 'Signature text' }).click();
+		await page.keyboard.type(text);
+		if (name === 'Sales') await (await more.scrollIntoViewIfNeeded(), shot('signatures-edit'));
+		await more.getByRole('button', { name: 'Save' }).click();
+		await expect(more.locator('li', { hasText: name })).toContainText(text);
+	}
+	await more.locator('li', { hasText: 'Short' }).getByRole('button', { name: 'Edit' }).click();
+	await expect(more.getByRole('textbox', { name: 'Signature text' })).toHaveText('Cheers, S.');
+	await more.getByLabel('Name').fill('Brief');
+	await more.getByRole('button', { name: 'Save' }).click();
+	await expect(more.locator('li b')).toHaveText(['Brief', 'Sales']);
+	await shot('signatures');
+
+	await page.goto('/mail');
+	await page.getByRole('button', { name: 'Compose' }).first().click();
+	const box = page.locator('.compose');
+	const sig = box.locator('[data-signature]');
+	const menu = page.getByTestId('signature-menu');
+	const pick = async (name: string | RegExp) => {
+		await box.getByRole('button', { name: 'Signature', exact: true }).click();
+		await menu.getByRole('menuitemradio', { name }).click();
+		await expect(menu).toHaveCount(0);
+	};
+	await expect(sig).toContainText('Sam Taylor');
+	await box.locator('.c-body').click({ position: { x: 30, y: 12 } }); // the first line, above it
+	await page.keyboard.type('Hello');
+	await pick('Brief');
+	await expect(sig).toHaveText('Cheers, S.');
+	await expect(box.locator('.c-body')).toContainText('Hello');
+	await box.getByRole('button', { name: 'Signature', exact: true }).click();
+	await expect(menu.getByRole('menuitemradio', { name: 'Brief' })).toHaveAttribute('aria-checked', 'true');
+	await shot('signature-menu');
+	await page.keyboard.press('Escape');
+	await expect(menu).toHaveCount(0);
+	await expect(box).toBeVisible();
+	await pick('No signature');
+	await expect(sig).toHaveCount(0);
+	await pick('Sales');
+	await expect(sig).toHaveText('Sam Taylor, Sales');
+	await pick(/^Of sam@petrel.test/);
+	await expect(sig.locator('img')).toHaveCount(1); // the address's own, with its logo
+	await box.getByRole('button', { name: 'Discard draft' }).click();
+
+	// On a phone it is in the menu.
+	await page.getByRole('button', { name: 'Compose' }).first().click();
+	await expect(sig).toBeVisible();
+	await page.setViewportSize({ width: 390, height: 780 });
+	await page.getByTestId('compose-more').click();
+	await page.getByRole('menuitem', { name: 'Signature' }).click();
+	await expect(menu).toBeVisible();
+	await shot('signature-menu-phone');
+	await menu.getByRole('menuitemradio', { name: 'Brief' }).click();
+	await expect(sig).toHaveText('Cheers, S.');
+	await page.setViewportSize({ width: 1440, height: 860 });
+
+	await page.goto('/settings/mailboxes');
+	await page.getByRole('link', { name: 'sam@petrel.test' }).first().click();
+	for (const name of ['Brief', 'Sales']) {
+		await more.locator('li', { hasText: name }).getByRole('button', { name: 'Remove' }).click();
+		await page.getByRole('alertdialog').getByRole('button', { name: 'Remove' }).click();
+		await expect(more.locator('li', { hasText: name })).toHaveCount(0);
+	}
+});
+
 test('on a phone', async () => {
 	await page.setViewportSize({ width: 390, height: 780 });
 	await page.goto('/mail');

@@ -402,7 +402,11 @@
 			"onlyTo": "Only to {x}",
 			"outsideFine": "That is intended",
 			"held": "Remote images are hidden here, but are sent along.",
-			"heldShow": "Show"
+			"heldShow": "Show",
+			"sigPick": "Signature",
+			"sigOwn": "Of {x}",
+			"sigNone": "No signature",
+			"sigManage": "Manage signatures"
 		},
 		"s": {
 			"title": "Settings",
@@ -1317,7 +1321,10 @@
 		"calPrivate": "This event is private. Only the owner of the calendar can change it.",
 		"noOriginal": "The original message is no longer in Sent.",
 		"folderInside": "A folder can’t go inside itself.",
-		"zipFiles": "Choose up to {n} files to download at once."
+		"zipFiles": "Choose up to {n} files to download at once.",
+		"signatureName": "Give the signature a name.",
+		"signatureGone": "That signature is gone.",
+		"signatureCount": "You have too many signatures. Remove some first."
 	},
 	"acc": {
 		"settings": {
@@ -1709,6 +1716,16 @@
 			"behalfNote": "On your behalf: From shows the mailbox, Sender shows who wrote.",
 			"leaveTitle": "Leave {email}?",
 			"leaveNote": "You won’t see this mailbox any more until it’s shared with you again."
+		},
+		"sig": {
+			"title": "More signatures",
+			"lead": "Pick one of these while writing, with the signature button. They are there for every address.",
+			"name": "Name",
+			"placeholder": "e.g. Short, English, Sales",
+			"text": "Signature text",
+			"add": "Add a signature",
+			"dropTitle": "Remove “{x}”?",
+			"dropNote": "Messages already written keep it."
 		}
 	},
 	"cal": {

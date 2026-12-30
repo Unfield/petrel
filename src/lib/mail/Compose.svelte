@@ -55,7 +55,7 @@
 	const update = (patch: Partial<Compose>) => store.updateCompose(c.key, patch);
 	const html = () => nestLists(release(body?.innerHTML ?? ''));
 	/** Someone else's HTML, its pictures held until they may load. */
-	const guard = (h: string) => (c.images ? h : holdBack(h, store.identities.map((i) => i.signature + (i.replySignature ?? '')).join('')));
+	const guard = (h: string) => (c.images ? h : holdBack(h, store.identities.map((i) => i.signature + (i.replySignature ?? '')).join('') + store.signatures.map((s) => s.html).join('')));
 	let held = $state(0);
 	/** What's written, to see whether anything is. */
 	const text = () => body?.innerText.trim() ?? '';
@@ -63,6 +63,7 @@
 	const plain = () => (body ? asPlainText(body) : '');
 
 	onMount(() => {
+		void store.loadSignatures();
 		const el = body!;
 		el.innerHTML = guard(store.editors.get(c.key)?.() ?? c.html);
 		held = countHeld(el);
@@ -523,7 +524,8 @@
 			['availability', 'calendar', t('m.av.title'), () => availability?.toggle()]
 		];
 		if (filePicker.url) out.push(['picker', 'folder', t('m.c.attachFrom', { x: filePicker.name }), () => void fromPicker()]);
-		if (mySig) out.push(['signature', 'signature', hasSig ? t('m.c.sigRemove') : t('m.c.sigAdd'), toggleSignature]);
+		if (store.signatures.length) out.push(['signature', 'signature', t('m.c.sigPick'), () => (sigOpen = true)]);
+		else if (mySig) out.push(['signature', 'signature', hasSig ? t('m.c.sigRemove') : t('m.c.sigAdd'), () => toggleSignature()]);
 		if (store.pgp.keys.length) {
 			out.push(['encrypt', 'lock', t('m.pgp.encrypt'), () => update({ encrypt: !c.encrypt }), !!c.encrypt]);
 			out.push(['sign', 'seal', t('m.pgp.sign'), () => update({ sign: !c.sign }), !!c.sign]);
@@ -571,7 +573,8 @@
 		const next = store.identities.find((i) => i.id === identityId);
 		if (!next) return;
 		const old = body?.querySelector('[data-signature]');
-		const sig = signatureOf(next, answer);
+		// One picked by name stays.
+		const sig = old && picked ? old.innerHTML : signatureOf(next, answer);
 		if (old && sig) old.innerHTML = sig;
 		else if (old) old.remove();
 		else if (sig && body) {
@@ -661,16 +664,37 @@
 		checkSig();
 	});
 
+	/** The signature picked by name, if one was; 0: the sender's own. */
+	let picked = $state(0);
+	let sigOpen = $state(false);
+	let sigBtn = $state<HTMLButtonElement>();
+	/** With others to pick from, a menu; else the sender's comes or goes. */
+	function openSignatures() {
+		if (store.signatures.length) sigOpen = !sigOpen;
+		else toggleSignature();
+	}
+	/** Puts this signature where the one there is, else where it belongs. */
+	function setSignature(sig: string, id: number) {
+		sigOpen = false;
+		const old = body?.querySelector('[data-signature]');
+		if (!sig ? old : !old) toggleSignature(sig);
+		else if (old) old.innerHTML = sig;
+		picked = id;
+		checkSig();
+		changed();
+	}
+
 	/** Adds the sender's signature, above a quoted message, or takes it out. */
-	function toggleSignature() {
+	function toggleSignature(mine = mySig) {
 		if (!body) return;
+		picked = 0;
 		const old = body.querySelector('[data-signature]');
 		if (old) {
 			if (old.previousSibling?.nodeName === 'BR') old.previousSibling.remove();
 			old.remove();
-		} else if (mySig) {
+		} else if (mine) {
 			const tmp = document.createElement('div');
-			tmp.innerHTML = signatureBlock(mySig);
+			tmp.innerHTML = signatureBlock(mine);
 			const before = body.querySelector(':scope > blockquote');
 			body.insertBefore(document.createElement('br'), before);
 			body.insertBefore(tmp.firstChild!, before);
@@ -1313,9 +1337,9 @@
 	}
 
 	function keydown(e: KeyboardEvent) {
-		if (e.key === 'Escape' && (fmtOpen || laterOpen || tplOpen || moreOpen)) {
+		if (e.key === 'Escape' && (fmtOpen || laterOpen || tplOpen || moreOpen || sigOpen)) {
 			e.stopPropagation();
-			fmtOpen = laterOpen = tplOpen = moreOpen = false;
+			fmtOpen = laterOpen = tplOpen = moreOpen = sigOpen = false;
 			return;
 		}
 		// As in Gmail: Esc keeps the draft and closes the window. An answer
@@ -1642,8 +1666,20 @@
 				</div>
 			{/if}
 		</div>
-		{#if mySig && !narrow}
-			<button class={['tb', { on: hasSig }]} aria-pressed={hasSig} onmousedown={(e) => e.preventDefault()} onclick={toggleSignature} title={hasSig ? t('m.c.sigRemove') : t('m.c.sigAdd')}><Icon name="signature" size={17} /></button>
+		{#if (mySig || store.signatures.length) && !narrow}
+			{const many = $derived(store.signatures.length > 0)}
+			<button class={['tb', { on: many ? sigOpen : hasSig }]} bind:this={sigBtn} aria-pressed={many ? undefined : hasSig} aria-expanded={many ? sigOpen : undefined} onmousedown={(e) => e.preventDefault()} onclick={openSignatures} title={many ? t('m.c.sigPick') : hasSig ? t('m.c.sigRemove') : t('m.c.sigAdd')}><Icon name="signature" size={17} /></button>
+		{/if}
+		{#if sigOpen}
+			<div class="pop tpl-pop" popover="manual" role="menu" tabindex="-1" data-testid="signature-menu" {@attach anchored(() => sigBtn ?? moreBtn, () => (sigOpen = false), true)}>
+				<div class="pop-title">{t('m.c.sigPick')}</div>
+				{#each [...(mySig ? [{ id: 0, name: t('m.c.sigOwn', { x: identity?.email ?? '' }), html: mySig }] : []), ...store.signatures, { id: -1, name: t('m.c.sigNone'), html: '' }] as s (s.id)}
+					{const on = $derived(s.id < 0 ? !hasSig : hasSig && picked === s.id)}
+					<button role="menuitemradio" class="lbl" aria-checked={on} onmousedown={(e) => e.preventDefault()} onclick={() => setSignature(s.html, Math.max(0, s.id))}><Icon name={on ? 'check' : 'signature'} size={16} /><span class="grow">{s.name}</span></button>
+				{/each}
+				<hr />
+				<a role="menuitem" href="/settings/mailboxes/{c.accountId}#signatures" target="_blank" rel="noopener" onclick={() => (sigOpen = false)}><Icon name="gear" size={16} /><span class="grow">{t('m.c.sigManage')}</span></a>
+			</div>
 		{/if}
 		{#if !narrow}<button class={['tb', { on: tplOpen }]} bind:this={tplBtn} onmousedown={(e) => e.preventDefault()} onclick={openTemplates} title={t('m.tpl.title')} aria-label={t('m.tpl.title')} aria-expanded={tplOpen}><Icon name="file" size={17} /></button>{/if}
 		{#if tplOpen}

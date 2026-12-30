@@ -6,10 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.36.0] - 2026-12-30
+
 ### Added
 
 - Clean up a conversation, as in Outlook: More › Clean up conversation puts earlier messages in the trash that a later one quotes completely. Unread, starred and labeled ones stay, and those with files; Undo brings the others back.
 - Sweep a sender's mail out of the inbox, as in Outlook: More › Sweep mail from… (also with a right-click in the list) moves all of it, all but the newest, or what is older than 10 days to a year, to the trash or the archive. It says how many messages that is, and can set up a filter that does the same with new mail; Undo takes both back.
+- Several signatures, as in Gmail and Outlook: keep them by name in Settings › Mailboxes › More signatures, and pick one while writing with the signature button. They are there for every address, and the one picked stays when the sender changes.
 
 ### Fixed
 
@@ -1016,7 +1019,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.35.1...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.36.0...HEAD
+[0.36.0]: https://github.com/Unfield/petrel/compare/v0.35.1...v0.36.0
 [0.35.1]: https://github.com/Unfield/petrel/compare/v0.35.0...v0.35.1
 [0.35.0]: https://github.com/Unfield/petrel/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/Unfield/petrel/compare/v0.33.0...v0.34.0

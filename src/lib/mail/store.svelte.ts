@@ -2,7 +2,7 @@ import { formatAddresses } from './addresses';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
 import { word } from './searchQuery';
-import type { Vip, Contact, Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule, Proposal, Feed } from './types';
+import type { Signature, Vip, Contact, Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule, Proposal, Feed } from './types';
 import { dataURL, display, escapeHTML, quoteHeader, signatureBlock, signatureOf, dressed, locale, writeStyle, ymd, folderTree, keywordOf, type OwnFolder } from './util';
 import { unnamed } from './held';
 import { findWhen } from './when';
@@ -3035,6 +3035,21 @@ export class MailStore {
 			false,
 			wait
 		);
+	}
+
+	// ─── Signatures ────────────────────────────────────────
+
+	/** Those kept by name, to pick while writing. */
+	signatures = $state.raw<Signature[]>([]);
+	#signaturesAsked = false;
+	async loadSignatures() {
+		if (this.#signaturesAsked) return;
+		this.#signaturesAsked = true;
+		try {
+			this.signatures = await api<Signature[]>('/api/mail/signatures');
+		} catch {
+			this.#signaturesAsked = false; // the address's own is there; asked again next time
+		}
 	}
 
 	// ─── Templates ─────────────────────────────────────────

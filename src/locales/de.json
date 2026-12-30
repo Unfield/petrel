@@ -402,7 +402,11 @@
 			"onlyTo": "Nur an {x}",
 			"outsideFine": "Das ist so gewollt",
 			"held": "Externe Bilder sind hier ausgeblendet, werden aber mitgeschickt.",
-			"heldShow": "Anzeigen"
+			"heldShow": "Anzeigen",
+			"sigPick": "Signatur",
+			"sigOwn": "Von {x}",
+			"sigNone": "Keine Signatur",
+			"sigManage": "Signaturen verwalten"
 		},
 		"s": {
 			"title": "Einstellungen",
@@ -1317,7 +1321,10 @@
 		"calPrivate": "Dieser Termin ist privat. Nur wem der Kalender gehört, kann ihn ändern.",
 		"noOriginal": "Die ursprüngliche Nachricht liegt nicht mehr unter „Gesendet“.",
 		"folderInside": "Ein Ordner kann nicht in sich selbst liegen.",
-		"zipFiles": "Wähle höchstens {n} Dateien auf einmal zum Herunterladen."
+		"zipFiles": "Wähle höchstens {n} Dateien auf einmal zum Herunterladen.",
+		"signatureName": "Gib der Signatur einen Namen.",
+		"signatureGone": "Diese Signatur gibt es nicht mehr.",
+		"signatureCount": "Du hast zu viele Signaturen. Entferne zuerst einige."
 	},
 	"acc": {
 		"settings": {
@@ -1709,6 +1716,16 @@
 			"behalfNote": "In deinem Auftrag: Von zeigt das Postfach, Sender zeigt, wer geschrieben hat.",
 			"leaveTitle": "{email} verlassen?",
 			"leaveNote": "Du siehst dieses Postfach erst wieder, wenn es noch einmal mit dir geteilt wird."
+		},
+		"sig": {
+			"title": "Weitere Signaturen",
+			"lead": "Eine davon wählst du beim Schreiben über den Signatur-Knopf. Sie gelten für alle Adressen.",
+			"name": "Name",
+			"placeholder": "z. B. Kurz, Englisch, Vertrieb",
+			"text": "Text der Signatur",
+			"add": "Signatur hinzufügen",
+			"dropTitle": "„{x}“ entfernen?",
+			"dropNote": "In schon geschriebenen E-Mails bleibt sie stehen."
 		}
 	},
 	"tern": {

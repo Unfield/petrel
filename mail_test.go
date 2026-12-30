@@ -1729,6 +1729,41 @@ func TestSendLater(t *testing.T) {
 	}
 }
 
+// TestSignatures: kept, changed, cleaned, each user's own, deleted.
+func TestSignatures(t *testing.T) {
+	c := newClient(t)
+	c.PostForm("/signup", url.Values{"name": {"Ada"}, "email": {"ada@petrel.test"}, "password": {"a long enough password"}})
+	const at = "/api/mail/signatures"
+	var got app.Signature
+	if s := api(t, c, "POST", at, map[string]any{"name": " Short ", "html": `<b>Ada</b><script>x()</script>`}, &got); s != 200 || got.ID == 0 || got.Name != "Short" || got.HTML != "<b>Ada</b>" {
+		t.Fatalf("save: %d %+v", s, got)
+	}
+	if s := api(t, c, "POST", at, map[string]any{"name": " ", "html": "x"}, nil); s != 400 {
+		t.Errorf("no name: %d", s)
+	}
+	other := c.Browser()
+	other.PostForm("/signup", url.Values{"name": {"Eve"}, "email": {"eve@petrel.test"}, "password": {"a long enough password"}})
+	if s := api(t, other, "POST", at, map[string]any{"id": got.ID, "name": "Stolen", "html": "x"}, nil); s != 404 {
+		t.Errorf("another user's changed: %d", s)
+	}
+	api(t, other, "POST", at, map[string]any{"id": got.ID, "delete": true}, nil)
+	var list []app.Signature
+	api(t, other, "GET", at, nil, &list)
+	if len(list) != 0 {
+		t.Errorf("another user sees them: %+v", list)
+	}
+	api(t, c, "POST", at, map[string]any{"id": got.ID, "name": "Brief", "html": "A."}, nil)
+	api(t, c, "GET", at, nil, &list)
+	if len(list) != 1 || list[0].Name != "Brief" || list[0].HTML != "A." {
+		t.Fatalf("changed: %+v", list)
+	}
+	api(t, c, "POST", at, map[string]any{"id": got.ID, "delete": true}, nil)
+	api(t, c, "GET", at, nil, &list)
+	if len(list) != 0 {
+		t.Errorf("deleted: %+v", list)
+	}
+}
+
 // TestTemplates: kept, replaced by name, cleaned, each user's own, deleted.
 func TestTemplates(t *testing.T) {
 	c := newClient(t)
