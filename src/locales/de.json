@@ -211,7 +211,9 @@
 			"sentSeparately": "Einzeln an {n} Empfänger gesendet",
 			"trashedMessage": "Nachricht in den Papierkorb verschoben",
 			"cleaned": "{n, plural, one {# E-Mail} other {# E-Mails}} im Papierkorb, eine spätere enthält alles davon",
-			"cleanNone": "Nichts aufzuräumen: In jeder E-Mail steht etwas Eigenes"
+			"cleanNone": "Nichts aufzuräumen: In jeder E-Mail steht etwas Eigenes",
+			"sweptToo": "Neue gehen den gleichen Weg.",
+			"sweptLater": "Neue E-Mails von {email} landen nicht mehr im Posteingang"
 		},
 		"undo": "Rückgängig",
 		"empty": {
@@ -656,8 +658,6 @@
 			"muted": "Stumm",
 			"saveMessage": "E-Mail in {x} speichern",
 			"messageSaved": "E-Mail gespeichert in {x}",
-			"sweepArchive": "Alle von {x} archivieren",
-			"sweepTrash": "Alle von {x} löschen",
 			"showQuote": "Zitierten Text anzeigen",
 			"hideQuote": "Zitierten Text ausblenden",
 			"important": "Wichtig",
@@ -709,7 +709,8 @@
 			"linkJunkNote": "Links in Spam führen oft zu gefälschten Seiten. Gib dort keine Passwörter ein.",
 			"linkOpen": "Trotzdem öffnen",
 			"trackers": "{n, plural, one {# Zählpixel entfernt} other {# Zählpixel entfernt}}",
-			"trackersSub": "Ein unsichtbares Bild hätte dem Absender verraten, wann und wo du diese E-Mail geöffnet hast."
+			"trackersSub": "Ein unsichtbares Bild hätte dem Absender verraten, wann und wo du diese E-Mail geöffnet hast.",
+			"sweep": "E-Mails von {x} aufräumen…"
 		},
 		"fo": {
 			"new": "Neuer Ordner",
@@ -1176,6 +1177,24 @@
 			"only": "Nur von VIPs",
 			"onlySub": "Mitteilungen kommen nur bei E-Mails von deinen VIPs. Das gilt für alle deine Geräte.",
 			"onlyNone": "Mach zuerst jemanden zum VIP: Zeig in einer geöffneten E-Mail auf den Namen."
+		},
+		"sw": {
+			"title": "Posteingang aufräumen",
+			"which": "Im Posteingang",
+			"all": "Alle E-Mails",
+			"newest": "Alle außer der neuesten",
+			"old": "Älter als",
+			"age": "Alter",
+			"days": "{n, plural, one {# Tag} other {# Tage}}",
+			"to": "Wohin",
+			"trash": "Papierkorb",
+			"archive": "Archiv",
+			"later": "Auch neue E-Mails von diesem Absender",
+			"laterHint": "Das übernimmt ein Filter. Du findest ihn in den Einstellungen des Postfachs.",
+			"goTrash": "{n, plural, =0 {Löschen} one {# E-Mail löschen} other {# E-Mails löschen}}",
+			"goArchive": "{n, plural, =0 {Archivieren} one {# E-Mail archivieren} other {# E-Mails archivieren}}",
+			"ruleTrash": "E-Mails von {x} löschen",
+			"ruleArchive": "E-Mails von {x} archivieren"
 		}
 	},
 	"e": {

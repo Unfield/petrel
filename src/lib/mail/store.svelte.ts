@@ -1834,25 +1834,58 @@ export class MailStore {
 		}
 	}
 
-	/** Sends a sender's mail to the trash from now on, and this message too. */
-	/** Sweep, as Outlook has it: everything from one sender leaves the
-	 * inbox (each mailbox's), archived or in the trash; Undo brings it back. */
-	async sweep(email: string, action: 'archive' | 'trash') {
+	/** The sender whose mail is about to be swept: the dialog is open. */
+	sweeping = $state.raw<{ email: string; name: string; account: number } | null>(null);
+
+	/** What one sender has in the inboxes, newest first. */
+	async inboxFrom(email: string): Promise<Summary[]> {
+		const found = new Map<string, Summary>();
+		for (let from = 0; from < 5000; ) {
+			const res = await api<{ messages: Summary[]; total: number; next: number }>(`/api/mail/messages?account=all&mailbox=inbox&limit=250&offset=${from}&q=` + encodeURIComponent('from:' + email));
+			for (const m of res.messages ?? []) if (m.from.some((a) => a.email.toLowerCase() === email.toLowerCase())) found.set(m.id, m);
+			if (res.next <= from || res.next >= res.total) break;
+			from = res.next;
+		}
+		return [...found.values()].sort((a, b) => +new Date(b.date) - +new Date(a.date));
+	}
+	/** Whether a mailbox's server runs filters. */
+	runsFilters(account: number): Promise<boolean> {
+		return api<{ supported: boolean }>('/api/mail/rules?account=' + account).then(
+			(r) => r.supported,
+			() => false
+		);
+	}
+
+	/** Sweep, as Outlook has it: mail from one sender leaves the inbox (each
+	 * mailbox's), archived or in the trash; all of it, or the messages given.
+	 * With later, a filter does it for what is to come. Undo takes both back. */
+	async sweep(email: string, action: 'archive' | 'trash', list?: Summary[], later?: { email: string; name: string; account: number }) {
 		try {
-			const res = await api<{ messages: Summary[] }>('/api/mail/messages?account=all&mailbox=inbox&limit=100&q=' + encodeURIComponent('from:' + email));
-			const found = (res.messages ?? []).filter((m) => m.from.some((a) => a.email.toLowerCase() === email.toLowerCase()));
-			if (!found.length) return this.notify(t('m.t.sweptNone'));
+			const found = list ?? (await this.inboxFrom(email));
+			if (!found.length && !later) return this.notify(t('m.t.sweptNone'));
+			// The filter first: without it, nothing is done by halves.
+			const rule = later ? await this.#sweepRule(later, action) : '';
 			const ids = found.map((m) => m.id);
-			if (this.openId && this.item(this.openId)?.msgs.some((m) => ids.includes(m.id))) this.close(false);
-			this.messages = this.messages.filter((m) => !ids.includes(m.id));
-			const moved = await this.#act(ids, action);
-			this.notify(t(action === 'archive' ? 'm.t.sweptArchive' : 'm.t.sweptTrash', { n: ids.length, email }), async () => {
+			const gone = new Set(ids);
+			const reading = this.openId;
+			const left = (l?: Summary[]) => l?.filter((m) => !gone.has(m.id)) ?? [];
+			const open = this.item(reading);
+			if (open?.msgs.some((m) => gone.has(m.id))) {
+				if (left(open.msgs).length) this.#threads.set(open.id, left(this.#threads.get(open.id)));
+				else this.close(false);
+			}
+			this.messages = left(this.messages);
+			const moved = ids.length ? await this.#act(ids, action) : {};
+			const text = !ids.length ? t('m.t.sweptLater', { email }) : t(action === 'archive' ? 'm.t.sweptArchive' : 'm.t.sweptTrash', { n: ids.length, email }) + (later ? ' ' + t('m.t.sweptToo') : '');
+			this.notify(text, async () => {
 				try {
-					await this.#act(ids.map((id) => moved[id] ?? id), 'inbox');
+					// Back into the inbox each came from.
+					if (ids.length) await this.#act(ids.map((id) => moved[id] ?? id), 'inbox');
+					if (rule) await this.#dropRule(later!.account, rule);
 				} catch (e) {
 					this.#failed(e);
 				}
-				this.refreshSoon(400);
+				this.#reread(reading ?? '');
 			});
 			this.refreshSoon(800);
 		} catch (e) {
@@ -1860,7 +1893,30 @@ export class MailStore {
 			this.refreshSoon(400);
 		}
 	}
+	/** Adds the filter that sweeps a sender's mail as it comes; answers its ID,
+	 * or '' if there was one like it. */
+	async #sweepRule(who: { email: string; name: string; account: number }, action: 'archive' | 'trash'): Promise<string> {
+		const box = this.accounts.find((a) => a.id === who.account)?.mailboxes.find((b) => b.role === 'archive');
+		// In the sender's address, whole: "bob@…" is not "jimbob@…".
+		const rule = {
+			name: t(action === 'archive' ? 'm.sw.ruleArchive' : 'm.sw.ruleTrash', { x: who.name || who.email }),
+			any: true,
+			if: [{ field: 'from', op: 'contains', value: `<${who.email}>` }, { field: 'from', op: 'is', value: who.email }],
+			then: action === 'archive' ? [{ type: 'move', value: box?.path || box?.name || 'Archive' }] : [{ type: 'delete', value: '' }]
+		};
+		type Kept = { id: string; enabled: boolean; if: unknown; then: { type: string; value: string }[] };
+		const at = '/api/mail/rules?account=' + who.account;
+		const same = (r: Kept) => r.enabled && JSON.stringify(r.if) === JSON.stringify(rule.if) && r.then.length === 1 && r.then[0].type === rule.then[0].type && (r.then[0].value ?? '') === rule.then[0].value;
+		if ((await api<{ rules: Kept[] | null }>(at)).rules?.some(same)) return '';
+		const res = await post<{ rules: Kept[] }>('/api/mail/rules', { account: who.account, rule });
+		return res.rules.at(-1)?.id ?? '';
+	}
+	async #dropRule(account: number, id: string) {
+		const { rules } = await api<{ rules: { id: string }[] | null }>('/api/mail/rules?account=' + account);
+		await post('/api/mail/rules', { account, replace: true, rules: (rules ?? []).filter((r) => r.id !== id) });
+	}
 
+	/** Sends a sender's mail to the trash from now on, and this message too. */
 	async block(m: Summary) {
 		try {
 			const res = await post<{ email: string }>('/api/mail/block', { id: m.id });

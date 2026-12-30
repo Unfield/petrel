@@ -211,7 +211,9 @@
 			"sentSeparately": "Sent separately to {n} recipients",
 			"trashedMessage": "Message moved to trash",
 			"cleaned": "{n, plural, one {# message} other {# messages}} in the trash: a later one has all of it",
-			"cleanNone": "Nothing to clean up: every message says something of its own"
+			"cleanNone": "Nothing to clean up: every message says something of its own",
+			"sweptToo": "New mail will go the same way.",
+			"sweptLater": "New mail from {email} skips the inbox from now on"
 		},
 		"undo": "Undo",
 		"empty": {
@@ -656,8 +658,6 @@
 			"muted": "Muted",
 			"saveMessage": "Save email to {x}",
 			"messageSaved": "Email saved in {x}",
-			"sweepArchive": "Archive all from {x}",
-			"sweepTrash": "Delete all from {x}",
 			"showQuote": "Show quoted text",
 			"hideQuote": "Hide quoted text",
 			"important": "Important",
@@ -709,7 +709,8 @@
 			"linkJunkNote": "Links in spam often lead to fake pages. Don’t enter passwords there.",
 			"linkOpen": "Open anyway",
 			"trackers": "{n, plural, one {# tracker removed} other {# trackers removed}}",
-			"trackersSub": "An invisible picture would have told the sender when and where you opened this message."
+			"trackersSub": "An invisible picture would have told the sender when and where you opened this message.",
+			"sweep": "Sweep mail from {x}…"
 		},
 		"fo": {
 			"new": "New folder",
@@ -1176,6 +1177,24 @@
 			"only": "Only from VIPs",
 			"onlySub": "Notifications come only for mail from your VIPs. It applies to all your devices.",
 			"onlyNone": "First make someone a VIP: point at their name in an open message."
+		},
+		"sw": {
+			"title": "Sweep inbox",
+			"which": "In the inbox",
+			"all": "All messages",
+			"newest": "All but the newest",
+			"old": "Older than",
+			"age": "Age",
+			"days": "{n, plural, one {# day} other {# days}}",
+			"to": "Where to",
+			"trash": "Trash",
+			"archive": "Archive",
+			"later": "New mail from this sender, too",
+			"laterHint": "A filter does it. You find it in the mailbox’s settings.",
+			"goTrash": "{n, plural, =0 {Delete} one {Delete # message} other {Delete # messages}}",
+			"goArchive": "{n, plural, =0 {Archive} one {Archive # message} other {Archive # messages}}",
+			"ruleTrash": "Delete mail from {x}",
+			"ruleArchive": "Archive mail from {x}"
 		}
 	},
 	"e": {

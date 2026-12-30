@@ -779,7 +779,8 @@ test('the emoji panel is searched, and puts the emoji where the cursor was', asy
 });
 
 test('someone new on a reply is offered the files it leaves out', async () => {
-	await page.goto('/mail');
+	// Searched for: other tests' mail may have pushed it off the first page.
+	await page.goto('/mail?q=' + encodeURIComponent('subject:"Flight confirmation"'));
 	await page.locator('.row', { hasText: 'Skyline Travel' }).first().click();
 	await expect(page.locator('.msg-body').last()).toBeVisible();
 	await page.keyboard.press('r');

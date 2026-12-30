@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { connect } from 'node:net';
 
 // Needs `go run ./cmd/devmail`: PETREL_DEVMAIL=1 npm run test:e2e
 test.skip(!process.env.PETREL_DEVMAIL, 'needs cmd/devmail');
@@ -258,4 +259,96 @@ test('a filter follows its folder, and rests when that is deleted', async () => 
 	await expect(page.locator('.toast.show')).toContainText('The filter that used it is off now.');
 	await shot('filter-off');
 	expect(await rule()).toMatchObject({ enabled: false });
+});
+
+/** Hands a message to the dev server as another mail server would. */
+function deliver(from: string, subject: string, days: number) {
+	return new Promise<void>((done, fail) => {
+		const date = new Date(Date.now() - days * 864e5).toUTCString();
+		const steps = ['EHLO test', 'MAIL FROM:<x@example.test>', 'RCPT TO:<sam@petrel.test>', 'DATA', `From: ${from}\r\nTo: sam@petrel.test\r\nSubject: ${subject}\r\nMessage-ID: <${randomUUID()}@office.test>\r\nDate: ${date}\r\n\r\nHello\r\n.`, 'QUIT'];
+		const s = connect(1587, '127.0.0.1');
+		let buf = '';
+		s.on('data', (d) => {
+			buf += d;
+			const last = buf.split('\r\n').at(-2) ?? '';
+			if (!buf.endsWith('\r\n') || !/^\d{3} /.test(last)) return;
+			buf = '';
+			if (!/^[23]/.test(last)) return fail(new Error(last));
+			const next = steps.shift();
+			if (next) s.write(next + '\r\n');
+			else (s.end(), done());
+		});
+		s.on('error', fail);
+	});
+}
+
+test('a sender’s mail is swept: all but the newest, the old, or all with what is to come', async () => {
+	const mine = (n: string) => rows().filter({ hasText: `Offer ${n} ${tag}` });
+	const all = rows().filter({ hasText: new RegExp(`Offer \\w+ ${tag}`) });
+	for (const [n, days] of [['one', 40], ['two', 12], ['three', 2], ['four', 0]] as const) await deliver(`Garden Shop <shop-${tag}@office.test>`, `Offer ${n} ${tag}`, days);
+	await deliver(`Other Shop <my-shop-${tag}@office.test>`, `Offer other ${tag}`, 1);
+	await page.goto('/mail');
+	await expect(all).toHaveCount(5);
+	const box = page.getByTestId('sweep');
+	const toast = page.locator('.toast.show:not(.news)');
+	const [account] = await (await page.request.get('/api/mail/accounts')).json();
+	const rules = async () => (await (await page.request.get(`/api/mail/rules?account=${account.id}`)).json()).rules;
+	const before = (await rules()).length;
+	const open = async () => {
+		await mine('four').click({ button: 'right' });
+		await page.getByTestId('rm-sweep').click();
+		await expect(box.getByTestId('sweep-all')).toHaveText('4');
+	};
+	const undo = async () => {
+		await toast.getByRole('button', { name: 'Undo' }).click();
+		await expect(all).toHaveCount(5);
+	};
+	await open();
+	await expect(box.getByTestId('sweep-newest')).toHaveText('3');
+	await expect(box.getByTestId('sweep-old')).toHaveText('2');
+	await box.getByRole('combobox', { name: 'Age' }).selectOption('30');
+	await expect(box.getByTestId('sweep-old')).toHaveText('1');
+	await expect(box.getByRole('radio', { name: 'Older than' })).toBeChecked();
+	await expect(box.getByTestId('sweep-later')).toBeDisabled();
+	await box.getByLabel('All but the newest').check();
+	await expect(box.getByTestId('sweep-go')).toHaveText('Delete 3 messages');
+	await shot('sweep');
+	await box.getByTestId('sweep-go').click();
+	await expect(box).toHaveCount(0);
+	await expect(all).toHaveCount(2);
+	await expect(mine('four')).toHaveCount(1);
+	await undo();
+	// All of it, and what comes: a filter, gone again with Undo.
+	await page.waitForTimeout(700);
+	await mine('four').click();
+	await page.locator('.tb[title="More"]').click();
+	await page.getByTestId('open-sweep').click();
+	await box.getByRole('radio', { name: 'Archive' }).check();
+	await box.getByTestId('sweep-later').check();
+	await shot('sweep-later');
+	await box.getByTestId('sweep-go').click();
+	await expect(toast).toContainText('New mail will go the same way.');
+	await expect(all).toHaveCount(1);
+	await expect(mine('other')).toHaveCount(1);
+	const kept = await rules();
+	expect(kept).toHaveLength(before + 1);
+	expect(kept.at(-1)).toMatchObject({ enabled: true, any: true, if: [{ field: 'from', op: 'contains', value: `<shop-${tag}@office.test>` }, { op: 'is' }], then: [{ type: 'move', value: 'Archive' }] });
+	await undo();
+	await expect.poll(async () => (await rules()).length).toBe(before);
+	// Escape leaves everything as it is.
+	await page.waitForTimeout(700);
+	await open();
+	await page.setViewportSize({ width: 390, height: 780 });
+	await shot('sweep-phone');
+	await page.setViewportSize({ width: 1440, height: 860 });
+	await page.keyboard.press('Escape');
+	await expect(box).toHaveCount(0);
+	await expect(all).toHaveCount(5);
+	// The mailbox is shared with other tests: nothing stays behind.
+	const { messages } = await (await page.request.get(`/api/mail/messages?account=all&mailbox=inbox&limit=50&q=${encodeURIComponent(`subject:${tag}`)}`)).json();
+	expect(messages).toHaveLength(5);
+	await page.request.post('/api/mail/actions', { headers: { origin: new URL(page.url()).origin }, data: { ids: messages.map((m: { id: string }) => m.id), action: 'trash' } });
+	await page.goto('/mail');
+	await expect(rows().first()).toBeVisible();
+	await expect(all).toHaveCount(0);
 });

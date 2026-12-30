@@ -17,6 +17,7 @@
 	import FollowUpList from './FollowUpList.svelte';
 	import TaskList from './TaskList.svelte';
 	import SubscriptionList from './SubscriptionList.svelte';
+	import Sweep from './Sweep.svelte';
 	import SearchBox from './SearchBox.svelte';
 	import Ask from './Ask.svelte';
 	import { menuDone, menuKeys } from './focus';
@@ -701,6 +702,7 @@
 	{#if store.ui.scheduled}<ScheduledList {store} />{/if}
 	{#if store.ui.followUps}<FollowUpList {store} />{/if}
 	{#if store.ui.subscriptions}<SubscriptionList {store} />{/if}
+	{#if store.sweeping}<Sweep {store} who={store.sweeping} />{/if}
 
 	<div class="composes">
 		{#each store.composes.filter((c) => c !== inlined) as c (c.key)}<Compose {store} {c} />{/each}

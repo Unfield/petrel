@@ -82,6 +82,7 @@
 				<button role="menuitem" onclick={run(() => store.forwardAsAttachment([item.latest]))} data-testid="rm-fwd-att"><Icon name="clip" size={16} />{t('m.a.forwardAtt')}</button>
 				<button role="menuitem" onclick={run(() => store.openWindow(item.id))} data-testid="rm-window"><Icon name="external" size={16} />{t('m.a.window')}</button>
 				{#if who}<button role="menuitem" onclick={run(() => store.mailFrom(who.email))} data-testid="rm-from"><Icon name="search" size={16} /><span class="ell">{t('m.a.mailFrom', { x: display(who) })}</span></button>{/if}
+				{#if who && !store.inTrash}<button role="menuitem" onclick={run(() => (store.sweeping = { email: who.email, name: who.name ?? '', account: item.latest.accountId }))} data-testid="rm-sweep"><Icon name="sparkles" size={16} /><span class="ell">{t('m.r.sweep', { x: display(who) })}</span></button>{/if}
 				<hr />
 			{/if}
 			{#if many}<button role="menuitem" onclick={run(() => store.forwardAsAttachment(items.map((i) => i.latest)))} data-testid="rm-fwd-att"><Icon name="clip" size={16} />{t('m.a.forwardAtt')}</button>{/if}
