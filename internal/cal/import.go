@@ -209,6 +209,27 @@ func Counter(inv *ical.Calendar, me, name string, start, end time.Time, note str
 	return out, nil
 }
 
+// Lookup is the event uid, in whichever of the calendars has it, or ErrGone.
+func (c *Client) Lookup(ctx context.Context, calendars []Calendar, uid string) (*Event, error) {
+	for _, k := range calendars {
+		if IsShared(k.ID) {
+			continue
+		}
+		o, err := c.find(ctx, k.ID, uid)
+		if err != nil {
+			return nil, err
+		}
+		if o == nil {
+			continue
+		}
+		master, _ := split(o.data)
+		e := read(master)
+		e.Href, e.Calendar = o.path, k.ID
+		return &e, nil
+	}
+	return nil, ErrGone
+}
+
 // Move puts a meeting of mine at another time, in whichever of the
 // calendars has it, and asks its guests anew.
 func (c *Client) Move(ctx context.Context, calendars []Calendar, uid string, start, end time.Time) error {

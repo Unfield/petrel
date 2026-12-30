@@ -327,7 +327,7 @@
 			seen[key] = now;
 			const when = e.allDay ? t('cal.rem.today') : new Date(e.start).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' });
 			const title = e.title || t('cal.untitled');
-			store.notify(e.allDay ? t('cal.rem.toastDay', { x: title }) : t('cal.rem.toast', { x: title, t: when }), undefined, false, 10000);
+			store.announce(e.allDay ? t('cal.rem.toastDay', { x: title }) : t('cal.rem.toast', { x: title, t: when }), 10000);
 			if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.hidden) {
 				const n = new Notification(e.title || t('cal.untitled'), { body: [when, e.location].filter(Boolean).join(' · '), icon: '/favicon.svg', tag: 'petrel-reminder-' + key });
 				n.onclick = () => {
@@ -345,7 +345,7 @@
 			if (due.length) {
 				localStorage.setItem('petrel-tasks-due', local);
 				const msg = due.length === 1 ? t('m.tk.dueOne', { x: due[0].title }) : t('m.tk.dueMany', { n: due.length });
-				store.notify(msg, undefined, false, 10000);
+				store.announce(msg, 10000);
 				if (typeof Notification !== 'undefined' && Notification.permission === 'granted' && document.hidden) {
 					const n = new Notification(msg, { icon: '/favicon.svg', tag: 'petrel-tasks-due' });
 					n.onclick = () => {

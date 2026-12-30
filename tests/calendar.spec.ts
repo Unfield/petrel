@@ -1099,6 +1099,7 @@ test('a booking page: made, booked by a guest, and told to its owner', async ({ 
 	const asked = (await sent).postDataJSON();
 	await expect(g.getByTestId('booked')).toContainText('sam.taylor@northwind.test');
 	await view('done');
+	const change = await g.getByRole('link', { name: 'Change or cancel' }).getAttribute('href');
 
 	// The time is gone: for who comes later, and for who had it open.
 	expect((await g.request.post('/api/book', { data: asked, headers: origin })).status()).toBe(409);
@@ -1111,13 +1112,28 @@ test('a booking page: made, booked by a guest, and told to its owner', async ({ 
 	const events = await (await page.request.get(`/api/cal/events?${range}`)).json();
 	const booked = events.find((e: { title: string }) => e.title === `${title}: ${guest}`);
 	expect(booked.attendees.map((a: { email: string }) => a.email)).toEqual(['sam.taylor@northwind.test']);
-	expect(booked.description).toBe('A first chat.');
+	expect(booked.description).toBe(`A first chat.\n\nChange or cancel: ${origin.origin}${change}`);
 	// The owner has a mail with it.
 	await page.goto(`/mail?q=${encodeURIComponent(`subject:"New booking: ${title}"`)}`);
 	const row = page.locator('.r-subj', { hasText: `New booking: ${title}` }).first();
 	await expect(row).toBeVisible({ timeout: 15_000 });
 	await row.click();
 	await expect(page.getByText('Looking forward!').last()).toBeVisible();
+
+	// By the link the guest moves it, and it is no double booking.
+	await g.goto(change!);
+	await expect(g.getByTestId('mine')).toContainText(label!);
+	await view('mine');
+	await g.getByRole('button', { name: 'Pick another time' }).click();
+	await g.locator('.days button:enabled').last().click();
+	await g.getByTestId('slots').getByRole('button').first().click();
+	await view('move');
+	const moved = g.waitForRequest('**/api/book/change');
+	await g.getByRole('button', { name: 'Move it here' }).click();
+	const to = new Date((await moved).postDataJSON().start);
+	await expect(g.getByTestId('booked')).toContainText('moved');
+	const at = async (d: Date) => (await (await page.request.get(`/api/cal/events?from=${d.toISOString()}&to=${new Date(+d + 1800_000).toISOString()}`)).json()).filter((e: { title: string }) => e.title === `${title}: ${guest}`).length;
+	expect([await at(start), await at(to)]).toEqual([0, 1]);
 
 	// Put into a message as a link.
 	await page.goto('/mail');
@@ -1136,11 +1152,47 @@ test('a booking page: made, booked by a guest, and told to its owner', async ({ 
 	await dlg.getByRole('switch', { name: title }).uncheck();
 	await expect(dlg.locator('li', { hasText: title })).toContainText('Switched off');
 	expect((await g.goto(`/book/${mine.slug}`))!.status()).toBe(404);
+	// Who booked before can still cancel, after a question.
+	expect((await g.goto(`/book/${mine.slug}?booking=nobody`))!.status()).toBe(404);
+	await g.goto(change!);
+	await expect(g.getByRole('button', { name: 'Pick another time' })).toHaveCount(0);
+	await g.getByRole('button', { name: 'Cancel booking' }).click();
+	await view('cancel');
+	expect(await at(to)).toBe(1);
+	await g.getByRole('button', { name: 'Yes, cancel it' }).click();
+	await expect(g.getByTestId('booked')).toContainText('cancelled');
+	expect(await at(to)).toBe(0);
+	await g.goto(change!);
+	await expect(g.getByText('This booking is gone')).toBeVisible();
+	await expect.poll(async () => (await (await page.request.get(`/api/mail/messages?q=${encodeURIComponent(`subject:"Booking cancelled: ${title}"`)}`)).json()).messages?.length, { timeout: 10_000 }).toBeGreaterThan(0);
 	await dlg.locator('li', { hasText: title }).getByRole('button', { name: 'Delete' }).click();
 	await page.getByTestId('ask').getByRole('button', { name: 'Delete' }).click();
 	await expect(dlg.locator('li', { hasText: title })).toHaveCount(0);
-	await page.request.post('/api/cal/delete', { data: { id: booked.id }, headers: origin });
 	const mails = (await (await page.request.get(`/api/mail/messages?q=${encodeURIComponent(title)}`)).json()).messages ?? [];
 	if (mails.length) await page.request.post('/api/mail/actions', { data: { action: 'trash', ids: mails.map((m: { id: string }) => m.id) }, headers: origin });
 	await theirs.close();
+});
+
+test('reminders wait for Undo, and for each other', async () => {
+	test.setTimeout(45_000);
+	const headers = { origin: new URL(page.url()).origin };
+	const calendar = (await (await page.request.get('/api/cal/calendars')).json())[0].id;
+	const ids: string[] = [];
+	const names = [`Dentist ${tag}`, `Train ${tag}`];
+	for (const [i, title] of names.entries()) {
+		const start = new Date(Date.now() + (4 + i) * 60_000); // told in this order
+		ids.push((await (await page.request.post('/api/cal/event', { data: { calendar, title, start, end: new Date(+start + 600_000), reminder: 10 }, headers })).json()).id);
+	}
+	await page.goto('/mail');
+	await page.getByRole('button', { name: 'Compose' }).first().click();
+	await page.locator('.compose .c-body').click();
+	await page.keyboard.type('Never mind');
+	await page.waitForTimeout(3000); // the reminders come five seconds in
+	await page.locator('.compose').getByRole('button', { name: 'Discard draft' }).click();
+	const toast = page.locator('.toast.show');
+	await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
+	await page.waitForTimeout(3500);
+	await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
+	for (const name of names) await expect(toast).toContainText(name, { timeout: 15_000 });
+	for (const id of ids) await page.request.post('/api/cal/delete', { data: { id }, headers });
 });

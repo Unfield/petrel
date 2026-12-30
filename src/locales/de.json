@@ -1332,7 +1332,9 @@
 		"bookCount": "Mehr Buchungsseiten sind nicht möglich. Lösche zuerst eine.",
 		"bookName": "Bitte gib nur deinen Namen ein.",
 		"bookAway": "Buchen geht gerade nicht. Bitte versuche es in ein paar Minuten noch einmal.",
-		"bookTaken": "Diese Zeit ist gerade vergeben worden. Bitte such dir eine andere aus."
+		"bookTaken": "Diese Zeit ist gerade vergeben worden. Bitte such dir eine andere aus.",
+		"bookOff": "Diese Buchung ist schon abgesagt.",
+		"bookPast": "Dieser Termin hat schon begonnen."
 	},
 	"acc": {
 		"settings": {
@@ -2361,7 +2363,7 @@
 		"length": "Dauer",
 		"into": "Kalender für Buchungen",
 		"when": "Buchbare Zeiten",
-		"off": "Nicht verfügbar",
+		"off": "Abgesagt",
 		"from": "{x}, von",
 		"to": "{x}, bis",
 		"buffer": "Abstand zu anderen Terminen",
@@ -2390,14 +2392,33 @@
 		"booking": "Wird gebucht …",
 		"failed": "Das hat nicht geklappt. Bitte versuche es noch einmal.",
 		"done": "Gebucht",
-		"invited": "Die Einladung ist unterwegs an {x}. Zum Absagen lehnst du sie einfach ab.",
+		"invited": "Die Einladung ist unterwegs an {x}.",
 		"notInvited": "Bitte notiere dir die Zeit: Es konnte keine Einladung verschickt werden.",
 		"mail": {
 			"guestSubject": "Einladung: {title}",
 			"guest": "Deine Buchung „{title}“ bei {owner}:\n{when}\n\nDie Einladung hängt an. Wenn du doch nicht kannst, lehne sie ab oder antworte auf diese E-Mail.",
 			"ownerSubject": "Neue Buchung: {title}, {name}",
 			"owner": "{name} ({email}) hat „{title}“ gebucht:\n{when}\n\nDer Termin steht in deinem Kalender.",
-			"note": "Nachricht dazu:"
-		}
+			"note": "Nachricht dazu:",
+			"movedSubject": "Buchung verschoben: {title}, {name}",
+			"moved": "{name} ({email}) hat „{title}“ verschoben auf:\n{when}\n\nIn deinem Kalender steht die neue Zeit.",
+			"offSubject": "Buchung abgesagt: {title}, {name}",
+			"off": "{name} ({email}) hat „{title}“ abgesagt:\n{when}\n\nDer Termin ist aus deinem Kalender entfernt."
+		},
+		"unavailable": "Nicht verfügbar",
+		"change": "Ändern oder absagen",
+		"moved": "Verschoben",
+		"offNote": "Die Zeit ist wieder frei, und die Absage ist mitgeteilt.",
+		"again": "Neue Zeit buchen",
+		"goneTitle": "Diese Buchung gibt es nicht mehr",
+		"goneNote": "Sie wurde abgesagt oder steht nicht mehr im Kalender.",
+		"yours": "Deine Buchung",
+		"past": "Der Termin hat schon begonnen und lässt sich hier nicht mehr ändern.",
+		"sure": "Diese Buchung absagen? {x} erfährt davon.",
+		"cancelYes": "Ja, absagen",
+		"keep": "Behalten",
+		"move": "Andere Zeit wählen",
+		"moveHere": "Hierhin verschieben",
+		"cancel": "Buchung absagen"
 	}
 }

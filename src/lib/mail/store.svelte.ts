@@ -1703,6 +1703,20 @@ export class MailStore {
 		this.#toastTimer = setTimeout(() => (this.toast = null), ms ?? (undo ? 6500 : error ? 7000 : 3500));
 	}
 
+	/** Says something nobody asked for, such as a reminder: when what is
+	 * shown now, an Undo above all, has had its time. */
+	announce(msg: string, ms: number) {
+		this.#announced.push([msg, ms]);
+		if (this.#announced.length === 1) this.#sayNext();
+	}
+	#announced: [string, number][] = [];
+	#sayNext() {
+		if (this.toast) return void setTimeout(() => this.#sayNext(), 400);
+		const next = this.#announced.shift();
+		if (next) this.notify(next[0], undefined, false, next[1]);
+		if (this.#announced.length) setTimeout(() => this.#sayNext(), 400);
+	}
+
 	/** Says that mail came, n messages, the newest first in list. */
 	notifyNews(n: number, list: Summary[]) {
 		const m = list[0];

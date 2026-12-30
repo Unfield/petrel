@@ -55,12 +55,41 @@
 	}
 
 	const time = (s: string | number) => fmt({ hour: 'numeric', minute: '2-digit', timeZone: zone }).format(new Date(s));
-	const when = (s: string) => `${fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: zone }).format(new Date(s))}, ${time(s)}–${time(+new Date(s) + data.minutes * 60000)}`;
+	const when = (s: string, end: string | number = +new Date(s) + data.minutes * 60000) => `${fmt({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: zone }).format(new Date(s))}, ${time(s)}–${time(end)}`;
 
 	let slot = $state('');
 	let busy = $state(false);
 	let error = $state('');
-	let done = $state.raw<{ start: string; invited: boolean; email: string } | null>(null);
+	let done = $state.raw<{ start: string; invited: boolean; email: string; token: string; what: 'done' | 'moved' | 'off' } | null>(null);
+	// Come by the link of a booking: that first, times only to move it.
+	const mine = $derived(data.booking);
+	let moving = $state(false);
+	let sure = $state(false);
+
+	async function send(path: string, body: unknown) {
+		const res = await fetch(path, { method: 'POST', headers: { accept: 'application/json', 'content-type': 'application/json' }, body: JSON.stringify(body) });
+		return { res, out: await res.json().catch(() => ({})) };
+	}
+	async function change(cancel: boolean) {
+		busy = true;
+		error = '';
+		try {
+			const { res, out } = await send('/api/book/change', { slug: data.slug, token: mine!.token, zone, ...(cancel ? { cancel } : { start: slot }) });
+			if (res.ok) done = { ...out, email: mine!.email, what: cancel ? 'off' : 'moved' };
+			else {
+				error = out.message || t('book.failed');
+				if (res.status === 409 && !cancel) {
+					gone = [...gone, slot];
+					slot = '';
+				}
+			}
+		} catch {
+			error = t('book.failed');
+		}
+		busy = false;
+	}
+	// A page of its own, not this one with what it holds.
+	const visit = (e: MouseEvent) => (e.preventDefault(), (location.href = (e.currentTarget as HTMLAnchorElement).href));
 
 	async function book(e: SubmitEvent) {
 		e.preventDefault();
@@ -69,19 +98,14 @@
 		busy = true;
 		error = '';
 		try {
-			const res = await fetch('/api/book', {
-				method: 'POST',
-				headers: { accept: 'application/json', 'content-type': 'application/json' },
-				body: JSON.stringify({ slug: data.slug, start: slot, name: f.get('name'), email, note: f.get('note'), zone })
-			});
-			const out = await res.json().catch(() => ({}));
+			const { res, out } = await send('/api/book', { slug: data.slug, start: slot, name: f.get('name'), email, note: f.get('note'), zone });
 			if (!res.ok) {
 				error = out.message || t('book.failed');
 				if (res.status === 409) {
 					gone = [...gone, slot];
 					slot = '';
 				}
-			} else done = { ...out, email };
+			} else done = { ...out, email, what: 'done' };
 		} catch {
 			error = t('book.failed');
 		}
@@ -111,9 +135,42 @@
 		{#if done}
 			<section class="done" role="status" data-testid="booked">
 				<span class="tick"><Icon name="check" size={26} /></span>
-				<h2 tabindex="-1" {@attach focus}>{t('book.done')}</h2>
-				<p><b>{when(done.start)}</b><br /><span class="zone">{zone}</span></p>
-				<p class="hint">{done.invited ? t('book.invited', { x: done.email }) : t('book.notInvited')}</p>
+				<h2 tabindex="-1" {@attach focus}>{t(`book.${done.what}`)}</h2>
+				{#if done.what === 'off'}
+					<p class="hint">{t('book.offNote')}</p>
+					<a href="/book/{data.slug}" onclick={visit}>{t('book.again')}</a>
+				{:else}
+					<p><b>{when(done.start)}</b><br /><span class="zone">{zone}</span></p>
+					<p class="hint">{done.invited ? t('book.invited', { x: done.email }) : t('book.notInvited')}</p>
+					<a href="/book/{data.slug}?booking={done.token}" onclick={visit}>{t('book.change')}</a>
+				{/if}
+			</section>
+		{:else if mine?.gone}
+			<section class="done" role="status">
+				<h2>{t('book.goneTitle')}</h2>
+				<p class="hint">{t('book.goneNote')}</p>
+				<a href="/book/{data.slug}" onclick={visit}>{t('book.again')}</a>
+			</section>
+		{:else if mine && !moving}
+			<section class="mine" data-testid="mine">
+				<h2>{t('book.yours')}</h2>
+				<p class="at"><b>{when(mine.start, mine.end)}</b><br /><span class="zone">{zone}</span></p>
+				{#if error}<Alert tone="danger" live>{error}</Alert>{/if}
+				{#if mine.past}
+					<p class="hint">{t('book.past')}</p>
+				{:else if sure}
+					<p>{t('book.sure', { x: data.owner || data.title })}</p>
+					<div class="acts"><Button variant="danger" disabled={busy} onclick={() => change(true)}>{t('book.cancelYes')}</Button><Button variant="secondary" disabled={busy} onclick={() => (sure = false)}>{t('book.keep')}</Button></div>
+				{:else}
+					<div class="acts">{#if data.slots.length}<Button onclick={() => ((moving = true), (error = ''))}>{t('book.move')}</Button>{/if}<Button variant="secondary" onclick={() => (sure = true)}>{t('book.cancel')}</Button></div>
+				{/if}
+			</section>
+		{:else if slot && mine}
+			<section class="who">
+				<button class="back" onclick={() => ((slot = ''), (error = ''))}><Icon name="left" size={17} />{t('book.back')}</button>
+				<p class="at"><s>{when(mine.start, mine.end)}</s><br /><b>{when(slot)}</b><br /><span class="zone">{zone}</span></p>
+				{#if error}<Alert tone="danger" live>{error}</Alert>{/if}
+				<Button disabled={busy} onclick={() => change(false)}>{t('book.moveHere')}</Button>
 			</section>
 		{:else if slot}
 			<section class="who">
@@ -129,6 +186,7 @@
 			</section>
 		{:else}
 			<section class="pick">
+				{#if mine}<div class="wide"><button class="back" onclick={() => ((moving = false), (error = ''))}><Icon name="left" size={17} />{t('book.yours')}</button></div>{/if}
 				{#if error}<div class="wide"><Alert tone="danger" live>{error}</Alert></div>{/if}
 				{#if data.failed}
 					<p class="empty" role="status">{t('book.away')}</p>
@@ -214,6 +272,11 @@
 	.done { display: grid; justify-items: center; align-content: center; text-align: center; min-height: 20rem; gap: 0.75rem; }
 	.done h2 { font-size: 1.35rem; outline: none; }
 	.done p { margin: 0; line-height: 1.5; overflow-wrap: anywhere; }
+	.mine h2 { font-size: 1.2rem; margin-bottom: 0.75rem; }
+	.acts { display: flex; flex-wrap: wrap; gap: 0.6rem; margin-top: 1rem; }
+	.wide .back { margin-bottom: 0; }
+	s { color: var(--tern-muted); }
+	.done a { color: var(--tern-accent-hover); font-weight: 600; padding: 0.4rem; }
 	.tick { display: grid; place-items: center; width: 3.25rem; height: 3.25rem; border-radius: 50%; background: var(--tern-accent-soft); color: var(--tern-accent); }
 	@media (max-width: 820px) {
 		.card { grid-template-columns: minmax(0, 1fr); }

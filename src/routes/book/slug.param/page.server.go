@@ -13,5 +13,6 @@ var Access = kit.Public
 func Load(ctx *kit.Ctx) (app.BookingView, error) {
 	ctx.SetHeader("X-Robots-Tag", "noindex")
 	ctx.SetHeader("Cache-Control", "no-store")
-	return app.Current.Mail.BookingView(ctx, ctx.Param("slug"))
+	ctx.SetHeader("Referrer-Policy", "no-referrer") // the address is the key
+	return app.Current.Mail.BookingView(ctx, ctx.Param("slug"), ctx.URL().Query().Get("booking"))
 }

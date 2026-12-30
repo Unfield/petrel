@@ -85,7 +85,7 @@
 								<input type="time" required value={clock(h.from)} onchange={(e) => (h.from = minutes(e.currentTarget.value))} aria-label={t('book.from', { x: nameOf(d) })} />
 								<span aria-hidden="true">–</span>
 								<input type="time" required value={clock(h.to)} onchange={(e) => (h.to = minutes(e.currentTarget.value))} aria-label={t('book.to', { x: nameOf(d) })} />
-							{:else}<span class="bk-off">{t('book.off')}</span>{/if}
+							{:else}<span class="bk-off">{t('book.unavailable')}</span>{/if}
 						</div>
 					{/each}
 				</fieldset>

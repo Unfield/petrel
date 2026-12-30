@@ -92,3 +92,21 @@ func TestGuestName(t *testing.T) {
 		}
 	}
 }
+
+func TestBookingDeclined(t *testing.T) {
+	me := map[string]bool{"sam@petrel.test": true}
+	who := func(status ...string) (out []cal.Person) {
+		out = append(out, cal.Person{Email: "sam@petrel.test", Status: "ACCEPTED"})
+		for _, s := range status {
+			out = append(out, cal.Person{Email: "g@x.test", Status: s})
+		}
+		return out
+	}
+	for want, list := range map[bool][][]cal.Person{true: {who("DECLINED")}, false: {who(), who("ACCEPTED"), who("DECLINED", "NEEDS-ACTION")}} {
+		for _, l := range list {
+			if declined(l, me) != want {
+				t.Errorf("%v: want %v", l, want)
+			}
+		}
+	}
+}

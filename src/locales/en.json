@@ -1332,7 +1332,9 @@
 		"bookCount": "You have as many booking pages as possible. Delete one first.",
 		"bookName": "Please enter just your name.",
 		"bookAway": "Booking isn’t possible right now. Please try again in a few minutes.",
-		"bookTaken": "This time was just taken. Please pick another one."
+		"bookTaken": "This time was just taken. Please pick another one.",
+		"bookOff": "This booking has already been cancelled.",
+		"bookPast": "This booking has already started."
 	},
 	"acc": {
 		"settings": {
@@ -2042,7 +2044,7 @@
 		"length": "Length",
 		"into": "Calendar for bookings",
 		"when": "Bookable hours",
-		"off": "Not available",
+		"off": "It’s cancelled",
 		"from": "{x}, from",
 		"to": "{x}, until",
 		"buffer": "Gap around other events",
@@ -2071,14 +2073,33 @@
 		"booking": "Booking …",
 		"failed": "That didn’t work. Please try again.",
 		"done": "It’s booked",
-		"invited": "The invitation is on its way to {x}. To cancel, decline it.",
+		"invited": "The invitation is on its way to {x}.",
 		"notInvited": "Please note the time down: no invitation could be sent.",
 		"mail": {
 			"guestSubject": "Invitation: {title}",
 			"guest": "Your booking “{title}” with {owner}:\n{when}\n\nThe invitation is attached. If you can’t make it, decline it or reply to this mail.",
 			"ownerSubject": "New booking: {title}, {name}",
 			"owner": "{name} ({email}) booked “{title}”:\n{when}\n\nIt is in your calendar.",
-			"note": "Their message:"
-		}
+			"note": "Their message:",
+			"movedSubject": "Booking moved: {title}, {name}",
+			"moved": "{name} ({email}) moved “{title}” to:\n{when}\n\nYour calendar has the new time.",
+			"offSubject": "Booking cancelled: {title}, {name}",
+			"off": "{name} ({email}) cancelled “{title}”:\n{when}\n\nIt is gone from your calendar."
+		},
+		"unavailable": "Not available",
+		"change": "Change or cancel",
+		"moved": "It’s moved",
+		"offNote": "The time is free again, and they have been told.",
+		"again": "Book another time",
+		"goneTitle": "This booking is gone",
+		"goneNote": "It was cancelled, or is no longer in the calendar.",
+		"yours": "Your booking",
+		"past": "It has already started, so it can’t be changed here any more.",
+		"sure": "Cancel this booking? {x} will be told.",
+		"cancelYes": "Yes, cancel it",
+		"keep": "Keep it",
+		"move": "Pick another time",
+		"moveHere": "Move it here",
+		"cancel": "Cancel booking"
 	}
 }

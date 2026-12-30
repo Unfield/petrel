@@ -8,10 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- Booking pages, as Google Calendar's appointment schedules: Calendar › Booking pages makes a link where others pick a time that is free in your calendars, by their own clock and without an account. Length, bookable hours, gaps, notice, place and a video call are up to you. The booking lands in your calendar, the guest gets an invitation and you get a mail with their message. While writing, Share availability inserts the link.
+- Booking pages, as Google Calendar's appointment schedules: Calendar › Booking pages makes a link where others pick a time that is free in your calendars, by their own clock and without an account. Length, bookable hours, gaps, notice, place and a video call are up to you. The booking lands in your calendar, the guest gets an invitation and you get a mail with their message. By a link in the invitation guests move or cancel their booking themselves, and the time of one who declines is free again. While writing, Share availability inserts the link.
 
 ### Fixed
 
+- A reminder no longer takes the place of an Undo that is still showing; it waits its turn, and several come one after the other.
 - Deleting an account also deletes its templates, signatures, subscribed calendars, scheduled messages and other leftovers from Petrel's database.
 
 ## [0.36.0] - 2026-12-30
