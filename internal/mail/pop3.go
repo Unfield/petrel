@@ -211,6 +211,7 @@ func (p *pop3Provider) Query(ctx context.Context, q Query) (Page, error) {
 			_ = e.WriteTo(&raw)
 			pr, _ := parse(&raw, false)
 			s := p.summary(id.UID, pr, f)
+			q.Tabs.sort(&s)
 			if !q.meets(s) {
 				continue
 			}

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { startDrag } from './drag';
+	import { dropTarget, startDrag } from './drag';
 	import { t, type MessageKey } from '@ternkit/tern';
 	import AwayBanner from './AwayBanner.svelte';
 	import Icon from './Icon.svelte';
@@ -222,6 +222,7 @@
 					aria-selected={store.tab === c}
 					data-testid="tab-{c}"
 					{@attach rest(() => store.warmList({ tab: c }))}
+					{@attach dropTarget({ store, target: `tab:${c}` })}
 					onclick={() => {
 						if (store.tab === c) return;
 						store.tab = c;

@@ -310,6 +310,22 @@
 									<div><div class="s-label" style="margin:0">{t('m.s.tabs')}</div><div class="s-hint">{t('m.s.tabsSub')}</div></div>
 									<span class={['switch', { on: store.prefs.tabs !== false }]}></span>
 								</button>
+								{#if store.prefs.tabs !== false && store.prefs.senderTabs}
+									<details class="sorted" data-testid="sorted-senders">
+										<summary>{t('m.cat.yours', { n: Object.keys(store.prefs.senderTabs).length })}</summary>
+										<ul>
+											{#each Object.entries(store.prefs.senderTabs).sort() as [email, tab] (email)}
+												<li>
+													<span title={email}>{email}</span>
+													<select class="zone2" aria-label={email} value={tab} onchange={(e) => store.sortSenders([email], e.currentTarget.value as typeof tab | '')}>
+														{#each ['primary', 'newsletters', 'notifications'] as const as c (c)}<option value={c}>{t(`m.cat.${c}`)}</option>{/each}
+														<option value="">{t('m.cat.auto')}</option>
+													</select>
+												</li>
+											{/each}
+										</ul>
+									</details>
+								{/if}
 							</div>
 						{/if}
 						{#if rows.has('markRead')}
@@ -731,6 +747,12 @@
 	.st-foot { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 14px 20px 18px; font-size: 12px; color: var(--text-3); }
 	.settings .s-body { padding: 4px 22px 28px; }
 	.s-row { margin-bottom: 24px; max-width: 560px; }
+	.sorted { margin-top: 8px; font-size: 13px; }
+	.sorted summary { width: fit-content; cursor: pointer; color: var(--accent-ink); }
+	.sorted ul { max-height: 260px; margin: 8px 0 0; padding: 0; overflow-y: auto; list-style: none; }
+	.sorted li { display: flex; align-items: center; gap: 10px; padding: 4px 0; }
+	.sorted li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.sorted select { flex: none; width: auto; }
 	.st-sec { margin: 8px 0 14px; padding-bottom: 6px; border-bottom: 1px solid var(--border); }
 	.settings .btn { font-weight: 500; }
 	.seg + .s-hint, .work-hours + .s-hint, .work-days + .s-hint, .zone2 + .s-hint { margin-top: 7px; }

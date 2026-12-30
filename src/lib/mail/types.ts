@@ -120,6 +120,7 @@ export type Prefs = {
 	monthWorkDays?: boolean; // the month shows the days worked only
 	workDays?: number[]; // the days worked, 0 Monday to 6 Sunday (default Monday to Friday)
 	tabs?: boolean; // the inbox in tabs as Gmail sorts it: primary, newsletters, notifications (default on)
+	senderTabs?: Record<string, Category>; // senders whose mail I put in a tab of the inbox, by address
 	markRead?: number; // seconds an open message waits before it's marked read; -1 never, as Outlook offers (default 0)
 	quickSteps?: QuickStep[]; // the user's one-click actions, as Outlook's Quick Steps
 	nudges?: boolean; // "Received 3 days ago. Reply?" on mail from people still unanswered, as Gmail's nudges (default on)

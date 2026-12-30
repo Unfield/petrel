@@ -32,7 +32,7 @@ const subscriptionScan = 400
 func (m *MailAccounts) Subscriptions(ctx context.Context, userID int64) ([]Subscription, error) {
 	by := map[string]*Subscription{}
 	for offset := 0; offset < subscriptionScan; offset += 100 {
-		page, err := m.Query(ctx, userID, ListQuery{Account: "all", Mailbox: "inbox", Category: mail.CategoryNewsletters, Offset: offset, Limit: 100})
+		page, err := m.Query(ctx, userID, ListQuery{Account: "all", Mailbox: "inbox", Category: mail.CategoryNewsletters, byHeaders: true, Offset: offset, Limit: 100})
 		if err != nil {
 			return nil, err
 		}

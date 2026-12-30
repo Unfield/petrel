@@ -257,6 +257,53 @@ test('the tabs show where unread mail is', async () => {
 	await expect.poll(count, { timeout: 8000 }).toBeLessThan(unread);
 });
 
+test('a message dragged to another tab takes its sender along', async () => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	const who = `deals-${tag}@shop.test`;
+	const send = (subject: string) => deliver({ From: `Deals <${who}>`, To: 'sam@petrel.test', Subject: subject, 'Message-ID': `<${Math.random()}@shop.test>`, 'List-Unsubscribe': '<https://shop.test/u>', Date: new Date().toUTCString(), 'MIME-Version': '1.0', 'Content-Type': 'text/plain; charset=utf-8' }, 'Ten percent off.');
+	const row = (s: string) => page.locator('.list .row', { hasText: s });
+	const go = (c: string) => page.getByTestId(`tab-${c}`).click();
+	await send(`Deal one ${tag}`);
+	await page.goto('/mail');
+	await go('newsletters');
+	await row(`Deal one ${tag}`).dragTo(page.getByTestId('tab-primary'));
+	await expect(page.locator('.toast.show:not(.news)')).toContainText(`Mail from ${who} now goes to Primary`);
+	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/tabs-sorted.png` });
+	await expect(row(`Deal one ${tag}`)).toHaveCount(0);
+	await go('primary');
+	await expect(row(`Deal one ${tag}`)).toBeVisible();
+	// The next one goes there by itself.
+	await send(`Deal two ${tag}`);
+	await page.reload();
+	await expect(row(`Deal two ${tag}`)).toBeVisible();
+	await go('newsletters');
+	await expect(page.locator('.list .row:not(.skeleton)').first()).toBeVisible();
+	await expect(row(`Deal two ${tag}`)).toHaveCount(0);
+	// From the menu, to another, and undone.
+	await go('primary');
+	await row(`Deal two ${tag}`).locator('.av-btn').click();
+	await page.keyboard.press('v');
+	const menu = page.getByTestId('move-menu');
+	await expect(menu.getByText('Always, for this sender')).toBeVisible();
+	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/tabs-menu.png` });
+	await page.keyboard.type('notif');
+	await page.keyboard.press('Enter');
+	await expect(row(`Deal two ${tag}`)).toHaveCount(0);
+	await page.locator('.toast.show:not(.news)').getByRole('button', { name: 'Undo' }).click();
+	await expect(row(`Deal two ${tag}`)).toBeVisible();
+	// Back to how Petrel sorts it, in the settings.
+	await page.getByRole('button', { name: 'Settings', exact: true }).first().click();
+	await page.getByRole('button', { name: 'Reading' }).or(page.getByRole('tab', { name: 'Reading' })).first().click();
+	const mine = page.getByTestId('sorted-senders');
+	await mine.getByText('1 sender sorted by you').click();
+	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/tabs-settings.png` });
+	await mine.getByRole('combobox', { name: who }).selectOption('');
+	await expect(mine).toHaveCount(0);
+	await page.goto('/mail');
+	await go('newsletters');
+	await expect(row(`Deal two ${tag}`)).toBeVisible();
+});
+
 test('a code is copied with a click, and hidden pictures look tidy', async () => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	const send = (subject: string, html: string) =>

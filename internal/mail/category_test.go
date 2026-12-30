@@ -19,9 +19,11 @@ func TestCategoryOf(t *testing.T) {
 		{"bulk", a("team@shop.test"), "", "bulk", "", CategoryNewsletters},
 		{"noreply", a("no-reply@bank.test"), "", "", "", CategoryNotifications},
 		{"noreply with list", a("noreply@github.test"), "<mailto:u@github.test>", "", "", CategoryNotifications},
+		{"word in the domain", a("info@notify.shop.test"), "", "", "", CategoryNotifications},
+		{"word in the name", []Address{{Name: "Weather Alerts", Email: "info@w.test"}}, "<https://w.test/u>", "", "", CategoryNotifications},
 		{"auto", a("billing@host.test"), "", "", "auto-generated", CategoryNotifications},
 		{"bounce", a("MAILER-DAEMON@mail.host.test"), "", "bulk", "auto-replied", ""},
-		{"name only", []Address{{Name: "Notifications", Email: "anna@mailbox.test"}}, "", "", "", ""},
+		{"name only", []Address{{Name: "Notifications", Email: "anna@mailbox.test"}}, "", "", "", CategoryNotifications}, // the server's search finds it there
 	} {
 		if got := categoryOf(c.from, c.unsub, c.prec, c.autoSubmit); got != c.want {
 			t.Errorf("%s: got %q, want %q", c.name, got, c.want)

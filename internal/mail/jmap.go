@@ -494,7 +494,7 @@ func jmapConditions(q Query) []any {
 	if q.Keyword != "" {
 		conds = append(conds, map[string]any{"hasKeyword": q.Keyword})
 	}
-	if c := jmapCategory(q.Category); c != nil {
+	if c := jmapCategory(q.Category, q.Tabs); c != nil {
 		conds = append(conds, c)
 	}
 	if !q.Since.IsZero() {
@@ -515,6 +515,7 @@ func jmapConditions(q Query) []any {
 	for _, list := range q.Any {
 		alts := make([]any, len(list))
 		for i, one := range list {
+			one.Tabs = q.Tabs
 			alts[i] = map[string]any{"operator": "AND", "conditions": jmapConditions(one)}
 		}
 		conds = append(conds, map[string]any{"operator": "OR", "conditions": alts})
@@ -629,6 +630,7 @@ func (p *jmapProvider) query(ctx context.Context, q Query) (Page, error) {
 	for _, id := range qr.IDs {
 		if e, ok := byID[id]; ok {
 			s := e.summary()
+			q.Tabs.sort(&s)
 			if q.MailboxID != "" {
 				s.MailboxID = q.MailboxID
 			}

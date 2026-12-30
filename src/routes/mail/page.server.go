@@ -59,6 +59,8 @@ type Prefs struct {
 	// The inbox in tabs (on unless turned off), and the newsletters left
 	// from Manage subscriptions.
 	Tabs *bool `json:"tabs,omitempty"`
+	// Senders the user put in a tab of the inbox: its name by address.
+	SenderTabs map[string]string `json:"senderTabs,omitempty"`
 	// How the user has calendars in Petrel: their colours and names.
 	Calendars map[string]app.CalendarLook `json:"calendars,omitempty"`
 	// Apart are contacts that looked like one person and aren't.

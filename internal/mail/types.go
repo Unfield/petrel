@@ -222,7 +222,9 @@ type Query struct {
 	Keyword       string
 	// Category is one of the Category constants, "" for any.
 	Category string
-	Since    time.Time
+	// Tabs are the senders the user sorted into a category.
+	Tabs  SenderTabs
+	Since time.Time
 	// From, To and Subject must each be in that field (any address of To
 	// or Cc for To); Before, a date the message is older than. Phrases are
 	// Search's words and quoted phrases, each to find (see ParseSearch).

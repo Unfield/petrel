@@ -915,7 +915,11 @@
 			"primary": "Allgemein",
 			"newsletters": "Newsletter",
 			"notifications": "Benachrichtigungen",
-			"unread": "{n} ungelesen"
+			"unread": "{n} ungelesen",
+			"sorted": "{n, plural, one {Mails von {x} landen jetzt immer in {tab}} other {Mails von # Absendern landen jetzt immer in {tab}}}",
+			"always": "Immer, für diesen Absender",
+			"auto": "Automatisch sortieren",
+			"yours": "{n, plural, one {# Absender von dir einsortiert} other {# Absender von dir einsortiert}}"
 		},
 		"sub": {
 			"title": "Abos verwalten",

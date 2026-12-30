@@ -422,6 +422,7 @@ func imapCriteria(q Query, either bool) *imap.SearchCriteria {
 	for _, list := range q.Any {
 		alts := make([]imap.SearchCriteria, len(list))
 		for i, one := range list {
+			one.Tabs = q.Tabs
 			alts[i] = *imapCriteria(one, true)
 		}
 		crit.And(imapAny(alts))
@@ -429,7 +430,7 @@ func imapCriteria(q Query, either bool) *imap.SearchCriteria {
 	for _, w := range q.Not.Text {
 		crit.Not = append(crit.Not, imap.SearchCriteria{Text: []string{w}})
 	}
-	if c := imapCategory(q.Category); c != nil {
+	if c := imapCategory(q.Category, q.Tabs); c != nil {
 		crit.And(c)
 	}
 	return crit
@@ -461,6 +462,7 @@ func (p *imapProvider) queryBox(cl *imapclient.Client, name string, q Query, ski
 		}
 		next += len(part)
 		for _, s := range list {
+			q.Tabs.sort(&s)
 			// The server searched substrings; the tab shows what Petrel sorted there.
 			if !q.filesMatch(s) || !s.InCategory(q.Category) {
 				continue

@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Drag a message to another tab of the inbox, as in Gmail, and all mail from its sender goes there from then on. "Move to…" (V) offers the tabs as well. Settings › Reading lists the senders you sorted, to change or undo.
+
+### Fixed
+
+- Mail from senders with a word such as "alerts" or "notify" in their name or domain, but not before the @, was in none of the inbox's tabs on IMAP mailboxes. It is under Notifications now.
+
 ## [0.41.1] - 2026-12-30
 
 ### Security

@@ -265,6 +265,9 @@ type ListQuery struct {
 	Sort   string `query:"sort"`
 	Offset int    `query:"offset"`
 	Limit  int    `query:"limit"`
+
+	// byHeaders leaves out what the user sorted by hand.
+	byHeaders bool
 }
 
 // ListResult is a page of the list.
@@ -301,6 +304,9 @@ func (m *MailAccounts) Query(ctx context.Context, userID int64, in ListQuery) (L
 	}
 	if c := mail.CategoryName(in.Category); c != "" {
 		q.Category = c
+	}
+	if !in.byHeaders {
+		q.Tabs = m.senderTabs(ctx, userID)
 	}
 	type target struct {
 		account int64
@@ -439,7 +445,7 @@ func (m *MailAccounts) Query(ctx context.Context, userID int64, in ListQuery) (L
 				tq.MailboxID = id
 				if role == mail.RoleInbox && in.Offset == 0 && in.Search == "" && !in.Unread && !in.Flagged && !in.Attachments && in.Label == "" &&
 					(q.Category == "" || q.Category == mail.CategoryPrimary) {
-					pq := mail.Query{MailboxID: id, Keyword: mail.PinnedKeyword, Limit: 50}
+					pq := mail.Query{MailboxID: id, Keyword: mail.PinnedKeyword, Limit: 50, Tabs: q.Tabs}
 					if pinned, err := p.Query(ctx, pq); err == nil {
 						mu.Lock()
 						for _, s := range pinned.Messages {

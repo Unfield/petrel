@@ -148,6 +148,32 @@ export class MailStore {
 			// Keeps the last counts.
 		}
 	}
+	/** Puts senders' mail in a tab of the inbox, now and from here on, as when
+	 * a message is dragged to one in Gmail; '' lets Petrel sort it again. */
+	sortSenders(emails: string[], tab: Category | '') {
+		const before = this.prefs.senderTabs;
+		const next = { ...before };
+		for (const e of emails) {
+			delete next[e]; // the newest last
+			if (tab) next[e] = tab;
+		}
+		if (tab && this.tabbed && tab !== this.tab) this.messages = this.messages.filter((m) => !emails.includes(m.from[0]?.email.toLowerCase()));
+		void this.#sorted(Object.fromEntries(Object.entries(next).slice(-200)));
+		if (tab) this.notify(t('m.cat.sorted', { n: emails.length, x: emails[0], tab: t(`m.cat.${tab}`) }), () => void this.#sorted(before));
+	}
+	async #sorted(tabs: Prefs['senderTabs']) {
+		this.setPref('senderTabs', tabs && Object.keys(tabs).length ? tabs : undefined);
+		// The server sorts: it has to know before the list is asked for.
+		clearTimeout(this.#prefsTimer);
+		this.#prefsDue = false;
+		try {
+			await this.#sendPrefs();
+		} catch {
+			this.#prefsSoon(2000);
+		}
+		void this.loadTabs();
+		await this.loadList({ silent: true });
+	}
 	messages = $state<Summary[]>([]);
 	total = $state(0);
 	loading = $state(false);
@@ -2239,6 +2265,12 @@ export class MailStore {
 			const name = this.prefs.labels.find((l) => keywordOf(l.name) === kw)?.name ?? kw;
 			return this.notify(t('m.dnd.labeled', { n: itemIds.length, x: name }));
 		}
+		if (target.startsWith('tab:')) {
+			const tab = target.slice(4) as Category;
+			const from = this.idsOf(itemIds).filter((m) => m.mailboxRole === 'inbox' && (m.category || 'primary') !== tab).map((m) => m.from[0]?.email.toLowerCase());
+			const senders = [...new Set(from)].filter((e) => e && !this.isMe(e));
+			return senders.length ? this.sortSenders(senders, tab) : undefined;
+		}
 		if (target === 'inbox') return this.move(itemIds, 'inbox', 'm.t.restored');
 		if (target === 'archive') return this.move(itemIds, 'archive', 'm.t.archived');
 		if (target === 'trash') return this.move(itemIds, 'trash', 'm.t.trashed');
@@ -3542,7 +3574,7 @@ export class MailStore {
 	/** Keeps preferences in a cookie (for the first paint) and on the server
 	 * (to follow the user to other browsers). */
 	savePrefs() {
-		const { images: _images, labels: _labels, lastAccount: _account, lastCalendar: _calendar, primary: _primary, favorites: _favorites, vips: _vips, vipOnly: _vipOnly, recentSearches: _searches, searches: _saved, unsubscribed: _left, apart: _apart, calendars: _calendars, highlights: _highlights, ...look } = this.prefs;
+		const { images: _images, labels: _labels, lastAccount: _account, lastCalendar: _calendar, primary: _primary, favorites: _favorites, vips: _vips, vipOnly: _vipOnly, recentSearches: _searches, searches: _saved, unsubscribed: _left, apart: _apart, calendars: _calendars, highlights: _highlights, senderTabs: _senders, ...look } = this.prefs;
 		document.cookie = `petrel_prefs=${encodeURIComponent(JSON.stringify(look))}; path=/; max-age=31536000; samesite=lax`;
 		this.#prefsSoon(800);
 	}

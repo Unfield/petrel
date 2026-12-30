@@ -915,7 +915,11 @@
 			"primary": "Primary",
 			"newsletters": "Newsletters",
 			"notifications": "Notifications",
-			"unread": "{n} unread"
+			"unread": "{n} unread",
+			"sorted": "{n, plural, one {Mail from {x} now goes to {tab}} other {Mail from # senders now goes to {tab}}}",
+			"always": "Always, for this sender",
+			"auto": "Sort automatically",
+			"yours": "{n, plural, one {# sender sorted by you} other {# senders sorted by you}}"
 		},
 		"sub": {
 			"title": "Manage subscriptions",

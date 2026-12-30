@@ -1,6 +1,8 @@
 package mail
 
 import (
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/emersion/go-imap/v2"
@@ -14,7 +16,7 @@ const (
 	CategoryNotifications = "notifications"
 )
 
-// noReply are the words in a sender's address that a machine sends from:
+// noReply are the words in a sender's name or address that a machine sends from:
 // shop orders, alerts, sign-in codes.
 var noReply = []string{"noreply", "no-reply", "no_reply", "donotreply", "do-not-reply", "do_not_reply", "notification", "notify", "alerts"}
 
@@ -27,24 +29,22 @@ var daemons = []string{"mailer-daemon", "postmaster"}
 // (List-Unsubscribe, RFC 2369, or Precedence: bulk/list), or else
 // written by someone.
 func categoryOf(from []Address, listUnsubscribe, precedence, autoSubmitted string) string {
-	for _, f := range from {
-		local, _, _ := strings.Cut(strings.ToLower(f.Email), "@")
-		for _, w := range daemons {
-			if strings.Contains(local, w) {
-				return ""
-			}
-		}
+	// Name and domain count too, as they do for the server's search: told
+	// apart here, a message would be in none of the tabs.
+	sentBy := func(words []string) bool {
+		return slices.ContainsFunc(from, func(f Address) bool {
+			who := strings.ToLower(f.Name + " " + f.Email)
+			return slices.ContainsFunc(words, func(w string) bool { return strings.Contains(who, w) })
+		})
+	}
+	if sentBy(daemons) {
+		return ""
 	}
 	if a := strings.ToLower(strings.TrimSpace(autoSubmitted)); a != "" && a != "no" {
 		return CategoryNotifications
 	}
-	for _, f := range from {
-		local, _, _ := strings.Cut(strings.ToLower(f.Email), "@")
-		for _, w := range noReply {
-			if strings.Contains(local, w) {
-				return CategoryNotifications
-			}
-		}
+	if sentBy(noReply) {
+		return CategoryNotifications
 	}
 	p := strings.ToLower(strings.TrimSpace(precedence))
 	if strings.TrimSpace(listUnsubscribe) != "" || p == "bulk" || p == "list" {
@@ -78,9 +78,67 @@ func (s Summary) InCategory(c string) bool {
 	return s.Category == c
 }
 
-// imapCategory is a category as IMAP SEARCH criteria: the same tests as
-// categoryOf, on the server, so a tab's pages fill up.
-func imapCategory(c string) *imap.SearchCriteria {
+// SenderTabs are senders whose mail the user put in a tab: a category
+// (primary, newsletters or notifications) by address in lower case.
+type SenderTabs map[string]string
+
+// sort puts a message in the tab the user chose for its sender. The address
+// itself counts first, then one it contains, which is all a server's search
+// can tell.
+func (t SenderTabs) sort(s *Summary) {
+	if len(t) == 0 {
+		return
+	}
+	put := func(c string) {
+		if s.Category = c; c == CategoryPrimary {
+			s.Category = ""
+		}
+	}
+	for _, f := range s.From {
+		if c, ok := t[strings.ToLower(f.Email)]; ok {
+			put(c)
+			return
+		}
+	}
+	for _, a := range slices.Sorted(maps.Keys(t)) {
+		if addressesMatch(s.From, a) {
+			put(t[a])
+			return
+		}
+	}
+}
+
+// in lists the senders put in a category, all of them for "".
+func (t SenderTabs) in(c string) []string {
+	var out []string
+	for _, a := range slices.Sorted(maps.Keys(t)) {
+		if c == "" || t[a] == c {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// imapCategory is a category as IMAP SEARCH criteria, with the senders the
+// user sorted.
+func imapCategory(c string, tabs SenderTabs) *imap.SearchCriteria {
+	base := imapSorted(c)
+	if base == nil || len(tabs) == 0 {
+		return base
+	}
+	from := func(list []string) (out []imap.SearchCriteria) {
+		for _, a := range list {
+			out = append(out, imap.SearchCriteria{Header: []imap.SearchCriteriaHeaderField{{Key: "From", Value: a}}})
+		}
+		return out
+	}
+	base.Not = append(base.Not, *imapAny(from(tabs.in(""))))
+	return imapAny(append(from(tabs.in(c)), *base))
+}
+
+// imapSorted is a category by its headers: the same tests as categoryOf, on
+// the server, so a tab's pages fill up.
+func imapSorted(c string) *imap.SearchCriteria {
 	var machine []imap.SearchCriteria
 	machine = append(machine, imap.SearchCriteria{Header: []imap.SearchCriteriaHeaderField{{Key: "Auto-Submitted", Value: "auto"}}})
 	for _, w := range noReply {
@@ -119,8 +177,26 @@ func imapAny(cs []imap.SearchCriteria) *imap.SearchCriteria {
 	return &imap.SearchCriteria{Or: [][2]imap.SearchCriteria{{cs[0], *imapAny(cs[1:])}}}
 }
 
-// jmapCategory is a category as a JMAP Email/query filter.
-func jmapCategory(c string) map[string]any {
+// jmapCategory is a category as a JMAP Email/query filter, with the senders
+// the user sorted.
+func jmapCategory(c string, tabs SenderTabs) map[string]any {
+	base := jmapSorted(c)
+	if base == nil || len(tabs) == 0 {
+		return base
+	}
+	from := func(list []string) []any {
+		out := []any{}
+		for _, a := range list {
+			out = append(out, map[string]any{"from": a})
+		}
+		return out
+	}
+	rest := map[string]any{"operator": "AND", "conditions": []any{base, map[string]any{"operator": "NOT", "conditions": from(tabs.in(""))}}}
+	return map[string]any{"operator": "OR", "conditions": append(from(tabs.in(c)), rest)}
+}
+
+// jmapSorted is a category by its headers.
+func jmapSorted(c string) map[string]any {
 	machine := []any{map[string]any{"header": []string{"Auto-Submitted", "auto"}}}
 	for _, w := range noReply {
 		machine = append(machine, map[string]any{"from": w})

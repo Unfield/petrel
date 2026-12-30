@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"context"
 	"io"
+	"maps"
 	"net"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -313,4 +315,56 @@ func TestWatchTellsWhatItMissed(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 	appendRaw(t, u, "INBOX", "From: Bob <bob@example.test>\nSubject: New\nMessage-ID: <9@example.test>\n\nHi\n")
 	wait("a new message")
+}
+
+// Every message is in one tab, and just one, also those of senders the user
+// put elsewhere.
+func TestTabsHoldEverything(t *testing.T) {
+	s, cred, u := testServer(t)
+	for _, m := range []string{
+		"From: Mia <mia@a.test>\nSubject: person",
+		"From: shop@a.test\nList-Unsubscribe: <https://a.test/u>\nSubject: list",
+		"From: Weather Alerts <info@w.test>\nSubject: name",
+		"From: Pay <info@notify.pay.test>\nSubject: domain",
+		"From: noreply@bank.test\nSubject: bank",
+		"From: =?utf-8?q?B=C3=BCro?= <news@b.test>\nList-Unsubscribe: <https://b.test/u>\nSubject: news",
+		"From: more.news@b.test\nSubject: longer",
+	} {
+		appendRaw(t, u, "INBOX", m+"\nTo: ada@example.test\nDate: Mon, 02 Nov 2026 10:00:00 +0000\n\nHi")
+	}
+	p, err := Open(s, cred, Options{AllowPrivate: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Close()
+	boxes, err := p.Mailboxes(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	inbox := boxes[slices.IndexFunc(boxes, func(b Mailbox) bool { return b.Role == RoleInbox })].ID
+	tabs := func(by SenderTabs) map[string]string {
+		out := map[string]string{}
+		for _, c := range []string{CategoryPrimary, CategoryNewsletters, CategoryNotifications} {
+			page, err := p.Query(context.Background(), Query{MailboxID: inbox, Category: c, Tabs: by, Limit: 50})
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, m := range page.Messages {
+				if out[m.Subject] != "" {
+					t.Errorf("%s is in %s and %s", m.Subject, out[m.Subject], c)
+				}
+				out[m.Subject] = c
+			}
+		}
+		return out
+	}
+	P, L, N := CategoryPrimary, CategoryNewsletters, CategoryNotifications
+	want := map[string]string{"person": P, "list": L, "name": N, "domain": N, "bank": N, "news": L, "longer": P}
+	if got := tabs(nil); !maps.Equal(got, want) {
+		t.Errorf("by headers: %v", got)
+	}
+	want = map[string]string{"person": N, "list": P, "name": N, "domain": N, "bank": P, "news": P, "longer": L}
+	if got := tabs(SenderTabs{"mia@a.test": N, "shop@a.test": P, "noreply@bank.test": P, "news@b.test": P, "more.news@b.test": L}); !maps.Equal(got, want) {
+		t.Errorf("sorted by hand: %v", got)
+	}
 }
