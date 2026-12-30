@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Settings › Calendar says how new events start out: their length, their reminder, and whether they end 5 or 10 minutes early, as Google Calendar's speedy meetings.
+
+### Fixed
+
+- The calendar keeps the day it shows when the page is loaded again, and the address can be shared or bookmarked. A reminder's notification opens the day of its event, not today.
+
 ## [0.37.1] - 2026-12-30
 
 ### Fixed

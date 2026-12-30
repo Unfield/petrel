@@ -531,7 +531,13 @@
 			"textStyle_sample": "So sehen deine E-Mails aus.",
 			"textStyleSub": "Gilt für den Text, den du schreibst, nicht für Signatur und zitierte Nachrichten.",
 			"labelName": "Name des Labels",
-			"labelColor": "Farbe von {x}"
+			"labelColor": "Farbe von {x}",
+			"newEvents": "Neue Termine",
+			"evLength": "Dauer",
+			"evMinutes": "{n} Minuten",
+			"evReminder": "Erinnerung",
+			"evEarly": "Etwas früher enden",
+			"evEarlySub": "Neue Termine enden 5 Minuten früher, ab einer Stunde 10. So bleibt Zeit für eine Pause vor dem nächsten."
 		},
 		"p": {
 			"placeholder": "Befehl, Ordner oder Name…",

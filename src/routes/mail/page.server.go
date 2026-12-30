@@ -82,6 +82,11 @@ type Prefs struct {
 	Nudges *bool `json:"nudges,omitempty"`
 	// Colours for mail in the list, as Outlook's conditional formatting.
 	Highlights []Highlight `json:"highlights,omitempty"`
+	// New events: how many minutes they take, whether they end a little
+	// early, and how many minutes before they remind of themselves (-1 never).
+	EventMinutes  int  `json:"eventMinutes,omitempty"`
+	EventEarly    bool `json:"eventEarly,omitempty"`
+	EventReminder *int `json:"eventReminder,omitempty"`
 	// A second time zone beside the calendar's hours, as Outlook shows (IANA name).
 	Zone2 string `json:"zone2,omitempty"`
 	// What swiping a row does on a phone: archive, trash, read, star or none.
@@ -192,6 +197,12 @@ func readPrefs(ctx *kit.Ctx, userID int64) Prefs {
 	p.Highlights = hl
 	slices.Sort(p.WorkDays)
 	p.WorkDays = slices.Compact(slices.DeleteFunc(p.WorkDays, func(d int) bool { return d < 0 || d > 6 }))
+	if p.EventMinutes < 0 || p.EventMinutes > 24*60 {
+		p.EventMinutes = 0
+	}
+	if n := p.EventReminder; n != nil && (*n < -1 || *n > 4*7*24*60) {
+		p.EventReminder = nil
+	}
 	if p.Zone2 != "" {
 		if _, err := time.LoadLocation(p.Zone2); err != nil || len(p.Zone2) > 64 || p.Zone2 == "Local" {
 			p.Zone2 = ""

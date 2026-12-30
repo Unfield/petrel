@@ -5,6 +5,7 @@
 	import EventPeople from './EventPeople.svelte';
 	import PointerMenu from './PointerMenu.svelte';
 	import { modal } from './focus';
+	import { REMINDERS, eventLength, reminderText } from './eventdefaults';
 	import Icon from './Icon.svelte';
 	import { ask } from './question.svelte';
 	import type { MailStore } from './store.svelte';
@@ -437,21 +438,17 @@
 		else go(addDays(cursor, n * (view === 'week' || view === 'work' ? 7 : view === 'agenda' ? 30 : 1)));
 	}
 
-	const REMINDERS = [0, 5, 10, 15, 30, 60, 120, 1440, 2880, 10080];
-	/** "15 minutes before", "1 day before", "At start". */
-	function reminderText(m: number) {
-		if (m === 0) return t('cal.rem.atStart');
-		if (m % 1440 === 0) return t('cal.rem.days', { n: m / 1440 });
-		if (m % 60 === 0) return t('cal.rem.hours', { n: m / 60 });
-		return t('cal.rem.minutes', { n: m });
-	}
+
+	// What a new event starts out with, as set in the settings.
+	const reminder = $derived(store.prefs.eventReminder ?? 15);
+	const usualEnd = (start: Date) => new Date(+start + eventLength(store.prefs) * 60e3);
 
 	function create(start: Date, allDay = false, until?: Date) {
 		const cal = store.defaultCalendar();
 		if (!cal) return store.notify(t('cal.noCalendars'), undefined, true);
-		const end = until ?? (allDay ? start : new Date(+start + 3600e3));
+		const end = until ?? (allDay ? start : usualEnd(start));
 		peek = null;
-		edit({ id: '', calendar: cal.id, title: '', date: ymd(start), start: hm(start), endDate: ymd(end), end: hm(end), allDay, location: '', description: '', repeat: '', away: false, focus: false, show: allDay ? 'free' : 'busy', private: false, reminder: allDay ? -1 : 15, uid: crypto.randomUUID(), url: '', attendees: [] });
+		edit({ id: '', calendar: cal.id, title: '', date: ymd(start), start: hm(start), endDate: ymd(end), end: hm(end), allDay, location: '', description: '', repeat: '', away: false, focus: false, show: allDay ? 'free' : 'busy', private: false, reminder: allDay ? -1 : reminder, uid: crypto.randomUUID(), url: '', attendees: [] });
 	}
 
 	function open(e: CalEvent, ev: MouseEvent) {
@@ -538,9 +535,16 @@
 		editing.allDay = on;
 		if (on) editing.focus = false; // it has hours
 		// As in Gmail and Outlook: a birthday or a trip doesn't take the day.
-		if (!editing.id) editing.show = on ? 'free' : 'busy';
+		if (!editing.id) {
+			editing.show = on ? 'free' : 'busy';
+			// Its usual reminder, unless another was chosen.
+			if (editing.reminder === (on ? reminder : -1)) editing.reminder = on ? -1 : reminder;
+		}
 		// Days have no times to go back to: the morning, then.
-		if (!on && editing.start === editing.end) Object.assign(editing, { start: '09:00', end: '10:00' });
+		if (!on && editing.start === editing.end) {
+			const nine = new Date(+startOf({ ...editing, start: '09:00' }));
+			Object.assign(editing, { start: '09:00', end: hm(usualEnd(nine)) });
+		}
 	}
 
 	// "Only this event, or the series?"

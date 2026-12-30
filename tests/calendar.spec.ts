@@ -91,7 +91,6 @@ test('an event is drawn, looked at, moved, and moved back', async () => {
 	await expect.poll(() => where(t)).toBe('2');
 	await expect(ev(t)).toContainText('10:00 AM');
 	await page.reload();
-	await press('j');
 	await expect(ev(t)).toContainText('10:00 AM');
 });
 
@@ -139,7 +138,6 @@ test('one of a series is changed and deleted on its own', async () => {
 	await expect.poll(() => where(t)).toBe('1,3,4');
 	// Leaving right away still deletes it.
 	await page.reload();
-	await press('j');
 	await expect.poll(() => where(t)).toBe('1,3,4');
 	await shot('week');
 
@@ -1195,4 +1193,77 @@ test('reminders wait for Undo, and for each other', async () => {
 	await expect(toast.getByRole('button', { name: 'Undo' })).toBeVisible();
 	for (const name of names) await expect(toast).toContainText(name, { timeout: 15_000 });
 	for (const id of ids) await page.request.post('/api/cal/delete', { data: { id }, headers });
+});
+
+test('new events start out as the settings say', async () => {
+	await page.goto('/mail?view=calendar&date=2027-08-18');
+	await expect(cols()).toHaveCount(7);
+	const settings = page.getByRole('dialog', { name: 'Settings' });
+	const open = async () => {
+		await page.getByRole('button', { name: 'Settings', exact: true }).first().click();
+		await settings.getByRole('button', { name: 'Calendar', exact: true }).click();
+	};
+	const times = async () => [await dialog().getByLabel('Start time').inputValue(), await dialog().getByLabel('End time').inputValue(), await dialog().getByTestId('ev-reminder').inputValue()];
+	// On the Saturday: series of other tests go on on weekdays.
+	const click = async () => {
+		await expect(page.locator('.cal-head .spinner')).toBeHidden();
+		const b = (await cols().nth(6).boundingBox())!;
+		await page.mouse.click(b.x + 20, b.y + 10 * HOUR + 4);
+		await expect(dialog()).toBeVisible();
+	};
+	await click();
+	expect(await times()).toEqual(['10:00', '11:00', '15']);
+	await page.keyboard.press('Escape');
+	await open();
+	await settings.getByLabel('Length').selectOption('30');
+	await settings.getByLabel('Reminder').selectOption('5');
+	await settings.getByTestId('event-early').click();
+	await settings.getByTestId('event-early').scrollIntoViewIfNeeded();
+	await shot('new-events-setting');
+	await page.keyboard.press('Escape');
+	await expect(settings).toHaveCount(0);
+	await click();
+	expect(await times()).toEqual(['10:00', '10:25', '5']);
+	// All day it has another reminder; back to hours, the usual one.
+	const allDay = dialog().getByLabel('All day');
+	await allDay.check();
+	await expect(dialog().getByTestId('ev-reminder')).toHaveValue('-1');
+	await allDay.uncheck();
+	expect(await times()).toEqual(['10:00', '10:25', '5']);
+	await page.keyboard.press('Escape');
+	await page.getByTestId('ask').getByRole('button', { name: 'Discard' }).click({ timeout: 1500 }).catch(() => {});
+	await expect(dialog()).toHaveCount(0);
+	// What is drawn keeps the time it was drawn over.
+	await draw(6, 13, 15);
+	expect((await times()).slice(0, 2)).toEqual(['13:00', '15:00']);
+	await page.keyboard.press('Escape');
+	// Kept, also after a reload; and put back.
+	await page.reload();
+	await expect(cols()).toHaveCount(7);
+	await open();
+	await expect(settings.getByLabel('Length')).toHaveValue('30');
+	await expect(settings.getByLabel('Reminder')).toHaveValue('5');
+	await settings.getByLabel('Length').selectOption('60');
+	await settings.getByLabel('Reminder').selectOption('15');
+	await settings.getByTestId('event-early').click();
+	await expect(settings.getByTestId('event-early')).toHaveAttribute('aria-checked', 'false');
+	await page.waitForTimeout(800); // saved
+});
+
+test('the address knows the day, and reloading stays there', async () => {
+	await page.goto('/mail?view=calendar&date=2027-03-10');
+	const head = page.locator('.cal-head h2');
+	await expect(head).toHaveText('Mar 7 – Mar 13, 2027');
+	await press('j');
+	await expect(page).toHaveURL(/view=calendar&date=2027-03-17$/);
+	await page.reload();
+	await expect(head).toHaveText('Mar 14 – Mar 20, 2027');
+	// Today needs no date. A moment is a day by the clock here.
+	await press('t');
+	await expect(page).toHaveURL(/view=calendar$/);
+	const week = (await head.textContent())!;
+	await page.goto('/mail?view=calendar&date=2027-03-10T12:00:00Z');
+	await expect(head).toHaveText('Mar 7 – Mar 13, 2027');
+	await page.goto('/mail?view=calendar&date=nonsense');
+	await expect(head).toHaveText(week);
 });

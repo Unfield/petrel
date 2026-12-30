@@ -332,6 +332,8 @@
 				const n = new Notification(e.title || t('cal.untitled'), { body: [when, e.location].filter(Boolean).join(' · '), icon: '/favicon.svg', tag: 'petrel-reminder-' + key });
 				n.onclick = () => {
 					window.focus();
+					const s = new Date(e.start);
+					store.calDate = new Date(s.getFullYear(), s.getMonth(), s.getDate());
 					store.showCalendar();
 					n.close();
 				};

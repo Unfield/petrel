@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { LENGTHS, REMINDERS, reminderText } from './eventdefaults';
 	import { i18n, t, type MessageKey } from '@ternkit/tern';
 	import { untrack } from 'svelte';
 	import { chooseLocale } from '$lib/shared.svelte';
@@ -51,7 +52,7 @@
 		read: { threads: ['m.s.threads', 'm.s.threadsSub'], tabs: ['m.s.tabs', 'm.s.tabsSub'], markRead: ['m.s.markRead', 'm.s.markReadSub'], advance: ['m.s.advance', 'm.s.advanceSub'], nudges: ['m.s.nudges', 'm.s.nudgesSub'], swipes: ['m.s.swipeRight', 'm.s.swipeLeft', 'm.s.swipeSub'] },
 		write: { replyAll: ['m.s.replyAll', 'm.s.replyAllSub', 'm.a.replyAll'], textStyle: ['m.s.textStyle', 'm.s.textStyleSub', 'm.c.font', 'm.c.size'], undoSend: ['m.s.undoSend', 'm.s.undoSendSub'], mailto: ['m.s.mailto', 'm.s.mailtoSub'] },
 		notify: { notify: ['m.s.notify', 'm.s.notifySub'], push: ['m.s.push', 'm.s.pushSub'], vipOnly: ['m.vip.only', 'm.vip.onlySub'] },
-		calendar: { workDays: ['m.s.workDays', 'm.s.workDaysSub'], monthWorkDays: ['m.s.monthWork', 'm.s.monthWorkSub'], workHours: ['m.s.workHours', 'm.s.workHoursSub'], zone2: ['m.s.zone2', 'm.s.zone2Sub'] },
+		calendar: { workDays: ['m.s.workDays', 'm.s.workDaysSub'], monthWorkDays: ['m.s.monthWork', 'm.s.monthWorkSub'], workHours: ['m.s.workHours', 'm.s.workHoursSub'], newEvents: ['m.s.newEvents', 'm.s.evLength', 'm.s.evReminder'], evEarly: ['m.s.evEarly', 'm.s.evEarlySub'], zone2: ['m.s.zone2', 'm.s.zone2Sub'] },
 		labels: { labels: ['m.s.labels', 'm.s.labelsSub'], highlights: ['m.hl.title', 'm.hl.sub'] },
 		steps: { steps: ['m.qs.title', 'm.qs.sub'] },
 		boxes: { boxes: ['m.a.mailboxes', 'm.s.boxesSub'], blocked: ['m.s.blocked', 'm.s.blockedNone'], sweeps: ['m.sw.list', 'm.sw.listNone'], io: ['m.io.title', 'm.io.sub'] },
@@ -96,7 +97,7 @@
 			store.prefs = p;
 			store.setPref('mode', p.mode);
 		};
-		back({ ...before, mode, preset, accent, density, layout, threads, rtl, tabs: undefined, undoSend: undefined, markRead: undefined, nudges: undefined, vipOnly: undefined, advance: undefined, swipeRight: undefined, swipeLeft: undefined, workStart: undefined, workEnd: undefined, workDays: undefined, monthWorkDays: undefined, zone2: undefined });
+		back({ ...before, mode, preset, accent, density, layout, threads, rtl, tabs: undefined, undoSend: undefined, markRead: undefined, nudges: undefined, vipOnly: undefined, advance: undefined, swipeRight: undefined, swipeLeft: undefined, workStart: undefined, workEnd: undefined, workDays: undefined, monthWorkDays: undefined, zone2: undefined, eventMinutes: undefined, eventEarly: undefined, eventReminder: undefined });
 		store.notify(t('m.s.resetDone'), () => back(before));
 	}
 
@@ -455,6 +456,28 @@
 								<div class="s-hint">{t('m.s.workHoursSub')}</div>
 							</div>
 						{/if}
+						{#if rows.has('newEvents')}
+							<div class="s-row">
+								<div class="s-label">{t('m.s.newEvents')}</div>
+								<div class="new-events" data-testid="new-events">
+									<label>{t('m.s.evLength')}<select value={store.prefs.eventMinutes ?? 60} onchange={(e) => set('eventMinutes', Number(e.currentTarget.value))}>
+										{#each LENGTHS as n (n)}<option value={n}>{t('m.s.evMinutes', { n })}</option>{/each}
+									</select></label>
+									<label>{t('m.s.evReminder')}<select value={store.prefs.eventReminder ?? 15} onchange={(e) => set('eventReminder', Number(e.currentTarget.value))}>
+										<option value={-1}>{t('cal.noReminder')}</option>
+										{#each REMINDERS as m (m)}<option value={m}>{reminderText(m)}</option>{/each}
+									</select></label>
+								</div>
+							</div>
+						{/if}
+						{#if rows.has('evEarly')}
+							<div class="s-row">
+								<button class="switch-row" onclick={() => set('eventEarly', !store.prefs.eventEarly)} role="switch" aria-checked={!!store.prefs.eventEarly} data-testid="event-early">
+									<div><div class="s-label" style="margin:0">{t('m.s.evEarly')}</div><div class="s-hint">{t('m.s.evEarlySub')}</div></div>
+									<span class={['switch', { on: store.prefs.eventEarly }]}></span>
+								</button>
+							</div>
+						{/if}
 						{#if rows.has('zone2')}
 							<div class="s-row">
 								<div class="s-label">{t('m.s.zone2')}</div>
@@ -670,7 +693,9 @@
 	.work-days button:hover { background: var(--surface-2); }
 	.work-days button.on { background: var(--accent-fill); border-color: var(--accent-fill); color: var(--accent-fg); font-weight: 600; }
 	.work-hours { display: flex; align-items: center; gap: 8px; }
-	.work-hours select, .zone2 { height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+	.new-events { display: flex; flex-wrap: wrap; gap: 10px 16px; }
+	.new-events label { display: grid; gap: 5px; font-size: 13px; color: var(--text-2); }
+	.work-hours select, .new-events select, .zone2 { height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 	.qs-step { margin-bottom: 12px; }
 	.io-pick, .io-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 	.io-pick select, .swipe-pick select { height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; max-width: 100%; }

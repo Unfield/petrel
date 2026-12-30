@@ -127,9 +127,14 @@ func reminderMessages(due []EventView, now time.Time, lang string) []PushMessage
 		if e.Location != "" {
 			body += " · " + e.Location
 		}
+		// The day it is on, in the browser's own zone.
+		at := e.Start.UTC().Format("2006-01-02T15:04:05Z")
+		if e.AllDay {
+			at = e.Start.Format("2006-01-02")
+		}
 		// The tag is the open tab's for the same reminder, so a browser
 		// that gets both shows one.
-		out = append(out, PushMessage{Title: title, Body: body, URL: "/mail?view=calendar", Tag: "petrel-reminder-" + e.UID + "@" + e.Start.Format(time.RFC3339Nano)})
+		out = append(out, PushMessage{Title: title, Body: body, URL: "/mail?view=calendar&date=" + at, Tag: "petrel-reminder-" + e.UID + "@" + e.Start.Format(time.RFC3339Nano)})
 	}
 	return out
 }

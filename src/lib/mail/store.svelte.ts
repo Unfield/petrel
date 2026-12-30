@@ -684,14 +684,17 @@ export class MailStore {
 
 	// ─── Address ───────────────────────────────────────────
 	// Every view has its own address: /mail?folder=…&account=…&open=…, or
-	// /mail?view=calendar. Going somewhere adds a history entry, so back,
+	// /mail?view=calendar&date=…. Going somewhere adds a history entry, so back,
 	// forward and reload return to it; smaller changes, such as the next
 	// message after archiving one, replace the entry.
 
 	/** The address of what's shown. */
 	href(): string {
 		const p = new URLSearchParams();
-		if (this.view === 'calendar') p.set('view', 'calendar');
+		if (this.view === 'calendar') {
+			p.set('view', 'calendar');
+			if (ymd(this.calDate) !== ymd(new Date())) p.set('date', ymd(this.calDate));
+		}
 		else if (this.view === 'files') p.set('view', 'files');
 		else if (this.view === 'contacts') {
 			p.set('view', 'contacts');
@@ -741,6 +744,10 @@ export class MailStore {
 			if (this.view !== 'contacts' || person !== this.person) this.showContacts(person, q.get('q') ?? '');
 		} else if (q.get('view') === 'calendar' || url.hash === '#calendar') {
 			if (this.view !== 'calendar') this.showCalendar();
+			// A day, or the moment something starts, by the clock here.
+			const at = q.get('date') ?? '';
+			const day = /^\d{4}-\d{2}-\d{2}$/.test(at) ? new Date(at + 'T00:00') : /^\d{4}-\d{2}-\d{2}T/.test(at) ? new Date(at) : null;
+			if (day && !isNaN(+day)) this.calDate = new Date(day.getFullYear(), day.getMonth(), day.getDate());
 			// A new event asked for from elsewhere, such as keel Chat:
 			// ?view=calendar&new=1&title=…&attendees=a@x,b@y&chat_room=!id
 			if (q.get('new') === '1') {

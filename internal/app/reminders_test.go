@@ -32,7 +32,7 @@ func TestDueReminders(t *testing.T) {
 	if msgs[0].Title != "standup" || msgs[0].Body != "In 10 Min. · Raum 2" || msgs[1].Body != "In 24 Std. · Raum 2" {
 		t.Fatalf("messages = %+v", msgs)
 	}
-	if msgs[0].URL != "/mail?view=calendar" || msgs[0].Tag != "petrel-reminder-standup@2026-12-22T10:00:00Z" {
+	if msgs[0].URL != "/mail?view=calendar&date=2026-12-22T10:00:00Z" || msgs[0].Tag != "petrel-reminder-standup@2026-12-22T10:00:00Z" {
 		t.Fatalf("url = %s, tag = %s", msgs[0].URL, msgs[0].Tag)
 	}
 	// The same event next week (a repeating one) is due again then.

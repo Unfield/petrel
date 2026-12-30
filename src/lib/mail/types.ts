@@ -124,6 +124,9 @@ export type Prefs = {
 	highlights?: Highlight[]; // colours for mail in the list, as Outlook's conditional formatting; the first that matches wins
 	swipeRight?: SwipeAction; // what swiping a row to the right does on a phone (default archive)
 	swipeLeft?: SwipeAction; // and to the left (default trash)
+	eventMinutes?: number; // how long a new event takes (default 60)
+	eventEarly?: boolean; // and ends five or ten minutes early, as Google's speedy meetings
+	eventReminder?: number; // minutes before a new event it reminds of itself; -1 not at all (default 15)
 	zone2?: string; // a second time zone beside the calendar's hours, as Outlook shows (IANA name)
 };
 

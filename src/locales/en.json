@@ -531,7 +531,13 @@
 			"textStyle_sample": "This is how your messages look.",
 			"textStyleSub": "For the text you write, not for your signature or the messages you quote.",
 			"labelName": "Name of the label",
-			"labelColor": "Color of {x}"
+			"labelColor": "Color of {x}",
+			"newEvents": "New events",
+			"evLength": "Length",
+			"evMinutes": "{n} minutes",
+			"evReminder": "Reminder",
+			"evEarly": "End a little early",
+			"evEarlySub": "New events end 5 minutes early, from an hour on 10: time for a break before the next one."
 		},
 		"p": {
 			"placeholder": "Type a command, folder or name…",
