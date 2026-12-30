@@ -411,6 +411,15 @@ func (m *MailAccounts) busyKept(ctx context.Context, d *bookingData, now time.Ti
 	return busy, nil
 }
 
+// KeepBusyForTest makes a page's calendars look read just now, and forgets
+// who tried to book.
+func KeepBusyForTest(page int64, busy []cal.Busy) {
+	busyCache.Lock()
+	defer busyCache.Unlock()
+	busyCache.m[page] = busyEntry{busy, time.Now()}
+	bookLimits.try = newWindow(bookLimits.try.max, bookLimits.try.span)
+}
+
 // booking finds the page at an address, if it is open. Who has booked
 // (token) still gets in to cancel after it closed.
 func (m *MailAccounts) booking(ctx context.Context, slug, token string) (*bookingData, error) {
@@ -463,9 +472,10 @@ type GuestBooking struct {
 }
 
 var bookLimits = struct {
-	look, client, guest, page, change *window
+	look, try, client, guest, page, change *window
 }{
 	look:   newWindow(120, 10*time.Minute), // page views, per client
+	try:    newWindow(30, 10*time.Minute),  // attempts to book, per client
 	client: newWindow(10, time.Hour),       // bookings, per client
 	guest:  newWindow(5, 24*time.Hour),     // bookings, per guest's address
 	page:   newWindow(60, 24*time.Hour),    // bookings, per page
@@ -569,6 +579,10 @@ func guestName(s string) (string, bool) {
 // calendar, with the guest invited, and a mail that tells the owner.
 func (m *MailAccounts) Book(ctx *kit.Ctx, in BookingInput) (Booked, error) {
 	var none Booked
+	// Every attempt counts, also for a time that isn't offered.
+	if wait := bookLimits.try.Take(kit.ClientIP(ctx.Request)); wait > 0 {
+		return none, tooMany(ctx, wait)
+	}
 	name, ok := guestName(in.Name)
 	if !ok {
 		return none, kit.Error(http.StatusBadRequest, tr(ctx, "e.bookName"))
@@ -582,24 +596,48 @@ func (m *MailAccounts) Book(ctx *kit.Ctx, in BookingInput) (Booked, error) {
 		w   *window
 		key string
 	}{{bookLimits.client, kit.ClientIP(ctx.Request)}, {bookLimits.guest, email}, {bookLimits.page, strconv.FormatInt(d.ID, 10)}}
-	for _, k := range keys {
-		if wait := k.w.Blocked(k.key); wait > 0 {
-			return none, tooMany(ctx, wait)
+	allowed := func() error {
+		for _, k := range keys {
+			if wait := k.w.Blocked(k.key); wait > 0 {
+				return tooMany(ctx, wait)
+			}
 		}
+		return nil
 	}
-	defer m.lockBookings(d.owner)()
-
-	now := time.Now()
+	if err := allowed(); err != nil {
+		return none, err
+	}
+	free := func(busy []cal.Busy) bool { return slices.ContainsFunc(d.slots(busy, time.Now()), in.Start.Equal) }
+	taken := kit.Error(http.StatusConflict, tr(ctx, "e.bookTaken"))
+	away := func(err error) error {
+		m.logger.Warn("booking: calendars unread", "page", d.ID, "error", err)
+		return kit.Error(http.StatusBadGateway, tr(ctx, "e.bookAway"))
+	}
+	// A time the page doesn't offer needs no look at the calendars, and one
+	// it just showed as taken no fresh one: those keep other guests waiting.
+	if !free(nil) {
+		return none, taken
+	}
 	tctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
+	if busy, err := m.busyKept(tctx, d, time.Now()); err != nil {
+		return none, away(err)
+	} else if !free(busy) {
+		return none, taken
+	}
+	defer m.lockBookings(d.owner)()
+	// Others may have booked while this one waited.
+	if err := allowed(); err != nil {
+		return none, err
+	}
+	now := time.Now()
 	busy, err := m.busyFor(tctx, d, now, "")
 	if err != nil {
-		m.logger.Warn("booking: calendars unread", "page", d.ID, "error", err)
-		return none, kit.Error(http.StatusBadGateway, tr(ctx, "e.bookAway"))
+		return none, away(err)
 	}
-	if !slices.ContainsFunc(d.slots(busy, now), in.Start.Equal) {
+	if !free(busy) {
 		forgetBusy(d.ID)
-		return none, kit.Error(http.StatusConflict, tr(ctx, "e.bookTaken"))
+		return none, taken
 	}
 	for _, k := range keys {
 		k.w.Add(k.key)

@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.37.1] - 2026-12-30
+
+### Fixed
+
+- Booking pages count every attempt to book, not only those that succeed, and turn down a time they don't offer without reading the calendars again. Nobody can keep other guests waiting that way.
+
 ## [0.37.0] - 2026-12-30
 
 ### Added
@@ -1032,7 +1038,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.37.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.37.1...HEAD
+[0.37.1]: https://github.com/Unfield/petrel/compare/v0.37.0...v0.37.1
 [0.37.0]: https://github.com/Unfield/petrel/compare/v0.36.0...v0.37.0
 [0.36.0]: https://github.com/Unfield/petrel/compare/v0.35.1...v0.36.0
 [0.35.1]: https://github.com/Unfield/petrel/compare/v0.35.0...v0.35.1

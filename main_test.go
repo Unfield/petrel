@@ -8,10 +8,12 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/Unfield/Tern/kit/kittest"
 
 	"petrel/internal/app"
+	"petrel/internal/cal"
 )
 
 // These tests run the whole app, as a browser would use it, against a
@@ -127,5 +129,47 @@ func TestDeleteUserLeavesNothing(t *testing.T) {
 		if gone != 0 || kept != 1 {
 			t.Errorf("%s: %d left, %d of the other's", table, gone, kept)
 		}
+	}
+}
+
+// TestBookingAttempts: a time that isn't offered is turned down without a
+// look at the calendars (here none can be read, which is a 502), and every
+// attempt counts.
+func TestBookingAttempts(t *testing.T) {
+	c := newClient(t)
+	c.PostForm("/signup", url.Values{"name": {"Ada"}, "email": {"ada@petrel.test"}, "password": {"a long enough password"}})
+	hours := strings.TrimSuffix(strings.Repeat(`{"on":true,"from":540,"to":1020},`, 7), ",")
+	if _, err := app.Current.DB.Exec(`INSERT INTO booking_pages (user_id, slug, data, created_at) VALUES (1, 'chat', ?, 0)`,
+		`{"active":true,"title":"Chat","calendar":"1~x","minutes":30,"zone":"UTC","horizon":14,"accounts":[1],"hours":[`+hours+`]}`); err != nil {
+		t.Fatal(err)
+	}
+	var page int64
+	if err := app.Current.DB.QueryRow(`SELECT id FROM booking_pages WHERE slug = 'chat'`).Scan(&page); err != nil {
+		t.Fatal(err)
+	}
+	day := time.Now().UTC().AddDate(0, 0, 3)
+	at := func(hour int) time.Time {
+		return time.Date(day.Year(), day.Month(), day.Day(), hour, 0, 0, 0, time.UTC)
+	}
+	book := func(start time.Time) int {
+		return api(t, c, "POST", "/api/book", map[string]any{"slug": "chat", "start": start, "zone": "UTC", "name": "Mia", "email": "mia@x.test"}, nil)
+	}
+	app.KeepBusyForTest(page, []cal.Busy{{Start: at(10), End: at(11)}})
+	for _, x := range []struct {
+		what  string
+		start time.Time
+		want  int
+	}{{"at night", at(3), 409}, {"past", at(10).AddDate(0, 0, -9), 409}, {"taken", at(10), 409}, {"free, but the calendars are away", at(14), 502}} {
+		if got := book(x.start); got != x.want {
+			t.Errorf("%s: %d, want %d", x.what, got, x.want)
+		}
+	}
+	for range 26 {
+		if got := book(at(10)); got != 409 {
+			t.Fatalf("taken: %d", got)
+		}
+	}
+	if got := book(at(10)); got != 429 {
+		t.Errorf("after 30 attempts: %d", got)
 	}
 }
