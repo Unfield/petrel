@@ -184,6 +184,9 @@ type Message struct {
 	// who they claim (DMARC failed, or SPF failed with no DKIM pass), as
 	// Gmail's "Be careful with this message".
 	Spoofed bool `json:"spoofed,omitempty"`
+	// Proven: the receiving server established that it comes from the
+	// sender's domain. Neither is set when nothing is known.
+	Proven bool `json:"proven,omitempty"`
 	// Vote is the choices the sender asks to vote between (VoteHeader), as
 	// Outlook's voting buttons.
 	Vote []string `json:"vote,omitempty"`

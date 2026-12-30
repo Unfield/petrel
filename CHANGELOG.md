@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.41.1] - 2026-12-30
+
+### Security
+
+- A changed invitation or a guest's answer changes your calendar by itself only if your mail server proved who sent it (DMARC, or DKIM or SPF for the sender's domain). Before, it was enough that nothing spoke against the sender, so a guest could have moved an event in the organizer's name. Without proof, Petrel asks you first. That includes mailboxes whose server notes its checks where a sender could have written them too, as Gmail's does.
+
 ## [0.41.0] - 2026-12-30
 
 ### Added
@@ -1115,7 +1121,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.41.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.41.1...HEAD
+[0.41.1]: https://github.com/Unfield/petrel/compare/v0.41.0...v0.41.1
 [0.41.0]: https://github.com/Unfield/petrel/compare/v0.40.0...v0.41.0
 [0.40.0]: https://github.com/Unfield/petrel/compare/v0.39.0...v0.40.0
 [0.39.0]: https://github.com/Unfield/petrel/compare/v0.38.2...v0.39.0

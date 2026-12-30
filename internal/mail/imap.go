@@ -658,6 +658,7 @@ func (p *imapProvider) Get(ctx context.Context, id string) (*Message, error) {
 		msg.Important = importantOf(pr.header.Get("Importance"), pr.header.Get("X-Priority"), pr.header.Get("Priority"))
 		msg.PGP = hasPGP(msg)
 		msg.Spoofed = Spoofed(pr.header.Get("Authentication-Results"))
+		msg.Proven = proven(fieldsOf(pr.header), msg.From)
 		if msg.Attachments == nil {
 			msg.Attachments = []Attachment{}
 		}

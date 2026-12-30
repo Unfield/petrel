@@ -22,8 +22,9 @@ type Ev = { title: string; start: string; end: string; uid: string };
 const events = async (from: Date, to: Date) => (await (await page.request.get(`/api/cal/events?from=${from.toISOString()}&to=${to.toISOString()}`)).json()) as Ev[];
 
 /** Puts a message with a calendar file into the inbox. */
-async function arrive(subject: string, method: string, cal: string) {
-	const raw = [`From: Mia Winter <mia@example.com>`, 'To: empty@petrel.test', `Subject: ${subject}`, `Date: ${new Date().toUTCString()}`, `Message-ID: <${subject.replace(/\W/g, '')}@example.com>`, 'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary=b', '', '--b', 'Content-Type: text/plain', '', 'See the event.', '--b', `Content-Type: text/calendar; charset=utf-8${method ? `; method=${method}` : ''}`, 'Content-Disposition: attachment; filename=event.ics', '', cal + '--b--', ''].join('\r\n');
+const PASS = 'Authentication-Results: mx.petrel.test; dmarc=pass header.from=example.com';
+async function arrive(subject: string, method: string, cal: string, checks = PASS) {
+	const raw = [...(checks ? [checks] : []), `From: Mia Winter <mia@example.com>`, 'To: empty@petrel.test', `Subject: ${subject}`, `Date: ${new Date().toUTCString()}`, `Message-ID: <${subject.replace(/\W/g, '')}@example.com>`, 'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary=b', '', '--b', 'Content-Type: text/plain', '', 'See the event.', '--b', `Content-Type: text/calendar; charset=utf-8${method ? `; method=${method}` : ''}`, 'Content-Disposition: attachment; filename=event.ics', '', cal + '--b--', ''].join('\r\n');
 	const [acc] = (await (await page.request.get('/api/mail/accounts')).json()) as { id: number; mailboxes: { id: string; role: string }[] }[];
 	const res = await page.request.post(`/api/mail/import?account=${acc.id}&mailbox=${encodeURIComponent(acc.mailboxes.find((b) => b.role === 'inbox')!.id)}`, { multipart: { file: { name: 'm.eml', mimeType: 'message/rfc822', buffer: Buffer.from(raw) } } });
 	expect(res.ok(), await res.text()).toBe(true);
@@ -317,6 +318,14 @@ test('a changed invitation says what changed, and the calendar follows', async (
 	await expect(card().getByTestId('invite-taken')).toBeVisible();
 	expect(await answer()).toBe('ACCEPTED');
 	expect((await mine())[0].location).toBe('Room 7');
+
+	// Nothing proves who sent it: only when asked to.
+	for (const [i, checks] of ['', 'Authentication-Results: mx.petrel.test; dkim=pass header.d=eve.test; dmarc=none', `Received: from eve by mx.petrel.test\r\n${PASS}`].entries()) {
+		await arrive(`Kick forged ${i} ${tag}`, 'REQUEST', ics('REQUEST', lines(3 + i, to, ['LOCATION:Room 9'])), checks);
+		await expect(card().getByTestId('invite-new')).toBeVisible();
+		await expect(card().getByTestId('invite-taken')).toHaveCount(0);
+		expect((await mine())[0].location).toBe('Room 7');
+	}
 
 	// Sent by someone else than the organizer: only when asked to.
 	const other = (seq: number, at: Date) => lines(seq, at, [], 'eve@example.com').map((l) => l.replace(`UID:up-`, 'UID:eve-'));

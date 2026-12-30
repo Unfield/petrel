@@ -828,9 +828,11 @@ func (m *MailAccounts) changedInvite(ctx context.Context, userID, account int64,
 	v.Trusted = surely(msg, role, v.Event.Organizer.Email)
 }
 
-// surely tells whether nothing speaks against a message being from email.
+// surely tells whether a message is proven to be from email: enough to change
+// the calendar without asking. Guests know an event's ID, so any of them could
+// write as the organizer.
 func surely(msg *mail.Message, role, email string) bool {
-	return !msg.Spoofed && role != "spam" && role != "trash" && len(msg.From) == 1 && strings.EqualFold(msg.From[0].Email, email)
+	return msg.Proven && !msg.Spoofed && role != "spam" && role != "trash" && len(msg.From) == 1 && strings.EqualFold(msg.From[0].Email, email)
 }
 
 // TakeUpdate brings an event in my calendar up to date with a later

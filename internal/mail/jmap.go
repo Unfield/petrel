@@ -339,6 +339,7 @@ type jmapEmail struct {
 	Autocrypt     *string              `json:"header:Autocrypt:asText"`
 	Vote          *string              `json:"header:X-Petrel-Vote:asText"`
 	AuthResults   []string             `json:"header:Authentication-Results:asText:all"`
+	Headers       []field              `json:"headers"`
 	ReceiptTo     *string              `json:"header:Disposition-Notification-To:asText"`
 	Importance    *string              `json:"header:Importance:asText"`
 	XPriority     *string              `json:"header:X-Priority:asText"`
@@ -657,7 +658,7 @@ func (p *jmapProvider) getEmail(ctx context.Context, id string) (*jmapEmail, err
 		return nil, err
 	}
 	props := append(append([]string{}, summaryProps...), "bcc", "replyTo", "inReplyTo", "references", "textBody", "htmlBody", "attachments", "bodyValues", "blobId",
-		"header:List-Unsubscribe:asURLs", "header:List-Unsubscribe-Post:asText", "header:Autocrypt:asText", "header:X-Petrel-Vote:asText", "header:Disposition-Notification-To:asText", "header:Authentication-Results:asText:all", "bodyStructure")
+		"header:List-Unsubscribe:asURLs", "header:List-Unsubscribe-Post:asText", "header:Autocrypt:asText", "header:X-Petrel-Vote:asText", "header:Disposition-Notification-To:asText", "header:Authentication-Results:asText:all", "headers", "bodyStructure")
 	res, err := p.call(ctx, nil, invocation{"Email/get", map[string]any{
 		"accountId": acc, "ids": []string{id}, "properties": props,
 		"fetchTextBodyValues": true, "fetchHTMLBodyValues": true, "maxBodyValueBytes": 4 << 20,
@@ -698,6 +699,7 @@ func (p *jmapProvider) Get(ctx context.Context, id string) (*Message, error) {
 		// The first is the topmost: the one the receiving server added.
 		m.Spoofed = Spoofed(e.AuthResults[0])
 	}
+	m.Proven = proven(e.Headers, m.From)
 	if e.ReceiptTo != nil {
 		m.ReceiptTo = receiptOf(*e.ReceiptTo)
 	}
