@@ -992,3 +992,45 @@ test('an event: undone, right-clicked, double-clicked, deleted by key, and a dra
 	await menu.getByRole('menuitem', { name: 'Delete' }).click();
 	await expect(ev(t)).toHaveCount(0);
 });
+
+test('Alt while dragging copies an event, by week and by month', async () => {
+	await page.goto('/mail?view=calendar&date=2027-06-16');
+	await expect(cols()).toHaveCount(7);
+	await expect(page.locator('.cal-head .spinner')).toBeHidden();
+	const t = 'Copy ' + randomUUID().slice(0, 4);
+	await draw(1, 9, 10);
+	await dialog().locator('.ev-title').fill(t);
+	await dialog().getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(ev(t)).toHaveCount(1);
+	const day = await where(t);
+	await page.keyboard.down('Alt');
+	const b = (await ev(t).boundingBox())!;
+	const w = (await cols().first().boundingBox())!.width;
+	await page.mouse.move(b.x + 15, b.y + 12);
+	await page.mouse.down();
+	await page.mouse.move(b.x + 15 + 2 * w, b.y + 12 + 2 * HOUR, { steps: 5 });
+	await expect(ev(t)).toHaveCount(2); // it stays, and the copy is on its way
+	await shot('copying');
+	await page.mouse.up();
+	await page.keyboard.up('Alt');
+	await expect.poll(() => where(t)).toBe(`${day},${Number(day) + 2}`);
+	await expect(dialog()).toHaveCount(0);
+	await expect(page.locator('.cal-head .spinner')).toBeHidden();
+	await page.locator('.toast.show').getByRole('button', { name: 'Undo' }).click();
+	await expect.poll(() => where(t)).toBe(day);
+	// In the month.
+	await press('m');
+	const chip = page.locator('.mday .chip-ev', { hasText: t });
+	await expect(chip).toHaveCount(1);
+	await page.keyboard.down('Alt');
+	await chip.hover();
+	await page.mouse.down();
+	const to = (await page.locator('.mday').nth(9).boundingBox())!;
+	await page.mouse.move(to.x + 20, to.y + to.height - 12, { steps: 5 });
+	await page.mouse.up();
+	await page.keyboard.up('Alt');
+	await expect(chip).toHaveCount(2);
+	await expect(page.locator('.mday').nth(9).locator('.chip-ev', { hasText: t })).toHaveCount(1);
+	await press('w');
+	await page.goto('/mail');
+});

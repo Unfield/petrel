@@ -689,7 +689,9 @@
 	// the month it moves by days. Only my own events, not someone else's
 	// invitation or a shared calendar's.
 	const QUARTER = HOUR / 4;
-	let drag = $state<{ key: string; dy: number; dh: number; dx: number; px: number } | null>(null);
+	let drag = $state<{ key: string; dy: number; dh: number; dx: number; px: number; copy?: boolean } | null>(null);
+	/** Alt while dragging makes a copy, or Ctrl, as in Outlook. */
+	const copies = (m: PointerEvent) => m.altKey || m.ctrlKey;
 	let moved = false;
 	function mayMove(e: CalEvent) {
 		return mayInvite(toEdit(e));
@@ -708,7 +710,7 @@
 			const dx = resize ? 0 : Math.max(-from, Math.min(cols.length - 1 - from, Math.round((m.clientX - x0) / width)));
 			if (!moved && Math.abs(m.clientY - y0) < 4 && Math.abs(m.clientX - x0) < 4) return;
 			moved = true;
-			drag = resize ? { key, dy: 0, dh: dy, dx: 0, px: 0 } : { key, dy, dh: 0, dx, px: dx * width };
+			drag = resize ? { key, dy: 0, dh: dy, dx: 0, px: 0 } : { key, dy, dh: 0, dx, px: dx * width, copy: copies(m) };
 		};
 		const onup = (u: PointerEvent) => {
 			removeEventListener('pointermove', onmove);
@@ -726,12 +728,20 @@
 			const s = new Date(+addDays(new Date(e.start), days) + by);
 			let en = new Date(+addDays(new Date(e.end), days) + by + (d.dh / HOUR) * 3600e3);
 			if (en <= s) en = new Date(+s + 15 * 60e3);
-			void move(e, s, en);
+			void (d.copy ? copyTo : move)(e, s, en);
 		};
 		addEventListener('pointermove', onmove);
 		addEventListener('pointerup', onup);
 		addEventListener('pointercancel', onup);
 		escapable(onup);
+	}
+
+	/** A copy of an event at another time; one with people is looked at
+	 * first, as they'd be invited. */
+	async function copyTo(e: CalEvent, start: Date, end: Date) {
+		const c: Edit = { ...toEdit({ ...e, rule: undefined, start: start.toISOString(), end: end.toISOString() }), id: '', occurrence: undefined, exception: undefined, uid: crypto.randomUUID(), repeat: '', rule: undefined, url: '', organizer: undefined };
+		if (c.attendees.length) return edit({ ...c, attendees: c.attendees.map((a) => ({ ...a, status: 'NEEDS-ACTION' })) });
+		if (await persist(c, '', () => void store.dropEvent(c.uid))) load();
 	}
 
 	/** Moves an event there, shown at once; Undo puts it back. */
@@ -788,7 +798,7 @@
 	}
 
 	// Dragging to another day of the month.
-	let carried = $state<{ e: CalEvent | Task; from: number; over: number } | null>(null);
+	let carried = $state<{ e: CalEvent | Task; from: number; over: number; copy: boolean } | null>(null);
 	function carry(ev: PointerEvent, e: CalEvent | Task, d: Date) {
 		const task = !('start' in e);
 		if (ev.button !== 0 || ev.pointerType === 'touch' || (!task && !mayMove(e))) return;
@@ -798,7 +808,7 @@
 			if (!moved && Math.hypot(m.clientX - x0, m.clientY - y0) < 5) return;
 			moved = true;
 			const over = document.elementsFromPoint(m.clientX, m.clientY).find((x): x is HTMLElement => x.matches('.mday, .allday'))?.dataset.day;
-			carried = { e, from: +d, over: over ? Number(over) : (carried?.over ?? +d) };
+			carried = { e, from: +d, over: over ? Number(over) : (carried?.over ?? +d), copy: !task && copies(m) };
 		};
 		const onup = (u: PointerEvent) => {
 			removeEventListener('pointermove', onmove);
@@ -810,7 +820,7 @@
 			const days = c ? Math.round((c.over - c.from) / 864e5) : 0;
 			if (!days || u.type !== 'pointerup') return;
 			if (task) void store.saveTask(e, { due: ymd(addDays(d, days)) + 'T00:00:00Z' });
-			else void move(e, addDays(new Date(e.start), days), addDays(new Date(e.end), days));
+			else void (c!.copy ? copyTo : move)(e, addDays(new Date(e.start), days), addDays(new Date(e.end), days));
 		};
 		addEventListener('pointermove', onmove);
 		addEventListener('pointerup', onup);
@@ -1002,13 +1012,13 @@
 		<div class="gap"></div>
 	{:else if 'bar' in x}
 		{const { e, span, before, after } = $derived(x.bar)}
-		<button class={['chip-ev solid bar', look(e), { before, after, carried: carried?.e === e }]} style:--c={e.color} style:--span={span} onpointerdown={(ev) => carry(ev, e, heldDay(ev, d, span))} onclick={(ev) => open(e, ev)} {@attach acts(e)} title={tip(e)}>{#if !e.allDay && !before}<i>{time(new Date(e.start))}</i>{/if}{@render lock(e)}{e.title || t('cal.untitled')}</button>
+		<button class={['chip-ev solid bar', look(e), { before, after, carried: carried?.e === e && !carried.copy }]} style:--c={e.color} style:--span={span} onpointerdown={(ev) => carry(ev, e, heldDay(ev, d, span))} onclick={(ev) => open(e, ev)} {@attach acts(e)} title={tip(e)}>{#if !e.allDay && !before}<i>{time(new Date(e.start))}</i>{/if}{@render lock(e)}{e.title || t('cal.untitled')}</button>
 	{:else if 'cake' in x}
 		{@render cake(x.cake)}
 	{:else if 'task' in x}
 		{@render taskChip(x.task, d)}
 	{:else}
-		<button class={['chip-ev', look(x.e), { carried: carried?.e === x.e }]} style:--c={x.e.color} onpointerdown={(ev) => carry(ev, x.e, d)} onclick={(ev) => open(x.e, ev)} {@attach acts(x.e)} title={tip(x.e)}><i>{time(new Date(x.e.start))}</i>{@render lock(x.e)}{x.e.title || t('cal.untitled')}</button>
+		<button class={['chip-ev', look(x.e), { carried: carried?.e === x.e && !carried.copy }]} style:--c={x.e.color} onpointerdown={(ev) => carry(ev, x.e, d)} onclick={(ev) => open(x.e, ev)} {@attach acts(x.e)} title={tip(x.e)}><i>{time(new Date(x.e.start))}</i>{@render lock(x.e)}{x.e.title || t('cal.untitled')}</button>
 	{/if}
 {/snippet}
 
@@ -1146,9 +1156,10 @@
 						{const key = $derived(p.e.id + p.e.start)}
 						{const g = $derived(drag?.key === key ? drag : null)}
 						{const movable = $derived(mayMove(p.e))}
+						{#if g?.copy}<div class={['ev', look(p.e)]} aria-hidden="true" style:--c={p.e.color} style:top="{p.top}px" style:height="{p.height}px" style:left="calc({(p.col / p.cols) * 100}% + 2px)" style:width="calc({(p.span / p.cols) * 100}% - 4px)"><b>{p.e.title || t('cal.untitled')}</b><span>{time(new Date(p.e.start))}</span></div>{/if}
 						<button
 							title={tip(p.e)}
-							class={['ev', look(p.e), { movable, dragging: !!g, short: p.height + (g?.dh ?? 0) < 36, tight: p.cols > 3 && view !== 'day' }]}
+							class={['ev', look(p.e), { movable, dragging: !!g, copying: g?.copy, short: p.height + (g?.dh ?? 0) < 36, tight: p.cols > 3 && view !== 'day' }]}
 							style:--c={p.e.color}
 							style:top="{p.top + (g?.dy ?? 0)}px"
 							style:height="{Math.max(QUARTER, p.height + (g?.dh ?? 0))}px"
@@ -1362,6 +1373,7 @@
 	.chip-task button { border: 0; background: none; padding: 0; font: inherit; color: var(--accent-ink); cursor: pointer; display: grid; flex: none; }
 	.chip-task .tname { display: block; flex: 1; min-width: 0; color: var(--text); text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.chip-task.done .tname { text-decoration: line-through; color: var(--text-3); }
+	.ev.copying { cursor: copy; }
 	.chip-task.carried { opacity: .45; }
 	.alist .chip-task { font-size: 14px; padding: 5px 5px; gap: 8px; }
 	.allday.over, .mday.over { background: var(--accent-soft); }

@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { readFile } from 'node:fs/promises';
 
 // Needs `go run ./cmd/devmail`: PETREL_DEVMAIL=1 npm run test:e2e
 test.skip(!process.env.PETREL_DEVMAIL, 'needs cmd/devmail');
@@ -149,4 +150,64 @@ test('on a phone', async () => {
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 	await page.getByTestId('files-layout').click();
 	await shot('phone-list');
+});
+
+test('several at once: as one ZIP, in one email', async () => {
+	await page.setViewportSize({ width: 1280, height: 860 });
+	await page.goto('/mail?view=files');
+	if (await grid().evaluate((g) => g.classList.contains('rows'))) await page.getByTestId('files-layout').click();
+	const bar = page.getByTestId('files-picked');
+	await expect(card('IMG_2041.png')).toBeVisible();
+	await card('IMG_2041.png').hover();
+	await card('IMG_2041.png').getByRole('checkbox').click();
+	await card('IMG_2042.png').locator('.fcard-main').click({ modifiers: ['ControlOrMeta'] });
+	await expect(page.getByTestId('lightbox')).toHaveCount(0);
+	await expect(bar).toContainText('2 files selected');
+	await shot('picked');
+	await card('IMG_2042.png').click({ button: 'right' });
+	await expect(page.getByTestId('file-menu').getByRole('menuitem').first()).toHaveText('Download (2)');
+	await page.keyboard.press('Escape');
+	await expect(bar).toBeVisible(); // only the menu closed
+	const down = page.waitForEvent('download');
+	await bar.getByRole('button', { name: 'Download' }).click();
+	const file = await down;
+	expect(file.suggestedFilename()).toMatch(/^Files \d{4}-\d\d-\d\d\.zip$/);
+	const zip = (await readFile(await file.path())).toString('latin1');
+	expect(zip.startsWith('PK')).toBe(true);
+	for (const n of ['IMG_2041.png', 'IMG_2042.png']) expect(zip).toContain(n);
+	await expect(bar).toHaveCount(0);
+	// From one to another, and what a search hides isn't meant.
+	await card('IMG_2041.png').locator('.fcard-main').focus();
+	await page.keyboard.press('x');
+	await expect(bar).toContainText('1 file selected');
+	await page.keyboard.press('ControlOrMeta+a');
+	const all = await grid().locator('.fcard').count();
+	await expect(bar).toContainText(`${all} files selected`);
+	await page.keyboard.press('Escape');
+	await expect(bar).toHaveCount(0);
+	await grid().locator('.fcard-main').first().focus();
+	await page.keyboard.press('Shift+ArrowRight');
+	await expect(bar).toContainText('2 files selected');
+	await page.keyboard.press('Escape');
+	const [a, b] = [grid().locator('.fcard').nth(0), grid().locator('.fcard').nth(2)];
+	await a.locator('.fcard-main').click({ modifiers: ['ControlOrMeta'] });
+	await b.locator('.fcard-main').click({ modifiers: ['Shift'] });
+	await expect(bar).toContainText('3 files selected');
+	const three = (await names()).slice(0, 3);
+	await bar.getByRole('button', { name: 'Send' }).click();
+	for (const n of three) await expect(page.locator('.compose')).toContainText(n);
+	await expect(bar).toHaveCount(0);
+	await shot('send-several');
+	await page.locator('.compose').getByRole('button', { name: /discard|delete/i }).first().click();
+	// One that is gone meanwhile is said.
+	const id = await page.evaluate(async () => (await (await fetch('/api/mail/messages?account=all&mailbox=all&attachments=true')).json()).messages.find((m: { files: string[] }) => m.files?.includes('IMG_2041.png')).id);
+	const res = await page.request.post('/api/mail/attachments', { headers: { origin: new URL(page.url()).origin }, data: [{ id, name: 'IMG_2041.png' }, { id, name: 'gone.pdf' }] });
+	expect(res.status()).toBe(200);
+	expect((await res.body()).readUInt16LE((await res.body()).length - 12)).toBe(1);
+	expect((await page.request.post('/api/mail/attachments', { headers: { origin: new URL(page.url()).origin }, data: [] })).status()).toBe(400);
+	await page.setViewportSize({ width: 390, height: 780 });
+	await card('IMG_2041.png').getByRole('checkbox').click();
+	await shot('phone-picked');
+	await page.goto('/mail');
+	await page.setViewportSize({ width: 1280, height: 860 });
 });

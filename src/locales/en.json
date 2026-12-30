@@ -1060,7 +1060,12 @@
 			"looking": "Searching older mail…",
 			"back": "Searched back to {x}.",
 			"older": "Search older mail",
-			"open": "Open"
+			"open": "Open",
+			"picked": "{n, plural, one {# file selected} other {# files selected}}",
+			"pick": "Select {x}",
+			"sendShort": "Send",
+			"zipFailed": "The files couldn’t be downloaded. Try again.",
+			"zipSome": "Only {n} of {all} files are in the ZIP. The others are no longer in their emails."
 		},
 		"vote": {
 			"ask": "The sender asks you to vote.",
@@ -1285,7 +1290,8 @@
 		"feedUnreachable": "This calendar’s server can’t be reached.",
 		"calPrivate": "This event is private. Only the owner of the calendar can change it.",
 		"noOriginal": "The original message is no longer in Sent.",
-		"folderInside": "A folder can’t go inside itself."
+		"folderInside": "A folder can’t go inside itself.",
+		"zipFiles": "Choose up to {n} files to download at once."
 	},
 	"acc": {
 		"settings": {

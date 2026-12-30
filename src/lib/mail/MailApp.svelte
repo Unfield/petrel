@@ -480,7 +480,7 @@
 			store.items.forEach((i) => store.checked.add(i.id));
 			return;
 		}
-		if (mod && store.view === 'contacts') return void store.viewKeys?.(e);
+		if (mod && (store.view === 'contacts' || store.view === 'files')) return void store.viewKeys?.(e);
 		if (mod) return;
 		// The calendar has its own; g and ? work everywhere.
 		if (store.view === 'calendar' && !prefix && e.key !== 'g' && e.key !== '?') return store.calKeys?.(e);

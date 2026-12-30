@@ -4,15 +4,19 @@ package attachments
 
 import (
 	"archive/zip"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"mime"
+	"net/http"
 	"path"
 	"strings"
 
 	"github.com/Unfield/Tern/kit"
 
 	"petrel/internal/app"
+	"petrel/internal/mail"
 )
 
 var Access = kit.SignedIn
@@ -49,18 +53,85 @@ func GET(ctx *kit.Ctx) error {
 	used := map[string]bool{}
 	for _, i := range files {
 		a := msg.Attachments[i]
-		att, body, err := p.Attachment(ctx, id, a.ID)
-		if err != nil {
+		if err := add(ctx, z, p, msg, id, a.ID, i, used); err != nil {
 			// Headers are out: the ZIP ends with what came so far.
 			break
 		}
-		name := Unique(FileName(att.Name, i), used)
-		f, err := z.CreateHeader(&zip.FileHeader{Name: name, Method: zip.Deflate, Modified: msg.Date})
-		if err == nil {
-			_, err = io.Copy(f, body)
+	}
+	return z.Close()
+}
+
+// add writes one attachment into the ZIP. An error with nothing written
+// yet is errNotThere, and the ZIP can go on.
+func add(ctx *kit.Ctx, z *zip.Writer, p mail.Provider, msg *mail.Message, id, part string, i int, used map[string]bool) error {
+	att, body, err := p.Attachment(ctx, id, part)
+	if err != nil {
+		return errNotThere{err}
+	}
+	defer body.Close()
+	f, err := z.CreateHeader(&zip.FileHeader{Name: Unique(FileName(att.Name, i), used), Method: zip.Deflate, Modified: msg.Date})
+	if err != nil {
+		return err
+	}
+	_, err = io.Copy(f, body)
+	return err
+}
+
+type errNotThere struct{ error }
+
+// maxFiles is how many files of several messages go into one ZIP.
+const maxFiles = 200
+
+// POST downloads files of several messages, chosen in Files, as one ZIP. The
+// ZIP has those that are still there; the caller counts them.
+func POST(ctx *kit.Ctx) error {
+	var in []struct{ ID, Name string }
+	if json.NewDecoder(ctx.Request.Body).Decode(&in) != nil || len(in) == 0 || len(in) > maxFiles {
+		return kit.Error(http.StatusBadRequest, ctx.T("e.zipFiles", map[string]any{"n": maxFiles}))
+	}
+	type source struct {
+		p   mail.Provider
+		id  string
+		msg *mail.Message
+	}
+	from := map[string]source{}
+	for _, f := range in {
+		if _, ok := from[f.ID]; ok {
+			continue
 		}
-		body.Close()
+		account, id, ok := app.SplitID(f.ID)
+		if !ok {
+			return kit.NotFound()
+		}
+		p, _, err := app.Current.Mail.Provider(ctx, app.UserID(ctx), account)
 		if err != nil {
+			return app.MailError(ctx, err)
+		}
+		s := source{p: p, id: id}
+		if s.msg, err = p.Get(ctx, id); err != nil && !errors.Is(err, mail.ErrNotFound) {
+			return app.MailError(ctx, err)
+		}
+		from[f.ID] = s
+	}
+	w := ctx.Writer()
+	w.Header().Set("Content-Type", "application/zip")
+	w.Header().Set("Cache-Control", "private, no-store")
+	z := zip.NewWriter(w)
+	used := map[string]bool{}
+	for i, f := range in {
+		s := from[f.ID]
+		if s.msg == nil {
+			continue
+		}
+		for _, a := range s.msg.Attachments {
+			if a.Name != f.Name {
+				continue
+			}
+			err := add(ctx, z, s.p, s.msg, s.id, a.ID, i, used)
+			var gone errNotThere
+			if err != nil && !errors.As(err, &gone) {
+				return nil // cut short: without its end it is no ZIP
+			}
 			break
 		}
 	}

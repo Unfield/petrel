@@ -1060,7 +1060,12 @@
 			"looking": "Ältere E-Mails werden durchsucht …",
 			"back": "Durchsucht bis {x}.",
 			"older": "Weiter zurück suchen",
-			"open": "Öffnen"
+			"open": "Öffnen",
+			"picked": "{n, plural, one {# Datei ausgewählt} other {# Dateien ausgewählt}}",
+			"pick": "{x} auswählen",
+			"sendShort": "Senden",
+			"zipFailed": "Die Dateien konnten nicht heruntergeladen werden. Versuch es noch einmal.",
+			"zipSome": "Nur {n} von {all} Dateien sind im ZIP. Die anderen sind nicht mehr in ihren E-Mails."
 		},
 		"vote": {
 			"ask": "Der Absender bittet dich um eine Abstimmung.",
@@ -1285,7 +1290,8 @@
 		"feedUnreachable": "Der Server dieses Kalenders ist nicht erreichbar.",
 		"calPrivate": "Dieser Termin ist privat. Nur wem der Kalender gehört, kann ihn ändern.",
 		"noOriginal": "Die ursprüngliche Nachricht liegt nicht mehr unter „Gesendet“.",
-		"folderInside": "Ein Ordner kann nicht in sich selbst liegen."
+		"folderInside": "Ein Ordner kann nicht in sich selbst liegen.",
+		"zipFiles": "Wähle höchstens {n} Dateien auf einmal zum Herunterladen."
 	},
 	"acc": {
 		"settings": {

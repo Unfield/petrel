@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Select several files in Files, with the box on each, Ctrl or Shift and a click, Shift and the arrows, X or Ctrl+A: download them as one ZIP, send them in one email or save them to keel Office together.
+- Hold Alt or Ctrl while dragging an event in the calendar to copy it to another time or day. One with guests opens first, before anyone is invited.
+
 ## [0.34.0] - 2026-12-30
 
 ### Added

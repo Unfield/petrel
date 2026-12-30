@@ -3,7 +3,7 @@
 	// file by name, sender or kind, look at it, send it on, save it to keel
 	// Office or go to the email it came with.
 	import { onMount } from 'svelte';
-	import { SvelteMap } from 'svelte/reactivity';
+	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 	import { t, type MessageKey } from '@ternkit/tern';
 	import Icon from './Icon.svelte';
 	import Lightbox from './Lightbox.svelte';
@@ -14,7 +14,7 @@
 	import { editable, editCopy, keepFiles } from './provider';
 	import type { MailStore } from './store.svelte';
 	import type { Attachment, Summary } from './types';
-	import { dateGroup, display, fmtLong, fmtShort, locale, fileExt } from './util';
+	import { dateGroup, display, fmtLong, fmtShort, locale, fileExt, ymd } from './util';
 
 	let { store }: { store: MailStore } = $props();
 
@@ -241,16 +241,76 @@
 			busy = '';
 		}
 	}
-	const send = (e: Entry) =>
-		withFile(e, (a) => store.compose({ accountId: e.m.accountId, subject: a.name.replace(/\.[^.]+$/, ''), attachments: [{ key: Date.now(), name: a.name, size: a.size, type: a.type, message: e.m.id, part: a.id }] }));
+	const some = (n: number) => t('m.files.picked', { n });
+	/** Does something with several files, once their messages are here. */
+	async function withFiles(list: Entry[], then: (all: Attachment[]) => unknown) {
+		if (list.length === 1) return withFile(list[0], (a) => void then([a]));
+		working = true;
+		try {
+			const all: Attachment[] = [];
+			for (const e of list) all.push(await attachment(e));
+			await then(all);
+		} catch (err) {
+			store.notify((err as Error).message, undefined, true);
+		} finally {
+			working = false;
+		}
+	}
+	const send = (list: Entry[]) =>
+		withFiles(list, (all) => {
+			const key = Date.now();
+			store.compose({ accountId: list[0].m.accountId, subject: all.length === 1 ? all[0].name.replace(/\.[^.]+$/, '') : '', attachments: all.map((a, i) => ({ key: key + i, name: a.name, size: a.size, type: a.type, message: list[i].m.id, part: a.id })) });
+			picked.clear();
+		});
+	const keep = (list: Entry[]) => keepFiles(store, (async () => { const all = []; for (const e of list) all.push(await attachment(e)); return all; })());
 
-	let menuFor = $state.raw<{ e: Entry; x: number; y: number } | null>(null);
+	/** One file as it is, several as a ZIP. */
+	async function download(list: Entry[]) {
+		if (list.length === 1) return withFile(list[0], save);
+		working = true;
+		try {
+			const res = await fetch('/api/mail/attachments', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(list.map((e) => ({ id: e.m.id, name: e.name }))) });
+			if (!res.ok) throw new Error((await res.json().catch(() => null))?.message ?? res.statusText);
+			const zip = await res.blob();
+			// Its end says how many files are in it, if it came whole.
+			const end = new DataView(await zip.slice(-22).arrayBuffer());
+			const got = end.byteLength === 22 && end.getUint32(0, true) === 0x06054b50 ? end.getUint16(10, true) : 0;
+			if (!got) throw new Error(t('m.files.zipFailed'));
+			const href = URL.createObjectURL(zip);
+			Object.assign(document.createElement('a'), { href, download: `${t('m.files.title')} ${ymd(new Date())}.zip` }).click();
+			setTimeout(() => URL.revokeObjectURL(href), 60_000);
+			if (got < list.length) store.notify(t('m.files.zipSome', { n: got, all: list.length }), undefined, true);
+			else picked.clear();
+		} catch (err) {
+			store.notify((err as Error).message, undefined, true);
+		} finally {
+			working = false;
+		}
+	}
+
+	// Several at once: the box on each, Ctrl and Shift with a click, or X
+	// and Ctrl+A.
+	const picked = new SvelteSet<string>();
+	let working = $state(false);
+	let anchor = '';
+	/** In the order shown; one a search hides isn't meant. */
+	const chosen = $derived(picked.size ? shown.filter((e) => picked.has(keyOf(e))) : []);
+	function pick(e: Entry, range = false) {
+		const k = keyOf(e);
+		const [a, b] = [shown.findIndex((x) => keyOf(x) === anchor), shown.findIndex((x) => keyOf(x) === k)];
+		if (range && a >= 0) for (const x of shown.slice(Math.min(a, b), Math.max(a, b) + 1)) picked.add(keyOf(x));
+		else if (!picked.delete(k)) picked.add(k);
+		anchor = k;
+	}
+	const click = (ev: MouseEvent, e: Entry) => (ev.shiftKey || ev.metaKey || ev.ctrlKey ? pick(e, ev.shiftKey) : open(e));
+
+	let menuFor = $state.raw<{ e: Entry; list: Entry[]; x: number; y: number } | null>(null);
 	function context(ev: MouseEvent, e: Entry) {
 		if (ev.shiftKey) return; // the browser's own
 		ev.preventDefault();
 		window.dispatchEvent(new CustomEvent('petrel:closemenus'));
 		const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
-		menuFor = { e, x: ev.clientX || r.left + 12, y: ev.clientY || r.top + 40 };
+		menuFor = { e, list: picked.has(keyOf(e)) ? chosen : [e], x: ev.clientX || r.left + 12, y: ev.clientY || r.top + 40 };
 	}
 
 	// The keyboard: / searches, the arrows (J and K) go through the files.
@@ -258,6 +318,22 @@
 	let search = $state<HTMLInputElement>();
 	function keys(e: KeyboardEvent): boolean {
 		if (lightbox || attached) return true;
+		if (e.key === 'Escape' && chosen.length) {
+			picked.clear();
+			return true;
+		}
+		if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'a') {
+			e.preventDefault();
+			for (const x of shown) picked.add(keyOf(x));
+			return true;
+		}
+		if (e.metaKey || e.ctrlKey || e.altKey) return false;
+		if (e.key === 'x') {
+			const card = document.activeElement?.closest<HTMLElement>('.fcard');
+			const on = card && shown[Number(card.dataset.i)];
+			if (on) pick(on);
+			return !!on;
+		}
 		if (e.key === 'Escape') {
 			if (!q) return false;
 			q = '';
@@ -282,6 +358,13 @@
 			const top = y > 0 ? Math.min(...rows.map(({ r }) => r.top)) : Math.max(...rows.map(({ r }) => r.top));
 			to = rows.filter(({ r }) => Math.abs(r.top - top) < 4).sort((a, b) => Math.abs(a.r.left - at.left) - Math.abs(b.r.left - at.left))[0]?.el;
 		}
+		// Shift takes them along, as in the list of mail.
+		if (e.shiftKey && to) {
+			for (const el of [all[i], to]) {
+				const on = shown[Number(el?.closest<HTMLElement>('.fcard')?.dataset.i ?? -1)];
+				if (on) picked.add((anchor = keyOf(on)));
+			}
+		}
 		to?.focus();
 		to?.scrollIntoView({ block: 'nearest' });
 		return true;
@@ -299,6 +382,17 @@
 </script>
 
 <section class="pane files" aria-label={t('m.files.title')}>
+	{#if chosen.length}
+	<div class="files-head picked" data-testid="files-picked">
+		<button class="icon-btn" onclick={() => picked.clear()} title={t('acc.c.clear')} aria-label={t('acc.c.clear')}><Icon name="x" size={18} /></button>
+		<b role="status">{some(chosen.length)}</b>
+		{#if working}<span class="spinner"></span>{/if}
+		<span class="spacer"></span>
+		<button class="btn" disabled={working} onclick={() => download(chosen)}><Icon name="download" size={16} /><span>{t('m.a.download')}</span></button>
+		<button class="btn" disabled={working || !store.accounts.length} onclick={() => send(chosen)}><Icon name="send" size={16} /><span>{t('m.files.sendShort')}</span></button>
+		{#if filePicker.url}<button class="btn" disabled={working} onclick={() => keep(chosen)}><Icon name="folder" size={16} /><span>{t('m.r.saveTo', { x: filePicker.name })}</span></button>{/if}
+	</div>
+	{:else}
 	<div class="files-head">
 		<h2>{t('m.files.title')}</h2>
 		{#if loading}<span class="spinner"></span>{/if}
@@ -309,20 +403,22 @@
 		</select>
 		<button class="icon-btn" onclick={() => setLook({ list: !look.list })} title={look.list ? t('m.files.asCards') : t('m.files.asList')} aria-label={look.list ? t('m.files.asCards') : t('m.files.asList')} data-testid="files-layout"><Icon name={look.list ? 'apps' : 'rows'} size={18} /></button>
 	</div>
+	{/if}
 	<div class="chips">
 		{#each KINDS as k (k)}
 			<button class={['chip', { on: kind === k }]} aria-pressed={kind === k} onclick={() => (kind = k)} data-testid="files-kind-{k}">{t(`m.files.k_${k}` as MessageKey)}</button>
 		{/each}
 	</div>
 	{#if failed}<div class="list-error" role="alert"><Icon name="alert" size={16} /><span>{failed}</span><button class="btn sm" onclick={() => load()}>{t('m.net.retry')}</button></div>{/if}
-	<div class={['files-grid', { rows: look.list }]} bind:this={grid} data-testid="files-grid">
+	<div class={['files-grid', { rows: look.list, picking: chosen.length }]} bind:this={grid} data-testid="files-grid">
 		{#each shown as e, i (keyOf(e))}
 			{const head = $derived(headOf(e))}
 			{const src = $derived(thumb(e))}
 			{#if head && (i === 0 || head !== headOf(shown[i - 1]))}<h3>{head}</h3>{/if}
 			<!-- svelte-ignore a11y_no_static_element_interactions -->
-			<div class={['fcard', { pic: SHOWN.test(e.name) }]} oncontextmenu={(ev) => context(ev, e)} {@attach preview(e)}>
-				<button class="fcard-main" onclick={() => open(e)} title={e.name} disabled={busy === keyOf(e)}>
+			<div class={['fcard', { pic: SHOWN.test(e.name), picked: picked.has(keyOf(e)) }]} data-i={i} oncontextmenu={(ev) => context(ev, e)} {@attach preview(e)}>
+				<button class="fcard-box" role="checkbox" aria-checked={picked.has(keyOf(e))} aria-label={t('m.files.pick', { x: e.name })} onmousedown={(ev) => ev.shiftKey && ev.preventDefault()} onclick={(ev) => pick(e, ev.shiftKey)}><span>{#if picked.has(keyOf(e))}<Icon name="check" size={14} />{/if}</span></button>
+				<button class="fcard-main" onmousedown={(ev) => ev.shiftKey && ev.preventDefault()} onclick={(ev) => click(ev, e)} title={e.name} disabled={busy === keyOf(e)}>
 					<span class="fcard-top">
 						{#if src}<img {src} alt="" loading="lazy" onerror={() => pics.set(keyOf(e), null)} />{:else}<span class="att-ic k-{kindOf(e.name)}">{#if fileExt(e.name)}{fileExt(e.name)}{:else}<Icon name="file" size={18} />{/if}</span>{/if}
 					</span>
@@ -336,7 +432,7 @@
 				<div class="fcard-actions">
 					<button class="icon-btn sm" onclick={() => store.showMessage(e.m)} title={t('m.files.showMail')} aria-label={t('m.files.showMail')} data-testid="files-show-mail"><Icon name="mail" size={16} /></button>
 					<button class="icon-btn sm" onclick={() => withFile(e, save)} title={t('m.a.download')} aria-label={t('m.a.download')} data-testid="files-download"><Icon name="download" size={16} /></button>
-					<button class="icon-btn sm" onclick={() => send(e)} title={t('m.files.send')} aria-label={t('m.files.send')} data-testid="files-send"><Icon name="send" size={16} /></button>
+					<button class="icon-btn sm" onclick={() => send([e])} title={t('m.files.send')} aria-label={t('m.files.send')} data-testid="files-send"><Icon name="send" size={16} /></button>
 					{#if editable(e.name)}<button class="icon-btn sm" onclick={() => editCopy(store, attachment(e))} title={t('m.r.editCopy', { x: filePicker.name })} aria-label={t('m.r.editCopy', { x: filePicker.name })} data-testid="files-edit"><Icon name="edit" size={16} /></button>{/if}
 					{#if filePicker.url}<button class="icon-btn sm" onclick={() => keepFiles(store, attachment(e).then((a) => [a]))} title={t('m.r.saveTo', { x: filePicker.name })} aria-label={t('m.r.saveTo', { x: filePicker.name })}><Icon name="folder" size={16} /></button>{/if}
 				</div>
@@ -363,13 +459,13 @@
 		testid="file-menu"
 		onclose={() => (menuFor = null)}
 		items={[
-			{ icon: 'file', label: t('m.files.open'), run: () => open(m.e) },
-			{ icon: 'mail', label: t('m.files.showMail'), run: () => store.showMessage(m.e.m) },
-			'line',
-			{ icon: 'download', label: t('m.a.download'), run: () => withFile(m.e, save) },
-			{ icon: 'send', label: t('m.files.send'), run: () => send(m.e) },
-			editable(m.e.name) && { icon: 'edit', label: t('m.r.editCopy', { x: filePicker.name }), run: () => editCopy(store, attachment(m.e)) },
-			!!filePicker.url && { icon: 'folder', label: t('m.r.saveTo', { x: filePicker.name }), run: () => keepFiles(store, attachment(m.e).then((a) => [a])) }
+			m.list.length === 1 && { icon: 'file', label: t('m.files.open'), run: () => open(m.e) },
+			m.list.length === 1 && { icon: 'mail', label: t('m.files.showMail'), run: () => store.showMessage(m.e.m) },
+			m.list.length === 1 && 'line',
+			{ icon: 'download', label: t('m.a.download') + (m.list.length > 1 ? ` (${m.list.length})` : ''), run: () => download(m.list) },
+			{ icon: 'send', label: t('m.files.send'), run: () => send(m.list) },
+			m.list.length === 1 && editable(m.e.name) && { icon: 'edit', label: t('m.r.editCopy', { x: filePicker.name }), run: () => editCopy(store, attachment(m.e)) },
+			!!filePicker.url && { icon: 'folder', label: t('m.r.saveTo', { x: filePicker.name }), run: () => keep(m.list) }
 		]}
 	/>
 {/if}
@@ -387,8 +483,11 @@
 		align-items: center;
 		gap: 8px;
 		padding: 10px 14px;
+		min-height: 57px;
+		box-sizing: border-box;
 		border-bottom: 1px solid var(--border);
 	}
+	.files-head.picked { position: sticky; top: 0; z-index: 3; background: var(--surface); }
 	.files-head h2 {
 		font-size: 17px;
 		margin: 0;
@@ -405,6 +504,17 @@
 	.fcard-main { display: flex; flex-direction: column; width: 100%; padding: 0; border: 0; background: none; text-align: start; color: inherit; font: inherit; cursor: pointer; }
 	.fcard:has(.fcard-main:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
 	.fcard-main:focus-visible { outline: none; }
+	.fcard-box { position: absolute; z-index: 1; top: 0; inset-inline-start: 0; width: 40px; height: 40px; display: grid; place-items: center; padding: 0; border: 0; background: none; cursor: pointer; opacity: 0; }
+	.fcard-box span { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 6px; border: 1.5px solid var(--text-3); background: var(--surface); color: var(--accent-fg); }
+	.fcard:hover .fcard-box, .picking .fcard-box, .fcard-box:focus-visible { opacity: 1; }
+	.fcard-box:focus-visible { outline: none; }
+	.fcard-box:focus-visible span { outline: 2px solid var(--accent); outline-offset: 1px; }
+	.fcard.picked { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+	.fcard.picked .fcard-text { background: var(--accent-soft); }
+	.fcard.picked .fcard-box span { background: var(--accent-fill); border-color: var(--accent-fill); }
+	.rows .fcard-box { position: static; flex: none; width: 32px; }
+	.rows .fcard.picked { background: var(--accent-soft); box-shadow: none; }
+	.rows .fcard.picked .fcard-text { background: none; }
 	.fcard-top { display: grid; place-items: center; height: 116px; background: var(--surface-2); border-bottom: 1px solid var(--border); overflow: hidden; }
 	.fcard-top img { width: 100%; height: 100%; object-fit: cover; min-height: 0; }
 	.fcard-top .att-ic { width: 46px; height: 46px; font-size: 11.5px; border-radius: 11px; }
@@ -416,6 +526,9 @@
 	time { display: none; color: var(--text-3); font-size: 12px; }
 	.fcard-actions { position: absolute; top: 8px; inset-inline-end: 8px; display: flex; gap: 2px; padding: 2px; border-radius: 10px; background: var(--surface); box-shadow: 0 1px 6px rgb(0 0 0/.18); opacity: 0; }
 	.fcard:hover .fcard-actions, .fcard:focus-within .fcard-actions { opacity: 1; }
+
+	/* With some selected, what's above the list is for all of them. */
+	.files-grid.picking .fcard .fcard-actions { opacity: 0; pointer-events: none; }
 
 	.files-grid.rows { display: block; }
 	.rows h3 { margin: 14px 0 6px; }
@@ -430,6 +543,7 @@
 	.rows .fcard-actions { position: static; background: none; box-shadow: none; }
 
 	@media (hover: none) {
+		.fcard-box { opacity: 1; }
 		.fcard-actions { opacity: 1; }
 		/* Always there, so under the picture rather than on it. */
 		.files-grid:not(.rows) .fcard-actions { position: static; justify-content: space-around; border-top: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none; }
@@ -437,6 +551,8 @@
 	@media (max-width: 720px) {
 		.files { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
 		.files-head { flex-wrap: wrap; }
+		.files-head.picked { flex-wrap: nowrap; }
+		.files-head.picked .btn span { display: none; }
 		.files-search { order: 1; flex: 1 0 100%; height: 42px; }
 		.files-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 		.rows .fcard-text { grid-template-columns: minmax(0, 1fr); gap: 1px; }
