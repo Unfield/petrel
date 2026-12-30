@@ -504,6 +504,7 @@ export class MailStore {
 				this.#arrived = true;
 			}
 			this.stale = !kept && this.messages.length > 0;
+			this.#stepLater = false;
 			this.#listQuery = query;
 		}
 		const same = query === this.#listQuery;
@@ -540,6 +541,10 @@ export class MailStore {
 			}
 			this.#arrived = true;
 			this.stale = false;
+			if (this.#stepLater && !more) {
+				this.#stepLater = false;
+				this.step(1);
+			}
 			this.total = res.total;
 			this.errors = res.errors;
 			// An answer just sent joins the conversation it belongs to.
@@ -2189,7 +2194,11 @@ export class MailStore {
 	}
 
 	/** Moves the selection: in the list, or between open conversations. */
+	/** J or K was pressed while another list was still on its way. */
+	#stepLater = false;
 	step(dir: number) {
+		// Not into the list on its way out.
+		if (this.stale) return void (this.#stepLater = true);
 		const items = this.items;
 		if (!items.length) return;
 		const reading = !!this.openId;

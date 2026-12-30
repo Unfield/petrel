@@ -613,6 +613,8 @@
 			"task": "Add to tasks",
 			"goContacts": "Contacts",
 			"messages": "Next / previous message in it",
+			"page": "Scroll the message, then on to the next",
+			"space": "Space",
 			"writing": "While writing",
 			"bold": "Bold",
 			"italic": "Italic",

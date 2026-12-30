@@ -100,7 +100,11 @@
 			if (open && at >= 0 && options[at]) {
 				e.preventDefault();
 				options[at].run();
-			} else search(store.search.trim());
+			} else {
+				search(store.search.trim());
+				// The keys are for the results now; / comes back here.
+				if (store.search) input?.blur();
+			}
 		} else if (e.key === 'Escape') {
 			e.stopPropagation();
 			if (open && store.search) open = false;

@@ -9,7 +9,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Click or tap a recipient in a message you're writing to see the whole address, copy it, correct it or remove it.
+- Space, Page Up and Page Down, Home and End scroll the open message, or the list while none is open. Space at the end of a message goes on to the next one, as in Gmail and Outlook.
+- Ctrl+A or ⌘A in the list selects its conversations.
 - Recipients are picked together with Ctrl+A or ⌘A, or Shift and the arrow keys, to copy, cut or delete them; pasted elsewhere, such as in Bcc, they are recipients again.
+
+### Changed
+
+- After Enter in the search box the keyboard is for the results: J and K go through them, Esc leaves the search, / goes back to the box.
+
+### Fixed
+
+- J pressed right after going to a folder or a search opens its first message, not one of the list before.
 
 ## [0.31.1] - 2026-12-30
 

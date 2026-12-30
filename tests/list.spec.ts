@@ -236,3 +236,67 @@ test('the head of the list keeps its words apart from its buttons, and more filt
 	expect(last.x + last.width).toBeLessThanOrEqual(all.x + all.width);
 	await ctx.close();
 });
+
+test('the keyboard pages through a message and the list', async () => {
+	const top = (s: string) => page.locator(s).evaluate((e) => Math.round(e.scrollTop));
+	const atEnd = () => page.locator('.reader-scroll').evaluate((e) => e.scrollTop >= e.scrollHeight - e.clientHeight - 2);
+	await page.setViewportSize({ width: 1280, height: 420 });
+	// The list, while nothing is open.
+	await page.goto('/mail?folder=archive');
+	await expect(page.locator('.list .row:not(.skeleton)').first()).toBeVisible();
+	await page.keyboard.press('PageDown');
+	await expect.poll(() => top('.list')).toBeGreaterThan(80);
+	await page.keyboard.press('Home');
+	await expect.poll(() => top('.list')).toBe(0);
+	// A message: down, back up, and from its end to the next one.
+	await page.goto('/mail');
+	await page.locator('.row', { hasText: 'Flight confirmation' }).click();
+	await expect(page.locator('.reader-inner h1')).toContainText('Flight confirmation');
+	await expect(page.locator('.msg-body iframe').first()).toBeVisible();
+	await page.keyboard.press('Home');
+	await expect.poll(() => top('.reader-scroll')).toBe(0);
+	await page.keyboard.press('Space');
+	await expect.poll(() => top('.reader-scroll')).toBeGreaterThan(80);
+	await page.waitForTimeout(400);
+	await page.keyboard.press('Shift+Space');
+	await expect.poll(() => top('.reader-scroll')).toBe(0);
+	await page.keyboard.press('End');
+	await expect.poll(atEnd).toBe(true);
+	await expect(page.locator('.reader-inner h1')).toContainText('Flight confirmation');
+	await page.keyboard.press('Space');
+	await expect(page.locator('.reader-inner h1')).not.toContainText('Flight confirmation');
+	// On a button, Space presses it.
+	const pick = rows().first().locator('.av-btn');
+	await pick.focus();
+	await page.keyboard.press('Space');
+	await expect(page.locator('.row.checked')).toHaveCount(1);
+	await page.keyboard.press('Escape');
+	await expect(page.locator('.row.checked')).toHaveCount(0);
+	await page.setViewportSize({ width: 1280, height: 800 });
+});
+
+test('Ctrl+A selects the conversations, and a search hands over the keys', async () => {
+	const all = page.locator('.list .row:not(.skeleton)');
+	await page.goto('/mail');
+	await expect(all.first()).toBeVisible();
+	const n = await all.count();
+	await page.keyboard.press('ControlOrMeta+a');
+	await expect(page.locator('.row.checked')).toHaveCount(n);
+	await page.keyboard.press('Escape');
+	await page.keyboard.press('/');
+	await page.keyboard.type('flight');
+	// In the box it is for the box.
+	await page.keyboard.press('ControlOrMeta+a');
+	await expect(page.locator('.row.checked')).toHaveCount(0);
+	await page.keyboard.press('ArrowRight');
+	// The keys wait for the results, however long they take.
+	await page.route('**/api/mail/messages?**', async (r) => (await new Promise((ok) => setTimeout(ok, 700)), r.continue()));
+	await page.keyboard.press('Enter');
+	await page.keyboard.press('j');
+	await expect(page.locator('.reader-inner h1')).toContainText('Flight');
+	await expect(page.locator('.msearch input')).toHaveValue('flight');
+	await page.unroute('**/api/mail/messages?**');
+	await page.keyboard.press('Escape');
+	await expect(page.locator('.msearch input')).toHaveValue('');
+	await expect(all).toHaveCount(n);
+});

@@ -402,6 +402,27 @@
 		requestAnimationFrame(() => document.querySelector(`.row[data-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'nearest' }));
 	}
 
+	/** Space and the paging keys scroll the open message, or the list; Space
+	 * at a message's end goes on to the next, as in Gmail and Outlook. */
+	function page(e: KeyboardEvent): boolean {
+		const by = { ' ': e.shiftKey ? -1 : 1, PageDown: 1, PageUp: -1, Home: -Infinity, End: Infinity }[e.key];
+		if (!by || (e.target as HTMLElement).closest?.('button, a, summary, audio, video, [role=button], [role=menu]') || document.querySelector('.pop-wrap .pop, [popover]:popover-open')) return false;
+		const box = document.querySelector<HTMLElement>(store.openId ? '.reader-scroll' : '.list');
+		if (!box) return false;
+		e.preventDefault();
+		const end = box.scrollHeight - box.clientHeight;
+		if (e.key === ' ' && by > 0 && store.openId && box.scrollTop >= end - 2) {
+			// Held down, it stops here.
+			if (!e.repeat) scrollToCursor(store.step(1));
+			return true;
+		}
+		// By hand: what keeps the place while a message loads lets go.
+		box.dispatchEvent(new WheelEvent('wheel', { bubbles: true }));
+		const top = Number.isFinite(by) ? box.scrollTop + by * Math.max(80, box.clientHeight - 60) : by > 0 ? end : 0;
+		box.scrollTo({ top, behavior: e.repeat || matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+		return true;
+	}
+
 	/** The first key of a two-key shortcut (g i, * a), for a moment. */
 	let prefix = '';
 	let prefixTimer: ReturnType<typeof setTimeout> | undefined;
@@ -432,6 +453,10 @@
 			if (store.viewKeys?.(e)) return;
 			if (store.checked.size) return store.checked.clear();
 			if (store.openId && layout === 'off') return store.close();
+			if (store.search && store.view === 'mail') {
+				store.search = '';
+				void store.loadList();
+			}
 			return;
 		}
 		if (store.ui.palette || store.ui.help || store.ui.settings) return;
@@ -446,11 +471,19 @@
 			return;
 		}
 		const el = e.target as HTMLElement;
-		if (el.closest?.('input, textarea, select, [contenteditable="true"]') || mod || e.altKey) return;
+		if (el.closest?.('input, textarea, select, [contenteditable="true"]') || e.altKey) return;
+		// Ctrl+A is for the list, as in Outlook; in a message it's for its text.
+		if (mod && !e.shiftKey && e.key.toLowerCase() === 'a' && store.view === 'mail' && store.items.length && !store.stale && !el.closest?.('.reader-scroll') && !(layout === 'off' && store.openId)) {
+			e.preventDefault();
+			store.items.forEach((i) => store.checked.add(i.id));
+			return;
+		}
+		if (mod) return;
 		// The calendar has its own; g and ? work everywhere.
 		if (store.view === 'calendar' && !prefix && e.key !== 'g' && e.key !== '?') return store.calKeys?.(e);
 		// Contacts have theirs, and files none for a message out of sight.
 		if ((store.view === 'contacts' || store.view === 'files') && !prefix && e.key !== 'g' && (store.viewKeys?.(e) || !['c', 'z', '/', '?'].includes(e.key))) return;
+		if (!prefix && page(e)) return;
 		const cur = store.openId ?? store.cursorId;
 		const target = store.replyTarget();
 		// With conversations selected, a shortcut is for all of them.
