@@ -79,6 +79,24 @@ test('a filter removed by mistake comes back where it was', async () => {
 	expect(await names()).toEqual(['News', 'Shop']);
 });
 
+test('a filter sets one of my labels, and runs on the inbox at once', async () => {
+	await part('filters').getByRole('button', { name: 'New filter' }).click();
+	await part('filters').getByLabel('Name').fill('Tag it');
+	await part('filters').getByLabel('Value').fill('taylor');
+	await expect(part('filters').getByLabel('Folder')).not.toHaveValue(/^INBOX$/i);
+	await part('filters').getByLabel('Action').selectOption('label');
+	await expect(part('filters').getByLabel('Label', { exact: true }).locator('option')).toHaveText(['Work', 'Personal']);
+	await part('filters').getByLabel('Label', { exact: true }).selectOption('Personal');
+	await part('filters').getByLabel('Also run it').check();
+	await shot('filter-label');
+	await part('filters').getByRole('button', { name: 'Save' }).click();
+	await expect(part('filters').getByText(/“Tag it”: \d+ messages? sorted/)).toBeVisible();
+	const li = part('filters').locator('.rules li', { hasText: 'Tag it' });
+	await expect(li).toContainText('Label Personal');
+	await li.getByRole('button', { name: 'Remove' }).click();
+	await expect(li).toHaveCount(0);
+});
+
 test('a signature with a link, a colour and a logo stays as made', async () => {
 	const sig = part('signature').getByRole('textbox', { name: 'Signature' });
 	await sig.click();

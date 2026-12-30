@@ -306,3 +306,12 @@ export function folderTree(boxes: Mailbox[]): OwnFolder[] {
 		});
 	return walk(own.filter((b) => !b.parent || !ids.has(b.parent)), 0, '');
 }
+
+/** A label's name as mail servers keep it, a keyword; mail.Keyword does the
+ * same on the server. */
+export const keywordOf = (name: string) =>
+	name
+		.trim()
+		.toLowerCase()
+		.replace(/ /g, '-')
+		.replace(/[^a-z0-9\-_.\u0080-\uffff]/g, '');

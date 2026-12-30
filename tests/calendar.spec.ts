@@ -151,6 +151,20 @@ test('one of a series is changed and deleted on its own', async () => {
 	await page.getByRole('button', { name: 'Undo' }).click();
 	await expect(cols().nth(4).locator('.ev', { hasText: t })).toContainText('2:00 PM');
 	await expect.poll(() => where(`Other ${tag}`)).toBe('2');
+	// From one on, by dragging, and back.
+	const b = cols().nth(3).locator('.ev', { hasText: t });
+	const box = (await b.boundingBox())!;
+	await page.mouse.move(box.x + 15, box.y + 12);
+	await page.mouse.down();
+	await page.mouse.move(box.x + 15, box.y + 12 + 2 * HOUR, { steps: 5 });
+	await page.mouse.up();
+	await scope('This and all following').click();
+	await expect(cols().nth(4).locator('.ev', { hasText: t })).toContainText('4:00 PM');
+	await expect(cols().nth(1).locator('.ev', { hasText: t })).toContainText('2:00 PM');
+	await expect.poll(() => where(t)).toBe('1,3,4');
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect(cols().nth(4).locator('.ev', { hasText: t })).toContainText('2:00 PM');
+	await expect.poll(() => where(t)).toBe('1,3,4');
 });
 
 test('the month: dragging to another day, the small month, views that stay', async () => {
@@ -276,6 +290,8 @@ test('a repetition of one’s own: every two weeks on two days, so many times', 
 	await rule.getByLabel('Every').fill('1');
 	await rule.getByLabel('End of the repetition').selectOption({ label: 'Never ends' });
 	await dialog().getByRole('button', { name: 'Save' }).click();
+	await expect(page.getByTestId('series-scope').getByRole('button', { name: 'Only this event' })).toHaveCount(0); // another rule isn't for one
+	await scope('All events').click();
 	await expect.poll(() => where(t)).toBe('1,5');
 	await press('k');
 	await expect.poll(() => where(t)).toBe('1,5');

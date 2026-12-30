@@ -544,16 +544,16 @@
 	}
 
 	// "Only this event, or the series?"
-	let asking = $state<{ kind: 'edit' | 'delete'; done: (s: SeriesScope | null) => void } | null>(null);
-	function askScope(kind: 'edit' | 'delete') {
+	let asking = $state<{ kind: 'edit' | 'delete'; one: boolean; done: (s: SeriesScope | null) => void } | null>(null);
+	function askScope(kind: 'edit' | 'delete', one = true) {
 		return new Promise<SeriesScope | null>((resolve) => {
-			asking = { kind, done: (s) => ((asking = null), resolve(s)) };
+			asking = { kind, one, done: (s) => ((asking = null), resolve(s)) };
 		});
 	}
 	/** What of a series a change is for; null when it was called off. */
-	async function scopeFor(e: { occurrence?: string; exception?: boolean }): Promise<SeriesScope | null> {
+	async function scopeFor(e: { occurrence?: string; exception?: boolean }, one = true): Promise<SeriesScope | null> {
 		if (!e.occurrence) return '';
-		return e.exception ? 'this' : askScope('edit');
+		return e.exception ? 'this' : askScope('edit', one);
 	}
 
 	function toEdit(e: CalEvent): Edit {
@@ -597,11 +597,11 @@
 		const was = JSON.parse(before) as Edit;
 		const repeats = editing.repeat !== was.repeat || JSON.stringify(editing.rule) !== JSON.stringify(was.rule);
 		if (repeats) fitStart(editing);
-		const scope = editing.id && !(repeats && !editing.exception) ? await scopeFor(editing) : '';
+		const scope = editing.id ? await scopeFor(editing, !repeats) : '';
 		if (scope === null || !editing) return;
 		saving = true;
-		// Undo takes a new event away again, or puts back what one was like.
-		// A series changed as a whole has other occurrences now.
+		// Undo takes a new event away again, or puts back what one was like;
+		// a series the store puts back.
 		const { uid } = editing;
 		const back = !editing.id
 			? () => void store.dropEvent(uid)
@@ -748,20 +748,13 @@
 	async function move(e: CalEvent, start: Date, end: Date) {
 		const scope = await scopeFor(e);
 		if (scope === null) return;
-		const by = +start - +new Date(e.start);
 		const put = (at: Date, to: Date) => (events = events.map((x) => (x.id === e.id && x.occurrence === e.occurrence ? { ...x, start: at.toISOString(), end: to.toISOString() } : x)));
 		put(start, end);
-		// A series moved as a whole has its occurrences elsewhere now.
-		const later = (at: string) => {
-			const days = Math.round((+startOfDay(start) - +startOfDay(new Date(e.start))) / 864e5);
-			const d = addDays(new Date(at), days);
-			return new Date(+d + by - (+addDays(new Date(e.start), days) - +new Date(e.start))).toISOString();
-		};
 		const back = async () => {
-			await persist({ ...toEdit(e), rule: undefined, occurrence: e.occurrence && !scope ? later(e.occurrence) : e.occurrence }, scope);
+			await persist({ ...toEdit(e), rule: undefined }, scope);
 			load();
 		};
-		if (!(await persist(toEdit({ ...e, rule: undefined, start: start.toISOString(), end: end.toISOString() }), scope, () => void back()))) put(new Date(e.start), new Date(e.end));
+		if (!(await persist(toEdit({ ...e, rule: undefined, start: start.toISOString(), end: end.toISOString() }), scope, !e.occurrence || scope === 'this' ? () => void back() : undefined))) put(new Date(e.start), new Date(e.end));
 		load();
 	}
 
@@ -1355,8 +1348,8 @@
 	<div class="ev-scrim ask" onclick={() => q.done(null)}></div>
 	<div class="ev-dialog ask" role="alertdialog" tabindex="-1" aria-modal="true" aria-label={t(`cal.s.${q.kind}` as MessageKey)} data-testid="series-scope" {@attach modal} {@attach (el: HTMLElement) => el.querySelector('button')?.focus()}>
 		<h3>{t(`cal.s.${q.kind}` as MessageKey)}</h3>
-		<button class="btn" onclick={() => q.done('this')}>{t('cal.s.this')}</button>
-		{#if q.kind === 'delete'}<button class="btn" onclick={() => q.done('following')}>{t('cal.s.following')}</button>{/if}
+		{#if q.one}<button class="btn" onclick={() => q.done('this')}>{t('cal.s.this')}</button>{/if}
+		<button class="btn" onclick={() => q.done('following')}>{t('cal.s.following')}</button>
 		<button class="btn" onclick={() => q.done('')}>{t('cal.s.all')}</button>
 		<div class="ev-foot"><span class="spacer"></span><button class="btn" onclick={() => q.done(null)}>{t('acc.box.cancel')}</button></div>
 	</div>

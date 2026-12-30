@@ -19,6 +19,8 @@ type Page struct {
 	Filters    app.Filters     `json:"filters"`
 	// Folders are the mailboxes filters can file into.
 	Folders []Folder `json:"folders"`
+	// Labels are the user's own, for filters.
+	Labels []string `json:"labels"`
 	// Shares are the people the mailbox is shared with; nil when it is
 	// shared with me.
 	Shares []app.Share `json:"shares"`
@@ -47,7 +49,7 @@ func Load(ctx *kit.Ctx) (Page, error) {
 	if err != nil {
 		return Page{}, err
 	}
-	p := Page{Account: *a, Identities: []app.Identity{}, Folders: []Folder{}, Filters: app.Filters{Rules: []mail.Rule{}}}
+	p := Page{Account: *a, Identities: []app.Identity{}, Folders: []Folder{}, Labels: labels(ctx), Filters: app.Filters{Rules: []mail.Rule{}}}
 	if a.Shared == nil {
 		// Filters and sharing are the owner's.
 		f, err := app.Current.Mail.Filters(ctx, app.UserID(ctx), a.ID)
@@ -72,6 +74,21 @@ func Load(ctx *kit.Ctx) (Page, error) {
 		}
 	}
 	return p, nil
+}
+
+// labels are the names of the user's labels, or the ones everyone begins
+// with (as the store in src/lib/mail has them).
+func labels(ctx *kit.Ctx) []string {
+	prefs := struct{ Labels []struct{ Name string } }{}
+	_ = json.Unmarshal([]byte(app.Current.Mail.Prefs(ctx, app.UserID(ctx))), &prefs)
+	if prefs.Labels == nil {
+		return []string{"Work", "Personal"}
+	}
+	out := []string{}
+	for _, l := range prefs.Labels {
+		out = append(out, l.Name)
+	}
+	return out
 }
 
 type IdentityForm struct {

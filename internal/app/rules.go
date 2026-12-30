@@ -341,7 +341,7 @@ func (m *MailAccounts) ApplyRule(ctx context.Context, userID, accountID int64, r
 		case "star":
 			flagged = &yes
 		case "label":
-			labels = append(labels, a.Value)
+			labels = append(labels, mail.Keyword(a.Value))
 		case "move":
 			if move == "" {
 				move = a.Value

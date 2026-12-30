@@ -212,6 +212,7 @@
 			<Filters
 				rules={data.filters.rules}
 				folders={data.folders}
+				labels={data.labels}
 				account={data.account.id}
 				saved={f?.done === 'filters'}
 				message={filtersError}

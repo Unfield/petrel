@@ -13,6 +13,24 @@ import (
 // (RFC 5228) that Petrel writes from rules it keeps, so they work while
 // Petrel is closed. Petrel never parses Sieve: it only writes it.
 
+// Keyword is a label's name as servers keep it: small letters, dashes for
+// spaces. One a server or program made ($Important) stays as it is.
+func Keyword(name string) string {
+	name = strings.TrimSpace(name)
+	if strings.HasPrefix(name, "$") && !strings.ContainsAny(name, " \"\\(){%*]") {
+		return name
+	}
+	return strings.Map(func(r rune) rune {
+		switch {
+		case r == ' ':
+			return '-'
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '-', r == '_', r == '.', r >= 0x80:
+			return r
+		}
+		return -1
+	}, strings.ToLower(name))
+}
+
 // Rule is a filter: when its conditions match a new message, its actions run.
 type Rule struct {
 	ID      string      `json:"id"`
@@ -99,7 +117,7 @@ func (r Rule) Valid() string {
 	for _, a := range r.Then {
 		switch a.Type {
 		case "move", "copy", "label", "forward":
-			if strings.TrimSpace(a.Value) == "" {
+			if strings.TrimSpace(a.Value) == "" || a.Type == "label" && Keyword(a.Value) == "" {
 				return "action"
 			}
 		case "read", "star", "delete", "stop":
@@ -203,7 +221,7 @@ func Script(rules []Rule, v Vacation, o SieveOptions) string {
 			case "star":
 				flags = append(flags, `"\\Flagged"`)
 			case "label":
-				flags = append(flags, quote(a.Value))
+				flags = append(flags, quote(Keyword(a.Value)))
 			}
 		}
 		if len(flags) > 0 {

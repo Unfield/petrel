@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -23,7 +24,7 @@ var ErrRule = errors.New("cal: this series' days can't be changed here")
 const (
 	ScopeAll       = ""          // every occurrence
 	ScopeThis      = "this"      // the one named
-	ScopeFollowing = "following" // it and the later ones (deleting only)
+	ScopeFollowing = "following" // it and the later ones
 )
 
 // instant is the time a property names, dates as midnight UTC.
@@ -207,6 +208,127 @@ func cloneParams(in ical.Params) ical.Params {
 	return out
 }
 
+func uidOf(comp *ical.Component) string {
+	uid, _ := comp.Props.Text(ical.PropUID)
+	return uid
+}
+
+// following makes data the part of a series from the occurrence at on, as a
+// series of its own: with the rest of its dates, and what was changed or
+// left out among them.
+func following(data *ical.Calendar, master *ical.Component, exceptions []*ical.Component, at time.Time) (*ical.Component, []*ical.Component, error) {
+	opt, err := master.Props.RecurrenceRule()
+	if err != nil {
+		return nil, nil, err
+	}
+	first := master.Props.Get(ical.PropDateTimeStart)
+	date, loc := isDate(first), zoneOf(master, "")
+	start, _ := instant(first)
+	when := func(t time.Time) time.Time { // as instant reads it
+		if date {
+			return DayOf(t)
+		}
+		return t
+	}
+	if opt.Count > 0 {
+		from, err := first.DateTime(time.Local)
+		if err != nil {
+			return nil, nil, err
+		}
+		rule, err := newRule(*opt, from)
+		if err != nil {
+			return nil, nil, err
+		}
+		left := opt.Count
+		for d := range follow(func() rrule.Next { return rule.Iterator() }) {
+			if !when(d).Before(at) {
+				break
+			}
+			left--
+		}
+		opt.Count = max(left, 1)
+		setRule(master, opt, date)
+	}
+	length := time.Duration(0)
+	if end, ok := instant(master.Props.Get(ical.PropDateTimeEnd)); ok {
+		length = end.Sub(start)
+	}
+	master.Props.Set(timeProp(ical.PropDateTimeStart, at, date, loc))
+	if master.Props.Get(ical.PropDateTimeEnd) != nil {
+		master.Props.Set(timeProp(ical.PropDateTimeEnd, at.Add(length), date, loc))
+	}
+	for _, name := range []string{ical.PropExceptionDates, ical.PropRecurrenceDates} {
+		master.Props[name] = slices.DeleteFunc(master.Props[name], func(p ical.Prop) bool {
+			t, ok := instant(&p)
+			return ok && t.Before(at)
+		})
+	}
+	early := func(x *ical.Component) bool {
+		t, ok := instant(x.Props.Get(ical.PropRecurrenceID))
+		return ok && t.Before(at)
+	}
+	data.Children = slices.DeleteFunc(data.Children, func(ch *ical.Component) bool { return ch.Name == ical.CompEvent && early(ch) })
+	exceptions = slices.DeleteFunc(slices.Clone(exceptions), early)
+	uid := newUID()
+	for _, ch := range append([]*ical.Component{master}, exceptions...) {
+		ch.Props.SetText(ical.PropUID, uid)
+		ch.Props.Del(ical.PropSequence)
+		// It is a new invitation to everyone but whoever sends it.
+		var me *Person
+		if p := ch.Props.Get(ical.PropOrganizer); p != nil {
+			me = person(p)
+		}
+		for i := range ch.Props[ical.PropAttendee] {
+			p := &ch.Props[ical.PropAttendee][i]
+			if who := person(p); me == nil || who == nil || who.Email != me.Email {
+				p.Params.Set(ical.ParamParticipationStatus, "NEEDS-ACTION")
+			}
+		}
+	}
+	return master, exceptions, nil
+}
+
+// Restore puts a series back as Saved.Before had it, and takes away the one
+// split off from it, if there is one.
+func (c *Client) Restore(ctx context.Context, href string, before []byte, split string) error {
+	was, err := Decode(before)
+	if err != nil {
+		return ErrGone
+	}
+	now, err := c.get(ctx, href)
+	if err != nil {
+		return ErrGone
+	}
+	if locked(href, now) {
+		return ErrPrivate
+	}
+	uid, seq := "", 0
+	for _, ch := range now.Children {
+		if ch.Name == ical.CompEvent {
+			uid, seq = uidOf(ch), max(seq, sequence(ch))
+		}
+	}
+	for _, ch := range was.Children {
+		if ch.Name != ical.CompEvent {
+			continue
+		}
+		if uidOf(ch) != uid {
+			return ErrGone
+		}
+		// The newest of all, or those invited would keep the change.
+		p := ical.NewProp(ical.PropSequence)
+		p.Value = strconv.Itoa(seq + 1)
+		ch.Props.Set(p)
+	}
+	if err := c.PutAt(ctx, href, was); err != nil {
+		return err
+	}
+	if split != "" && split != href {
+		return c.Delete(ctx, split)
+	}
+	return nil
+}
+
 // shift moves the series so that its occurrence at from starts at to: the
 // series' start, the dates left out, and which occurrence each exception
 // stands for, on the zone's clock. It gives back the series' new start.
@@ -315,6 +437,10 @@ func (c *Client) DeleteOccurrence(ctx context.Context, href string, at time.Time
 			opt.Until = at.Add(-time.Second).UTC()
 		}
 		setRule(master, opt, date)
+		master.Props[ical.PropRecurrenceDates] = slices.DeleteFunc(master.Props[ical.PropRecurrenceDates], func(p ical.Prop) bool {
+			t, ok := instant(&p)
+			return ok && !t.Before(at)
+		})
 	} else {
 		master.Props.Add(timeProp(ical.PropExceptionDates, at, date, zoneOf(master, "")))
 	}

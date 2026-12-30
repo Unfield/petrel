@@ -3,7 +3,7 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
 import { word } from './searchQuery';
 import type { Vip, Contact, Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule, Proposal, Feed } from './types';
-import { dataURL, display, escapeHTML, quoteHeader, signatureBlock, signatureOf, dressed, locale, writeStyle, ymd, folderTree, type OwnFolder } from './util';
+import { dataURL, display, escapeHTML, quoteHeader, signatureBlock, signatureOf, dressed, locale, writeStyle, ymd, folderTree, keywordOf, type OwnFolder } from './util';
 import { unnamed } from './held';
 import { findWhen } from './when';
 import { holdTab, keep, takeOver, unkeep, TAB, type Kept } from './kept';
@@ -31,12 +31,7 @@ export const DEFAULT_PREFS: Prefs = {
 };
 
 /** A label's keyword on the server, as internal/… labelKeyword makes it. */
-export const keywordOf = (name: string) =>
-	name
-		.trim()
-		.toLowerCase()
-		.replace(/ /g, '-')
-		.replace(/[^a-z0-9\-_.\u0080-\uffff]/g, '');
+export { keywordOf } from './util';
 
 export const ROLE_FOLDERS = [
 	{ id: 'inbox', icon: 'inbox' },
@@ -1420,9 +1415,10 @@ export class MailStore {
 
 	async saveEvent(e: { id: string; calendar: string; title: string; start: string; end: string; allDay: boolean; location: string; description: string; repeat: string; rule?: RepeatRule; away: boolean; focus?: boolean; show?: 'busy' | 'free'; private?: boolean; reminder?: number; uid?: string; url?: string; invite?: boolean; attendees?: Person[]; occurrence?: string; scope?: SeriesScope }, undo?: () => void): Promise<boolean> {
 		try {
-			const { id } = await post<{ id: string }>('/api/cal/event', { ...e, zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+			const { id, before } = await post<{ id: string; before?: string }>('/api/cal/event', { ...e, zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
 			if (e.uid) this.#made = { uid: e.uid, id };
-			this.notify(t('cal.saved'), undo);
+			// A series is put back as it was, with what differs in it.
+			this.notify(t('cal.saved'), undo ?? (before ? () => void this.#restoreSeries(e.id, before, id === e.id ? '' : id) : undefined));
 			this.eventsChanged++;
 			// A colleague's calendar says nothing about which mailbox is mine.
 			const cal = this.calendars.find((c) => c.id === e.calendar);
@@ -1432,6 +1428,17 @@ export class MailStore {
 			this.#failed(err);
 			return false;
 		}
+	}
+
+	async #restoreSeries(id: string, before: string, split: string) {
+		try {
+			await api('/api/cal/event', { method: 'PUT', body: JSON.stringify({ id, before, split }) });
+			this.notify(t('cal.undone'));
+		} catch (err) {
+			this.#failed(err);
+		}
+		this.eventsChanged++;
+		this.calendarTurn++;
 	}
 
 	/** The event made last, for Undo. */

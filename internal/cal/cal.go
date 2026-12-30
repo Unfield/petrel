@@ -390,24 +390,42 @@ type Input struct {
 // the series, keeping its exceptions and anything Petrel doesn't edit,
 // or only one of its occurrences (Scope).
 func (c *Client) Save(ctx context.Context, in Input) (string, error) {
+	s, err := c.SaveKeep(ctx, in)
+	return s.Href, err
+}
+
+// Saved is what became of an event.
+type Saved struct {
+	Href string
+	// Before is what a series was like before all of it or its later part
+	// changed, for Restore.
+	Before []byte
+}
+
+// SaveKeep is Save, and keeps what a series was like.
+func (c *Client) SaveKeep(ctx context.Context, in Input) (Saved, error) {
 	var calData *ical.Calendar
 	var comp *ical.Component
 	var exceptions []*ical.Component
+	var before []byte
 	href := in.Href
 	if href != "" {
 		var err error
 		if calData, err = c.get(ctx, href); err != nil {
-			return "", err
+			return Saved{}, err
 		}
 		if locked(href, calData) {
-			return "", ErrPrivate
+			return Saved{}, ErrPrivate
 		}
 		comp, exceptions = split(calData)
 		if comp == nil && len(exceptions) > 0 && in.Scope == ScopeThis {
 			comp = exceptions[0] // invited to single dates of a series
 		}
 		if comp == nil {
-			return "", errors.New("cal: the event is empty")
+			return Saved{}, errors.New("cal: the event is empty")
+		}
+		if in.Scope != ScopeThis && comp.Props.Get(ical.PropRecurrenceRule) != nil {
+			before, _ = Encode(calData) // without it there's no way back, but the change goes on
 		}
 	} else {
 		calData = ical.NewCalendar()
@@ -431,11 +449,21 @@ func (c *Client) Save(ctx context.Context, in Input) (string, error) {
 	}
 	loc := zoneOf(comp, zone)
 	series := in.Href != "" && comp.Props.Get(ical.PropRecurrenceRule) != nil
-	one := false
+	one, later := false, false
 	if series {
 		splitDates(comp)
 		first := comp.Props.Get(ical.PropDateTimeStart)
 		start, _ := instant(first)
+		if later = in.Scope == ScopeFollowing && in.Occurrence.After(start); later {
+			// The later ones become a series of their own, and that changes.
+			var err error
+			if comp, exceptions, err = following(calData, comp, exceptions, in.Occurrence); err != nil {
+				return Saved{}, err
+			}
+			href = in.Href[:strings.LastIndex(in.Href, "/")+1] + url.PathEscape(uidOf(comp)) + ".ics"
+			first = comp.Props.Get(ical.PropDateTimeStart)
+			start, _ = instant(first)
+		}
 		at := in.Occurrence
 		if at.IsZero() {
 			at = start
@@ -453,7 +481,7 @@ func (c *Client) Save(ctx context.Context, in Input) (string, error) {
 			}
 			moved, err := shift(comp, exceptions, at, in.Start, in.AllDay, loc)
 			if err != nil {
-				return "", err
+				return Saved{}, err
 			}
 			in.Start, in.End = moved, moved.Add(length)
 			if in.Repeat == "" { // no series any more
@@ -549,9 +577,15 @@ func (c *Client) Save(ctx context.Context, in Input) (string, error) {
 	}
 	addZones(calData)
 	if _, err := c.c.PutCalendarObject(ctx, href, calData); err != nil {
-		return "", err
+		return Saved{}, err
 	}
-	return href, nil
+	if later {
+		if err := c.DeleteOccurrence(ctx, in.Href, in.Occurrence, ScopeFollowing); err != nil {
+			_ = c.Delete(ctx, href) // or they'd be there twice
+			return Saved{}, err
+		}
+	}
+	return Saved{Href: href, Before: before}, nil
 }
 
 // bump counts a change, so invitees' calendars take the newest. An event
@@ -559,13 +593,17 @@ func (c *Client) Save(ctx context.Context, in Input) (string, error) {
 // (SEQUENCE;VALUE=TEXT:3) still counts: starting over would make the change
 // look older than what the invitees have.
 func bump(comp *ical.Component) {
+	sp := ical.NewProp(ical.PropSequence)
+	sp.Value = strconv.Itoa(sequence(comp) + 1)
+	comp.Props.Set(sp)
+}
+
+func sequence(comp *ical.Component) int {
 	seq := 0
 	if p := comp.Props.Get(ical.PropSequence); p != nil {
 		seq, _ = strconv.Atoi(strings.TrimSpace(p.Value))
 	}
-	sp := ical.NewProp(ical.PropSequence)
-	sp.Value = strconv.Itoa(max(seq, 0) + 1)
-	comp.Props.Set(sp)
+	return max(seq, 0)
 }
 
 func setOptional(comp *ical.Component, name, value string) {

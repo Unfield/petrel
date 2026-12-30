@@ -95,6 +95,27 @@ func TestSeries(t *testing.T) {
 	save(cal.Input{Href: href, Title: "U", Start: at(3, 23, 10), Repeat: "weekly"})
 	expect("without the occurrence", "U 2.3. 10:00, Y 9.3. 12:00, U 23.3. 10:00, U 30.3. 10:00, U 6.4. 10:00")
 
+	// From one on, and back: what was changed or left out stays so.
+	was := show()
+	kept, err := c.SaveKeep(ctx, cal.Input{Href: href, Calendar: home, Zone: "Europe/Berlin", Title: "V", Start: at(3, 24, 8), End: at(3, 24, 9), Repeat: "weekly", Occurrence: occ(2), Scope: cal.ScopeFollowing})
+	if err != nil || kept.Href == href || len(kept.Before) == 0 {
+		t.Fatalf("following: %+v %v", kept, err)
+	}
+	expect("from one on", "U 2.3. 10:00, Y 9.3. 12:00, V 24.3. 08:00, V 31.3. 08:00, V 7.4. 08:00")
+	if err := c.Restore(ctx, href, kept.Before, kept.Href); err != nil {
+		t.Fatal(err)
+	}
+	expect("and back", was)
+	kept, err = c.SaveKeep(ctx, cal.Input{Href: href, Calendar: home, Zone: "Europe/Berlin", Title: "W", Start: at(3, 9, 15), End: at(3, 9, 16), Repeat: "weekly", Occurrence: at(3, 9, 10), Scope: cal.ScopeFollowing})
+	if err != nil {
+		t.Fatal(err)
+	}
+	expect("the changed and the left out one go along", "U 2.3. 10:00, Y 9.3. 12:00, W 23.3. 15:00, W 30.3. 15:00, W 6.4. 15:00")
+	if err := c.Restore(ctx, href, kept.Before, kept.Href); err != nil {
+		t.Fatal(err)
+	}
+	expect("and back again", was)
+
 	if err := c.DeleteOccurrence(ctx, href, occ(3), cal.ScopeFollowing); err != nil {
 		t.Fatal(err)
 	}
@@ -219,6 +240,52 @@ func TestRules(t *testing.T) {
 			}
 			if got, _ := show(); got != x.moved {
 				t.Errorf("%s, a day later (days %v):\n got %s\nwant %s", x.name, days, got, x.moved)
+			}
+		}
+	}
+}
+
+// Ten times in all: split after three, seven are left, and a rule that ends
+// some day still does.
+func TestFollowingCounts(t *testing.T) {
+	ctx := context.Background()
+	c, home := connect(t)
+	day := func(d int) time.Time { return time.Date(2027, 5, d, 9, 0, 0, 0, time.UTC) }
+	list := func() (out []cal.Event) {
+		t.Helper()
+		out, err := c.Events(ctx, home, day(1), day(60))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+	for _, allDay := range []bool{false, true} {
+		from := day(3)
+		in := cal.Input{Calendar: home, Title: "A", Start: from, End: from.Add(time.Hour), AllDay: allDay, Repeat: "custom", Rule: &cal.Rule{Freq: "daily", Interval: 1, Count: 10}}
+		if allDay {
+			in.Start, in.End = cal.DayOf(from), cal.DayOf(from).AddDate(0, 0, 1)
+		}
+		href, err := c.Save(ctx, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		fourth := list()[3]
+		in.Href, in.Title, in.Rule, in.Occurrence, in.Scope = href, "B", nil, *fourth.Occurrence, cal.ScopeFollowing
+		in.Start, in.End = fourth.Start, fourth.End
+		kept, err := c.SaveKeep(ctx, in)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got := ""
+		for _, e := range list() {
+			got += e.Title
+		}
+		if got != "AAABBBBBBB" {
+			t.Errorf("all day %v: %s", allDay, got)
+		}
+		for _, h := range []string{href, kept.Href} {
+			if err := c.Delete(ctx, h); err != nil {
+				t.Fatal(err)
 			}
 		}
 	}

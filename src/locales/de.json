@@ -1535,7 +1535,8 @@
 			"runHint": "Diesen Filter jetzt auf die Nachrichten im Posteingang anwenden",
 			"ran": "„{name}“: {n, plural, one {# Nachricht sortiert} other {# Nachrichten sortiert}}.",
 			"ranNone": "„{name}“: keine passenden Nachrichten im Posteingang.",
-			"removed": "„{name}“ entfernt."
+			"removed": "„{name}“ entfernt.",
+			"also": "Auch gleich auf die E-Mails im Posteingang anwenden"
 		},
 		"c": {
 			"title": "Kontakte",
@@ -2229,7 +2230,8 @@
 		},
 		"map": "Karte",
 		"writeGuests": "E-Mail an alle",
-		"openDay": "Tag öffnen"
+		"openDay": "Tag öffnen",
+		"undone": "Änderung zurückgenommen"
 	},
 	"native": {
 		"title": "Angemeldet. Zurück zur App …",

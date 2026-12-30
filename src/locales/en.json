@@ -1535,7 +1535,8 @@
 			"runHint": "Run this filter on the messages in the inbox now",
 			"ran": "“{name}”: {n, plural, one {# message sorted} other {# messages sorted}}.",
 			"ranNone": "“{name}”: no messages in the inbox matched.",
-			"removed": "“{name}” removed."
+			"removed": "“{name}” removed.",
+			"also": "Also run it on the messages in the inbox now"
 		},
 		"c": {
 			"title": "Contacts",
@@ -1910,7 +1911,8 @@
 		},
 		"map": "Map",
 		"writeGuests": "Email everyone",
-		"openDay": "Open the day"
+		"openDay": "Open the day",
+		"undone": "Change undone"
 	},
 	"native": {
 		"title": "Signed in. Back to the app…",

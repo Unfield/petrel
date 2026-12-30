@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { enhance, t, type MessageKey } from '@ternkit/tern';
 	import { Alert, Button } from '@ternkit/tern/ui';
+	import { keywordOf } from './mail/util';
 
 	type Condition = { field: string; op: string; value: string };
 	type Action = { type: string; value: string };
@@ -9,7 +10,7 @@
 
 	// startFrom opens a new filter for that sender, as "Filter messages like
 	// these" in the reading pane asks.
-	let { rules, folders, account, message, saved, startFrom }: { rules: Rule[]; folders: Folder[]; account: number; message?: string; saved: boolean; startFrom?: string } = $props();
+	let { rules, folders, labels, account, message, saved, startFrom }: { rules: Rule[]; folders: Folder[]; labels: string[]; account: number; message?: string; saved: boolean; startFrom?: string } = $props();
 
 	const FIELDS = ['from', 'to', 'subject', 'body', 'list', 'size', 'header'];
 	const TEXT_OPS = ['contains', 'notContains', 'is', 'matches'];
@@ -26,7 +27,17 @@
 		list = structuredClone($state.snapshot(rules) as Rule[]);
 	});
 
-	const blank = (): Rule => ({ id: '', name: '', enabled: true, any: false, if: [{ field: 'from', op: 'contains', value: '' }], then: [{ type: 'move', value: folders.find((f) => !f.role)?.path ?? folders[0]?.path ?? '' }] });
+	// What an action begins with: a folder or label of one's own.
+	const folderFirst = () => folders.find((f) => !f.role)?.path ?? folders.find((f) => f.role === 'archive')?.path ?? folders[0]?.path ?? '';
+	const labelFirst = () => (labels[0] ? keywordOf(labels[0]) : '');
+	const labelName = (k: string) => labels.find((l) => keywordOf(l) === keywordOf(k)) ?? k;
+	function setType(a: Action, type: string) {
+		const folder = (x: string) => x === 'move' || x === 'copy';
+		if (!(folder(type) && folder(a.type))) a.value = folder(type) ? folderFirst() : type === 'label' ? labelFirst() : '';
+		a.type = type;
+	}
+
+	const blank = (): Rule => ({ id: '', name: '', enabled: true, any: false, if: [{ field: 'from', op: 'contains', value: '' }], then: [{ type: 'move', value: folderFirst() }] });
 
 	function save(next: Rule[]) {
 		busy = true;
@@ -54,7 +65,7 @@
 			.map((a) => {
 				const f = folders.find((f) => f.path === a.value);
 				const name = f ? (f.role ? t(`m.${f.role}` as MessageKey) : f.path) : a.value;
-				return t(`acc.f.do.${a.type}` as MessageKey) + (needsValue(a.type) ? ` ${a.type === 'move' || a.type === 'copy' ? name : a.value}` : '');
+				return t(`acc.f.do.${a.type}` as MessageKey) + (needsValue(a.type) ? ` ${a.type === 'move' || a.type === 'copy' ? name : a.type === 'label' ? labelName(a.value) : a.value}` : '');
 			})
 			.join(', ');
 		return `${cond} → ${act}`;
@@ -72,6 +83,8 @@
 
 	function edit(i: number) {
 		editIndex = i;
+		alsoRun = false;
+		ran = null;
 		editing = i < 0 ? blank() : structuredClone($state.snapshot(list[i]) as Rule);
 	}
 
@@ -79,6 +92,7 @@
 		if (!editing) return;
 		const r = { ...editing, name: editing.name.trim() || t('acc.f.untitled') };
 		const next = editIndex < 0 ? [...list, r] : list.map((x, i) => (i === editIndex ? r : x));
+		runNext = alsoRun && canRun(r) ? (editIndex < 0 ? list.length : editIndex) : -1;
 		editing = null;
 		save(next);
 	}
@@ -86,6 +100,9 @@
 	// Outlook's "Run rules now": a filter on what's in the inbox already.
 	// The server can test only sender, recipients and subject there.
 	const canRun = (r: Rule) => r.if.every((c) => ['from', 'to', 'subject'].includes(c.field));
+	/** Also on what is in the inbox, as Gmail asks: once it's saved. */
+	let alsoRun = $state(false);
+	let runNext = -1;
 	let running = $state(-1);
 	let ran = $state<{ ok: boolean; text: string } | null>(null);
 	async function runNow(i: number) {
@@ -135,6 +152,8 @@
 		return async ({ update }) => {
 			await update({ reset: false });
 			busy = false;
+			if (runNext >= 0 && !message) void runNow(runNext);
+			runNext = -1;
 		};
 	})}
 >
@@ -212,12 +231,17 @@
 		<div class="when"><span>{t('acc.f.then')}</span></div>
 		{#each editing.then as a, i (i)}
 			<div class="line">
-				<select bind:value={a.type} aria-label={t('acc.f.actionLabel')}>
+				<select value={a.type} onchange={(e) => setType(a, e.currentTarget.value)} aria-label={t('acc.f.actionLabel')}>
 					{#each ACTIONS as x (x)}<option value={x}>{t(`acc.f.do.${x}` as MessageKey)}</option>{/each}
 				</select>
 				{#if a.type === 'move' || a.type === 'copy'}
 					<select bind:value={a.value} aria-label={t('acc.f.folder')}>
 						{#each folders as f (f.path)}<option value={f.path}>{f.role ? t(`m.${f.role}` as MessageKey) : f.path}</option>{/each}
+					</select>
+				{:else if a.type === 'label' && labels.length}
+					<select value={keywordOf(a.value)} onchange={(e) => (a.value = e.currentTarget.value)} aria-label={t('acc.f.do.label')}>
+						{#if !labels.some((l) => keywordOf(l) === keywordOf(a.value))}<option value={keywordOf(a.value)}>{a.value}</option>{/if}
+						{#each labels as l (l)}<option value={keywordOf(l)}>{l}</option>{/each}
 					</select>
 				{:else if a.type === 'label'}
 					<input bind:value={a.value} placeholder={t('acc.f.labelPlaceholder')} aria-label={t('acc.f.do.label')} />
@@ -227,8 +251,9 @@
 				<button type="button" class="icon" disabled={editing.then.length === 1} onclick={() => editing && (editing.then = editing.then.filter((_, j) => j !== i))} aria-label={t('acc.box.remove')}>×</button>
 			</div>
 		{/each}
-		<button type="button" class="add" onclick={() => editing?.then.push({ type: 'label', value: '' })}>+ {t('acc.f.addAction')}</button>
+		<button type="button" class="add" onclick={() => editing?.then.push({ type: 'label', value: labelFirst() })}>+ {t('acc.f.addAction')}</button>
 
+		{#if canRun(editing) && editing.enabled}<label class="also"><input type="checkbox" bind:checked={alsoRun} />{t('acc.f.also')}</label>{/if}
 		<div class="fields">
 			<Button size="sm" disabled={busy} onclick={done}>{t('acc.settings.save')}</Button>
 			<Button size="sm" variant="ghost" onclick={() => (editing = null)}>{t('acc.box.cancel')}</Button>
@@ -359,6 +384,18 @@
 		border: 1px solid var(--tern-border-strong);
 		background: var(--tern-surface);
 		color: var(--tern-fg);
+	}
+	.also {
+		display: flex;
+		align-items: center;
+		gap: 0.5rem;
+		font-size: 0.9rem;
+		margin-top: 0.4rem;
+	}
+	.also input {
+		width: 1rem;
+		height: 1rem;
+		accent-color: var(--tern-accent);
 	}
 	.unit {
 		color: var(--tern-muted);

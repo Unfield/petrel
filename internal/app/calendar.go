@@ -279,9 +279,10 @@ type EventInput struct {
 	Invite    bool         `json:"invite"`
 	Attendees []cal.Person `json:"attendees" validate:"max=100,dive"`
 	// Occurrence is the one of a series that was edited, as its event says;
-	// Scope is "this" to change only that one.
+	// Scope is "this" to change only that one, "following" for it and the
+	// later ones.
 	Occurrence *time.Time `json:"occurrence"`
-	Scope      string     `json:"scope" validate:"omitempty,oneof=this"`
+	Scope      string     `json:"scope" validate:"omitempty,oneof=this following"`
 	// Zone is the user's time zone, which a series keeps its time in.
 	Zone string `json:"zone" validate:"max=64"`
 }
@@ -306,29 +307,64 @@ func calError(ctx context.Context, err error) error {
 	return kit.Error(http.StatusBadGateway, tr(ctx, "e.calServer", map[string]any{"error": err.Error()}))
 }
 
+// SavedEvent is an event's ID after saving, and for a series what it was
+// like before, for RestoreEvent.
+type SavedEvent struct {
+	ID     string `json:"id"`
+	Before string `json:"before,omitempty"`
+}
+
+// maxBefore is the largest series that can be put back.
+const maxBefore = 500_000
+
+// RestoreEvent undoes a change of a series: id as it was before, and away
+// with the series split off from it, if there is one.
+func (m *MailAccounts) RestoreEvent(ctx context.Context, userID int64, id, before, split string) error {
+	account, href, ok := SplitID(id)
+	if !ok {
+		return kit.NotFound()
+	}
+	other := ""
+	if split != "" {
+		a, h, ok := SplitID(split)
+		if !ok || a != account {
+			return kit.NotFound()
+		}
+		other = h
+	}
+	client, _, err := m.calClient(ctx, userID, account)
+	if err != nil {
+		return calError(ctx, err)
+	}
+	if err := client.Restore(ctx, href, []byte(before), other); err != nil {
+		return calError(ctx, err)
+	}
+	return nil
+}
+
 // SaveEvent creates or changes an event.
-func (m *MailAccounts) SaveEvent(ctx context.Context, userID int64, in EventInput) (string, error) {
+func (m *MailAccounts) SaveEvent(ctx context.Context, userID int64, in EventInput) (out SavedEvent, err error) {
 	account, path, ok := SplitID(in.Calendar)
 	if !ok {
-		return "", kit.NotFound()
+		return out, kit.NotFound()
 	}
 	href := ""
 	if in.ID != "" {
 		a, h, ok := SplitID(in.ID)
 		if !ok || a != account {
-			return "", kit.Error(http.StatusBadRequest, tr(ctx, "e.crossAccount"))
+			return out, kit.Error(http.StatusBadRequest, tr(ctx, "e.crossAccount"))
 		}
 		href = h
 	}
 	if in.Start.IsZero() || in.End.Before(in.Start) {
-		return "", kit.Error(http.StatusBadRequest, tr(ctx, "e.calTimes"))
+		return out, kit.Error(http.StatusBadRequest, tr(ctx, "e.calTimes"))
 	}
 	if strings.TrimSpace(in.Title) == "" {
 		in.Title = tr(ctx, "cal.untitled")
 	}
 	client, _, err := m.calClient(ctx, userID, account)
 	if err != nil {
-		return "", calError(ctx, err)
+		return out, calError(ctx, err)
 	}
 	ci := cal.Input{Href: href, Calendar: path, Title: in.Title, Start: in.Start, End: in.End, AllDay: in.AllDay,
 		Location: in.Location, Description: in.Description, Repeat: in.Repeat, Rule: in.Rule, Away: in.Away, UID: in.UID, URL: in.URL, Reminder: in.Reminder,
@@ -345,20 +381,24 @@ func (m *MailAccounts) SaveEvent(ctx context.Context, userID int64, in EventInpu
 	if in.Invite {
 		// Someone else's shared calendar: no invitations in its owner's name.
 		if cal.IsShared(path) && len(in.Attendees) > 0 {
-			return "", kit.Error(http.StatusBadRequest, tr(ctx, "e.calInviteShared"))
+			return out, kit.Error(http.StatusBadRequest, tr(ctx, "e.calInviteShared"))
 		}
 		s, err := m.get(ctx, userID, account)
 		if err != nil {
-			return "", err
+			return out, err
 		}
 		ci.Invite, ci.Attendees = true, in.Attendees
 		ci.Organizer = cal.Person{Email: strings.ToLower(s.Email), Name: s.DisplayName}
 	}
-	h, err := client.Save(ctx, ci)
+	saved, err := client.SaveKeep(ctx, ci)
 	if err != nil {
-		return "", calError(ctx, err)
+		return out, calError(ctx, err)
 	}
-	return GlobalID(account, h), nil
+	out.ID = GlobalID(account, saved.Href)
+	if len(saved.Before) <= maxBefore {
+		out.Before = string(saved.Before)
+	}
+	return out, nil
 }
 
 // DeleteEvent deletes an event: every occurrence of it, only the one named,
