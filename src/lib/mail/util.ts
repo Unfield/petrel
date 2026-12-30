@@ -307,11 +307,17 @@ export function folderTree(boxes: Mailbox[]): OwnFolder[] {
 	return walk(own.filter((b) => !b.parent || !ids.has(b.parent)), 0, '');
 }
 
-/** A label's name as mail servers keep it, a keyword; mail.Keyword does the
- * same on the server. */
+const UMLAUTS: Record<string, string> = { ä: 'ae', ö: 'oe', ü: 'ue', ß: 'ss', ς: '_3c3_' };
+
+/** A label's name as mail servers keep it, a keyword; labelKeyword in
+ * internal/mail does the same on the server. Keywords are ASCII: umlauts are
+ * written out, and any other letter becomes its number. */
 export const keywordOf = (name: string) =>
 	name
 		.trim()
+		.normalize('NFC')
+		.replace(/İ/g, 'i')
 		.toLowerCase()
 		.replace(/ /g, '-')
-		.replace(/[^a-z0-9\-_.\u0080-\uffff]/g, '');
+		.replace(/[^\x00-\x7f]/gu, (c) => UMLAUTS[c] ?? `_${c.codePointAt(0)!.toString(16)}_`)
+		.replace(/[^a-z0-9\-_.]/g, '');

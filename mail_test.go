@@ -273,6 +273,14 @@ func TestMailEndToEnd(t *testing.T) {
 	if labelled.Total != 1 || labelled.Messages[0].Keywords[0] != "project-x" {
 		t.Errorf("label: %+v", labelled)
 	}
+	// Servers take only ASCII; the native app names it as the user wrote it.
+	api(t, c, "POST", "/api/mail/actions", map[string]any{"ids": []string{id}, "action": "label", "label": "büro"}, nil)
+	labelled = list{}
+	api(t, c, "GET", "/api/mail/messages?mailbox="+url.QueryEscape("label:büro"), nil, &labelled)
+	if labelled.Total != 1 || !slices.Contains(labelled.Messages[0].Keywords, "buero") {
+		t.Errorf("label with an umlaut: %+v", labelled)
+	}
+	api(t, c, "POST", "/api/mail/actions", map[string]any{"ids": []string{id}, "action": "unlabel", "label": "büro"}, nil)
 
 	// Back in the inbox a message is no longer marked as fraud.
 	var userID, accountID int64

@@ -214,6 +214,10 @@ export class MailStore {
 	constructor(prefs: Prefs, accountsCount: number) {
 		this.prefs = { ...DEFAULT_PREFS, ...prefs };
 		this.#prefsSaved = this.#prefsNow();
+		// Kept from when a label's keyword could have umlauts.
+		const ascii = (k: string) => (/[^\x00-\x7f]/.test(k) ? keywordOf(k) : k);
+		this.prefs.favorites = this.prefs.favorites?.map((f) => (f.f.startsWith('label:') ? { ...f, f: 'label:' + ascii(f.f.slice(6)) } : f));
+		this.prefs.quickSteps = this.prefs.quickSteps?.map((s) => (s.label ? { ...s, label: ascii(s.label) } : s));
 		this.accountsLoaded = accountsCount === 0;
 	}
 

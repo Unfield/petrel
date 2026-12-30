@@ -13,22 +13,14 @@ import (
 // (RFC 5228) that Petrel writes from rules it keeps, so they work while
 // Petrel is closed. Petrel never parses Sieve: it only writes it.
 
-// Keyword is a label's name as servers keep it: small letters, dashes for
-// spaces. One a server or program made ($Important) stays as it is.
+// Keyword is a label's name as servers keep it (LabelKeyword). One a server
+// or program made ($Important) stays as it is.
 func Keyword(name string) string {
 	name = strings.TrimSpace(name)
-	if strings.HasPrefix(name, "$") && !strings.ContainsAny(name, " \"\\(){%*]") {
+	if strings.HasPrefix(name, "$") && !strings.ContainsFunc(name, func(r rune) bool { return r <= ' ' || r >= 0x7f || strings.ContainsRune(`"\(){%*]`, r) }) {
 		return name
 	}
-	return strings.Map(func(r rune) rune {
-		switch {
-		case r == ' ':
-			return '-'
-		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '-', r == '_', r == '.', r >= 0x80:
-			return r
-		}
-		return -1
-	}, strings.ToLower(name))
+	return labelKeyword(name)
 }
 
 // Rule is a filter: when its conditions match a new message, its actions run.

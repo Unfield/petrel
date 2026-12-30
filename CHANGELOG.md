@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.35.1] - 2026-12-30
+
+### Fixed
+
+- Labels with umlauts or other letters beyond a to z, such as “Büro”, work on every mail server, in filters too. Save filters that set such a label again.
+
 ## [0.35.0] - 2026-12-30
 
 ### Added
@@ -998,7 +1004,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.35.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.35.1...HEAD
+[0.35.1]: https://github.com/Unfield/petrel/compare/v0.35.0...v0.35.1
 [0.35.0]: https://github.com/Unfield/petrel/compare/v0.34.0...v0.35.0
 [0.34.0]: https://github.com/Unfield/petrel/compare/v0.33.0...v0.34.0
 [0.33.0]: https://github.com/Unfield/petrel/compare/v0.32.0...v0.33.0

@@ -4,7 +4,6 @@ package actions
 import (
 	"errors"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/Unfield/Tern/kit"
@@ -33,23 +32,6 @@ type Out struct {
 	// Marked, for "report": the server keeps the mark, rather than only
 	// having the message in junk.
 	Marked bool `json:"marked,omitempty"`
-}
-
-// labelKeyword turns a label's name into an IMAP/JMAP keyword: lowercase,
-// with only the characters both protocols allow.
-func labelKeyword(name string) string {
-	var b strings.Builder
-	for _, r := range strings.ToLower(strings.TrimSpace(name)) {
-		switch {
-		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '-', r == '_', r == '.':
-			b.WriteRune(r)
-		case r == ' ':
-			b.WriteRune('-')
-		case r > 127:
-			b.WriteRune(r)
-		}
-	}
-	return b.String()
 }
 
 func POST(ctx *kit.Ctx, in In) (Out, error) {
@@ -93,7 +75,7 @@ func POST(ctx *kit.Ctx, in In) (Out, error) {
 		case "unpin":
 			err = p.SetKeywords(ctx, ids, nil, []string{mail.PinnedKeyword})
 		case "label", "unlabel":
-			k := labelKeyword(in.Label)
+			k := mail.LabelKeyword(in.Label)
 			if k == "" {
 				return Out{}, kit.Error(http.StatusBadRequest, ctx.T("e.labelName"))
 			}

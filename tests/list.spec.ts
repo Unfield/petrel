@@ -22,6 +22,35 @@ test.beforeAll(async ({ browser }) => {
 	await expect(page.getByRole('button', { name: /disconnect|remove/i }).first()).toBeVisible();
 });
 
+
+test('a label with an umlaut and a cup is set, found and taken off', async () => {
+	await page.goto('/mail');
+	const row = rows().first();
+	const id = await row.getAttribute('data-id');
+	const same = page.locator(`.list .row[data-id="${id}"]`);
+	await row.locator('.av-btn').click();
+	await page.keyboard.press('l');
+	const menu = page.getByTestId('label-menu');
+	await menu.getByRole('textbox').fill('Büro ☕');
+	const sent = page.waitForResponse((r) => r.url().includes('/api/mail/actions'));
+	await menu.getByTestId('label-create').click();
+	expect((await sent).ok()).toBe(true);
+	const item = page.locator('.sidebar .nav-item, aside .nav-item').filter({ hasText: 'Büro ☕' }).first();
+	await item.click();
+	await expect(rows()).toHaveCount(1);
+	// As the server has it, its name is still known.
+	await page.reload();
+	await expect(rows()).toHaveCount(1);
+	await page.goto('/mail');
+	await expect(same).toContainText('Büro ☕');
+	await shot('label-umlaut');
+	await same.locator('.av-btn').click();
+	await page.keyboard.press('l');
+	await menu.getByRole('menuitemcheckbox', { name: 'Büro ☕' }).click();
+	await expect(same).not.toContainText('Büro ☕');
+	await page.keyboard.press('Escape');
+	await page.goto('/mail');
+});
 const rows = () => page.locator('.list .row[data-id]');
 const checked = () => page.locator('.list .row.checked');
 const shot = async (name: string) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, animations: 'disabled' });

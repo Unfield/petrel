@@ -1,10 +1,13 @@
 package mail
 
 import (
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"golang.org/x/text/unicode/norm"
 )
 
 // Search is a search box's text read the way Gmail reads it: words to find
@@ -383,18 +386,42 @@ func (s Search) Apply(q *Query) {
 }
 
 // labelKeyword is a label's keyword on the server, as the web app's
-// keywordOf makes it: lower case, spaces as dashes, no other symbols.
+// keywordOf makes it: small letters, spaces as dashes, no other symbols.
+// IMAP and JMAP take only ASCII: umlauts are written out, and any other
+// letter becomes its number, so that no two labels fall together.
 func labelKeyword(name string) string {
 	var b strings.Builder
-	for _, r := range strings.ToLower(strings.TrimSpace(name)) {
+	name = strings.ReplaceAll(norm.NFC.String(strings.TrimSpace(name)), "İ", "i")
+	for _, r := range strings.ToLower(name) {
 		switch {
 		case r == ' ':
-			b.WriteRune('-')
-		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '-', r == '_', r == '.', r >= 0x80:
+			b.WriteByte('-')
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9', r == '-', r == '_', r == '.':
 			b.WriteRune(r)
+		case r == 'ä':
+			b.WriteString("ae")
+		case r == 'ö':
+			b.WriteString("oe")
+		case r == 'ü':
+			b.WriteString("ue")
+		case r == 'ß':
+			b.WriteString("ss")
+		case r == 'ς': // the σ that ends a word, which lowering may or may not make
+			b.WriteString("_3c3_")
+		case r >= 0x80:
+			fmt.Fprintf(&b, "_%x_", r)
 		}
 	}
 	return b.String()
+}
+
+// ServerKeyword is a keyword a client asks for as servers have it: one
+// beyond ASCII is a label's name, from a client that doesn't write it so.
+func ServerKeyword(k string) string {
+	if strings.IndexFunc(k, func(r rune) bool { return r >= 0x80 }) < 0 {
+		return k
+	}
+	return labelKeyword(k)
 }
 
 func containsFold(hay, needle string) bool {

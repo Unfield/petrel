@@ -195,3 +195,24 @@ func TestSearchFolders(t *testing.T) {
 		t.Error("in:sent alone is that folder")
 	}
 }
+
+// Keywords are ASCII, and the same as keywordOf in src/lib/mail/util.ts makes
+// them (tests/list.spec.ts has both meet).
+func TestLabelKeyword(t *testing.T) {
+	for name, want := range map[string]string{
+		"Project X": "project-x", "Büro": "buero", "Bu\u0308ro": "buero", " Größe/2 ": "groesse2", "Café": "caf_e9_", "☕": "_2615_", "Οδός": "_3bf__3b4__3cc__3c3_",
+		"buero": "buero", "caf_e9_": "caf_e9_", "$Important": "important", "😀": "_1f600_",
+	} {
+		if got := LabelKeyword(name); got != want {
+			t.Errorf("%q: %q, not %q", name, got, want)
+		}
+	}
+	for name, want := range map[string]string{"$Important": "$Important", "$Büro": "buero", "Büro": "buero"} {
+		if got := Keyword(name); got != want {
+			t.Errorf("filter label %q: %q, not %q", name, got, want)
+		}
+	}
+	if got := ServerKeyword("$forwarded") + " " + ServerKeyword("büro"); got != "$forwarded buero" {
+		t.Error(got)
+	}
+}

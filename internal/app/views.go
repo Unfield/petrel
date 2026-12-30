@@ -380,7 +380,7 @@ func (m *MailAccounts) Query(ctx context.Context, userID int64, in ListQuery) (L
 				// "all" is every folder but Trash and Spam, as Gmail's All Mail.
 				everywhere := in.Mailbox == "all"
 				if !everywhere {
-					tq.Keyword = strings.TrimPrefix(in.Mailbox, "label:")
+					tq.Keyword = mail.ServerKeyword(strings.TrimPrefix(in.Mailbox, "label:"))
 				}
 				ids := []string{}
 				byBox := map[string]mail.Search{}
