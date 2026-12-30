@@ -51,7 +51,19 @@ func checkFolders(t *testing.T, p Provider, anyMessage string) {
 	if !found {
 		t.Errorf("renamed folder not listed: %+v", boxes)
 	}
-	_ = child
+	for _, b := range boxes {
+		if b.Name == "Inside" && b.Parent == id {
+			child = b.ID
+		}
+	}
+	top, err := fp.MoveMailbox(ctx, child, "")
+	if err != nil {
+		t.Fatalf("move to the top: %v", err)
+	}
+	if _, err = fp.MoveMailbox(ctx, top, id); err != nil {
+		t.Fatalf("move inside: %v", err)
+	}
+	boxes, _ = p.Mailboxes(ctx)
 	for _, b := range boxes {
 		if strings.HasPrefix(b.Path, name+" renamed") && b.ID != id {
 			if err := fp.DeleteMailbox(ctx, b.ID); err != nil {

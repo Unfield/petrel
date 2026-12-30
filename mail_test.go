@@ -716,6 +716,60 @@ func TestFolderTools(t *testing.T) {
 		t.Errorf("delete: %d %s", s, names())
 	}
 
+	// Folders in folders: the same name in another place, moved with what's
+	// inside, not into themselves, and deleted as a whole.
+	op := func(want int, args map[string]any) string {
+		t.Helper()
+		var out struct{ Folder string }
+		if s := api(t, c, "POST", "/api/mail/folders", args, &out); s != want {
+			t.Fatalf("%v: %d, want %d", args, s, want)
+		}
+		return out.Folder
+	}
+	tree := func() string {
+		t.Helper()
+		accounts = nil
+		api(t, c, "GET", "/api/mail/accounts", nil, &accounts)
+		name := map[string]string{"": ""}
+		for _, b := range accounts[0].Mailboxes {
+			name[b.ID] = b.Name
+		}
+		var n []string
+		for _, b := range accounts[0].Mailboxes {
+			if b.Role == "" {
+				n = append(n, name[b.Parent]+">"+b.Name)
+			}
+		}
+		slices.Sort(n)
+		return strings.Join(n, " ")
+	}
+	work := op(200, map[string]any{"op": "create", "account": acc, "name": "Work"})
+	year := op(200, map[string]any{"op": "create", "account": acc, "name": "2026", "parent": work})
+	op(200, map[string]any{"op": "create", "account": acc, "name": "May", "parent": year})
+	op(400, map[string]any{"op": "create", "account": acc, "name": "2026", "parent": work})
+	op(200, map[string]any{"op": "create", "account": acc, "name": "2026"})
+	home := op(200, map[string]any{"op": "create", "account": acc, "name": "Home"})
+	if got := tree(); got != "2026>May >2026 >Home >Work Work>2026" {
+		t.Fatalf("made: %s", got)
+	}
+	op(400, map[string]any{"op": "move", "folder": year, "parent": ""}) // there is one
+	op(400, map[string]any{"op": "move", "folder": work, "parent": year})
+	op(400, map[string]any{"op": "move", "folder": work, "parent": work})
+	op(400, map[string]any{"op": "move", "folder": box("inbox"), "parent": work})
+	year = op(200, map[string]any{"op": "move", "folder": year, "parent": home})
+	if got := tree(); got != "2026>May >2026 >Home >Work Home>2026" {
+		t.Fatalf("moved: %s", got)
+	}
+	year = op(200, map[string]any{"op": "rename", "folder": year, "name": "2027"})
+	year = op(200, map[string]any{"op": "move", "folder": year, "parent": ""})
+	if got := tree(); got != "2027>May >2026 >2027 >Home >Work" {
+		t.Fatalf("at the top: %s", got)
+	}
+	op(200, map[string]any{"op": "delete", "folder": year})
+	if got := tree(); got != ">2026 >Home >Work" {
+		t.Fatalf("deleted: %s", got)
+	}
+
 	// Mark all as read.
 	if s := api(t, c, "POST", "/api/mail/folders", map[string]any{"op": "readAll", "folder": box("inbox")}, &out); s != 200 || out.Changed < 3 {
 		t.Errorf("read all: %d %+v", s, out)

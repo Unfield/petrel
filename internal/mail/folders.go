@@ -24,6 +24,9 @@ type FolderProvider interface {
 	// RenameMailbox gives a mailbox a new name in the same place, and
 	// returns its ID, which IMAP changes.
 	RenameMailbox(ctx context.Context, id, name string) (string, error)
+	// MoveMailbox puts a mailbox inside parent, or at the top if it is "",
+	// and returns its ID, which IMAP changes.
+	MoveMailbox(ctx context.Context, id, parent string) (string, error)
 	// DeleteMailbox deletes a mailbox with the messages in it.
 	DeleteMailbox(ctx context.Context, id string) error
 }
@@ -98,13 +101,73 @@ func (p *imapProvider) RenameMailbox(ctx context.Context, id, name string) (stri
 		if i := strings.LastIndex(old, d); i >= 0 {
 			path = old[:i+1] + path
 		}
-		if err := cl.Rename(old, path, nil).Wait(); err != nil {
-			return err
-		}
-		_ = cl.Unsubscribe(old).Wait()
-		_ = cl.Subscribe(path).Wait()
 		newID = encBox(path)
+		return renameBox(cl, old, path, d)
+	})
+	return newID, err
+}
+
+// renameBox renames a mailbox and what's inside it. The server renames that
+// along (RFC 3501, 6.3.5); where one didn't, it is done here.
+func renameBox(cl *imapclient.Client, old, path, d string) error {
+	if old == path {
 		return nil
+	}
+	inside, err := cl.List("", old+d+"*", nil).Collect()
+	if err != nil {
+		return err
+	}
+	if err := cl.Rename(old, path, nil).Wait(); err != nil {
+		return err
+	}
+	_ = cl.Unsubscribe(old).Wait()
+	_ = cl.Subscribe(path).Wait()
+	if len(inside) == 0 {
+		return nil
+	}
+	left, err := cl.List("", old+d+"*", nil).Collect()
+	if err != nil {
+		return err
+	}
+	for _, b := range left {
+		// A * in the name would match others too.
+		if strings.HasPrefix(b.Mailbox, old+d) {
+			if err := cl.Rename(b.Mailbox, path+b.Mailbox[len(old):], nil).Wait(); err != nil {
+				return err
+			}
+		}
+	}
+	for _, b := range inside {
+		if strings.HasPrefix(b.Mailbox, old+d) {
+			_ = cl.Unsubscribe(b.Mailbox).Wait()
+			_ = cl.Subscribe(path + b.Mailbox[len(old):]).Wait()
+		}
+	}
+	return nil
+}
+
+func (p *imapProvider) MoveMailbox(ctx context.Context, id, parent string) (string, error) {
+	old, err := decBox(id)
+	if err != nil {
+		return "", ErrNotFound
+	}
+	into, err := decBox(parent)
+	if err != nil {
+		return "", ErrNotFound
+	}
+	var newID string
+	err = p.do(ctx, func(cl *imapclient.Client) error {
+		d := p.delim(cl)
+		path := old[strings.LastIndex(old, d)+1:]
+		switch {
+		case into != "":
+			path = into + d + path
+		case len(old) > 6 && strings.EqualFold(old[:5], "INBOX") && old[5:6] == d:
+			// Servers that keep everything in the inbox have their top there.
+			path = old[:6] + path
+		}
+		newID = encBox(path)
+		return renameBox(cl, old, path, d)
 	})
 	return newID, err
 }
@@ -194,6 +257,15 @@ func (p *jmapProvider) RenameMailbox(ctx context.Context, id, name string) (stri
 		return "", err
 	}
 	_, err := p.mailboxSet(ctx, map[string]any{"update": map[string]any{id: map[string]any{"name": strings.TrimSpace(name)}}})
+	return id, err
+}
+
+func (p *jmapProvider) MoveMailbox(ctx context.Context, id, parent string) (string, error) {
+	var in any
+	if parent != "" {
+		in = parent
+	}
+	_, err := p.mailboxSet(ctx, map[string]any{"update": map[string]any{id: map[string]any{"parentId": in}}})
 	return id, err
 }
 

@@ -1,5 +1,5 @@
 import { i18n, t } from '@ternkit/tern';
-import type { Address, Identity, Prefs } from './types';
+import type { Address, Identity, Mailbox, Prefs } from './types';
 
 /** Monday first in most of the world, Sunday in the US. */
 export const weekStartsOn = (lang: string) => (lang === 'en' && !/GB|IE|AU|NZ/.test(typeof navigator === 'undefined' ? '' : navigator.language) ? 0 : 1);
@@ -286,4 +286,23 @@ export function keepFiles(e: DragEvent) {
 	if (e.defaultPrevented || !e.dataTransfer?.types.includes('Files') || (e.target as Element | null)?.closest?.('input[type=file]')) return;
 	e.preventDefault();
 	e.dataTransfer.dropEffect = 'none';
+}
+
+/** One of the user's own folders, how deep it is in others, and its name
+ * with theirs, as Clients / 2026. */
+export type OwnFolder = { box: Mailbox; depth: number; path: string; inside: Mailbox[] };
+
+/** The user's own folders as a tree, each followed by what's inside it.
+ * What is in a standard folder stands at the top. */
+export function folderTree(boxes: Mailbox[]): OwnFolder[] {
+	const own = boxes.filter((b) => !b.role);
+	const ids = new Set(own.map((b) => b.id));
+	const by = (a: Mailbox, b: Mailbox) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+	const walk = (list: Mailbox[], depth: number, path: string): OwnFolder[] =>
+		list.sort(by).flatMap((box) => {
+			const p = path ? `${path} / ${box.name}` : box.name;
+			const below = depth < 20 ? walk(own.filter((b) => b.parent === box.id), depth + 1, p) : [];
+			return [{ box, depth, path: p, inside: below.map((x) => x.box) }, ...below];
+		});
+	return walk(own.filter((b) => !b.parent || !ids.has(b.parent)), 0, '');
 }

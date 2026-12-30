@@ -285,7 +285,11 @@ func (p *jmapProvider) Mailboxes(ctx context.Context) ([]Mailbox, error) {
 		if role == RoleInbox {
 			name = "Inbox"
 		}
-		out = append(out, Mailbox{ID: m.ID, Name: name, Role: role, Total: m.TotalEmails, Unread: m.UnreadEmails, Path: path(m)})
+		parent := m.ParentID
+		if _, ok := byID[parent]; !ok {
+			parent = ""
+		}
+		out = append(out, Mailbox{ID: m.ID, Name: name, Role: role, Total: m.TotalEmails, Unread: m.UnreadEmails, Path: path(m), Parent: parent})
 	}
 	sort.SliceStable(out, func(i, j int) bool {
 		oi, iok := roleOrder[out[i].Role]

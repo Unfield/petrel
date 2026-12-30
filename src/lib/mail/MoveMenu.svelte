@@ -4,6 +4,7 @@
 	import { t, type MessageKey } from '@ternkit/tern';
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
+	import { folderTree } from './util';
 
 	let { store, items, onclose }: { store: MailStore; items: string[]; onclose: () => void } = $props();
 
@@ -18,9 +19,11 @@
 		// Mail of several mailboxes only shares the usual folders.
 		if (ids.size !== 1) return (['inbox', 'archive', 'junk', 'trash'] as const).filter((r) => r !== store.folder).map((r) => ({ id: r, icon: ICONS[r], name: t(`m.${r}` as MessageKey) }));
 		const boxes = store.accountById([...ids][0])?.mailboxes ?? [];
-		return boxes
-			.filter((b) => b.role !== 'drafts' && !msgs.every((m) => m.mailboxId === b.id))
-			.map((b) => ({ id: b.id, icon: ICONS[b.role as keyof typeof ICONS] ?? 'folder', name: b.role ? t(`m.${b.role}` as MessageKey) : b.name }));
+		const all: Target[] = [
+			...boxes.filter((b) => b.role && b.role !== 'drafts').map((b) => ({ id: b.id, icon: ICONS[b.role as keyof typeof ICONS] ?? 'folder', name: t(`m.${b.role}` as MessageKey) })),
+			...folderTree(boxes).map((x) => ({ id: x.box.id, icon: 'folder' as const, name: x.path }))
+		];
+		return all.filter((f) => !msgs.every((m) => m.mailboxId === f.id));
 	});
 	const found = $derived(folders.filter((f) => f.name.toLowerCase().includes(q.trim().toLowerCase())));
 	const pick = $derived(Math.min(at, found.length - 1));

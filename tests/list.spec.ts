@@ -24,7 +24,7 @@ test.beforeAll(async ({ browser }) => {
 
 const rows = () => page.locator('.list .row[data-id]');
 const checked = () => page.locator('.list .row.checked');
-const shot = async (name: string) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${name}.png` });
+const shot = async (name: string) => process.env.SHOTS && page.screenshot({ path: `${process.env.SHOTS}/${name}.png`, animations: 'disabled' });
 const archive = async () => {
 	await page.goto('/mail?folder=archive');
 	await expect(rows().nth(49)).toBeAttached();
@@ -360,4 +360,82 @@ test('the keyboard stays in dialogs and menus, and comes back', async () => {
 	expect(await on()).toBe('Reply');
 	await page.keyboard.press('Escape');
 	await expect(rows().first()).toBeFocused();
+});
+
+test('folders inside others: made, closed, moved, found and deleted', async () => {
+	const side = page.locator('nav.sidebar');
+	const row = (path: string) => side.locator('.folder-row.tree').filter({ has: page.locator(`.nav-item[title="${path}"]`) }).first();
+	const item = (path: string) => row(path).locator('.nav-item');
+	const menu = (path: string) => row(path).getByRole('menu');
+	const type = async (name: string) => { await page.keyboard.type(name); await page.keyboard.press('Enter'); };
+	await page.setViewportSize({ width: 1280, height: 900 });
+	await page.goto('/mail');
+	await side.getByRole('button', { name: 'New folder' }).click();
+	await type('Clients');
+	await expect(item('Clients')).toHaveClass(/active/);
+	await item('Clients').click({ button: 'right' });
+	await menu('Clients').getByRole('menuitem', { name: 'New subfolder' }).click();
+	await type('2026');
+	await expect(item('Clients / 2026')).toHaveClass(/active/);
+	await side.getByRole('button', { name: 'New folder' }).click();
+	await type('Private');
+	await expect(item('Private')).toBeVisible();
+	await item('Clients').click({ button: 'right' });
+	await shot('folders-menu');
+	await page.keyboard.press('Escape');
+	// Closed, and still after a reload.
+	await row('Clients').getByRole('button', { name: 'Hide folders: Clients' }).click();
+	await expect(item('Clients / 2026')).toHaveCount(0);
+	await page.reload();
+	await expect(item('Clients')).toBeVisible();
+	await expect(item('Clients / 2026')).toHaveCount(0);
+	await row('Clients').getByRole('button', { name: 'Show folders: Clients' }).click();
+	// A favorite goes along when its folder is dragged elsewhere.
+	await item('Clients / 2026').click({ button: 'right' });
+	await menu('Clients / 2026').getByRole('menuitem', { name: /favorites/i }).click();
+	const favs = side.getByRole('list', { name: /favorites/i });
+	await expect(favs.getByText('2026')).toBeVisible();
+	await item('Clients / 2026').dragTo(item('Private'));
+	await expect(item('Private / 2026')).toBeVisible();
+	await expect(item('Clients / 2026')).toHaveCount(0);
+	await favs.getByText('2026').click();
+	await expect(item('Private / 2026')).toHaveClass(/active/);
+	// From the menu, with the open folder.
+	await item('Private / 2026').click({ button: 'right' });
+	await menu('Private / 2026').getByRole('menuitem', { name: 'Move folder to' }).click();
+	const goals = page.getByTestId('folder-move');
+	await expect(goals.getByRole('menuitem')).toHaveText(['Top level', 'Clients']);
+	await shot('folders-move');
+	await goals.getByRole('menuitem', { name: 'Clients' }).click();
+	await expect(item('Clients / 2026')).toHaveClass(/active/);
+	// Named with the folder it is in.
+	await page.goto('/mail');
+	await rows().first().locator('.av-btn').click();
+	await page.keyboard.press('v');
+	await expect(page.getByTestId('move-menu').getByRole('textbox')).toBeFocused();
+	await page.keyboard.type('clients /');
+	await expect(page.getByTestId('move-menu').getByRole('menuitem')).toHaveText(['Clients / 2026']);
+	await page.keyboard.press('Escape');
+	await page.keyboard.press('Escape');
+	await shot('folders');
+	await item('Clients').click({ button: 'right' });
+	await menu('Clients').getByRole('menuitem', { name: 'Delete folder' }).click();
+	await expect(page.getByRole('alertdialog').or(page.getByRole('dialog'))).toContainText('with its subfolders');
+	await page.getByRole('button', { name: 'Delete', exact: true }).click();
+	await expect(item('Clients')).toHaveCount(0);
+	await expect(item('Clients / 2026')).toHaveCount(0);
+	await item('Private').click({ button: 'right' });
+	await menu('Private').getByRole('menuitem', { name: 'Delete folder' }).click();
+	await page.getByRole('button', { name: 'Delete', exact: true }).click();
+	await expect(item('Private')).toHaveCount(0);
+	// The inbox read, from its menu.
+	const inbox = side.locator('.folder-row').filter({ has: page.locator('.nav-item[title="Inbox"]') }).first();
+	await inbox.click({ button: 'right' });
+	await expect(inbox.getByRole('menuitem', { name: 'Mark all as read' })).toBeVisible();
+	await page.keyboard.press('Escape');
+	const spam = side.locator('.folder-row').filter({ has: page.locator('.nav-item[title="Spam"]') }).first();
+	await spam.click({ button: 'right' });
+	await spam.getByRole('menuitem', { name: 'Empty spam' }).click();
+	await expect(page.getByText('Delete everything in this folder for good?')).toBeVisible();
+	await page.getByRole('button', { name: 'Cancel' }).click();
 });

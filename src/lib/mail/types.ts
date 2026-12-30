@@ -2,7 +2,7 @@
 
 export type Address = { name?: string; email: string };
 
-export type Mailbox = { id: string; name: string; role: string; total: number; unread: number };
+export type Mailbox = { id: string; name: string; role: string; total: number; unread: number; path?: string; parent?: string };
 
 export type Account = {
 	id: number;

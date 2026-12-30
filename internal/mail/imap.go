@@ -212,6 +212,7 @@ func (p *imapProvider) listBoxes(cl *imapclient.Client) ([]Mailbox, map[string]s
 	}
 	var boxes []Mailbox
 	byRole := map[string]string{}
+	delim := map[string]string{}
 	for _, d := range list {
 		if slices.Contains(d.Attrs, imap.MailboxAttrNoSelect) || slices.Contains(d.Attrs, imap.MailboxAttrNonExistent) {
 			continue
@@ -233,6 +234,9 @@ func (p *imapProvider) listBoxes(cl *imapclient.Client) ([]Mailbox, map[string]s
 				st = &imap.StatusData{}
 			}
 		}
+		if d.Delim != 0 {
+			delim[d.Mailbox] = string(d.Delim)
+		}
 		b := Mailbox{ID: encBox(d.Mailbox), Name: leafName(d), Role: role, Path: d.Mailbox}
 		if role == RoleInbox {
 			b.Name = "Inbox"
@@ -244,6 +248,23 @@ func (p *imapProvider) listBoxes(cl *imapclient.Client) ([]Mailbox, map[string]s
 			b.Unread = int(*st.NumUnseen)
 		}
 		boxes = append(boxes, b)
+	}
+	have := map[string]bool{}
+	for _, b := range boxes {
+		have[b.Path] = true
+	}
+	for i, b := range boxes {
+		// The nearest one there is: some only hold others and can't be opened.
+		for up, d := b.Path, delim[b.Path]; d != ""; {
+			n := strings.LastIndex(up, d)
+			if n < 0 {
+				break
+			}
+			if up = up[:n]; have[up] {
+				boxes[i].Parent = encBox(up)
+				break
+			}
+		}
 	}
 	sort.SliceStable(boxes, func(i, j int) bool {
 		oi, iok := roleOrder[boxes[i].Role]

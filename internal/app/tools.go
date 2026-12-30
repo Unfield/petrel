@@ -53,6 +53,39 @@ func ownFolder(ctx context.Context, boxes []mail.Mailbox, id string) error {
 	return kit.NotFound()
 }
 
+// folderIn is the user's own folder another one is in, or "": what is in
+// the inbox or another standard one stands at the top.
+func folderIn(boxes []mail.Mailbox, b mail.Mailbox) string {
+	for _, p := range boxes {
+		if p.ID == b.Parent && p.Role == "" {
+			return p.ID
+		}
+	}
+	return ""
+}
+
+// nameTaken says whether a folder of that name is there already, other than
+// except.
+func nameTaken(boxes []mail.Mailbox, parent, name, except string) bool {
+	for _, b := range boxes {
+		if b.ID != except && strings.EqualFold(b.Name, strings.TrimSpace(name)) && folderIn(boxes, b) == parent {
+			return true
+		}
+	}
+	return false
+}
+
+// inside lists the folders in a folder, the deepest first.
+func inside(boxes []mail.Mailbox, id string) []mail.Mailbox {
+	var out []mail.Mailbox
+	for _, b := range boxes {
+		if b.Parent == id && b.ID != id && len(out) < len(boxes) {
+			out = append(append(out, inside(boxes, b.ID)...), b)
+		}
+	}
+	return out
+}
+
 func folderError(ctx context.Context, err error) error {
 	if errors.Is(err, mail.ErrName) {
 		return kit.Error(http.StatusBadRequest, tr(ctx, "e.folderName"))
@@ -75,10 +108,8 @@ func (m *MailAccounts) CreateFolder(ctx context.Context, userID, account int64, 
 		}
 		pid = id
 	}
-	for _, b := range boxes {
-		if strings.EqualFold(b.Name, strings.TrimSpace(name)) && pid == "" {
-			return "", kit.Error(http.StatusBadRequest, tr(ctx, "e.folderExists"))
-		}
+	if nameTaken(boxes, pid, name, "") {
+		return "", kit.Error(http.StatusBadRequest, tr(ctx, "e.folderExists"))
 	}
 	id, err := fp.CreateMailbox(ctx, name, pid)
 	if err != nil {
@@ -101,6 +132,11 @@ func (m *MailAccounts) RenameFolder(ctx context.Context, userID int64, folder, n
 	if err := ownFolder(ctx, boxes, id); err != nil {
 		return "", err
 	}
+	for _, b := range boxes {
+		if b.ID == id && nameTaken(boxes, folderIn(boxes, b), name, id) {
+			return "", kit.Error(http.StatusBadRequest, tr(ctx, "e.folderExists"))
+		}
+	}
 	now, err := fp.RenameMailbox(ctx, id, name)
 	if err != nil {
 		return "", folderError(ctx, err)
@@ -109,7 +145,51 @@ func (m *MailAccounts) RenameFolder(ctx context.Context, userID int64, folder, n
 	return GlobalID(account, now), nil
 }
 
-// DeleteFolder deletes one of the user's own folders and the mail in it.
+// MoveFolder puts one of the user's own folders inside another, or at the
+// top if parent is "", with everything in it.
+func (m *MailAccounts) MoveFolder(ctx context.Context, userID int64, folder, parent string) (string, error) {
+	account, id, ok := SplitID(folder)
+	if !ok {
+		return "", kit.NotFound()
+	}
+	fp, boxes, err := m.folders(ctx, userID, account)
+	if err != nil {
+		return "", err
+	}
+	if err := ownFolder(ctx, boxes, id); err != nil {
+		return "", err
+	}
+	pid := ""
+	if parent != "" {
+		a, p, ok := SplitID(parent)
+		if !ok || a != account {
+			return "", kit.NotFound()
+		}
+		if err := ownFolder(ctx, boxes, p); err != nil {
+			return "", err
+		}
+		pid = p
+	}
+	for _, b := range append(inside(boxes, id), mail.Mailbox{ID: id}) {
+		if b.ID == pid {
+			return "", kit.Error(http.StatusBadRequest, tr(ctx, "e.folderInside"))
+		}
+	}
+	for _, b := range boxes {
+		if b.ID == id && nameTaken(boxes, pid, b.Name, id) {
+			return "", kit.Error(http.StatusBadRequest, tr(ctx, "e.folderExists"))
+		}
+	}
+	now, err := fp.MoveMailbox(ctx, id, pid)
+	if err != nil {
+		return "", folderError(ctx, err)
+	}
+	m.changed(userID, account)
+	return GlobalID(account, now), nil
+}
+
+// DeleteFolder deletes one of the user's own folders, with the mail and the
+// folders in it.
 func (m *MailAccounts) DeleteFolder(ctx context.Context, userID int64, folder string) error {
 	account, id, ok := SplitID(folder)
 	if !ok {
@@ -122,10 +202,18 @@ func (m *MailAccounts) DeleteFolder(ctx context.Context, userID int64, folder st
 	if err := ownFolder(ctx, boxes, id); err != nil {
 		return err
 	}
-	if err := fp.DeleteMailbox(ctx, id); err != nil {
-		return MailError(ctx, err)
+	within := inside(boxes, id)
+	for _, b := range within {
+		if b.Role != "" {
+			return kit.Error(http.StatusBadRequest, tr(ctx, "e.standardFolder"))
+		}
 	}
-	m.changed(userID, account)
+	defer m.changed(userID, account)
+	for _, b := range append(within, mail.Mailbox{ID: id}) {
+		if err := fp.DeleteMailbox(ctx, b.ID); err != nil {
+			return MailError(ctx, err)
+		}
+	}
 	return nil
 }
 

@@ -11,11 +11,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Right-click a task to mark it done, move it to today, tomorrow or next week, or delete it; and a file to open it, download it, send it on or go to its email.
 - The arrows go through your tasks, X marks one done and Delete deletes it.
 - Paste a list into the field for a new task, and each line becomes one. Undo takes them all away again.
+- Folders inside others stand as a tree that opens and closes. Make a subfolder, or move a folder into another by dragging it or from its menu. “Move to” and the command palette name a folder with those it is in.
+- Mark everything in the inbox or another folder as read, and empty Trash and Spam, from a right-click in the sidebar.
 
 ### Fixed
 
 - A task opened again, or moved to another day, goes to its place in the list at once.
 - Screen readers call the title of a task its title.
+- With only one mailbox connected, its own folders show in the sidebar, and new ones can be made there.
+- A folder can have the name of one that is inside another folder.
+- Favorites and quick steps keep working after a folder is renamed.
+- Deleting a folder deletes the ones inside it too, and says so before.
 
 ## [0.33.0] - 2026-12-30
 

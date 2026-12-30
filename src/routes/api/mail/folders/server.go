@@ -10,12 +10,12 @@ import (
 var Access = kit.SignedIn
 
 type In struct {
-	Op string `json:"op" validate:"required,oneof=create|rename|delete|empty|readAll"`
+	Op string `json:"op" validate:"required,oneof=create|rename|move|delete|empty|readAll"`
 	// Account is where a folder is created.
 	Account int64 `json:"account"`
 	// Folder is the global ID of the folder to change.
 	Folder string `json:"folder"`
-	// Parent is the folder to create one in, if any.
+	// Parent is the folder to create one in, or move it to, if any.
 	Parent string `json:"parent"`
 	Name   string `json:"name" validate:"max=200"`
 }
@@ -33,6 +33,9 @@ func POST(ctx *kit.Ctx, in In) (Out, error) {
 		return Out{Folder: id}, err
 	case "rename":
 		id, err := m.RenameFolder(ctx, user, in.Folder, in.Name)
+		return Out{Folder: id}, err
+	case "move":
+		id, err := m.MoveFolder(ctx, user, in.Folder, in.Parent)
 		return Out{Folder: id}, err
 	case "delete":
 		return Out{}, m.DeleteFolder(ctx, user, in.Folder)

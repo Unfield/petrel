@@ -7,15 +7,17 @@
 	import { rest } from './warm';
 	import MiniMonth from './MiniMonth.svelte';
 	import { dropTarget } from './drag';
-	import { fmtSize } from './util';
+	import PointerMenu, { type MenuItem } from './PointerMenu.svelte';
+	import { fmtSize, folderTree } from './util';
 	import { CAL_COLORS, keywordOf, ROLE_FOLDERS, type MailStore } from './store.svelte';
-	import type { Account, CalendarInfo, Favorite, SavedSearch } from './types';
+	import type { Account, CalendarInfo, Favorite, Mailbox, SavedSearch } from './types';
 
 	let { store }: { store: MailStore } = $props();
 
 	// Where the list is: no folder while it shows a search of them all.
 	const here = $derived(store.searching ? '' : store.folder);
-	const acc = $derived(store.account === 'all' ? undefined : store.accountById(store.account));
+	// The only mailbox there is counts as chosen, or its folders would show nowhere.
+	const acc = $derived(store.accounts.length === 1 ? store.accounts[0] : store.account === 'all' ? undefined : store.accountById(store.account));
 	// With one account chosen, only the roles it has, and its own folders too.
 	const roles = $derived(
 		ROLE_FOLDERS.filter(
@@ -27,10 +29,12 @@
 	// Storage of the chosen account, or of each one in All inboxes.
 	const quotas = $derived(store.accounts.filter((a) => a.quota && (!acc || a.id === acc.id)));
 	const pct = (q: { used: number; limit: number }) => (q.limit ? Math.min(100, Math.round((q.used / q.limit) * 100)) : 0);
-	const custom = $derived(acc ? acc.mailboxes.filter((b) => !b.role) : []);
+	const custom = $derived(acc ? folderTree(acc.mailboxes) : []);
 	// Folders can be made in IMAP and JMAP mailboxes, not POP3.
 	const canFolders = $derived(!!acc && acc.protocol !== 'pop3');
-	let naming = $state<string | null>(null); // '' for a new folder, else the folder being renamed
+	// What is being named: '' for a new folder, ren: or sub: and a row's key
+	// for a folder renamed or made inside another, or a calendar or search.
+	let naming = $state<string | null>(null);
 	let name = $state('');
 	let menu = $state('');
 	$effect(() => {
@@ -48,11 +52,98 @@
 		const n = name.trim();
 		const id = naming;
 		naming = null;
-		if (!n || !acc || id === null) return;
+		if (!n || id === null) return;
 		if (id === '') {
-			const made = await store.folderOp('create', { account: acc.id, name: n });
+			const made = acc && (await store.folderOp('create', { account: acc.id, name: n }));
 			if (made) store.go(made);
-		} else store.folderOp('rename', { folder: id, name: n });
+			return;
+		}
+		const folder = id.slice('ren:c:'.length);
+		const a = store.accounts.find((x) => x.mailboxes.some((b) => b.id === folder));
+		if (!a) return;
+		if (id.startsWith('ren:')) {
+			if (a.mailboxes.find((b) => b.id === folder)?.name !== n) await store.folderOp('rename', { folder, name: n });
+		} else {
+			const made = await store.folderOp('create', { account: a.id, name: n, parent: folder });
+			if (made) store.go(made, acc?.id === a.id ? store.account : a.id);
+		}
+	}
+
+	// ─── The user's own folders, as a tree ─────────────────
+
+	const SHUT = 'petrel-shut-folders';
+	const shut = new SvelteSet<string>(typeof localStorage === 'undefined' ? [] : JSON.parse(localStorage.getItem(SHUT) || '[]'));
+	function toggleShut(id: string) {
+		if (!shut.delete(id)) shut.add(id);
+		localStorage.setItem(SHUT, JSON.stringify([...shut]));
+	}
+	/** Those in sight, a closed one with what is unread inside it. */
+	const treeOf = (a: Account) => {
+		const all = folderTree(a.mailboxes);
+		const hidden = new Set(all.filter((x) => shut.has(x.box.id)).flatMap((x) => x.inside.map((b) => b.id)));
+		return all.filter((x) => !hidden.has(x.box.id)).map((x) => ({ ...x, n: x.box.unread + (shut.has(x.box.id) ? x.inside.reduce((n, b) => n + b.unread, 0) : 0) }));
+	};
+	/** Where a folder can go: any other of its mailbox but what's inside it. */
+	const goals = (a: Account, id: string) => {
+		const all = folderTree(a.mailboxes);
+		const me = all.find((x) => x.box.id === id);
+		return me ? all.filter((x) => x.box.id !== id && x.box.id !== me.box.parent && !me.inside.includes(x.box)) : [];
+	};
+	const nested = (a: Account, id: string) => (folderTree(a.mailboxes).find((x) => x.box.id === id)?.depth ?? 0) > 0;
+	let carried = $state.raw<{ id: string; a: Account } | null>(null);
+	let onto = $state('');
+	const takes = (a: Account, id: string) => !!carried && carried.a.id === a.id && (id ? goals(a, carried.id).some((x) => x.box.id === id) : nested(a, carried.id));
+	/** What a row does with a folder dragged over it; '' is the top. */
+	const intoFolder = (a: Account, id: string) => ({
+		ondragover: (e: DragEvent) => takes(a, id) && (e.preventDefault(), (onto = id || 'top')),
+		ondragleave: () => onto === (id || 'top') && (onto = ''),
+		ondrop: (e: DragEvent) => {
+			if (!takes(a, id)) return;
+			e.preventDefault();
+			void store.folderOp('move', { folder: carried!.id, parent: id });
+			carried = null;
+			onto = '';
+		}
+	});
+	let moving = $state.raw<{ a: Account; id: string; x: number; y: number } | null>(null);
+	function ownMenu(a: Account, x: ReturnType<typeof treeOf>[number], key: string): MenuItem[] {
+		const b = x.box;
+		const can = a.protocol !== 'pop3';
+		return [
+			favItem(b.id, a.id),
+			!!b.unread && { icon: 'mailOpen', label: t('m.fo.readAll'), run: () => store.folderOp('readAll', { folder: b.id }) },
+			can && 'line',
+			can && { icon: 'plus', label: t('m.fo.sub'), run: () => (shut.has(b.id) && toggleShut(b.id), startNaming('sub:' + key)) },
+			can && { icon: 'edit', label: t('m.fo.rename'), run: () => startNaming('ren:' + key, b.name) },
+			can && (nested(a, b.id) || goals(a, b.id).length > 0) && {
+				icon: 'folder',
+				label: t('m.fo.move'),
+				run: () => {
+					const r = document.querySelector(`[data-folder="${CSS.escape(key)}"]`)?.getBoundingClientRect();
+					// Once the click that chose this has closed its own menu.
+					setTimeout(() => (moving = { a, id: b.id, x: r?.left ?? 20, y: r?.bottom ?? 80 }));
+				}
+			},
+			can && 'line',
+			can && { icon: 'trash', label: t('m.fo.delete'), danger: true, run: () => dropFolder(x) }
+		];
+	}
+	const boxesOf = (role: string, a: 'all' | number) => store.accounts.filter((x) => a === 'all' || x.id === a).flatMap((x) => x.mailboxes.filter((b) => b.role === role));
+	function roleMenu(role: string, a: 'all' | number): MenuItem[] {
+		const boxes = boxesOf(role, a);
+		const sum = (k: 'total' | 'unread') => boxes.reduce((n, b) => n + b[k], 0);
+		const ids = (some: typeof boxes) => some.map((b) => b.id);
+		return [
+			favItem(role, a),
+			sum('unread') > 0 && { icon: 'mailOpen', label: t('m.fo.readAll'), run: () => store.folderHere('readAll', ids(boxes.filter((b) => b.unread))) },
+			(role === 'trash' || role === 'junk') && sum('total') > 0 && 'line',
+			(role === 'trash' || role === 'junk') && sum('total') > 0 && {
+				icon: 'trash',
+				label: role === 'junk' ? t('m.fo.emptyJunk') : t('m.fo.emptyTrash'),
+				danger: true,
+				run: async () => (await ask(t('m.fo.emptyConfirm'), { yes: t('m.ask.empty'), danger: true })) && store.folderHere('empty', ids(boxes.filter((b) => b.total)))
+			}
+		];
 	}
 	function renameSearch(v: SavedSearch) {
 		if (naming === null) return;
@@ -87,9 +178,9 @@
 		menu = '';
 		if (await ask(t('cal.manage.removeSure', { x: c.name }), { yes: t('cal.delete'), danger: true })) void store.deleteCalendar(c);
 	}
-	async function dropFolder(b: { id: string; name: string; total: number }) {
-		menu = '';
-		if (await ask(t('m.fo.deleteConfirm', { name: b.name, n: b.total }), { yes: t('cal.delete'), danger: true })) void store.folderOp('delete', { folder: b.id });
+	async function dropFolder({ box, inside }: { box: Mailbox; inside: Mailbox[] }) {
+		const n = [box, ...inside].reduce((n, b) => n + b.total, 0);
+		if (await ask(t(inside.length ? 'm.fo.deleteAll' : 'm.fo.deleteConfirm', { name: box.name, n }), { yes: t('cal.delete'), danger: true })) void store.folderOp('delete', { folder: box.id });
 	}
 	let subscribing = $state(false);
 	/** What was typed stays when it isn't a calendar, to be put right. */
@@ -114,7 +205,6 @@
 
 	// ─── Favorites, the main mailbox, and each mailbox's folders ───
 
-	type MenuItem = { icon: string; label: string; run: () => void };
 	function folderMenu(e: MouseEvent) {
 		if (e.shiftKey) return;
 		const more = (e.target as Element).closest('.folder-row')?.querySelector<HTMLButtonElement>('.fmore');
@@ -124,7 +214,7 @@
 		more.click();
 		more.focus();
 	}
-	const favItem = (f: string, a: 'all' | number): MenuItem => ({ icon: 'pushpin', label: store.isFavorite(f, a) ? t('m.fav.remove') : t('m.fav.add'), run: () => store.toggleFavorite(f, a) });
+	const favItem = (f: string, a: 'all' | number) => ({ icon: 'pushpin', label: store.isFavorite(f, a) ? t('m.fav.remove') : t('m.fav.add'), run: () => store.toggleFavorite(f, a) });
 
 	/** A favorite as the sidebar shows it, or nothing once its folder,
 	 * label or mailbox is gone. */
@@ -134,7 +224,7 @@
 		if (v.a !== 'all' && !acc) return;
 		const key = v.f + '|' + v.a;
 		// With one mailbox, which one goes without saying.
-		const where = acc ? acc.email : store.accounts.length > 1 ? t('m.allMailboxes') : '';
+		const where = store.accounts.length < 2 ? '' : acc ? acc.email : t('m.allMailboxes');
 		if (v.f.startsWith('label:')) {
 			const l = store.prefs.labels.find((l) => 'label:' + keywordOf(l.name) === v.f);
 			return l && { ...v, key, name: l.name, sub: where, icon: 'tag', color: l.color, n: 0 };
@@ -147,7 +237,7 @@
 		}
 		for (const a of acc ? [acc] : store.accounts) {
 			const b = a.mailboxes.find((b) => b.id === v.f);
-			if (b) return { ...v, key, name: b.name, sub: a.email, icon: 'folder', n: b.unread };
+			if (b) return { ...v, key, name: b.name, sub: where, icon: 'folder', n: b.unread };
 		}
 	}
 	const favs = $derived((store.prefs.favorites ?? []).map((v) => shown(v)).filter((x): x is Shown => !!x));
@@ -171,11 +261,9 @@
 		else opened.add(id);
 		localStorage.setItem('petrel-open-mailboxes', JSON.stringify([...opened]));
 	}
-	/** A mailbox's folders: the roles it has, then its own. */
-	const foldersOf = (a: Account) => [
-		...ROLE_FOLDERS.filter((r) => r.id === 'starred' || a.mailboxes.some((b) => b.role === r.id)).map((r) => ({ id: r.id as string, name: t(`m.${r.id}`), icon: r.icon as string, n: count(r.id, a.id) })),
-		...a.mailboxes.filter((b) => !b.role).map((b) => ({ id: b.id, name: b.name, icon: 'folder', n: b.unread }))
-	];
+	/** A mailbox's folders by role. */
+	const rolesOf = (a: Account) =>
+		ROLE_FOLDERS.filter((r) => r.id === 'starred' || a.mailboxes.some((b) => b.role === r.id)).map((r) => ({ id: r.id as string, name: t(`m.${r.id}`), icon: r.icon as string, n: count(r.id, a.id) }));
 
 	/** Asks for a calendar file, whose events go in one calendar. */
 	function importTo(calendar: string) {
@@ -196,12 +284,45 @@
 			<button class={['fmore', { open: menu === key }]} onclick={(e) => (e.stopPropagation(), (menu = menu === key ? '' : key))} aria-label={t('m.a.more')} aria-expanded={menu === key}><Icon name="more" size={16} /></button>
 			{#if menu === key}
 				<div class="pop side-pop" popover="manual" role="menu" tabindex="-1" {@attach beside}>
-					{#each items as it (it.label)}
-						<button role="menuitem" onclick={() => ((menu = ''), it.run())}><Icon name={it.icon} size={16} />{it.label}</button>
+					{#each items.filter((x) => !!x) as it, i (i)}
+						{#if it === 'line'}<hr />{:else}<button role="menuitem" class={{ danger: it.danger }} onclick={() => ((menu = ''), it.run())}><Icon name={it.icon} size={16} />{it.label}</button>{/if}
 					{/each}
 				</div>
 			{/if}
 		</div>
+	{/snippet}
+
+	{#snippet nameForm(depth: number)}
+		<form class="naming tree" style:--d={depth} onsubmit={(e) => (e.preventDefault(), finishNaming())}>
+			<Icon name="folder" /><input {@attach focus} bind:value={name} placeholder={t('m.fo.name')} maxlength="200" onblur={finishNaming} onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), (naming = null))} aria-label={t('m.fo.name')} />
+		</form>
+	{/snippet}
+	{#snippet own(a: Account, list: 'c:' | 'k:')}
+		{#each treeOf(a) as x (x.box.id)}
+			{const b = $derived(x.box)}
+			{const key = $derived(list + b.id)}
+			{const open = $derived(!shut.has(b.id))}
+			{#if naming === 'ren:' + key}{@render nameForm(x.depth)}
+			{:else}
+				<!-- svelte-ignore a11y_no_static_element_interactions -->
+				<div
+					class={['folder-row tree', { onto: onto === b.id }]}
+					style:--d={x.depth}
+					data-folder={key}
+					draggable={a.protocol !== 'pop3'}
+					ondragstart={(e) => ((carried = { id: b.id, a }), e.dataTransfer?.setData('text/plain', b.name))}
+					ondragend={() => ((carried = null), (onto = ''))}
+					{...intoFolder(a, b.id)}
+				>
+					{#if x.inside.length}<button class={['twisty', { open }]} onclick={() => toggleShut(b.id)} title={open ? t('m.hideFolders') : t('m.showFolders')} aria-label="{open ? t('m.hideFolders') : t('m.showFolders')}: {b.name}" aria-expanded={open}><Icon name="down" size={14} /></button>{/if}
+					<button {@attach dropTarget({ store, target: b.id })} {@attach rest(() => store.warmList({ folder: b.id, account: a.id }))} class={['nav-item', { kid: list === 'k:', active: store.view === 'mail' && here === b.id && (list === 'c:' || store.account === a.id), 'has-unread': x.n > 0 }]} title={x.path} onclick={() => store.go(b.id, list === 'c:' ? store.account : a.id)}>
+						<Icon name="folder" size={list === 'k:' ? 16 : undefined} /><span class="label">{b.name}</span>{#if x.n}<span class="count">{x.n}</span>{/if}
+					</button>
+					{@render more(key, ownMenu(a, x, key))}
+				</div>
+			{/if}
+			{#if naming === 'sub:' + key}{@render nameForm(x.depth + 1)}{/if}
+		{/each}
 	{/snippet}
 
 	{#if favs.length}
@@ -240,7 +361,7 @@
 			<button {@attach dropTarget({ store, target: f.id })} {@attach rest(() => store.warmList({ folder: f.id }))} class={['nav-item', { active: store.view === 'mail' && here === f.id, 'has-unread': n > 0 }]} title={t(`m.${f.id}`)} onclick={() => store.go(f.id)}>
 				<Icon name={f.icon} /><span class="label">{t(`m.${f.id}`)}</span>{#if n}<span class="count">{n}</span>{/if}
 			</button>
-			{@render more('role:' + f.id, [favItem(f.id, store.account)])}
+			{@render more('role:' + f.id, roleMenu(f.id, store.account))}
 		</div>
 	{/each}
 
@@ -373,39 +494,14 @@
 	{/if}
 	{#if custom.length || canFolders}
 		<div class="nav-sep"></div>
-		<div class="nav-section sec-row">
+		<!-- svelte-ignore a11y_no_static_element_interactions -->
+		<div class={['nav-section sec-row', { onto: onto === 'top' }]} {...acc ? intoFolder(acc, '') : {}}>
 			<span>{t('m.folders')}</span>
 			{#if canFolders}<button class="sec-add" onclick={() => startNaming('')} title={t('m.fo.new')} aria-label={t('m.fo.new')}><Icon name="plus" size={14} /></button>{/if}
 		</div>
-		{#each custom as b (b.id)}
-			{#if naming === b.id}
-				<form class="naming" onsubmit={(e) => (e.preventDefault(), finishNaming())}>
-					<Icon name="folder" /><input {@attach focus} bind:value={name} onblur={finishNaming} onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), (naming = null))} aria-label={t('m.fo.name')} />
-				</form>
-			{:else}
-				<div class="folder-row">
-					<button {@attach dropTarget({ store, target: b.id })} {@attach rest(() => store.warmList({ folder: b.id }))} class={['nav-item', { active: here === b.id, 'has-unread': b.unread > 0 }]} title={b.name} onclick={() => store.go(b.id)}>
-						<Icon name="folder" /><span class="label">{b.name}</span>{#if b.unread}<span class="count">{b.unread}</span>{/if}
-					</button>
-					<div class="pop-wrap fmenu">
-						<button class={['fmore', { open: menu === b.id }]} onclick={(e) => (e.stopPropagation(), (menu = menu === b.id ? '' : b.id))} aria-label={t('m.a.more')} aria-expanded={menu === b.id}><Icon name="more" size={16} /></button>
-						{#if menu === b.id}
-							<div class="pop side-pop" popover="manual" role="menu" tabindex="-1" {@attach beside}>
-								<button role="menuitem" onclick={() => ((menu = ''), store.toggleFavorite(b.id, store.account))}><Icon name="pushpin" size={16} />{store.isFavorite(b.id, store.account) ? t('m.fav.remove') : t('m.fav.add')}</button>
-								{#if b.unread}<button role="menuitem" onclick={() => ((menu = ''), store.folderOp('readAll', { folder: b.id }))}><Icon name="mailOpen" size={16} />{t('m.fo.readAll')}</button>{/if}
-								<button role="menuitem" onclick={() => startNaming(b.id, b.name)}><Icon name="edit" size={16} />{t('m.fo.rename')}</button>
-								<hr />
-								<button role="menuitem" class="danger" onclick={() => dropFolder(b)}><Icon name="trash" size={16} />{t('m.fo.delete')}</button>
-							</div>
-						{/if}
-					</div>
-				</div>
-			{/if}
-		{/each}
+		{#if acc}{@render own(acc, 'c:')}{/if}
 		{#if naming === ''}
-			<form class="naming" onsubmit={(e) => (e.preventDefault(), finishNaming())}>
-				<Icon name="folder" /><input {@attach focus} bind:value={name} placeholder={t('m.fo.name')} onblur={finishNaming} onkeydown={(e) => e.key === 'Escape' && (e.stopPropagation(), (naming = null))} aria-label={t('m.fo.name')} />
-			</form>
+			{@render nameForm(0)}
 		{/if}
 	{/if}
 
@@ -502,14 +598,15 @@
 			</div>
 			{#if open}
 				<div class="kids">
-					{#each foldersOf(a) as k (k.id)}
+					{#each rolesOf(a) as k (k.id)}
 						<div class="folder-row">
 							<button {@attach dropTarget({ store, target: k.id })} {@attach rest(() => store.warmList({ folder: k.id, account: a.id }))} class={['nav-item kid', { active: store.view === 'mail' && here === k.id && store.account === a.id, 'has-unread': k.n > 0 }]} title="{k.name} · {a.email}" onclick={() => store.go(k.id, a.id)}>
 								<Icon name={k.icon} size={16} /><span class="label">{k.name}</span>{#if k.n}<span class="count">{k.n}</span>{/if}
 							</button>
-							{@render more(`kid:${a.id}:${k.id}`, [favItem(k.id, a.id)])}
+							{@render more(`kid:${a.id}:${k.id}`, roleMenu(k.id, a.id))}
 						</div>
 					{/each}
+					{@render own(a, 'k:')}
 				</div>
 			{/if}
 		{/each}
@@ -528,6 +625,20 @@
 		<a class="nav-item manage" href="/settings/mailboxes" title={t('m.a.mailboxes')}><Icon name="plus" /><span class="label">{t('m.a.mailboxes')}</span></a>
 	</div>
 </nav>
+{#if moving}
+	{const m = $derived(moving)}
+	<PointerMenu
+		x={m.x}
+		y={m.y}
+		testid="folder-move"
+		onclose={() => (moving = null)}
+		items={[
+			nested(m.a, m.id) && { icon: 'up', label: t('m.fo.top'), run: () => store.folderOp('move', { folder: m.id, parent: '' }) },
+			nested(m.a, m.id) && 'line',
+			...goals(m.a, m.id).map((x) => ({ icon: 'folder', label: x.path, run: () => store.folderOp('move', { folder: m.id, parent: x.box.id }) }))
+		]}
+	/>
+{/if}
 
 <style>
 	.cal-colors { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; padding: 6px 8px 8px; }
@@ -739,6 +850,13 @@
 		box-shadow: inset 0 2px 0 var(--accent);
 		border-radius: 2px;
 	}
+	/* Folders inside others, each a step further in. */
+	.tree .nav-item, .naming.tree { padding-inline-start: calc(14px + var(--d) * 16px); }
+	.kids .tree .nav-item, .kids .naming.tree { padding-inline-start: calc(34px + var(--d) * 16px); }
+	.tree .twisty { inset-inline-start: calc(-6px + var(--d) * 16px); }
+	.kids .tree .twisty { inset-inline-start: calc(14px + var(--d) * 16px); }
+	.tree.onto, .sec-row.onto { border-radius: 999px; box-shadow: inset 0 0 0 2px var(--accent); }
+	:global(.app.rail) .tree .nav-item { padding-inline-start: 0; }
 	:global(.app.rail) .twisty,
 	:global(.app.rail) .kids {
 		display: none;

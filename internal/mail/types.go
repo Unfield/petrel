@@ -98,6 +98,8 @@ type Mailbox struct {
 	// Path is the full name on the server, such as "Work/Clients", which
 	// Sieve's fileinto uses.
 	Path string `json:"path,omitempty"`
+	// Parent is the ID of the mailbox it is in, if there is one.
+	Parent string `json:"parent,omitempty"`
 }
 
 // Address is a person or a mailbox.

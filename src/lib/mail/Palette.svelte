@@ -6,6 +6,7 @@
 	import { modal } from './focus';
 	import Icon from './Icon.svelte';
 	import { keywordOf, ROLE_FOLDERS, type MailStore } from './store.svelte';
+	import { folderTree } from './util';
 
 	let { store }: { store: MailStore } = $props();
 
@@ -45,7 +46,7 @@
 		c.push({ g: G, icon: 'clock', label: t('m.p.goTo', { x: t('m.sl.title') }), run: () => (store.ui.scheduled = true) });
 		c.push({ g: G, icon: 'bell', label: t('m.p.goTo', { x: t('m.fu.title') }), run: () => (store.ui.followUps = true) });
 		for (const a of store.accounts)
-			for (const b of a.mailboxes) if (!b.role) c.push({ g: G, icon: 'folder', label: t('m.p.goTo', { x: b.name }), sub: store.accounts.length > 1 ? a.email : undefined, run: () => store.go(b.id, a.id) });
+			for (const x of folderTree(a.mailboxes)) c.push({ g: G, icon: 'folder', label: t('m.p.goTo', { x: x.path }), sub: store.accounts.length > 1 ? a.email : undefined, run: () => store.go(x.box.id, a.id) });
 		for (const l of store.prefs.labels) c.push({ g: G, icon: 'tag', label: t('m.p.goTo', { x: l.name }), run: () => store.go('label:' + keywordOf(l.name)) });
 		for (const s of store.prefs.searches ?? []) c.push({ g: G, icon: 'bookmark', label: t('m.p.goTo', { x: s.name }), sub: s.q, run: () => store.go('inbox', s.a, s.q) });
 		for (const a of store.accounts) c.push({ g: G, icon: 'layers', label: t('m.p.goTo', { x: a.displayName || a.email }), run: () => store.go('inbox', a.id) });

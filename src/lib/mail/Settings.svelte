@@ -6,7 +6,7 @@
 	import Icon from './Icon.svelte';
 	import { DEFAULT_PREFS, keywordOf, ROLE_FOLDERS, type MailStore } from './store.svelte';
 	import { WORKDAYS, weekdayName } from './repeat';
-	import { weekStartsOn, writeStyle } from './util';
+	import { folderTree, weekStartsOn, writeStyle } from './util';
 	import type { Highlight, Prefs, QuickStep, SettingsSection, SwipeAction, WriteFont, WriteSize } from './types';
 	import { disablePush, enablePush } from '$lib/push';
 	import { registerMailto } from './mailto';
@@ -123,7 +123,7 @@
 	const setStep = (i: number, p: Partial<QuickStep>) => set('quickSteps', steps.map((x, j) => (j === i ? { ...x, ...p } : x)));
 	// The mailboxes' own folders a step can move to, named with their mailbox when there are several.
 	const moveFolders = $derived(
-		store.accounts.flatMap((a) => a.mailboxes.filter((b) => !b.role).map((b) => ({ id: b.id, name: store.accounts.length > 1 ? `${b.name} (${a.email})` : b.name })))
+		store.accounts.flatMap((a) => folderTree(a.mailboxes).map((x) => ({ id: x.box.id, name: store.accounts.length > 1 ? `${x.path} (${a.email})` : x.path })))
 	);
 
 	// The browser asks once per site; Petrel only notifies while it's in

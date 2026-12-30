@@ -3,7 +3,7 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
 import { word } from './searchQuery';
 import type { Vip, Contact, Account, Attachment, Busy, ProfileCard, CalEvent, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule, Proposal, Feed } from './types';
-import { dataURL, display, escapeHTML, quoteHeader, signatureBlock, signatureOf, dressed, locale, writeStyle, ymd } from './util';
+import { dataURL, display, escapeHTML, quoteHeader, signatureBlock, signatureOf, dressed, locale, writeStyle, ymd, folderTree, type OwnFolder } from './util';
 import { unnamed } from './held';
 import { findWhen } from './when';
 import { holdTab, keep, takeOver, unkeep, TAB, type Kept } from './kept';
@@ -1830,26 +1830,54 @@ export class MailStore {
 			.flatMap((a) => a.mailboxes.filter((b) => b.role === this.folder).map((b) => b.id));
 	}
 
-	/** Empties the open Trash or Spam, or marks the open folder as read. */
-	async folderHere(op: 'empty' | 'readAll') {
-		for (const folder of this.boxesHere()) await this.folderOp(op, { folder });
-		if (op === 'empty') this.items = [];
+	/** Empties Trash or Spam, or marks a folder as read: the open one, or
+	 * those given. */
+	async folderHere(op: 'empty' | 'readAll', boxes = this.boxesHere()) {
+		const here = this.boxesHere();
+		for (const folder of boxes) await this.folderOp(op, { folder });
+		if (op === 'empty' && here.length && here.every((b) => boxes.includes(b))) this.items = [];
 	}
 
-	/** Makes, renames, deletes, empties or marks a folder as read. */
-	async folderOp(op: 'create' | 'rename' | 'delete' | 'empty' | 'readAll', args: { account?: number; folder?: string; parent?: string; name?: string }) {
+	/** Makes, renames, moves, deletes, empties or marks a folder as read. */
+	async folderOp(op: 'create' | 'rename' | 'move' | 'delete' | 'empty' | 'readAll', args: { account?: number; folder?: string; parent?: string; name?: string }) {
+		// With another name or place, it and what's inside may have other IDs.
+		const boxes = this.accounts.find((a) => a.mailboxes.some((b) => b.id === args.folder))?.mailboxes ?? [];
+		const was = folderTree(boxes).find((x) => x.box.id === args.folder);
 		try {
 			const res = await post<{ folder?: string; changed: number }>('/api/mail/folders', { op, ...args });
 			// The folder list first, so the new name is there to go to.
-			if (op === 'create' || op === 'rename' || op === 'delete') await this.loadAccounts();
-			if (op === 'delete' && args.folder === this.folder) this.go('inbox');
-			if (op === 'rename' && args.folder === this.folder && res.folder) this.go(res.folder);
+			if (op === 'create' || op === 'rename' || op === 'move' || op === 'delete') await this.loadAccounts();
+			if (op === 'delete' && was && [was.box, ...was.inside].some((b) => b.id === this.folder)) this.go('inbox');
+			if ((op === 'rename' || op === 'move') && was && res.folder) this.#moved(was, res.folder);
 			this.notify(t(`m.fo.done.${op}` as MessageKey, { n: res.changed }));
 			this.refreshSoon(200);
 			return res.folder;
 		} catch (e) {
 			this.#failed(e);
 		}
+	}
+
+	/** Favorites, quick steps and the open folder follow a folder that got
+	 * another ID, and those inside it. */
+	#moved(was: OwnFolder, id: string) {
+		const all = this.accounts.flatMap((a) => (a.mailboxes.some((b) => b.id === id) ? a.mailboxes : []));
+		const top = all.find((b) => b.id === id)?.path ?? '';
+		const now = new Map([[was.box.id, id]]);
+		for (const b of was.inside) {
+			const to = all.find((x) => x.path === top + (b.path ?? '').slice((was.box.path ?? '').length));
+			if (to) now.set(b.id, to.id);
+		}
+		const { favorites, quickSteps } = this.prefs;
+		if (favorites?.some((f) => (now.get(f.f) ?? f.f) !== f.f) || quickSteps?.some((s) => s.move && (now.get(s.move) ?? s.move) !== s.move)) {
+			this.prefs = {
+				...this.prefs,
+				favorites: favorites?.map((f) => ({ ...f, f: now.get(f.f) ?? f.f })),
+				quickSteps: quickSteps?.map((s) => (s.move ? { ...s, move: now.get(s.move) ?? s.move } : s))
+			};
+			this.savePrefs();
+		}
+		const open = now.get(this.folder);
+		if (open && open !== this.folder) this.go(open);
 	}
 
 	#failed(e: unknown) {

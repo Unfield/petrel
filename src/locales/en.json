@@ -722,8 +722,13 @@
 				"rename": "Folder renamed",
 				"delete": "Folder deleted",
 				"empty": "{n, plural, one {Deleted # message} other {Deleted # messages}}",
-				"readAll": "{n, plural, one {Marked # message as read} other {Marked # messages as read}}"
-			}
+				"readAll": "{n, plural, one {Marked # message as read} other {Marked # messages as read}}",
+				"move": "Folder moved"
+			},
+			"sub": "New subfolder",
+			"move": "Move folder to…",
+			"top": "Top level",
+			"deleteAll": "Delete the folder “{name}” with its subfolders and the {n, plural, one {message} other {# messages}} in them? This can’t be undone."
 		},
 		"pgp": {
 			"encrypt": "Encrypt (OpenPGP)",
@@ -1277,7 +1282,8 @@
 		"feedNone": "There is no calendar at this address. It usually ends in .ics.",
 		"feedUnreachable": "This calendar’s server can’t be reached.",
 		"calPrivate": "This event is private. Only the owner of the calendar can change it.",
-		"noOriginal": "The original message is no longer in Sent."
+		"noOriginal": "The original message is no longer in Sent.",
+		"folderInside": "A folder can’t go inside itself."
 	},
 	"acc": {
 		"settings": {

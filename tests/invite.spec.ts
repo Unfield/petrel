@@ -8,7 +8,7 @@ test.describe.configure({ mode: 'serial' });
 
 let page: Page;
 const tag = randomUUID().slice(0, 4);
-const shot = (name: string) => (process.env.SHOTS ? page.screenshot({ path: `${process.env.SHOTS}/invite-${name}.png` }) : undefined);
+const shot = (name: string) => (process.env.SHOTS ? page.screenshot({ path: `${process.env.SHOTS}/invite-${name}.png`, animations: 'disabled' }) : undefined);
 const pad = (n: number) => String(n).padStart(2, '0');
 /** Tomorrow, or later, at an hour. */
 const day = (plus: number, hour: number) => {

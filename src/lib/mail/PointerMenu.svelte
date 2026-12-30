@@ -27,7 +27,7 @@
 </div>
 
 <style>
-	.at-pointer { position: fixed; z-index: 61; }
+	.at-pointer { position: fixed; z-index: 95; /* over a message that shows */ }
 	.at-pointer .pop { position: static; }
 	hr { border: 0; border-top: 1px solid var(--border); margin: 5px 4px; }
 	.at-pointer .risky, .at-pointer .risky:hover { color: var(--danger); }
