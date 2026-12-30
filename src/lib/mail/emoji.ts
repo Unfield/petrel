@@ -216,7 +216,7 @@ export const GROUPS: Record<string, Emoji[]> = Object.fromEntries(
 );
 const ALL = Object.values(GROUPS).flat();
 
-const german = () => locale() === 'de-DE';
+const german = () => locale().startsWith('de');
 /** What an emoji is called, in the language set. */
 export const emojiName = (x: Emoji) => (german() ? x.de : x.en)[0].replace('_', ' ');
 

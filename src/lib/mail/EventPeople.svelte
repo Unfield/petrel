@@ -6,7 +6,7 @@
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Busy, Person, Room } from './types';
-	import { locale } from './util';
+	import { locale, wholeHour } from './util';
 
 	let {
 		store,
@@ -90,7 +90,7 @@
 	const known = (email: string) => email in busy;
 	const pct = (d: Date) => Math.min(100, Math.max(0, ((+d - +day) / 3600e3 - FROM) / (TO - FROM) * 100));
 	const span = (s: Date, e: Date) => `inset-inline-start:${pct(s)}%;width:${Math.max(0.8, pct(e) - pct(s))}%`;
-	const hour = (h: number) => new Intl.DateTimeFormat(locale(), { hour: 'numeric' }).format(new Date(2000, 0, 1, h));
+	const hour = (h: number) => new Intl.DateTimeFormat(locale(), wholeHour()).format(new Date(2000, 0, 1, h));
 
 	function add(p: Person) {
 		const email = p.email.trim().toLowerCase();

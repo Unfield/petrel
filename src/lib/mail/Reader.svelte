@@ -577,13 +577,13 @@
 						<div class="reaction-row" data-testid="reaction">
 							<span class="reaction-emoji">{full.reaction}</span>
 							<span>{isMe(s.email) ? t('m.react.you') : t('m.react.reacted', { name: display(s) })}</span>
-							<time datetime={m.date} title={new Date(m.date).toLocaleString()}>{fmtShort(m.date)}</time>
+							<time datetime={m.date} title={new Date(m.date).toLocaleString(locale())}>{fmtShort(m.date)}</time>
 						</div>
 					{:else if full?.readReceipt}
 						<div class="reaction-row" data-testid="read-receipt">
 							<span class="receipt-tick"><Icon name="check" size={16} /></span>
 							<span>{isMe(s.email) ? t('m.rcpt.youRead') : t('m.rcpt.read', { name: display(s) })}</span>
-							<time datetime={m.date} title={new Date(m.date).toLocaleString()}>{fmtShort(m.date)}</time>
+							<time datetime={m.date} title={new Date(m.date).toLocaleString(locale())}>{fmtShort(m.date)}</time>
 						</div>
 					{:else if !isOpen(m, i, it.msgs.length)}
 						<article class="msg collapsed" data-mid={m.id}>
@@ -608,7 +608,7 @@
 									<button class="mh-to" onclick={() => (details.has(m.id) ? details.delete(m.id) : details.add(m.id))} aria-expanded={details.has(m.id)} title={t('m.r.details')} data-testid="details"><span>{t('m.toLine', { x: [...m.to, ...m.cc].map((a) => (isMe(a.email) ? t('m.me') : display(a))).join(', ') || '—' })}</span><Icon name={details.has(m.id) ? 'up' : 'down'} size={13} /></button>
 								</div>
 								<div class="mh-side">
-									<time datetime={m.date} title={new Date(m.date).toLocaleString()}>{fmtDay(m.date)}{#if fmtAgo(m.date)}<span class="mh-ago">{` (${fmtAgo(m.date)})`}</span>{/if}</time>
+									<time datetime={m.date} title={new Date(m.date).toLocaleString(locale())}>{fmtDay(m.date)}{#if fmtAgo(m.date)}<span class="mh-ago">{` (${fmtAgo(m.date)})`}</span>{/if}</time>
 									{const usual = $derived(ways(m)[0])}
 									<button class="tb" onclick={() => reply(m, usual)} title={t(`m.a.${usual}`)}><Icon name={usual} /></button>
 									<button class="tb" onclick={() => reply(m, 'forward')} title={t('m.a.forward')}><Icon name="forward" /></button>

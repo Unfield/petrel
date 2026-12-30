@@ -17,7 +17,7 @@
 	import RepeatEditor from './RepeatEditor.svelte';
 	import { WORKDAYS, nthOf, weekdayOf, weekNumber } from './repeat';
 	import type { CalEvent, Contact, EventFile, Proposal, RepeatRule, SeriesScope, Task } from './types';
-	import { locale, weekStartsOn, ymd } from './util';
+	import { locale, weekStartsOn, wholeHour, ymd } from './util';
 
 	let { store }: { store: MailStore } = $props();
 
@@ -977,7 +977,7 @@
 	let now = $state(new Date());
 	const today = $derived(startOfDay(now));
 	const hours = Array.from({ length: 24 }, (_, h) => h);
-	const hourLabel = (h: number) => fmt({ hour: 'numeric' }, new Date(2000, 0, 1, h));
+	const hourLabel = (h: number) => fmt(wholeHour(), new Date(2000, 0, 1, h));
 	// A second time zone beside the hours, as Outlook shows: what o'clock it
 	// is there at each of the shown day's hours here.
 	const zone2 = $derived(store.prefs.zone2 || '');
@@ -987,7 +987,7 @@
 			// Whole hours as the column beside it shows them; minutes only where
 			// the zone is off by a half or quarter hour (India, Nepal).
 			const min = new Intl.DateTimeFormat('en', { minute: 'numeric', timeZone: zone2 }).format(at);
-			return new Intl.DateTimeFormat(i18n.locale, { hour: 'numeric', ...(Number(min) ? { minute: '2-digit' } : {}), timeZone: zone2 }).format(at);
+			return new Intl.DateTimeFormat(locale(), { ...wholeHour(), ...(Number(min) ? { minute: '2-digit' } : {}), timeZone: zone2 }).format(at);
 		} catch {
 			return '';
 		}

@@ -6,6 +6,7 @@
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { FollowUp } from './types';
+	import { locale } from './util';
 
 	let { store }: { store: MailStore } = $props();
 	const close = () => (store.ui.followUps = false);
@@ -17,7 +18,7 @@
 	});
 	const ago = (at: string) => {
 		const days = Math.round((Date.now() - +new Date(at)) / 864e5);
-		return new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(-days, 'day');
+		return new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' }).format(-days, 'day');
 	};
 	async function open(f: FollowUp) {
 		if (!f.sentId) return;

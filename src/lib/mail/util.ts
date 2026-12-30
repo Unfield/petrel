@@ -1,13 +1,19 @@
 import { i18n, t } from '@ternkit/tern';
+import { region } from './region.svelte';
 import type { Address, Identity, Mailbox, Prefs } from './types';
 
-/** Monday first in most of the world, Sunday in the US. */
-export const weekStartsOn = (lang: string) => (lang === 'en' && !/GB|IE|AU|NZ/.test(typeof navigator === 'undefined' ? '' : navigator.language) ? 0 : 1);
+/** The first day of a week, 0 Sunday to 6 Saturday, as the settings say;
+ * else Monday, as in most of the world, or Sunday, as in the US. */
+export const weekStartsOn = (lang: string): number => region.weekStart ?? (lang === 'en' && !/GB|IE|AU|NZ/.test(typeof navigator === 'undefined' ? '' : navigator.language) ? 0 : 1);
 
 /** A local day as the calendar writes it: 2026-12-28. */
 export const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
-export const locale = () => (i18n.locale === 'de' ? 'de-DE' : 'en-US');
+/** The language to write dates and times in, with the clock of the settings. */
+export const locale = () => (i18n.locale === 'de' ? 'de-DE' : 'en-US') + (region.clock ? `-u-hc-${region.clock === '24' ? 'h23' : 'h12'}` : '');
+
+/** How a whole hour is written: "9 AM" and "09 Uhr", but never "09" alone. */
+export const wholeHour = (): Intl.DateTimeFormatOptions => (region.clock === '24' && i18n.locale !== 'de' ? { hour: '2-digit', minute: '2-digit' } : { hour: 'numeric' });
 
 const sameDay = (a: Date, b: Date) => a.toDateString() === b.toDateString();
 
@@ -35,9 +41,9 @@ export function dateGroup(iso: string, now = new Date()): string {
 	const day = (back: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - back);
 	if (d >= day(0)) return t('m.g.today');
 	if (d >= day(1)) return t('m.g.yesterday');
-	const monday = (now.getDay() + 6) % 7;
-	if (d >= day(monday)) return t('m.g.week');
-	if (d >= day(monday + 7)) return t('m.g.lastWeek');
+	const began = (now.getDay() - weekStartsOn(i18n.locale) + 7) % 7;
+	if (d >= day(began)) return t('m.g.week');
+	if (d >= day(began + 7)) return t('m.g.lastWeek');
 	const s = d.toLocaleDateString(locale(), d.getFullYear() === now.getFullYear() ? { month: 'long' } : { month: 'long', year: 'numeric' });
 	return s.charAt(0).toUpperCase() + s.slice(1);
 }

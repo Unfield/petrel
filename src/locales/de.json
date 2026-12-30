@@ -536,7 +536,16 @@
 			"evMinutes": "{n} Minuten",
 			"evReminder": "Erinnerung",
 			"evEarly": "Etwas früher enden",
-			"evEarlySub": "Neue Termine enden 5 Minuten früher, ab einer Stunde 10. So bleibt Zeit für eine Pause vor dem nächsten."
+			"evEarlySub": "Neue Termine enden 5 Minuten früher, ab einer Stunde 10. So bleibt Zeit für eine Pause vor dem nächsten.",
+			"clock": "Uhrzeit",
+			"clockSub": "In der Liste, in Nachrichten und im Kalender. Felder zum Auswählen einer Uhrzeit richten sich nach deinem Browser.",
+			"clock12": "1:00 PM",
+			"clock24": "13:00",
+			"asLanguage": "Automatisch",
+			"weekStart": "Woche beginnt am",
+			"weekStartSub": "Im Kalender und überall, wo du einen Tag auswählst.",
+			"keys": "Tastenkürzel",
+			"keysSub": "Einzelne Tasten wie E zum Archivieren und R zum Antworten, wie in Gmail. Auch ausgeschaltet gehen Pfeiltasten, Enter, Entf und Tasten mit Strg oder ⌘."
 		},
 		"p": {
 			"placeholder": "Befehl, Ordner oder Name…",
@@ -639,7 +648,9 @@
 			"italic": "Kursiv",
 			"underline": "Unterstrichen",
 			"clear": "Formatierung entfernen",
-			"sType": "Nach Art (document, spreadsheet, image …)"
+			"sType": "Nach Art (document, spreadsheet, image …)",
+			"off": "Tastenkürzel mit einzelnen Tasten sind ausgeschaltet.",
+			"turnOn": "Einschalten"
 		},
 		"snoozed": "Zurückgestellt",
 		"labels": "Labels",

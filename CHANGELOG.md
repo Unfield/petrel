@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Choose how times are written, 1:00 PM or 13:00, in the settings under Appearance: for the list, messages and the calendar.
+- Choose the day a week starts on, Monday, Sunday or Saturday, in the settings under Calendar.
+- Turn off the keyboard shortcuts with single keys in the settings under Reading, as in Gmail. Arrows, Enter, Delete and Ctrl or ⌘ with a key still work.
+
+### Fixed
+
+- Times to snooze or send later, and the dates shown when you point at a message's time, were in the browser's language instead of Petrel's.
+
 ## [0.39.0] - 2026-12-30
 
 ### Added

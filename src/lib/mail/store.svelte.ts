@@ -2304,7 +2304,7 @@ export class MailStore {
 	}
 
 	snooze(itemIds: string[], until: Date) {
-		const fmt = until.toLocaleString(undefined, { weekday: 'short', hour: 'numeric', minute: '2-digit' });
+		const fmt = until.toLocaleString(locale(), { weekday: 'short', hour: 'numeric', minute: '2-digit' });
 		this.move(itemIds, 'snooze', 'm.t.snoozed', undefined, { until: +until, when: fmt });
 	}
 
@@ -3281,12 +3281,12 @@ export class MailStore {
 		day.setHours(0, 0, 0, 0);
 		now.setHours(0, 0, 0, 0);
 		const days = Math.round((+day - +now) / 864e5);
-		const time = at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
+		const time = at.toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
 		if (days === 0 || days === 1) {
-			const rel = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' }).format(days, 'day');
+			const rel = new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' }).format(days, 'day');
 			return `${rel}, ${time}`;
 		}
-		return at.toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+		return at.toLocaleString(locale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 	}
 
 	// ─── Follow-ups ────────────────────────────────────────

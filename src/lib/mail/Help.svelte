@@ -19,6 +19,7 @@
 <div class="modal-wrap" onclick={(e) => e.target === e.currentTarget && close()}>
 	<div class="help" role="dialog" aria-modal="true" {@attach modal} aria-label={t('m.h.title')}>
 		<div class="help-head"><h2>{t('m.h.title')}</h2><button class="icon-btn" onclick={close} aria-label="Close"><Icon name="x" /></button></div>
+		{#if store.prefs.keysOff}<p class="keys-off">{t('m.h.off')} <button onclick={() => store.setPref('keysOff', undefined)}>{t('m.h.turnOn')}</button></p>{/if}
 		<div class="help-grid">
 			{#each [[['nav', nav], ['cal', cal]], [['actions', acts], ['writing', write]]] as [string, [string, string[]][]][][] as column, i (i)}
 				<div>
@@ -43,6 +44,9 @@
 </div>
 
 <style>
+	.keys-off { margin: 14px 24px 0; padding: 10px 14px; border-radius: 10px; background: var(--surface-2); color: var(--text); font-size: 14px; }
+	.keys-off button { border: 0; padding: 0 4px; background: none; color: var(--accent-ink); font: inherit; font-weight: 600; cursor: pointer; }
+	.keys-off button:hover { text-decoration: underline; }
 	.help-grid h3:not(:first-child) { margin-top: 22px; }
 	.help-search {
 		padding: 0 22px 20px;

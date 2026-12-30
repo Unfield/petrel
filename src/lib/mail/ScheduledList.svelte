@@ -9,6 +9,7 @@
 	import { localInput, sendTimes } from './later';
 	import type { MailStore } from './store.svelte';
 	import type { Scheduled } from './types';
+	import { locale } from './util';
 
 	let { store }: { store: MailStore } = $props();
 	let busy = $state(0);
@@ -82,7 +83,7 @@
 			<div class="pop later-pop" popover="manual" role="menu" tabindex="-1" data-testid="sl-times" {@attach anchored(() => from, () => (moving = null))}>
 				<div class="pop-title">{t('m.sl.move')}</div>
 				{#each sendTimes() as p (p.label)}
-					<button role="menuitem" onclick={() => reschedule(p.at)}><Icon name="clock" size={16} /><span class="grow">{t(p.label)}</span><span class="when">{p.at.toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span></button>
+					<button role="menuitem" onclick={() => reschedule(p.at)}><Icon name="clock" size={16} /><span class="grow">{t(p.label)}</span><span class="when">{p.at.toLocaleString(locale(), { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span></button>
 				{/each}
 				<div class="pop-title">{t('m.sl.pick')}</div>
 				<form class="later-pick" onsubmit={(e) => (e.preventDefault(), reschedule(new Date(pickAt)))}>

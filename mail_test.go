@@ -365,6 +365,14 @@ func TestMailEndToEnd(t *testing.T) {
 	if _, on := prefs["notify"]; on || prefs["mode"] != "light" || prefs["primary"] != 7.0 || prefs["fromTomorrow"] == nil {
 		t.Errorf("after changing two: %v", prefs)
 	}
+	api(t, c, "PATCH", "/api/mail/prefs", map[string]any{"clock": "24", "weekStart": 0, "keysOff": true}, nil)
+	if page = c.Get("/mail"); !strings.Contains(page.Body, `"clock":"24","weekStart":0,"keysOff":true`) {
+		t.Error("the page drops the clock, the week's first day or the keys")
+	}
+	api(t, c, "PATCH", "/api/mail/prefs", map[string]any{"clock": "25", "weekStart": 3}, nil)
+	if page = c.Get("/mail"); strings.Contains(page.Body, `"clock":`) || strings.Contains(page.Body, `"weekStart":`) {
+		t.Error("a clock or a week that isn't one")
+	}
 }
 
 func TestDirectSignIn(t *testing.T) {

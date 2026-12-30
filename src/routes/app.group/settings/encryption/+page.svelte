@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { locale } from '$lib/mail/util';
 	import { brand } from '$lib/brand.svelte';
 	import { enhance, t } from '@ternkit/tern';
 	import { Alert, AlertDialog, Badge, Button, Card } from '@ternkit/tern/ui';
@@ -11,7 +12,7 @@
 	// Which form the last answer is for, from the fields it echoes back.
 	const which = $derived(f?.values ? (f.values.again !== undefined ? 'generate' : f.values.new !== undefined ? 'import' : f.values.key !== undefined ? 'public' : f.values.email !== undefined ? 'lookup' : '') : '');
 	const fp = (s: string) => s.replace(/(.{4})/g, '$1 ').trim();
-	const date = (s: string) => new Date(s).toLocaleDateString();
+	const date = (s: string) => new Date(s).toLocaleDateString(locale());
 	let showImport = $state(false);
 	const keyed = $derived(new Set(data.own.map((k) => k.email)));
 	const free = $derived(data.addresses.filter((a) => !keyed.has(a.email)));

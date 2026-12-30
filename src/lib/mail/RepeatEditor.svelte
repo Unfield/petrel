@@ -8,7 +8,7 @@
 
 	let { rule = $bindable(), start }: { rule: RepeatRule; start: Date } = $props();
 	const FREQS = ['daily', 'weekly', 'monthly', 'yearly'] as const;
-	const days = $derived(weekStartsOn(i18n.locale) === 1 ? [0, 1, 2, 3, 4, 5, 6] : [6, 0, 1, 2, 3, 4, 5]);
+	const days = $derived(Array.from({ length: 7 }, (_, i) => (i + weekStartsOn(i18n.locale) + 6) % 7));
 	const chosen = $derived(rule.days?.length ? rule.days : [weekdayOf(start)]);
 	const at = $derived(nthOf(start));
 

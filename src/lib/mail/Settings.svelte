@@ -7,7 +7,7 @@
 	import Icon from './Icon.svelte';
 	import { DEFAULT_PREFS, keywordOf, ROLE_FOLDERS, type MailStore } from './store.svelte';
 	import { WORKDAYS, weekdayName } from './repeat';
-	import { folderTree, weekStartsOn, writeStyle } from './util';
+	import { folderTree, locale, weekStartsOn, writeStyle } from './util';
 	import type { Highlight, Prefs, QuickStep, SettingsSection, SwipeAction, WriteFont, WriteSize } from './types';
 	import { disablePush, enablePush } from '$lib/push';
 	import { registerMailto } from './mailto';
@@ -48,11 +48,11 @@
 
 	// The settings by category, each with the texts a search looks in.
 	const ROWS: Record<SettingsSection, Record<string, MessageKey[]>> = {
-		look: { mode: ['m.s.mode', 'm.s.light', 'm.s.dark', 'm.s.system'], theme: ['m.s.theme', 'm.s.contrast'], accent: ['m.s.accent'], pane: ['m.s.pane', 'm.s.layout'], density: ['m.s.density', 'm.s.compact', 'm.s.spacious'], language: ['m.s.language'], rtl: ['m.s.rtl', 'm.s.rtlSub'] },
-		read: { threads: ['m.s.threads', 'm.s.threadsSub'], tabs: ['m.s.tabs', 'm.s.tabsSub'], markRead: ['m.s.markRead', 'm.s.markReadSub'], advance: ['m.s.advance', 'm.s.advanceSub'], nudges: ['m.s.nudges', 'm.s.nudgesSub'], swipes: ['m.s.swipeRight', 'm.s.swipeLeft', 'm.s.swipeSub'] },
+		look: { mode: ['m.s.mode', 'm.s.light', 'm.s.dark', 'm.s.system'], theme: ['m.s.theme', 'm.s.contrast'], accent: ['m.s.accent'], pane: ['m.s.pane', 'm.s.layout'], density: ['m.s.density', 'm.s.compact', 'm.s.spacious'], language: ['m.s.language'], clock: ['m.s.clock', 'm.s.clockSub'], rtl: ['m.s.rtl', 'm.s.rtlSub'] },
+		read: { threads: ['m.s.threads', 'm.s.threadsSub'], tabs: ['m.s.tabs', 'm.s.tabsSub'], markRead: ['m.s.markRead', 'm.s.markReadSub'], advance: ['m.s.advance', 'm.s.advanceSub'], nudges: ['m.s.nudges', 'm.s.nudgesSub'], keys: ['m.s.keys', 'm.s.keysSub'], swipes: ['m.s.swipeRight', 'm.s.swipeLeft', 'm.s.swipeSub'] },
 		write: { replyAll: ['m.s.replyAll', 'm.s.replyAllSub', 'm.a.replyAll'], textStyle: ['m.s.textStyle', 'm.s.textStyleSub', 'm.c.font', 'm.c.size'], undoSend: ['m.s.undoSend', 'm.s.undoSendSub'], mailto: ['m.s.mailto', 'm.s.mailtoSub'] },
 		notify: { notify: ['m.s.notify', 'm.s.notifySub'], push: ['m.s.push', 'm.s.pushSub'], vipOnly: ['m.vip.only', 'm.vip.onlySub'] },
-		calendar: { workDays: ['m.s.workDays', 'm.s.workDaysSub'], monthWorkDays: ['m.s.monthWork', 'm.s.monthWorkSub'], workHours: ['m.s.workHours', 'm.s.workHoursSub'], newEvents: ['m.s.newEvents', 'm.s.evLength', 'm.s.evReminder'], evEarly: ['m.s.evEarly', 'm.s.evEarlySub'], zone2: ['m.s.zone2', 'm.s.zone2Sub'] },
+		calendar: { weekStart: ['m.s.weekStart', 'm.s.weekStartSub'], workDays: ['m.s.workDays', 'm.s.workDaysSub'], monthWorkDays: ['m.s.monthWork', 'm.s.monthWorkSub'], workHours: ['m.s.workHours', 'm.s.workHoursSub'], newEvents: ['m.s.newEvents', 'm.s.evLength', 'm.s.evReminder'], evEarly: ['m.s.evEarly', 'm.s.evEarlySub'], zone2: ['m.s.zone2', 'm.s.zone2Sub'] },
 		labels: { labels: ['m.s.labels', 'm.s.labelsSub'], highlights: ['m.hl.title', 'm.hl.sub'] },
 		steps: { steps: ['m.qs.title', 'm.qs.sub'] },
 		boxes: { boxes: ['m.a.mailboxes', 'm.s.boxesSub'], blocked: ['m.s.blocked', 'm.s.blockedNone'], sweeps: ['m.sw.list', 'm.sw.listNone'], io: ['m.io.title', 'm.io.sub'] },
@@ -97,7 +97,7 @@
 			store.prefs = p;
 			store.setPref('mode', p.mode);
 		};
-		back({ ...before, mode, preset, accent, density, layout, threads, rtl, tabs: undefined, undoSend: undefined, markRead: undefined, nudges: undefined, vipOnly: undefined, advance: undefined, swipeRight: undefined, swipeLeft: undefined, workStart: undefined, workEnd: undefined, workDays: undefined, monthWorkDays: undefined, zone2: undefined, eventMinutes: undefined, eventEarly: undefined, eventReminder: undefined });
+		back({ ...before, mode, preset, accent, density, layout, threads, rtl, tabs: undefined, undoSend: undefined, markRead: undefined, nudges: undefined, vipOnly: undefined, advance: undefined, swipeRight: undefined, swipeLeft: undefined, workStart: undefined, workEnd: undefined, workDays: undefined, monthWorkDays: undefined, zone2: undefined, clock: undefined, weekStart: undefined, keysOff: undefined, eventMinutes: undefined, eventEarly: undefined, eventReminder: undefined });
 		store.notify(t('m.s.resetDone'), () => back(before));
 	}
 
@@ -113,6 +113,7 @@
 	// Time zones the browser knows, for the calendar's second one.
 	const zones: string[] = typeof Intl.supportedValuesOf === 'function' ? Intl.supportedValuesOf('timeZone') : [];
 	const set = <K extends keyof Prefs>(k: K, v: Prefs[K]) => store.setPref(k, v);
+	const hourText = (h: number) => new Intl.DateTimeFormat(locale(), { hour: 'numeric', minute: '2-digit' }).format(new Date(2000, 0, 1, h));
 	const workDays = $derived(store.prefs.workDays?.length ? store.prefs.workDays : WORKDAYS);
 	const week = $derived(Array.from({ length: 7 }, (_, i) => (i + weekStartsOn(i18n.locale) + 6) % 7));
 	function toggleDay(d: number) {
@@ -259,6 +260,17 @@
 								</div>
 							</div>
 						{/if}
+						{#if rows.has('clock')}
+							<div class="s-row">
+								<div class="s-label">{t('m.s.clock')}</div>
+								<div {@attach radios} class="seg" role="radiogroup" aria-label={t('m.s.clock')} data-testid="clock">
+									{#each [undefined, '12', '24'] as const as v (v)}
+										<button class={{ on: store.prefs.clock === v }} role="radio" aria-checked={store.prefs.clock === v} onclick={() => set('clock', v)}>{v ? t(`m.s.clock${v}`) : t('m.s.asLanguage')}</button>
+									{/each}
+								</div>
+								<div class="s-hint">{t('m.s.clockSub')}</div>
+							</div>
+						{/if}
 						{#if rows.has('rtl')}
 							<div class="s-row">
 								<button class="switch-row" onclick={() => set('rtl', !store.prefs.rtl)} role="switch" aria-checked={store.prefs.rtl}>
@@ -315,6 +327,14 @@
 								<button class="switch-row" onclick={() => set('nudges', store.prefs.nudges === false)} role="switch" aria-checked={store.prefs.nudges !== false} data-testid="nudges">
 									<div><div class="s-label" style="margin:0">{t('m.s.nudges')}</div><div class="s-hint">{t('m.s.nudgesSub')}</div></div>
 									<span class={['switch', { on: store.prefs.nudges !== false }]}></span>
+								</button>
+							</div>
+						{/if}
+						{#if rows.has('keys')}
+							<div class="s-row">
+								<button class="switch-row" onclick={() => set('keysOff', !store.prefs.keysOff)} role="switch" aria-checked={!store.prefs.keysOff} data-testid="keys">
+									<div><div class="s-label" style="margin:0">{t('m.s.keys')}</div><div class="s-hint">{t('m.s.keysSub')}</div></div>
+									<span class={['switch', { on: !store.prefs.keysOff }]}></span>
 								</button>
 							</div>
 						{/if}
@@ -424,6 +444,17 @@
 				{#if secs.has('calendar')}
 					<section aria-label={title('calendar')}>
 						{#if words.length}<h3 class="st-sec">{title('calendar')}</h3>{/if}
+						{#if rows.has('weekStart')}
+							<div class="s-row">
+								<div class="s-label">{t('m.s.weekStart')}</div>
+								<div {@attach radios} class="seg" role="radiogroup" aria-label={t('m.s.weekStart')} data-testid="week-start">
+									{#each [undefined, 1, 0, 6] as const as v (v)}
+										<button class={{ on: store.prefs.weekStart === v }} role="radio" aria-checked={store.prefs.weekStart === v} onclick={() => set('weekStart', v)}>{v === undefined ? t('m.s.asLanguage') : weekdayName((v + 6) % 7, 'long')}</button>
+									{/each}
+								</div>
+								<div class="s-hint">{t('m.s.weekStartSub')}</div>
+							</div>
+						{/if}
 						{#if rows.has('workDays')}
 							<div class="s-row">
 								<div class="s-label">{t('m.s.workDays')}</div>
@@ -446,11 +477,11 @@
 								<div class="s-label">{t('m.s.workHours')}</div>
 								<div class="work-hours" data-testid="work-hours">
 									<select aria-label={t('m.s.workFrom')} value={store.prefs.workStart ?? 9} onchange={(e) => set('workStart', Math.min(Number(e.currentTarget.value), (store.prefs.workEnd ?? 17) - 1))}>
-										{#each Array.from({ length: 23 }, (_, i) => i) as h (h)}<option value={h}>{String(h).padStart(2, '0')}:00</option>{/each}
+										{#each Array.from({ length: 23 }, (_, i) => i) as h (h)}<option value={h}>{hourText(h)}</option>{/each}
 									</select>
 									<span>–</span>
 									<select aria-label={t('m.s.workTo')} value={store.prefs.workEnd ?? 17} onchange={(e) => set('workEnd', Math.max(Number(e.currentTarget.value), (store.prefs.workStart ?? 9) + 1))}>
-										{#each Array.from({ length: 23 }, (_, i) => i + 1) as h (h)}<option value={h}>{String(h).padStart(2, '0')}:00</option>{/each}
+										{#each Array.from({ length: 23 }, (_, i) => i + 1) as h (h)}<option value={h}>{hourText(h)}</option>{/each}
 									</select>
 								</div>
 								<div class="s-hint">{t('m.s.workHoursSub')}</div>

@@ -536,7 +536,16 @@
 			"evMinutes": "{n} minutes",
 			"evReminder": "Reminder",
 			"evEarly": "End a little early",
-			"evEarlySub": "New events end 5 minutes early, from an hour on 10: time for a break before the next one."
+			"evEarlySub": "New events end 5 minutes early, from an hour on 10: time for a break before the next one.",
+			"clock": "Time format",
+			"clockSub": "In the list, in messages and in the calendar. Fields to pick a time in follow your browser.",
+			"clock12": "1:00 PM",
+			"clock24": "13:00",
+			"asLanguage": "Automatic",
+			"weekStart": "Week starts on",
+			"weekStartSub": "In the calendar and wherever a day is picked.",
+			"keys": "Keyboard shortcuts",
+			"keysSub": "Single keys such as E to archive and R to reply, as in Gmail. Off, arrows, Enter, Delete and Ctrl or ⌘ with a key still work."
 		},
 		"p": {
 			"placeholder": "Type a command, folder or name…",
@@ -639,7 +648,9 @@
 			"italic": "Italic",
 			"underline": "Underline",
 			"clear": "Clear formatting",
-			"sType": "By kind (document, spreadsheet, image …)"
+			"sType": "By kind (document, spreadsheet, image …)",
+			"off": "Single-key shortcuts are turned off.",
+			"turnOn": "Turn on"
 		},
 		"snoozed": "Snoozed",
 		"labels": "Labels",

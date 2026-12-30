@@ -549,3 +549,64 @@ test('folders inside others: made, closed, moved, found and deleted', async () =
 	await expect(page.getByText('Delete everything in this folder for good?')).toBeVisible();
 	await page.getByRole('button', { name: 'Cancel' }).click();
 });
+
+test('hours, the first day of a week and the shortcuts are as the settings say', async () => {
+	const settings = page.getByRole('dialog', { name: 'Settings' });
+	const set = async (at: string, row: string, name?: string) => {
+		await page.getByRole('button', { name: 'Settings', exact: true }).first().click();
+		await settings.getByRole('button', { name: at, exact: true }).click();
+		const saved = page.waitForResponse((r) => r.url().includes('/api/mail/prefs') && r.request().method() !== 'GET');
+		const el = settings.getByTestId(row);
+		await (name ? el.getByRole('radio', { name, exact: true }) : el).click();
+		await saved;
+		await el.scrollIntoViewIfNeeded();
+		await shot('set-' + row);
+		await page.keyboard.press('Escape');
+		await expect(settings).toHaveCount(0);
+	};
+	await page.goto('/mail?view=calendar&cal=week&date=2027-06-02');
+	const heads = page.locator('main');
+	await expect(heads).toContainText('9 AM');
+	await expect(heads).toContainText('May 30 – Jun 5, 2027');
+	await set('Appearance', 'clock', '13:00');
+	await expect(heads).toContainText('09:00');
+	await expect(heads).not.toContainText('9 AM');
+	await set('Calendar', 'week-start', 'Monday');
+	await expect(heads).toContainText('May 31 – Jun 6, 2027');
+	await set('Calendar', 'week-start', 'Saturday');
+	await expect(heads).toContainText('May 29 – Jun 4, 2027');
+	await shot('set-calendar');
+	await page.reload(); // kept
+	await expect(heads).toContainText('May 29 – Jun 4, 2027');
+	await expect(heads).toContainText('09:00');
+	// In a message too.
+	await page.goto('/mail');
+	await rows().first().click();
+	await expect(page.locator('.reader-inner')).toContainText(/\d\d:\d\d/);
+	await expect(page.locator('.reader-inner .msg-date, .reader-inner time').first()).not.toContainText(/AM|PM/);
+	// Without the shortcuts, letters do nothing; arrows still do.
+	await page.goto('/mail');
+	await set('Reading', 'keys');
+	await expect(rows().first()).toBeVisible();
+	await page.keyboard.press('c');
+	await page.keyboard.press('/');
+	await page.waitForTimeout(300);
+	await expect(page.locator('.compose')).toHaveCount(0);
+	await expect(page.locator('.msearch input').first()).not.toBeFocused();
+	await page.keyboard.press('ArrowDown');
+	await expect(page.locator('.list .row.cursor, .list .row.open, .list .row.sel, .list .row[aria-current=true]').first()).toBeVisible();
+	await page.getByRole('button', { name: /^Account/ }).click();
+	await page.getByRole('menuitem', { name: /shortcuts/i }).click();
+	await shot('keys-off');
+	await page.getByRole('button', { name: 'Turn on' }).click();
+	await page.keyboard.press('Escape');
+	await page.keyboard.press('c');
+	await expect(page.locator('.compose')).toHaveCount(1);
+	await page.keyboard.press('Escape');
+	// Automatic again.
+	await set('Appearance', 'clock', 'Automatic');
+	await set('Calendar', 'week-start', 'Automatic');
+	await page.goto('/mail?view=calendar&cal=week&date=2027-06-02');
+	await expect(heads).toContainText('9 AM');
+	await expect(heads).toContainText('May 30 – Jun 5, 2027');
+});

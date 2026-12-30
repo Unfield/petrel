@@ -87,6 +87,12 @@ type Prefs struct {
 	EventMinutes  int  `json:"eventMinutes,omitempty"`
 	EventEarly    bool `json:"eventEarly,omitempty"`
 	EventReminder *int `json:"eventReminder,omitempty"`
+	// 12 or 24 hours, and a week's first day (0 Sunday, 1 Monday, 6 Saturday);
+	// unset as the language has them.
+	Clock     string `json:"clock,omitempty"`
+	WeekStart *int   `json:"weekStart,omitempty"`
+	// Single keys such as E and R do nothing.
+	KeysOff bool `json:"keysOff,omitempty"`
 	// A second time zone beside the calendar's hours, as Outlook shows (IANA name).
 	Zone2 string `json:"zone2,omitempty"`
 	// What swiping a row does on a phone: archive, trash, read, star or none.
@@ -202,6 +208,12 @@ func readPrefs(ctx *kit.Ctx, userID int64) Prefs {
 	}
 	if n := p.EventReminder; n != nil && (*n < -1 || *n > 4*7*24*60) {
 		p.EventReminder = nil
+	}
+	if p.Clock != "12" && p.Clock != "24" {
+		p.Clock = ""
+	}
+	if n := p.WeekStart; n != nil && *n != 0 && *n != 1 && *n != 6 {
+		p.WeekStart = nil
 	}
 	if p.Zone2 != "" {
 		if _, err := time.LoadLocation(p.Zone2); err != nil || len(p.Zone2) > 64 || p.Zone2 == "Local" {

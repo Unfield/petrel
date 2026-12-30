@@ -32,6 +32,7 @@
 	import { MailStore } from './store.svelte';
 	import type { Account, CalEvent, Prefs, Summary } from './types';
 	import { locale } from './util';
+	import { setRegion } from './region.svelte';
 	import { accentFill, accentFg, hue, initials, isMac, keepFiles } from './util';
 	import { filePicker } from './filepicker.svelte';
 	import { chooseLocale, shared } from '$lib/shared.svelte';
@@ -67,6 +68,8 @@
 	const store = new MailStore(prefs, accounts.length);
 	// svelte-ignore state_referenced_locally
 	store.solo = solo;
+	// Before anything is drawn with a time in it.
+	$effect.pre(() => setRegion(store.prefs));
 	// svelte-ignore state_referenced_locally
 	if (newPrefs) store.prefsAreNew();
 	// svelte-ignore state_referenced_locally
@@ -486,6 +489,9 @@
 		}
 		if (mod && (store.view === 'contacts' || store.view === 'files')) return void store.viewKeys?.(e);
 		if (mod) return;
+		// Turned off in the settings: letters and signs do nothing, while
+		// arrows, Enter, Delete and Space still work.
+		if (store.prefs.keysOff && e.key.length === 1 && e.key !== ' ') return;
 		// The calendar has its own; g and ? work everywhere.
 		if (store.view === 'calendar' && !prefix && e.key !== 'g' && e.key !== '?') return store.calKeys?.(e);
 		// Contacts have theirs, and files none for a message out of sight.

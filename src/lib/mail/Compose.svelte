@@ -28,7 +28,7 @@
 	import { afterDelete, nestLists } from './tidy';
 	import type { Attachment, Compose, OutFile, DraggedPart } from './types';
 	import { PART_TYPE } from './types';
-	import { FONTS as FONT_CSS, writeStyle, escapeHTML, fmtSize, isMac, isPicture, pictureURL, smallerPicture, signatureBlock, signatureOf, fileExt } from './util';
+	import { FONTS as FONT_CSS, writeStyle, escapeHTML, fmtSize, isMac, isPicture, locale, pictureURL, smallerPicture, signatureBlock, signatureOf, fileExt } from './util';
 
 	let { store, c, inline = false }: { store: MailStore; c: Compose; inline?: boolean } = $props();
 	// A begun answer whose conversation isn't open waits as a minimized window.
@@ -1618,7 +1618,7 @@
 				{/if}
 				<div class="pop-title">{t('m.sl.menu')}</div>
 				{#each times as p (p.label)}
-					<button role="menuitem" onclick={() => later(p.at)}><Icon name="clock" size={16} /><span class="grow">{t(p.label)}</span><span class="when">{p.at.toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span></button>
+					<button role="menuitem" onclick={() => later(p.at)}><Icon name="clock" size={16} /><span class="grow">{t(p.label)}</span><span class="when">{p.at.toLocaleString(locale(), { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span></button>
 				{/each}
 				<div class="pop-title">{t('m.sl.pick')}</div>
 				<form class="later-pick" onsubmit={(e) => (e.preventDefault(), later(new Date(pickAt)))}>
