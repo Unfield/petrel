@@ -18,7 +18,7 @@
 	import RepeatEditor from './RepeatEditor.svelte';
 	import { WORKDAYS, nthOf, weekdayOf, weekNumber } from './repeat';
 	import type { CalEvent, Contact, EventFile, Proposal, RepeatRule, SeriesScope, Task } from './types';
-	import { holidayName, locale, weekStartsOn, wholeHour, ymd } from './util';
+	import { holidayName, locale, weekStartsOn, wholeHour, ymd, isMac } from './util';
 
 	let { store }: { store: MailStore } = $props();
 
@@ -307,7 +307,7 @@
 		if (!me) return '';
 		return me.status === 'DECLINED' ? 'declined' : me.status === 'TENTATIVE' ? 'maybe' : !me.status || me.status === 'NEEDS-ACTION' ? 'open' : '';
 	}
-	const look = (e: CalEvent) => [e.cancelled ? 'declined' : answerTo(e), { over: new Date(e.end) <= now }];
+	const look = (e: CalEvent) => [{ cut: kept1(e) }, e.cancelled ? 'declined' : answerTo(e), { over: new Date(e.end) <= now }];
 	function tip(e: CalEvent): string {
 		if (e.cancelled) return `${e.title} · ${t('cal.cancelled')}`;
 		const a = answerTo(e);
@@ -480,6 +480,11 @@
 			menuFor = { e, x: ev.clientX || r.left + 12, y: ev.clientY || r.bottom };
 		};
 		const key = (ev: KeyboardEvent) => {
+			if (hasMod(ev) && 'cx'.includes(ev.key.toLowerCase())) {
+				ev.preventDefault();
+				ev.stopPropagation();
+				return keep(e, ev.key.toLowerCase() === 'x');
+			}
 			if ((ev.key !== 'Delete' && ev.key !== 'Backspace') || ev.metaKey || ev.ctrlKey || ev.altKey || ev.repeat || readonly(e)) return;
 			ev.preventDefault();
 			ev.stopPropagation();
@@ -770,6 +775,76 @@
 		const c: Edit = { ...toEdit({ ...e, rule: undefined, start: start.toISOString(), end: end.toISOString() }), id: '', occurrence: undefined, exception: undefined, uid: crypto.randomUUID(), repeat: '', rule: undefined, url: '', organizer: undefined };
 		if (c.attendees.length) return edit({ ...c, attendees: c.attendees.map((a) => ({ ...a, status: 'NEEDS-ACTION' })) });
 		if (await persist(c, '', () => void store.dropEvent(c.uid))) load();
+	}
+
+	// Copy, cut and paste, as in Outlook and Google Calendar: an event goes
+	// where the pointer is, or on the day shown.
+	let clip = $state.raw<{ e: CalEvent; cut: boolean } | null>(null);
+	const kept1 = (e: CalEvent) => !!clip?.cut && clip.e.id === e.id && clip.e.start === e.start;
+	const hasMod = (k: KeyboardEvent | MouseEvent) => (k.metaKey || k.ctrlKey) && !k.altKey && !k.shiftKey;
+	const MOD = isMac() ? '⌘' : 'Ctrl+';
+	function keep(e: CalEvent, cut: boolean) {
+		if (e.locked) return; // a colleague's, seen as busy only
+		cut &&= !readonly(e) && mayMove(e);
+		clip = { e, cut };
+		peek = null;
+		// Its text goes along, to paste into a message.
+		void navigator.clipboard?.writeText([e.title, tip(e)].filter((x, i, all) => x && all.indexOf(x) === i).join('\n')).catch(() => {});
+		store.notify(t(cut ? 'cal.clip.cut' : 'cal.clip.copied', { key: `${MOD}V` }));
+	}
+	const short = (s: string) => (s.length > 32 ? s.slice(0, 31).trimEnd() + '…' : s);
+	type Slot = { day: Date; at?: Date };
+	/** The day at a point of the window, and in the hours the half hour. */
+	function slotAt(x: number, y: number): Slot | null {
+		const el = document.elementsFromPoint(x, y).find((n): n is HTMLElement => n.matches('.cal .col, .cal .mday, .cal .allday'));
+		if (!el) return null;
+		const day = new Date(Number(el.dataset.day));
+		return el.matches('.col') ? { day, at: quarter(Math.min(47, Math.max(0, Math.floor((y - el.getBoundingClientRect().top) / (HOUR / 2)))) * 2, day) } : { day };
+	}
+	let pointer = { x: -1, y: -1 };
+	function paste(slot: Slot | null) {
+		if (!clip) return;
+		const { e, cut } = clip;
+		const s = new Date(e.start), en = new Date(e.end);
+		// Elsewhere than over a day: the same weekday of the week shown, or the day itself.
+		const day = slot?.day ?? days.find((d) => (view === 'work' || view === 'week') && d.getDay() === s.getDay()) ?? (view === 'work' || view === 'week' ? days[0] : startOfDay(cursor));
+		const start = e.allDay ? startOfDay(day) : (slot?.at ?? new Date(day.getFullYear(), day.getMonth(), day.getDate(), s.getHours(), s.getMinutes()));
+		const end = e.allDay ? addDays(start, Math.max(1, Math.round((+en - +s) / 864e5))) : new Date(+start + (+en - +s));
+		if (cut) {
+			clip = null;
+			if (+start !== +s) void move(e, start, end);
+			return;
+		}
+		// From a calendar subscribed to, into one of mine.
+		const calendar = calOf(e.calendar)?.id ?? store.defaultCalendar()?.id;
+		if (!calendar) return store.notify(t('cal.noCalendars'), undefined, true);
+		void copyTo({ ...e, calendar, attendees: mayInvite(toEdit(e)) ? e.attendees : [] }, start, end);
+	}
+	function clipKeys(k: KeyboardEvent) {
+		if (k.key === 'Escape' && clip?.cut) return void (clip = null);
+		const key = k.key.toLowerCase();
+		if (!hasMod(k) || k.repeat || k.defaultPrevented || !'cxv'.includes(key) || editing || asking || store.view !== 'calendar') return;
+		const el = k.target as HTMLElement;
+		if (el.closest?.('input, textarea, select, [contenteditable], .compose, [aria-modal="true"]')) return;
+		if (key === 'v') {
+			if (!clip) return;
+			k.preventDefault();
+			paste(slotAt(pointer.x, pointer.y));
+		} else if (peek && getSelection()?.isCollapsed !== false) {
+			k.preventDefault();
+			keep(peek.e, key === 'x');
+		}
+	}
+	/** A right-click on free time. */
+	let slotMenu = $state.raw<{ slot: Slot; x: number; y: number } | null>(null);
+	function onFree(ev: MouseEvent) {
+		if (ev.defaultPrevented || ev.shiftKey || !(ev.target as HTMLElement).matches('.col, .mday, .allday')) return;
+		const slot = slotAt(ev.clientX, ev.clientY);
+		if (!slot) return;
+		ev.preventDefault();
+		window.dispatchEvent(new CustomEvent('petrel:closemenus'));
+		peek = null;
+		slotMenu = { slot, x: ev.clientX, y: ev.clientY };
 	}
 
 	/** Moves an event there, shown at once; Undo puts it back. */
@@ -1063,9 +1138,13 @@
 	<CalendarPrint {title} columns={grid ? (view === 'work' ? days.length : view === 'month' ? perRow : 7) : 1} month={view === 'month' ? cursor.getMonth() : undefined} weeks={weekStart === 1} days={days.map((d) => ({ d, events: on(d), tasks: tasksOn(d), birthdays: birthdays(d), holidays: holidays(d) }))} />
 {/if}
 
+<svelte:window onkeydown={clipKeys} onpointermove={(e) => (pointer = { x: e.clientX, y: e.clientY })} />
+
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <section
 	class="pane cal"
 	aria-label={t('cal.title')}
+	oncontextmenu={onFree}
 	ondragover={(e) => files(e) && (e.preventDefault(), (dropping = true))}
 	ondragleave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && (dropping = false)}
 	ondrop={dropped}
@@ -1385,13 +1464,29 @@
 			asked && { icon: 'x', label: t('cal.decline'), run: () => answer(m.e, 'declined') },
 			asked && 'line',
 			!readOnly && { icon: 'edit', label: t('cal.edit'), run: () => editThis(m.e) },
-			!m.e.locked && { icon: 'copy', label: readOnly ? t('cal.feed.copy') : t('cal.duplicate'), run: () => duplicate(toEdit(m.e)) },
+			!readOnly && mayMove(m.e) && { icon: 'cut', label: t('cal.clip.cutIt'), run: () => keep(m.e, true) },
+			!m.e.locked && { icon: 'copy', label: t('cal.clip.copyIt'), run: () => keep(m.e, false) },
+			!m.e.locked && { icon: 'layers', label: readOnly ? t('cal.feed.copy') : t('cal.duplicate'), run: () => duplicate(toEdit(m.e)) },
 			!readOnly && 'line',
 			!readOnly && { icon: 'trash', label: t('cal.delete'), danger: true, run: () => remove(m.e) }
 		]}
 		below={readOnly ? undefined : colours}
 	/>
 	{#snippet colours()}{@render palette(m.e.tint ?? '', calOf(m.e.calendar)?.color, (c) => void paint(m.e, c))}{/snippet}
+{/if}
+
+{#if slotMenu}
+	{const s = $derived(slotMenu)}
+	<PointerMenu
+		x={s.x}
+		y={s.y}
+		testid="slot-menu"
+		onclose={() => (slotMenu = null)}
+		items={[
+			{ icon: 'plus', label: t('cal.new'), run: () => create(s.slot.at ?? (view === 'month' ? new Date(s.slot.day.getFullYear(), s.slot.day.getMonth(), s.slot.day.getDate(), 9) : s.slot.day), !s.slot.at && view !== 'month') },
+			clip && { icon: 'paste', label: t('cal.clip.paste', { x: short(clip.e.title || t('cal.untitled')) }), run: () => paste(s.slot) }
+		]}
+	/>
 {/if}
 
 {#if asking}
@@ -1419,6 +1514,7 @@
 	.chip-task .tname { display: block; flex: 1; min-width: 0; color: var(--text); text-align: start; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.chip-task.done .tname { text-decoration: line-through; color: var(--text-3); }
 	.ev.copying { cursor: copy; }
+	.ev.cut, .chip-ev.cut, .aev.cut { opacity: .5; outline: 1.5px dashed var(--c); outline-offset: -1px; }
 	.chip-task.carried { opacity: .45; }
 	.alist .chip-task { font-size: 14px; padding: 5px 5px; gap: 8px; }
 	.allday.over, .mday.over { background: var(--accent-soft); }

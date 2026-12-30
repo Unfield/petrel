@@ -658,7 +658,8 @@
 			"clear": "Formatierung entfernen",
 			"sType": "Nach Art (document, spreadsheet, image …)",
 			"off": "Tastenkürzel mit einzelnen Tasten sind ausgeschaltet.",
-			"turnOn": "Einschalten"
+			"turnOn": "Einschalten",
+			"calClip": "Termin kopieren, ausschneiden, einfügen"
 		},
 		"snoozed": "Zurückgestellt",
 		"labels": "Labels",
@@ -2481,7 +2482,14 @@
 			"subject": "Erinnerung: {title}",
 			"text": "Hallo,\n\nzur Einladung „{title}“ fehlt mir noch deine Antwort: {when}.\n\nBist du dabei?\n"
 		},
-		"count": "{n, plural, one {# Termin} other {# Termine}}"
+		"count": "{n, plural, one {# Termin} other {# Termine}}",
+		"clip": {
+			"copied": "Termin kopiert. {key} fügt ihn dort ein, wo der Mauszeiger steht.",
+			"cut": "Termin ausgeschnitten. {key} verschiebt ihn dorthin, wo der Mauszeiger steht.",
+			"copyIt": "Kopieren",
+			"cutIt": "Ausschneiden",
+			"paste": "„{x}“ einfügen"
+		}
 	},
 	"native": {
 		"title": "Angemeldet. Zurück zur App …",

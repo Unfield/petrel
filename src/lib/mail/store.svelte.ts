@@ -3356,7 +3356,14 @@ export class MailStore {
 
 	async loadTasks() {
 		try {
-			await this.#newest('tasks', () => api<Task[]>('/api/cal/tasks'), (l) => (this.tasks = l));
+			// A list asked for before a change doesn't know of it: it would tick
+			// a task on again. Asked for once more, when that is saved.
+			for (let again = true, tries = 0; again && tries < 5; tries++) {
+				await this.#taskSaves;
+				const turn = this.#taskTurn;
+				again = false;
+				await this.#newest('tasks', () => api<Task[]>('/api/cal/tasks'), (l) => (turn === this.#taskTurn ? (this.tasks = l) : (again = true)));
+			}
 			if (!this.canTask && !this.tasks.length) {
 				if (!this.calendars.length) await this.loadCalendars();
 				this.canTask = this.calendars.some((c) => !c.shared);
@@ -3382,6 +3389,7 @@ export class MailStore {
 	/** Adds a step to a task, shown at once. */
 	async addStep(task: Task, title: string): Promise<boolean> {
 		const id = 'new:' + crypto.randomUUID();
+		this.#taskTurn++;
 		this.tasks = [...this.tasks, { id, uid: id, parent: task.uid, calendar: task.calendar, account: task.account, title, done: false, created: new Date().toISOString() }];
 		try {
 			const save = this.#taskSaves.then(() => post('/api/cal/tasks', { calendar: task.calendar, parent: task.uid, title }));
@@ -3464,6 +3472,8 @@ export class MailStore {
 		} else if (done) this.notify(t('m.tk.checked'), () => void this.saveTask(this.tasks.find((x) => x.id === task.id) ?? task, { done: false }));
 	}
 
+	/** Counts the changes made here to tasks. */
+	#taskTurn = 0;
 	/** Saves wait for each other: a note and then a date, in that order. */
 	#taskSaves: Promise<unknown> = Promise.resolve();
 
@@ -3472,6 +3482,7 @@ export class MailStore {
 		// Repeating counts from a day.
 		if (patch.repeat && !next.due) next.due = ymd(new Date()) + 'T00:00:00Z';
 		if (!next.due) next.repeat = '';
+		this.#taskTurn++;
 		this.tasks = this.tasks.map((x) => (x.id === task.id ? next : x));
 		try {
 			const save = this.#taskSaves.then(() => post('/api/cal/tasks', { id: task.id, title: next.title, note: next.note ?? '', due: next.due || null, done: next.done, repeat: next.repeat ?? '', today: ymd(new Date()) }));

@@ -994,7 +994,7 @@ test('an event: undone, right-clicked, double-clicked, deleted by key, and a dra
 	// The menu.
 	const menu = page.getByTestId('event-menu');
 	await ev(t).click({ button: 'right' });
-	await expect(menu.getByRole('menuitem')).toHaveText(['Edit event', 'Duplicate', 'Delete']);
+	await expect(menu.getByRole('menuitem')).toHaveText(['Edit event', 'Cut', 'Copy', 'Duplicate', 'Delete']);
 	await shot('menu');
 	await page.keyboard.press('Escape');
 	await expect(menu).toHaveCount(0);
@@ -1006,6 +1006,70 @@ test('an event: undone, right-clicked, double-clicked, deleted by key, and a dra
 	await ev(t).click({ button: 'right' });
 	await menu.getByRole('menuitem', { name: 'Delete' }).click();
 	await expect(ev(t)).toHaveCount(0);
+});
+
+test('events are copied, cut and pasted', async () => {
+	await page.goto('/mail?view=calendar&date=2027-08-18');
+	await expect(cols()).toHaveCount(7);
+	await expect(page.locator('.cal-head .spinner')).toBeHidden();
+	const t = 'Clip ' + randomUUID().slice(0, 4);
+	const point = async (col: number, hour: number) => {
+		const b = (await cols().nth(col).boundingBox())!;
+		return { x: b.x + b.width - 6, y: b.y + hour * HOUR + 6 };
+	};
+	const times = async () => {
+		const from = new Date(2027, 7, 1), to = new Date(2027, 8, 30);
+		const list = (await (await page.request.get(`/api/cal/events?from=${from.toISOString()}&to=${to.toISOString()}`)).json()) as { title: string; start: string; end: string }[];
+		return list.filter((e) => e.title === t).map((e) => [new Date(e.start), new Date(e.end)].map((d) => `${d.getMonth() + 1}/${d.getDate()} ${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`).join(' - ')).sort();
+	};
+	await draw(1, 9, 10);
+	await dialog().locator('.ev-title').fill(t);
+	await dialog().getByRole('button', { name: 'Save', exact: true }).click();
+	await expect(ev(t)).toHaveCount(1);
+	// Copied from the card, pasted under the pointer.
+	await ev(t).click();
+	await expect(peek()).toBeVisible();
+	await page.keyboard.press('ControlOrMeta+c');
+	await expect(peek()).toHaveCount(0);
+	await expect(page.locator('.toast.show:not(.news)')).toContainText('Event copied');
+	let p = await point(3, 11.5);
+	await page.mouse.move(p.x, p.y);
+	await page.keyboard.press('ControlOrMeta+v');
+	await expect(ev(t)).toHaveCount(2);
+	await expect.poll(times).toEqual(['8/16 9:00 - 8/16 10:00', '8/18 11:30 - 8/18 12:30']);
+	// Another week, from the menu of free time.
+	await page.keyboard.press('j');
+	await expect(ev(t)).toHaveCount(0);
+	p = await point(2, 13);
+	await page.mouse.click(p.x, p.y, { button: 'right' });
+	const free = page.getByTestId('slot-menu');
+	await expect(free.getByRole('menuitem')).toHaveText(['New event', `Paste “${t}”`]);
+	await shot('paste-menu');
+	await free.getByRole('menuitem', { name: 'Paste' }).click();
+	await expect(ev(t)).toHaveCount(1);
+	await expect.poll(times).toEqual(['8/16 9:00 - 8/16 10:00', '8/18 11:30 - 8/18 12:30', '8/24 13:00 - 8/24 14:00']);
+	// Cut: Esc leaves it, pasting moves it, and Undo puts it back.
+	await ev(t).focus();
+	await page.keyboard.press('ControlOrMeta+x');
+	await expect(ev(t)).toHaveClass(/cut/);
+	await shot('cut');
+	await page.keyboard.press('Escape');
+	await expect(ev(t)).not.toHaveClass(/cut/);
+	await ev(t).focus();
+	await page.keyboard.press('ControlOrMeta+x');
+	await page.keyboard.press('m');
+	const cell = page.locator('.mday').filter({ has: page.locator('.dnum', { hasText: /^26$/ }) }).first();
+	await cell.hover({ position: { x: 10, y: 60 } });
+	await page.keyboard.press('ControlOrMeta+v');
+	await expect.poll(times).toEqual(['8/16 9:00 - 8/16 10:00', '8/18 11:30 - 8/18 12:30', '8/26 13:00 - 8/26 14:00']);
+	await expect(cell.locator('.chip-ev', { hasText: t })).toHaveCount(1);
+	await page.locator('.toast.show:not(.news)').getByRole('button', { name: 'Undo' }).click();
+	await expect.poll(times).toEqual(['8/16 9:00 - 8/16 10:00', '8/18 11:30 - 8/18 12:30', '8/24 13:00 - 8/24 14:00']);
+	// Once moved, there's nothing left to paste; fields keep their own.
+	await page.keyboard.press('ControlOrMeta+v');
+	await page.waitForTimeout(300);
+	expect(await times()).toHaveLength(3);
+	await press('w');
 });
 
 test('Alt while dragging copies an event, by week and by month', async () => {

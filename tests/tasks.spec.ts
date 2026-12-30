@@ -90,6 +90,31 @@ test('ticking off and deleting can be undone', async () => {
 	await expect(task(t)).toBeVisible();
 });
 
+test('a list on its way does not undo what was ticked off meanwhile', async () => {
+	const t = `Meanwhile ${tag}`;
+	await panel().getByRole('textbox', { name: /New task/ }).fill(t);
+	await page.keyboard.press('Enter');
+	await expect(task(t)).toBeVisible();
+	// The server's answer from before the click comes after it.
+	let slow = 1, held = () => {};
+	const asked = new Promise<void>((r) => (held = r));
+	await page.route('**/api/cal/tasks', async (r) => {
+		if (r.request().method() !== 'GET' || slow-- <= 0) return r.continue();
+		const answer = await r.fetch();
+		held();
+		await new Promise((f) => setTimeout(f, 700));
+		await r.fulfill({ response: answer });
+	});
+	await page.getByTestId('tasks-nav').click();
+	await page.getByTestId('tasks-nav').click();
+	await asked;
+	await task(t).getByRole('checkbox').click();
+	await expect(task(t)).toHaveCount(0);
+	await page.waitForTimeout(1200);
+	await expect(task(t)).toHaveCount(0);
+	await page.unroute('**/api/cal/tasks');
+});
+
 test('tasks stand in the calendar, and move there', async () => {
 	const t = `Send report ${tag}`;
 	await page.goto('/mail?view=calendar');
