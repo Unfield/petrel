@@ -4,6 +4,7 @@
 	import { t } from '@ternkit/tern';
 	import { onMount, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
+	import { atPointer } from './anchored';
 	import { birthdayText, readBirthday, writeBirthday } from './birthday';
 	import { apartPairs, byWeight, duplicates } from './duplicates';
 	import Icon from './Icon.svelte';
@@ -261,8 +262,36 @@
 		else picked.add(c.email);
 		anchor = c.email;
 	}
+	/** Shift and an arrow select on from the open one, as in the list of mail. */
+	async function extend(by: number) {
+		if (person && known.has(person)) picked.add(person.email);
+		await step(by);
+		if (person && known.has(person)) picked.add((anchor = person.email));
+	}
+	// Right-click, for one of them or for all that are selected.
+	let menuFor = $state<{ who: Contact[]; x: number; y: number } | null>(null);
+	function context(e: MouseEvent, c: Contact) {
+		if (e.shiftKey) return; // the browser's own
+		e.preventDefault();
+		window.dispatchEvent(new CustomEvent('petrel:closemenus'));
+		const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+		menuFor = { who: picked.has(c.email) ? chosen : [c], x: e.clientX || r.left + 12, y: e.clientY || r.bottom };
+	}
+	const run = (fn: () => void) => () => {
+		fn();
+		menuFor = null;
+	};
+	async function editThis(c: Contact) {
+		if (!(await leave())) return;
+		store.openPerson(c.email);
+		edit(c);
+	}
 	async function open(e: MouseEvent, c: Contact) {
-		if (e.shiftKey || e.metaKey || e.ctrlKey) return known.has(c) && pick(e, c);
+		if (e.shiftKey || e.metaKey || e.ctrlKey) {
+			// From the open one, if none was selected yet.
+			if (e.shiftKey && !picked.size) anchor = store.person;
+			return known.has(c) && pick(e, c);
+		}
 		if (await leave()) store.openPerson(c.email);
 	}
 	function remove(who: Contact[]) {
@@ -310,12 +339,18 @@
 	}
 	function keys(e: KeyboardEvent): boolean {
 		const on = picked.size ? chosen : person && known.has(person) ? [person] : [];
+		if (e.metaKey || e.ctrlKey) {
+			if (e.shiftKey || e.key.toLowerCase() !== 'a' || editing || sorting) return false;
+			e.preventDefault();
+			for (const c of order) if (known.has(c)) picked.add(c.email);
+			return true;
+		}
 		const k: Record<string, () => unknown> = {
 			'/': () => searchInput?.focus(),
 			j: () => step(1),
-			ArrowDown: () => step(1),
+			ArrowDown: () => (e.shiftKey ? extend(1) : step(1)),
 			k: () => step(-1),
-			ArrowUp: () => step(-1),
+			ArrowUp: () => (e.shiftKey ? extend(-1) : step(-1)),
 			x: () => person && known.has(person) && (picked.has(person.email) ? picked.delete(person.email) : picked.add(person.email)),
 			e: () => person && !editing && edit(person),
 			n: () => add(),
@@ -401,7 +436,7 @@
 			<Icon name="search" size={15} />
 			<input bind:this={searchInput} bind:value={store.peopleSearch} type="search" placeholder={t('acc.c.search')} aria-label={t('acc.c.search')} onkeydown={(e) => {
 				if (e.key === 'Escape') (e.stopPropagation(), (store.peopleSearch = ''), e.currentTarget.blur());
-				else if (e.key === 'Enter' && order.length) void leave().then((ok) => ok && store.openPerson(order[0].email));
+				else if (e.key === 'Enter' && order.length) (e.currentTarget.blur(), void leave().then((ok) => ok && store.openPerson(order[0].email)));
 				else if (e.key === 'ArrowDown') (e.preventDefault(), e.currentTarget.blur(), step(store.person ? 1 : 0));
 			}} data-testid="contacts-search" />
 		</label>
@@ -431,11 +466,11 @@
 				<h3>{s.title}</h3>
 				<ul>
 					{#each s.people as c (c.email)}
-						<li class={['row who', { checked: picked.has(c.email), open: c.email === store.person }]} data-email={c.email}>
+						<li class={['row who', { checked: picked.has(c.email), open: c.email === store.person }]} data-email={c.email} oncontextmenu={(e) => context(e, c)}>
 							{#if known.has(c)}
 								<button class="av-btn" role="checkbox" aria-checked={picked.has(c.email)} aria-label={t('acc.c.pick', { x: nameOf(c) })} onclick={(e) => pick(e, c)}>{@render avatar(c)}</button>
 							{:else}{@render avatar(c)}{/if}
-							<button class="who-main" aria-current={c.email === store.person} onclick={(e) => open(e, c)}>
+							<button class="who-main" aria-current={c.email === store.person} onmousedown={(e) => e.shiftKey && e.preventDefault()} onclick={(e) => open(e, c)} ondblclick={(e) => !(e.shiftKey || e.metaKey || e.ctrlKey) && known.has(c) && editThis(c)}>
 								<b>{nameOf(c)}</b>
 								{#if c.name || c.company}<small>{[c.name ? c.email : '', c.company].filter(Boolean).join(' · ')}</small>{/if}
 							</button>
@@ -588,7 +623,22 @@
 	{/if}
 </div>
 
+{#if menuFor}
+	{const m = $derived(menuFor)}
+	<div class="pop-wrap at-pointer" {@attach atPointer(m.x, m.y, () => (menuFor = null))} data-testid="contact-menu">
+		<div class="pop" role="menu">
+			<button role="menuitem" disabled={!store.accounts.length} onclick={run(() => write(m.who))}><Icon name="mail" size={16} />{t('acc.c.write')}</button>
+			{#if m.who.length === 1}<button role="menuitem" onclick={run(() => editThis(m.who[0]))}><Icon name="edit" size={16} />{t('acc.c.edit')}</button>{/if}
+			{#if m.who.every((c) => known.has(c))}<hr /><button role="menuitem" class="risky" onclick={run(() => remove(m.who))}><Icon name="trash" size={16} />{t('acc.c.remove')}</button>{/if}
+		</div>
+	</div>
+{/if}
+
 <style>
+	.at-pointer { position: fixed; z-index: 61; }
+	.at-pointer .pop { position: static; }
+	.at-pointer hr { border: 0; border-top: 1px solid var(--border); margin: 5px 4px; }
+	.at-pointer .risky, .at-pointer .risky:hover { color: var(--danger); }
 	.contacts { display: grid; grid-template-columns: minmax(0, 1fr); min-height: 0; min-width: 0; height: 100%; }
 	.contacts.wide { grid-template-columns: minmax(280px, 380px) minmax(0, 1fr); gap: 10px; }
 	.contacts :global(ul) { list-style: none; margin: 0; padding: 0; }

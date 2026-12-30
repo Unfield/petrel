@@ -208,4 +208,13 @@ test('the calendar shows how an invitation was answered', async () => {
 	await page.emulateMedia({ colorScheme: 'dark' });
 	await shot('answers-dark');
 	await page.emulateMedia({ colorScheme: 'light' });
+	// Answered from the menu of a right-click.
+	await ev('NEEDS-ACTION').click({ button: 'right' });
+	const menu = page.getByTestId('event-menu');
+	await expect(menu.getByRole('menuitem', { name: 'Delete' })).toBeVisible();
+	await shot('answer-menu');
+	const sent = page.waitForResponse((r) => r.url().includes('/api/cal/answer'));
+	await menu.getByRole('menuitem').first().click();
+	expect((await sent).ok()).toBe(true);
+	await expect(ev('NEEDS-ACTION')).not.toHaveClass(/open|maybe|declined/);
 });

@@ -335,3 +335,53 @@ test('numbers, job, address and website', async () => {
 	await expect(facts.locator('a[href^="tel:"]')).toHaveCount(1);
 	await expect(facts.locator('a[target]')).toHaveCount(1);
 });
+
+test('selected like mail, with a menu, and edited on a double click', async () => {
+	await page.setViewportSize({ width: 1280, height: 860 });
+	await page.goto('/mail?view=contacts');
+	const li = () => people().locator('li');
+	const picked = () => people().locator('li.checked');
+	const menu = page.getByTestId('contact-menu');
+	await expect(li().nth(3)).toBeVisible();
+	const all = await li().getByRole('checkbox').count();
+	await page.keyboard.press('ControlOrMeta+a');
+	await expect(picked()).toHaveCount(all);
+	await page.keyboard.press('Escape');
+	await expect(picked()).toHaveCount(0);
+	// From the open one, with the mouse and with the keyboard.
+	await li().nth(0).locator('.who-main').click();
+	await li().nth(2).locator('.who-main').click({ modifiers: ['Shift'] });
+	await expect(picked()).toHaveCount(3);
+	// The menu is for all of them.
+	await li().nth(1).click({ button: 'right' });
+	await expect(menu.getByRole('menuitem')).toHaveText(['Write', 'Remove']);
+	await page.keyboard.press('Escape');
+	await expect(menu).toHaveCount(0);
+	await expect(picked()).toHaveCount(3);
+	await page.keyboard.press('Escape');
+	await expect(picked()).toHaveCount(0);
+	await page.keyboard.press('Shift+ArrowDown');
+	await expect(picked()).toHaveCount(2);
+	await page.keyboard.press('Escape');
+	await li().nth(1).click({ button: 'right' });
+	await expect(menu.getByRole('menuitem')).toHaveText(['Write', 'Edit', 'Remove']);
+	await shot('menu');
+	const name = (await li().nth(1).locator('b').textContent())!;
+	await menu.getByRole('menuitem', { name: 'Edit' }).click();
+	await expect(field('Name')).toHaveValue(name);
+	await page.keyboard.press('Escape');
+	await expect(field('Name')).toHaveCount(0);
+	await li().nth(1).locator('.who-main').dblclick();
+	await expect(field('Name')).toHaveValue(name);
+	await page.keyboard.press('Escape');
+	await expect(field('Name')).toHaveCount(0);
+	// After Enter in the search, keys are shortcuts again.
+	await page.keyboard.press('/');
+	await page.keyboard.type(name);
+	await page.keyboard.press('Enter');
+	await page.keyboard.press('x');
+	await expect(picked()).toHaveCount(1);
+	await expect(page.getByTestId('contacts-search')).toHaveValue(name);
+	await page.keyboard.press('Escape');
+	await page.getByTestId('contacts-search').fill('');
+});

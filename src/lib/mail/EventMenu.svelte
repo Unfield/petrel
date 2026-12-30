@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Right-click on an event, as in Google Calendar and Outlook.
 	import { t } from '@ternkit/tern';
+	import { atPointer } from './anchored';
 	import Icon from './Icon.svelte';
 
 	let {
@@ -29,16 +30,6 @@
 		onclose: () => void;
 	} = $props();
 
-	const place = (el: HTMLElement) => {
-		const r = el.getBoundingClientRect();
-		el.style.left = Math.max(8, Math.min(x, innerWidth - r.width - 8)) + 'px';
-		el.style.top = Math.max(8, y + r.height > innerHeight - 8 ? y - r.height : y) + 'px';
-		const off = () => onclose();
-		for (const w of ['petrel:closemenus', 'blur', 'resize', 'wheel']) window.addEventListener(w, off, { passive: true });
-		return () => {
-			for (const w of ['petrel:closemenus', 'blur', 'resize', 'wheel']) window.removeEventListener(w, off);
-		};
-	};
 	const run = (fn: () => void) => () => {
 		// Closed first, it wouldn't know its event any more.
 		fn();
@@ -46,7 +37,7 @@
 	};
 </script>
 
-<div class="pop-wrap event-menu" {@attach place} data-testid="event-menu">
+<div class="pop-wrap event-menu" {@attach atPointer(x, y, onclose)} data-testid="event-menu">
 	<div class="pop" role="menu">
 		{#if answers}
 			<button role="menuitem" onclick={run(() => onanswer('accepted'))}><Icon name="check" size={16} />{t('cal.accept')}</button>

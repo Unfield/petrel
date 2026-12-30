@@ -6,10 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.33.0] - 2026-12-30
+
 ### Added
 
 - Right-click an event for a menu: edit, duplicate, delete, or answer an invitation. A double click edits it, and Delete deletes the one you're on.
 - Undo after making or changing an event.
+- Contacts are selected like mail: Ctrl+A or ⌘A for all, Shift with a click or an arrow for several in a row. Right-click to write to, edit or remove them, and double-click to edit one.
 - Esc in the window you write in saves the draft and closes it, as in Gmail; Undo opens it again. In an answer below its conversation, Esc gives the keyboard back to the shortcuts.
 
 ### Changed
@@ -19,6 +22,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - Esc while dragging in the calendar leaves the event where it was, instead of moving it once you let go.
+- After Enter in the search for contacts, the shortcuts work again instead of typing into the search.
 
 ## [0.32.0] - 2026-12-30
 
@@ -952,7 +956,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.32.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.33.0...HEAD
+[0.33.0]: https://github.com/Unfield/petrel/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/Unfield/petrel/compare/v0.31.1...v0.32.0
 [0.31.1]: https://github.com/Unfield/petrel/compare/v0.31.0...v0.31.1
 [0.31.0]: https://github.com/Unfield/petrel/compare/v0.30.0...v0.31.0
