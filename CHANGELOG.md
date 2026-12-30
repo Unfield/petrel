@@ -6,10 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.32.0] - 2026-12-30
+
 ### Added
 
 - Click or tap a recipient in a message you're writing to see the whole address, copy it, correct it or remove it.
 - Space, Page Up and Page Down, Home and End scroll the open message, or the list while none is open. Space at the end of a message goes on to the next one, as in Gmail and Outlook.
+- The command palette (Ctrl+K or ⌘K) also opens scheduled messages, follow-ups and your subscriptions.
+- Menus work with the arrow keys, Home and End, and Tab stays in them.
 - Ctrl+A or ⌘A in the list selects its conversations.
 - Recipients are picked together with Ctrl+A or ⌘A, or Shift and the arrow keys, to copy, cut or delete them; pasted elsewhere, such as in Bcc, they are recipients again.
 
@@ -19,6 +23,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Tab stays in an open dialog (event, help, palette, scheduled messages and others) instead of wandering off into the page behind it, and closing one puts the keyboard back where it was.
+- Enter on a button reached with Tab presses it.
+- Shortcuts such as # no longer reach the message behind an open list of subscriptions, scheduled messages or reminders.
 - J pressed right after going to a folder or a search opens its first message, not one of the list before.
 
 ## [0.31.1] - 2026-12-30
@@ -931,7 +938,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.31.1...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.32.0...HEAD
+[0.32.0]: https://github.com/Unfield/petrel/compare/v0.31.1...v0.32.0
 [0.31.1]: https://github.com/Unfield/petrel/compare/v0.31.0...v0.31.1
 [0.31.0]: https://github.com/Unfield/petrel/compare/v0.30.0...v0.31.0
 [0.30.0]: https://github.com/Unfield/petrel/compare/v0.29.0...v0.30.0

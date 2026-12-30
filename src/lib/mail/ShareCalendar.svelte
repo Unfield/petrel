@@ -2,6 +2,7 @@
 	// Shares one of my calendars with colleagues of the same keel workspace:
 	// they read it, or also add and change events.
 	import { t } from '@ternkit/tern';
+	import { modal } from './focus';
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { CalendarShare } from './types';
@@ -52,7 +53,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="modal-wrap" onclick={(e) => e.target === e.currentTarget && close()} onkeydown={(e) => e.key === 'Escape' && close()}>
-	<div class="help share-cal" role="dialog" aria-modal="true" aria-label={t('cal.share.title', { name: cal?.name ?? '' })}>
+	<div class="help share-cal" role="dialog" aria-modal="true" {@attach modal} aria-label={t('cal.share.title', { name: cal?.name ?? '' })}>
 		<div class="help-head"><h2>{t('cal.share.title', { name: cal?.name ?? '' })}</h2><button class="icon-btn" onclick={close} aria-label={t('cal.share.close')}><Icon name="x" /></button></div>
 		<div class="share-body">
 			<p class="share-hint">{t('cal.share.hint')}</p>

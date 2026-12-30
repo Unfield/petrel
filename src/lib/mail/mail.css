@@ -54,6 +54,7 @@
 /* Buttons on the accent: their text and icon in --accent-fg, above the rule before. */
 .pm .compose-btn, .pm .fab { color: var(--accent-fg); }
 :where(.pm) :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pm [role=dialog]:focus-visible { outline: none; }
 .pm * { scrollbar-width: thin; scrollbar-color: var(--surface-3) transparent; }
 .ic { flex: none; display: block; }
 .ic.filled { fill: currentColor; }

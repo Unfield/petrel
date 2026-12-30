@@ -2,6 +2,7 @@
 	// Gmail's "Manage subscriptions": every newsletter in the inbox by
 	// sender, most frequent first, to leave in one click and clear out.
 	import { t } from '@ternkit/tern';
+	import { modal } from './focus';
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Subscription } from './types';
@@ -38,7 +39,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="modal-wrap" onclick={(e) => e.target === e.currentTarget && close()} onkeydown={(e) => e.key === 'Escape' && close()}>
-	<div class="help subs" role="dialog" aria-modal="true" aria-label={t('m.sub.title')} data-testid="subscriptions">
+	<div class="help subs" role="dialog" aria-modal="true" {@attach modal} aria-label={t('m.sub.title')} data-testid="subscriptions">
 		<div class="help-head"><h2>{t('m.sub.title')}</h2><button class="icon-btn" onclick={close} aria-label={t('cal.share.close')}><Icon name="x" /></button></div>
 		<p class="sub-lead">{t('m.sub.lead')}</p>
 		{#if error}

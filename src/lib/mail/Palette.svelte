@@ -3,6 +3,7 @@
 	import { chooseLocale } from '$lib/shared.svelte';
 	import { onMount } from 'svelte';
 	import { formatAddresses } from './addresses';
+	import { modal } from './focus';
 	import Icon from './Icon.svelte';
 	import { keywordOf, ROLE_FOLDERS, type MailStore } from './store.svelte';
 
@@ -33,6 +34,7 @@
 		c.push({ g: A, icon: 'calendar', label: t('cal.new'), run: () => { store.newEvent = { title: '', attendees: [], room: '' }; if (store.view !== 'calendar') store.showCalendar(); } });
 		c.push({ g: A, icon: 'checkSquare', label: t('m.p.newTask'), run: () => ((store.ui.tasks = true), requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.tk-new input')?.focus()))) });
 		c.push({ g: A, icon: 'sliders', label: t('m.s.title'), run: () => store.openSettings() });
+		c.push({ g: A, icon: 'ban', label: t('m.sub.title'), run: () => (store.ui.subscriptions = true) });
 		c.push({ g: A, icon: 'keyboard', label: t('m.h.title'), kbd: '?', run: () => (store.ui.help = true) });
 		c.push({ g: A, icon: 'inbox', label: t('m.a.mailboxes'), run: () => (location.href = '/settings/mailboxes') });
 		for (const f of ROLE_FOLDERS) c.push({ g: G, icon: f.icon, label: t('m.p.goTo', { x: t(`m.${f.id}`) }), run: () => store.go(f.id) });
@@ -40,6 +42,8 @@
 		c.push({ g: G, icon: 'contacts', label: t('m.p.goTo', { x: t('nav.contacts') }), kbd: 'G C', run: () => store.showContacts() });
 		c.push({ g: G, icon: 'checkSquare', label: t('m.p.goTo', { x: t('m.tk.title') }), kbd: 'G K', run: () => (store.ui.tasks = true) });
 		c.push({ g: G, icon: 'clip', label: t('m.p.goTo', { x: t('m.files.title') }), run: () => store.showFiles() });
+		c.push({ g: G, icon: 'clock', label: t('m.p.goTo', { x: t('m.sl.title') }), run: () => (store.ui.scheduled = true) });
+		c.push({ g: G, icon: 'bell', label: t('m.p.goTo', { x: t('m.fu.title') }), run: () => (store.ui.followUps = true) });
 		for (const a of store.accounts)
 			for (const b of a.mailboxes) if (!b.role) c.push({ g: G, icon: 'folder', label: t('m.p.goTo', { x: b.name }), sub: store.accounts.length > 1 ? a.email : undefined, run: () => store.go(b.id, a.id) });
 		for (const l of store.prefs.labels) c.push({ g: G, icon: 'tag', label: t('m.p.goTo', { x: l.name }), run: () => store.go('label:' + keywordOf(l.name)) });
@@ -89,7 +93,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="modal-wrap" onclick={(e) => e.target === e.currentTarget && close()}>
-	<div class="palette" role="dialog" aria-modal="true" aria-label={t('m.a.palette')}>
+	<div class="palette" role="dialog" aria-modal="true" {@attach modal} aria-label={t('m.a.palette')}>
 		<div class="p-input"><Icon name="command" /><input bind:this={input} bind:value={q} oninput={typed} onkeydown={keydown} placeholder={t('m.p.placeholder')} autocomplete="off" spellcheck="false" /><span class="kbd">Esc</span></div>
 		<div class="p-list" bind:this={list}>
 			{#each commands as c, i (i + c.label)}

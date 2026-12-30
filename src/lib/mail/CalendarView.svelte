@@ -3,6 +3,7 @@
 	import { i18n, t, type MessageKey } from '@ternkit/tern';
 	import EventPeek from './EventPeek.svelte';
 	import EventPeople from './EventPeople.svelte';
+	import { modal } from './focus';
 	import Icon from './Icon.svelte';
 	import { ask } from './question.svelte';
 	import type { MailStore } from './store.svelte';
@@ -1109,7 +1110,7 @@
 {#if editing}
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 	<div class="ev-scrim" onclick={closeEditor}></div>
-	<div class="ev-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-label={editing.id ? t('cal.edit') : t('cal.new')}>
+	<div class="ev-dialog" role="dialog" tabindex="-1" aria-modal="true" aria-label={editing.id ? t('cal.edit') : t('cal.new')} {@attach modal}>
 		<input class="ev-title" bind:value={editing.title} placeholder={t('cal.titlePlaceholder')} {@attach focus} onkeydown={(e) => e.key === 'Enter' && save()} />
 		<div class="f"><Icon name="clock" size={18} /><div>
 		<div class="ev-row">
@@ -1254,7 +1255,7 @@
 	{const q = $derived(asking)}
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 	<div class="ev-scrim ask" onclick={() => q.done(null)}></div>
-	<div class="ev-dialog ask" role="alertdialog" tabindex="-1" aria-modal="true" aria-label={t(`cal.s.${q.kind}` as MessageKey)} data-testid="series-scope" {@attach (el: HTMLElement) => el.querySelector('button')?.focus()}>
+	<div class="ev-dialog ask" role="alertdialog" tabindex="-1" aria-modal="true" aria-label={t(`cal.s.${q.kind}` as MessageKey)} data-testid="series-scope" {@attach modal} {@attach (el: HTMLElement) => el.querySelector('button')?.focus()}>
 		<h3>{t(`cal.s.${q.kind}` as MessageKey)}</h3>
 		<button class="btn" onclick={() => q.done('this')}>{t('cal.s.this')}</button>
 		{#if q.kind === 'delete'}<button class="btn" onclick={() => q.done('following')}>{t('cal.s.following')}</button>{/if}

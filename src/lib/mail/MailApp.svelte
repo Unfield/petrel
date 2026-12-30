@@ -19,6 +19,7 @@
 	import SubscriptionList from './SubscriptionList.svelte';
 	import SearchBox from './SearchBox.svelte';
 	import Ask from './Ask.svelte';
+	import { menuDone, menuKeys } from './focus';
 	import Icon from './Icon.svelte';
 	import MessageList from './MessageList.svelte';
 	import NetBar from './NetBar.svelte';
@@ -459,7 +460,8 @@
 			}
 			return;
 		}
-		if (store.ui.palette || store.ui.help || store.ui.settings) return;
+		// Not for what's behind an open dialog.
+		if (store.ui.palette || store.ui.help || store.ui.settings || document.querySelector('.modal-wrap [aria-modal=true]')) return;
 		// Quick Steps, as in Outlook: Ctrl+Shift+1 to 9.
 		if (e.ctrlKey && e.shiftKey && !e.altKey && /^Digit[1-9]$/.test(e.code)) {
 			const s = store.prefs.quickSteps?.[+e.code.slice(5) - 1];
@@ -483,6 +485,8 @@
 		if (store.view === 'calendar' && !prefix && e.key !== 'g' && e.key !== '?') return store.calKeys?.(e);
 		// Contacts have theirs, and files none for a message out of sight.
 		if ((store.view === 'contacts' || store.view === 'files') && !prefix && e.key !== 'g' && (store.viewKeys?.(e) || !['c', 'z', '/', '?'].includes(e.key))) return;
+		// Enter on a button presses it.
+		if (e.key === 'Enter' && el.closest?.('button, a, summary, [role=button]')) return;
 		if (!prefix && page(e)) return;
 		const cur = store.openId ?? store.cursorId;
 		const target = store.replyTarget();
@@ -582,7 +586,7 @@
 
 <svelte:head><title>{title ? `${title} · ${brandName.name}` : brandName.name}</title></svelte:head>
 
-<svelte:window ondragover={keepFiles} ondrop={keepFiles} onkeydown={keydown} onclick={clicked} bind:innerWidth={width} />
+<svelte:window ondragover={keepFiles} ondrop={keepFiles} onkeydowncapture={(e) => menuKeys(e) && e.stopPropagation()} onkeyup={menuDone} onkeydown={keydown} onclick={clicked} bind:innerWidth={width} />
 
 <div
 	class={['pm app', { solo, rail, 'tasks-on': store.ui.tasks && docked, 'drawer-open': store.ui.drawer, resizing: !!resizing, rows: resizing === 'rows' }]}

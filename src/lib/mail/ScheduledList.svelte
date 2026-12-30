@@ -2,6 +2,7 @@
 	// The messages waiting to be sent later: when, to whom, and from which
 	// mailbox; each can go now or back to Drafts.
 	import { t } from '@ternkit/tern';
+	import { modal } from './focus';
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
 
@@ -24,7 +25,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="modal-wrap" onclick={(e) => e.target === e.currentTarget && close()} onkeydown={(e) => e.key === 'Escape' && close()}>
-	<div class="help scheduled" role="dialog" aria-modal="true" aria-label={t('m.sl.title')}>
+	<div class="help scheduled" role="dialog" aria-modal="true" {@attach modal} aria-label={t('m.sl.title')}>
 		<div class="help-head"><h2>{t('m.sl.title')}</h2><button class="icon-btn" onclick={close} aria-label={t('cal.share.close')}><Icon name="x" /></button></div>
 		{#if !store.scheduled.length}
 			<p class="sl-empty">{t('m.sl.empty')}</p>

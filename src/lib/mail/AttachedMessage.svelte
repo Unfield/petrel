@@ -3,6 +3,7 @@
 	// attachment" sends it), opened in Petrel as Gmail and Outlook do,
 	// instead of downloading it.
 	import { t } from '@ternkit/tern';
+	import { modal } from './focus';
 	import Icon from './Icon.svelte';
 	import Lightbox from './Lightbox.svelte';
 	import MessageBody from './MessageBody.svelte';
@@ -43,7 +44,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="modal-wrap am-wrap" onclick={(e) => e.target === e.currentTarget && close()}>
-	<div class="help am" role="dialog" aria-modal="true" aria-label={v?.subject || name} data-testid="attached-message">
+	<div class="help am" role="dialog" aria-modal="true" {@attach modal} aria-label={v?.subject || name} data-testid="attached-message">
 		<div class="help-head">
 			<h2>{v ? v.subject || t('m.noSubject') : name}</h2>
 			<a class="icon-btn" href={download} download={name} title={t('m.a.download')} aria-label={t('m.a.download')}><Icon name="download" /></a>

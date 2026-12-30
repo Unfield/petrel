@@ -2,6 +2,7 @@
 	import { i18n, t, type MessageKey } from '@ternkit/tern';
 	import { untrack } from 'svelte';
 	import { chooseLocale } from '$lib/shared.svelte';
+	import { modal } from './focus';
 	import Icon from './Icon.svelte';
 	import { DEFAULT_PREFS, keywordOf, ROLE_FOLDERS, type MailStore } from './store.svelte';
 	import { WORKDAYS, weekdayName } from './repeat';
@@ -86,22 +87,6 @@
 	}
 	const close = () => ((store.ui.settings = false), (store.ui.settingsAt = ''));
 
-	// The keyboard stays in the dialog, and goes back where it was.
-	function dialog(el: HTMLElement) {
-		const before = document.activeElement as HTMLElement | null;
-		el.focus({ preventScroll: true });
-		return () => before?.isConnected && before.focus({ preventScroll: true });
-	}
-	function trap(e: KeyboardEvent & { currentTarget: HTMLElement }) {
-		if (e.key !== 'Tab') return;
-		const all = [...e.currentTarget.querySelectorAll<HTMLElement>('button, a[href], input, select')].filter((x) => x.offsetParent && !(x as HTMLButtonElement).disabled);
-		const on = document.activeElement;
-		if (e.shiftKey ? on === all[0] || on === e.currentTarget : on === all.at(-1)) {
-			e.preventDefault();
-			(e.shiftKey ? all.at(-1) : all[0])?.focus();
-		}
-	}
-
 	// Reset puts back how Petrel looks and works. What the user made stays:
 	// labels, highlights, quick steps, favorites and saved searches.
 	function reset() {
@@ -181,7 +166,7 @@
 
 <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 <div class="modal-wrap st-wrap" onclick={(e) => e.target === e.currentTarget && close()}>
-	<div class={['settings', { inside, found: words.length }]} role="dialog" aria-modal="true" aria-label={t('m.s.title')} tabindex="-1" onkeydown={trap} {@attach dialog}>
+	<div class={['settings', { inside, found: words.length }]} role="dialog" aria-modal="true" aria-label={t('m.s.title')} tabindex="-1" {@attach modal}>
 		<div class="st-side">
 			<div class="st-head">
 				<h2>{t('m.s.title')}</h2>

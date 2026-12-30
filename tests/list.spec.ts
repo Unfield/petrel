@@ -300,3 +300,64 @@ test('Ctrl+A selects the conversations, and a search hands over the keys', async
 	await expect(page.locator('.msearch input')).toHaveValue('');
 	await expect(all).toHaveCount(n);
 });
+
+test('the keyboard stays in dialogs and menus, and comes back', async () => {
+	const inside = (s: string) => page.evaluate((x) => !!document.activeElement?.closest(x), s);
+	const on = () => page.evaluate(() => (document.activeElement?.textContent ?? '').trim());
+	await page.goto('/mail');
+	await expect(rows().first()).toBeVisible();
+	const gear = page.locator('header').getByRole('button', { name: 'Settings' });
+	await gear.focus();
+	for (const [key, box] of [['?', '.help'], ['ControlOrMeta+k', '.palette']]) {
+		await page.keyboard.press(key);
+		await expect.poll(() => inside(box)).toBe(true);
+		// It opened once, and what's typed goes to its field.
+		if (box === '.palette') {
+			await page.waitForTimeout(200);
+			await expect(page.locator('.palette input')).toBeFocused();
+		}
+		for (let i = 0; i < 6; i++) await page.keyboard.press(i % 2 ? 'Shift+Tab' : 'Tab');
+		await page.keyboard.press('Tab');
+		await page.keyboard.press('Tab');
+		expect(await inside(box)).toBe(true);
+		await page.keyboard.press('Escape');
+		await expect(page.locator(box)).toHaveCount(0);
+		await expect(gear).toBeFocused();
+	}
+	// A menu: arrows go through it and around, Tab stays.
+	await page.keyboard.press('j');
+	await expect(page.locator('.reader-inner h1')).toBeVisible();
+	// Behind a dialog, shortcuts do nothing.
+	const n = await rows().count();
+	await page.keyboard.press('ControlOrMeta+k');
+	await page.keyboard.type('subscriptions');
+	await page.keyboard.press('Enter');
+	await expect(page.getByTestId('subscriptions')).toBeVisible();
+	await page.keyboard.press('#');
+	await page.waitForTimeout(300);
+	await expect(rows()).toHaveCount(n);
+	await page.keyboard.press('Escape');
+	await expect(page.getByTestId('subscriptions')).toHaveCount(0);
+	await page.getByRole('button', { name: 'Snooze (B)' }).focus();
+	await page.keyboard.press('Enter');
+	const menu = page.locator('.pop.snooze');
+	await expect(menu).toBeVisible();
+	await page.keyboard.press('ArrowDown');
+	const first = await on();
+	expect(await inside('.pop.snooze')).toBe(true);
+	await page.keyboard.press('End');
+	expect(await on()).toContain('Next week');
+	await page.keyboard.press('ArrowDown');
+	expect(await on()).toBe(first);
+	await page.keyboard.press('Shift+Tab');
+	expect(await inside('.pop.snooze')).toBe(true);
+	await page.keyboard.press('Escape');
+	await expect(menu).toHaveCount(0);
+	await expect(page.getByRole('button', { name: 'Snooze (B)' })).toBeFocused();
+	// On a row: right-click, then the keys.
+	await rows().first().click({ button: 'right' });
+	await page.keyboard.press('ArrowDown');
+	expect(await on()).toBe('Reply');
+	await page.keyboard.press('Escape');
+	await expect(rows().first()).toBeFocused();
+});
