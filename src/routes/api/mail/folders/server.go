@@ -21,8 +21,8 @@ type In struct {
 }
 
 type Out struct {
-	Folder  string `json:"folder,omitempty"`
-	Changed int    `json:"changed"`
+	app.FolderChange
+	Changed int `json:"changed"`
 }
 
 func POST(ctx *kit.Ctx, in In) (Out, error) {
@@ -30,15 +30,16 @@ func POST(ctx *kit.Ctx, in In) (Out, error) {
 	switch in.Op {
 	case "create":
 		id, err := m.CreateFolder(ctx, user, in.Account, in.Name, in.Parent)
-		return Out{Folder: id}, err
+		return Out{FolderChange: app.FolderChange{Folder: id}}, err
 	case "rename":
-		id, err := m.RenameFolder(ctx, user, in.Folder, in.Name)
-		return Out{Folder: id}, err
+		c, err := m.RenameFolder(ctx, user, in.Folder, in.Name)
+		return Out{FolderChange: c}, err
 	case "move":
-		id, err := m.MoveFolder(ctx, user, in.Folder, in.Parent)
-		return Out{Folder: id}, err
+		c, err := m.MoveFolder(ctx, user, in.Folder, in.Parent)
+		return Out{FolderChange: c}, err
 	case "delete":
-		return Out{}, m.DeleteFolder(ctx, user, in.Folder)
+		c, err := m.DeleteFolder(ctx, user, in.Folder)
+		return Out{FolderChange: c}, err
 	case "empty":
 		n, err := m.EmptyFolder(ctx, user, in.Folder)
 		return Out{Changed: n}, err

@@ -2,7 +2,7 @@
 	import { i18n, t, type MessageKey } from '@ternkit/tern';
 	import { untrack } from 'svelte';
 	import { chooseLocale } from '$lib/shared.svelte';
-	import { modal } from './focus';
+	import { modal, radios } from './focus';
 	import Icon from './Icon.svelte';
 	import { DEFAULT_PREFS, keywordOf, ROLE_FOLDERS, type MailStore } from './store.svelte';
 	import { WORKDAYS, weekdayName } from './repeat';
@@ -157,7 +157,7 @@
 </script>
 
 {#snippet seg(k: 'mode' | 'density', opts: [string, string, string?][])}
-	<div class="seg" role="radiogroup">
+	<div {@attach radios} class="seg" role="radiogroup">
 		{#each opts as [v, label, icon] (v)}
 			<button class={{ on: store.prefs[k] === v }} role="radio" aria-checked={store.prefs[k] === v} onclick={() => set(k, v as never)}>{#if icon}<Icon name={icon} size={16} />{/if}{label}</button>
 		{/each}
@@ -251,7 +251,7 @@
 						{#if rows.has('language')}
 							<div class="s-row">
 								<div class="s-label">{t('m.s.language')}</div>
-								<div class="seg" role="radiogroup">
+								<div {@attach radios} class="seg" role="radiogroup">
 									{#each i18n.locales as l (l)}
 										<button class={{ on: i18n.locale === l }} role="radio" aria-checked={i18n.locale === l} onclick={() => chooseLocale(l)}>{LANGS[l] ?? l}</button>
 									{/each}
@@ -290,7 +290,7 @@
 						{#if rows.has('markRead')}
 							<div class="s-row">
 								<div class="s-label">{t('m.s.markRead')}</div>
-								<div class="seg" role="radiogroup" aria-label={t('m.s.markRead')} data-testid="mark-read">
+								<div {@attach radios} class="seg" role="radiogroup" aria-label={t('m.s.markRead')} data-testid="mark-read">
 									{#each [0, 5, -1] as v (v)}
 										<button class={{ on: (store.prefs.markRead ?? 0) === v }} role="radio" aria-checked={(store.prefs.markRead ?? 0) === v} onclick={() => set('markRead', v)}>{v === 0 ? t('m.s.markRead_now') : v < 0 ? t('m.s.markRead_never') : t('m.s.markRead_after', { n: v })}</button>
 									{/each}
@@ -301,7 +301,7 @@
 						{#if rows.has('advance')}
 							<div class="s-row">
 								<div class="s-label">{t('m.s.advance')}</div>
-								<div class="seg" role="radiogroup" aria-label={t('m.s.advance')} data-testid="advance">
+								<div {@attach radios} class="seg" role="radiogroup" aria-label={t('m.s.advance')} data-testid="advance">
 									{#each ['older', 'newer', 'list'] as const as v (v)}
 										<button class={{ on: (store.prefs.advance ?? 'older') === v }} role="radio" aria-checked={(store.prefs.advance ?? 'older') === v} onclick={() => set('advance', v)}>{t(`m.s.advance_${v}`)}</button>
 									{/each}
@@ -338,7 +338,7 @@
 						{#if rows.has('replyAll')}
 							<div class="s-row">
 								<div class="s-label">{t('m.s.replyAll')}</div>
-								<div class="seg" role="radiogroup" aria-label={t('m.s.replyAll')} data-testid="reply-all">
+								<div {@attach radios} class="seg" role="radiogroup" aria-label={t('m.s.replyAll')} data-testid="reply-all">
 									{#each [false, true] as v (v)}
 										<button class={{ on: !!store.prefs.replyAll === v }} role="radio" aria-checked={!!store.prefs.replyAll === v} onclick={() => set('replyAll', v)}>{t(v ? 'm.s.replyAll_all' : 'm.s.replyAll_one')}</button>
 									{/each}
@@ -368,7 +368,7 @@
 						{#if rows.has('undoSend')}
 							<div class="s-row">
 								<div class="s-label">{t('m.s.undoSend')}</div>
-								<div class="seg" role="radiogroup" aria-label={t('m.s.undoSend')} data-testid="undo-send">
+								<div {@attach radios} class="seg" role="radiogroup" aria-label={t('m.s.undoSend')} data-testid="undo-send">
 									{#each [5, 10, 20, 30] as v (v)}
 										<button class={{ on: (store.prefs.undoSend ?? 5) === v }} role="radio" aria-checked={(store.prefs.undoSend ?? 5) === v} onclick={() => set('undoSend', v)}>{t('m.s.seconds', { n: v })}</button>
 									{/each}

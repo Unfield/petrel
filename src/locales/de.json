@@ -728,7 +728,9 @@
 			"sub": "Neuer Unterordner",
 			"move": "Ordner verschieben nach …",
 			"top": "Oberste Ebene",
-			"deleteAll": "Den Ordner „{name}“ mit seinen Unterordnern und {n, plural, one {der Nachricht} other {den # Nachrichten}} darin löschen? Das lässt sich nicht rückgängig machen."
+			"deleteAll": "Den Ordner „{name}“ mit seinen Unterordnern und {n, plural, one {der Nachricht} other {den # Nachrichten}} darin löschen? Das lässt sich nicht rückgängig machen.",
+			"filtersOff": "{n, plural, one {Der Filter, der ihn benutzt hat, ist jetzt aus.} other {Die # Filter, die ihn benutzt haben, sind jetzt aus.}}",
+			"filtersFailed": "Ein Filter benutzt noch den alten Ordner. Ändere ihn in den Einstellungen des Postfachs."
 		},
 		"pgp": {
 			"encrypt": "Verschlüsseln (OpenPGP)",

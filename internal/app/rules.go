@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/Unfield/Tern/kit"
@@ -201,6 +202,89 @@ func (m *MailAccounts) SaveFilters(ctx context.Context, userID, accountID int64,
 		ON CONFLICT (account_id) DO UPDATE SET rules = excluded.rules, vacation = excluded.vacation, updated_at = excluded.updated_at`,
 		accountID, userID, string(rj), string(vj), time.Now().UnixMilli())
 	return err
+}
+
+// followFolder has a mailbox's rules follow a folder that got another path,
+// and those inside it. A rule whose folder is gone, "" in now, is turned
+// off: its server would only stumble over it. Answers how many changed.
+func (m *MailAccounts) followFolder(ctx context.Context, userID, accountID int64, now map[string]string) (int, error) {
+	var raw, vac string
+	err := m.db.QueryRowContext(ctx, `SELECT rules, vacation FROM mail_rules WHERE account_id = ? AND user_id = ?`, accountID, userID).Scan(&raw, &vac)
+	if errors.Is(err, sql.ErrNoRows) {
+		return 0, nil
+	} else if err != nil {
+		return 0, err
+	}
+	var rules []mail.Rule
+	var v mail.Vacation
+	if err := json.Unmarshal([]byte(raw), &rules); err != nil {
+		return 0, err
+	}
+	_ = json.Unmarshal([]byte(vac), &v)
+	n, live := 0, false
+	for i, r := range rules {
+		was, hit := r.Enabled, false
+		for j, a := range r.Then {
+			to, ok := now[a.Value]
+			if !ok || (a.Type != "move" && a.Type != "copy") {
+				continue
+			}
+			if to != "" {
+				rules[i].Then[j].Value = to
+			} else if !was {
+				continue
+			} else {
+				rules[i].Enabled = false
+			}
+			hit = true
+		}
+		if hit {
+			n++
+			live = live || was
+		}
+	}
+	if n == 0 {
+		return 0, nil
+	}
+	if live {
+		// A script of someone else's stays the one that runs.
+		if f, err := m.Filters(ctx, userID, accountID); err != nil {
+			return n, err
+		} else if f.OtherScript == "" {
+			return n, m.SaveFilters(ctx, userID, accountID, rules, v)
+		}
+	}
+	rj, _ := json.Marshal(rules)
+	_, err = m.db.ExecContext(ctx, `UPDATE mail_rules SET rules = ? WHERE account_id = ? AND user_id = ?`, string(rj), accountID, userID)
+	return n, err
+}
+
+// followPaths is followFolder's map for a folder that was id among boxes
+// and is now another one.
+func (m *MailAccounts) followPaths(ctx context.Context, userID, account int64, boxes []mail.Mailbox, id, now string) (int, error) {
+	old, path := "", ""
+	for _, b := range boxes {
+		if b.ID == id {
+			old = b.Path
+		}
+	}
+	after, err := m.Boxes(ctx, userID, account, true)
+	if err != nil {
+		return 0, err
+	}
+	for _, b := range after {
+		if b.ID == now {
+			path = b.Path
+		}
+	}
+	if old == "" || path == "" || old == path {
+		return 0, nil
+	}
+	to := map[string]string{old: path}
+	for _, b := range inside(boxes, id) {
+		to[b.Path] = path + strings.TrimPrefix(b.Path, old)
+	}
+	return m.followFolder(ctx, userID, account, to)
 }
 
 // ApplyRule runs a rule on the messages in a mailbox's inbox now, as

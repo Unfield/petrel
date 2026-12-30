@@ -756,11 +756,31 @@ func TestFolderTools(t *testing.T) {
 	op(400, map[string]any{"op": "move", "folder": work, "parent": year})
 	op(400, map[string]any{"op": "move", "folder": work, "parent": work})
 	op(400, map[string]any{"op": "move", "folder": box("inbox"), "parent": work})
+	// Filters go along, also those that use a folder inside it, and are
+	// turned off when it is deleted. The other account's stay.
+	var owner int64
+	if err := app.Current.DB.QueryRow(`SELECT user_id FROM mail_accounts WHERE id = ?`, acc).Scan(&owner); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := app.Current.DB.Exec(`INSERT OR REPLACE INTO mail_rules (account_id, user_id, rules, vacation, updated_at) VALUES (?, ?, ?, '{}', 0)`, acc, owner,
+		`[{"id":"a","name":"A","if":[],"then":[{"type":"read"},{"type":"move","value":"Work/2026/May"}]},{"id":"b","name":"B","if":[],"then":[{"type":"label","value":"Work/2026"},{"type":"copy","value":"2026"}]}]`); err != nil {
+		t.Fatal(err)
+	}
+	filters := func(want string) {
+		t.Helper()
+		var got string
+		_ = app.Current.DB.QueryRow(`SELECT rules FROM mail_rules WHERE account_id = ?`, acc).Scan(&got)
+		if !strings.Contains(got, want) || !strings.Contains(got, `{"type":"label","value":"Work/2026"},{"type":"copy","value":"2026"}`) {
+			t.Fatalf("filters: %s, want %s", got, want)
+		}
+	}
 	year = op(200, map[string]any{"op": "move", "folder": year, "parent": home})
+	filters(`"value":"Home/2026/May"`)
 	if got := tree(); got != "2026>May >2026 >Home >Work Home>2026" {
 		t.Fatalf("moved: %s", got)
 	}
 	year = op(200, map[string]any{"op": "rename", "folder": year, "name": "2027"})
+	filters(`"value":"Home/2027/May"`)
 	year = op(200, map[string]any{"op": "move", "folder": year, "parent": ""})
 	if got := tree(); got != "2027>May >2026 >2027 >Home >Work" {
 		t.Fatalf("at the top: %s", got)

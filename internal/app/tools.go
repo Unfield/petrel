@@ -119,102 +119,128 @@ func (m *MailAccounts) CreateFolder(ctx context.Context, userID, account int64, 
 	return GlobalID(account, id), nil
 }
 
+// FolderChange is a folder's ID after a change, and how many filters
+// followed it or were turned off. FiltersFailed: they should have, but the
+// mail server didn't take them.
+type FolderChange struct {
+	Folder        string `json:"folder,omitempty"`
+	Filters       int    `json:"filters,omitempty"`
+	FiltersFailed bool   `json:"filtersFailed,omitempty"`
+}
+
 // RenameFolder renames one of the user's own folders.
-func (m *MailAccounts) RenameFolder(ctx context.Context, userID int64, folder, name string) (string, error) {
+func (m *MailAccounts) RenameFolder(ctx context.Context, userID int64, folder, name string) (out FolderChange, err error) {
 	account, id, ok := SplitID(folder)
 	if !ok {
-		return "", kit.NotFound()
+		return out, kit.NotFound()
 	}
 	fp, boxes, err := m.folders(ctx, userID, account)
 	if err != nil {
-		return "", err
+		return out, err
 	}
 	if err := ownFolder(ctx, boxes, id); err != nil {
-		return "", err
+		return out, err
 	}
 	for _, b := range boxes {
 		if b.ID == id && nameTaken(boxes, folderIn(boxes, b), name, id) {
-			return "", kit.Error(http.StatusBadRequest, tr(ctx, "e.folderExists"))
+			return out, kit.Error(http.StatusBadRequest, tr(ctx, "e.folderExists"))
 		}
 	}
 	now, err := fp.RenameMailbox(ctx, id, name)
 	if err != nil {
-		return "", folderError(ctx, err)
+		return out, folderError(ctx, err)
 	}
 	m.changed(userID, account)
-	return GlobalID(account, now), nil
+	out.Folder = GlobalID(account, now)
+	n, ferr := m.followPaths(ctx, userID, account, boxes, id, now)
+	out.Filters, out.FiltersFailed = n, ferr != nil
+	return out, nil
 }
 
 // MoveFolder puts one of the user's own folders inside another, or at the
 // top if parent is "", with everything in it.
-func (m *MailAccounts) MoveFolder(ctx context.Context, userID int64, folder, parent string) (string, error) {
+func (m *MailAccounts) MoveFolder(ctx context.Context, userID int64, folder, parent string) (out FolderChange, err error) {
 	account, id, ok := SplitID(folder)
 	if !ok {
-		return "", kit.NotFound()
+		return out, kit.NotFound()
 	}
 	fp, boxes, err := m.folders(ctx, userID, account)
 	if err != nil {
-		return "", err
+		return out, err
 	}
 	if err := ownFolder(ctx, boxes, id); err != nil {
-		return "", err
+		return out, err
 	}
 	pid := ""
 	if parent != "" {
 		a, p, ok := SplitID(parent)
 		if !ok || a != account {
-			return "", kit.NotFound()
+			return out, kit.NotFound()
 		}
 		if err := ownFolder(ctx, boxes, p); err != nil {
-			return "", err
+			return out, err
 		}
 		pid = p
 	}
 	for _, b := range append(inside(boxes, id), mail.Mailbox{ID: id}) {
 		if b.ID == pid {
-			return "", kit.Error(http.StatusBadRequest, tr(ctx, "e.folderInside"))
+			return out, kit.Error(http.StatusBadRequest, tr(ctx, "e.folderInside"))
 		}
 	}
 	for _, b := range boxes {
 		if b.ID == id && nameTaken(boxes, pid, b.Name, id) {
-			return "", kit.Error(http.StatusBadRequest, tr(ctx, "e.folderExists"))
+			return out, kit.Error(http.StatusBadRequest, tr(ctx, "e.folderExists"))
 		}
 	}
 	now, err := fp.MoveMailbox(ctx, id, pid)
 	if err != nil {
-		return "", folderError(ctx, err)
+		return out, folderError(ctx, err)
 	}
 	m.changed(userID, account)
-	return GlobalID(account, now), nil
+	out.Folder = GlobalID(account, now)
+	n, ferr := m.followPaths(ctx, userID, account, boxes, id, now)
+	out.Filters, out.FiltersFailed = n, ferr != nil
+	return out, nil
 }
 
 // DeleteFolder deletes one of the user's own folders, with the mail and the
 // folders in it.
-func (m *MailAccounts) DeleteFolder(ctx context.Context, userID int64, folder string) error {
+func (m *MailAccounts) DeleteFolder(ctx context.Context, userID int64, folder string) (out FolderChange, err error) {
 	account, id, ok := SplitID(folder)
 	if !ok {
-		return kit.NotFound()
+		return out, kit.NotFound()
 	}
 	fp, boxes, err := m.folders(ctx, userID, account)
 	if err != nil {
-		return err
+		return out, err
 	}
 	if err := ownFolder(ctx, boxes, id); err != nil {
-		return err
+		return out, err
 	}
 	within := inside(boxes, id)
 	for _, b := range within {
 		if b.Role != "" {
-			return kit.Error(http.StatusBadRequest, tr(ctx, "e.standardFolder"))
+			return out, kit.Error(http.StatusBadRequest, tr(ctx, "e.standardFolder"))
 		}
 	}
 	defer m.changed(userID, account)
-	for _, b := range append(within, mail.Mailbox{ID: id}) {
-		if err := fp.DeleteMailbox(ctx, b.ID); err != nil {
-			return MailError(ctx, err)
+	gone := map[string]string{}
+	for _, b := range boxes {
+		if b.ID == id {
+			gone[b.Path] = ""
 		}
 	}
-	return nil
+	for _, b := range within {
+		gone[b.Path] = ""
+	}
+	for _, b := range append(within, mail.Mailbox{ID: id}) {
+		if err := fp.DeleteMailbox(ctx, b.ID); err != nil {
+			return out, MailError(ctx, err)
+		}
+	}
+	n, ferr := m.followFolder(ctx, userID, account, gone)
+	out.Filters, out.FiltersFailed = n, ferr != nil
+	return out, nil
 }
 
 // each runs fn on the IDs in a folder, a page at a time, newest first.

@@ -1844,12 +1844,15 @@ export class MailStore {
 		const boxes = this.accounts.find((a) => a.mailboxes.some((b) => b.id === args.folder))?.mailboxes ?? [];
 		const was = folderTree(boxes).find((x) => x.box.id === args.folder);
 		try {
-			const res = await post<{ folder?: string; changed: number }>('/api/mail/folders', { op, ...args });
+			const res = await post<{ folder?: string; changed: number; filters?: number; filtersFailed?: boolean }>('/api/mail/folders', { op, ...args });
 			// The folder list first, so the new name is there to go to.
 			if (op === 'create' || op === 'rename' || op === 'move' || op === 'delete') await this.loadAccounts();
 			if (op === 'delete' && was && [was.box, ...was.inside].some((b) => b.id === this.folder)) this.go('inbox');
 			if ((op === 'rename' || op === 'move') && was && res.folder) this.#moved(was, res.folder);
-			this.notify(t(`m.fo.done.${op}` as MessageKey, { n: res.changed }));
+			const said = t(`m.fo.done.${op}` as MessageKey, { n: res.changed });
+			if (res.filtersFailed) this.notify(`${said}. ${t('m.fo.filtersFailed')}`, undefined, true);
+			else if (op === 'delete' && res.filters) this.notify(`${said}. ${t('m.fo.filtersOff', { n: res.filters })}`, undefined, false, 8000);
+			else this.notify(said);
 			this.refreshSoon(200);
 			return res.folder;
 		} catch (e) {

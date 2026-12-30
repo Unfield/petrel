@@ -664,10 +664,10 @@ test('sending later can be looked at without a recipient, who is then asked for'
 	const menu = page.locator('.later-pop');
 	await page.locator('.compose .btn.later').click();
 	await expect(menu).toBeVisible();
-	await expect(page.locator('.toast')).not.toHaveClass(/show/);
+	await expect(page.locator('.toast.show:not(.news)')).toHaveCount(0); // new mail may come any time
 	await menu.locator('button[role=menuitem]').first().click();
 	await expect(menu).toBeHidden();
-	const toast = page.locator('.toast.show');
+	const toast = page.locator('.toast.show:not(.news)');
 	await expect(toast).toContainText('recipient');
 	await expect(line('to').locator('input')).toBeFocused();
 	await shot('later-asked');

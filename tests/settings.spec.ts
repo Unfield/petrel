@@ -126,3 +126,23 @@ test('from the command palette, and on a phone', async () => {
 	await dialog().getByRole('button', { name: 'Close settings' }).first().click();
 	await expect(dialog()).toHaveCount(0);
 });
+
+test('one of several by the arrow keys, and Tab goes past the others', async () => {
+	await page.setViewportSize({ width: 1280, height: 860 });
+	await page.goto('/mail');
+	await open();
+	await dialog().getByRole('button', { name: 'Reading', exact: true }).click();
+	const group = dialog().getByTestId('advance');
+	const on = group.locator('[aria-checked=true]');
+	const was = await on.textContent();
+	await on.focus();
+	await page.keyboard.press('ArrowRight');
+	await expect(on).not.toHaveText(was!);
+	await expect(on).toBeFocused();
+	await expect(group.locator('[tabindex="0"]')).toHaveCount(1);
+	await page.keyboard.press('ArrowLeft');
+	await expect(on).toHaveText(was!);
+	await page.keyboard.press('Tab');
+	expect(await group.evaluate((g) => g.contains(document.activeElement))).toBe(false);
+	await page.keyboard.press('Escape');
+});

@@ -75,3 +75,31 @@ export function menuDone() {
 	if (document.activeElement === document.body && opener?.isConnected) opener.focus({ preventScroll: true });
 	menu = opener = null;
 }
+
+/** A group of role=radio buttons, by keyboard as real ones: Tab stops at the
+ * chosen one, the arrow keys choose the next. */
+export function radios(node: HTMLElement) {
+	const all = () => [...node.querySelectorAll<HTMLElement>('[role=radio]')];
+	const stops = () => {
+		const list = all();
+		const on = list.find((b) => b.getAttribute('aria-checked') === 'true') ?? list[0];
+		for (const b of list) b.tabIndex = b === on ? 0 : -1;
+	};
+	const key = (e: KeyboardEvent) => {
+		const list = all();
+		const i = list.indexOf(e.target as HTMLElement);
+		if (i < 0 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+		const by = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
+		const to = e.key === 'Home' ? 0 : e.key === 'End' ? list.length - 1 : by ? (i + by + list.length) % list.length : -1;
+		if (to < 0) return;
+		e.preventDefault();
+		e.stopPropagation();
+		list[to].focus();
+		list[to].click();
+	};
+	stops();
+	const seen = new MutationObserver(stops);
+	seen.observe(node, { subtree: true, childList: true, attributeFilter: ['aria-checked'] });
+	node.addEventListener('keydown', key);
+	return () => (seen.disconnect(), node.removeEventListener('keydown', key));
+}

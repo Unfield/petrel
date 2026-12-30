@@ -316,7 +316,7 @@
 				"normal": "Normal",
 				"large": "Large"
 			},
-			"color": "Text colour",
+			"color": "Text color",
 			"highlight": "Highlight",
 			"underline": "Underline",
 			"strike": "Strikethrough",
@@ -476,7 +476,7 @@
 			"workHoursSub": "Share availability offers free times within these hours, on your working days.",
 			"markRead": "Mark as read",
 			"markRead_now": "When opened",
-			"markRead_after": "After {n} seconds",
+			"markRead_after": "After {n} s",
 			"markRead_never": "Never",
 			"markReadSub": "When an opened conversation counts as read. Never leaves it to you (Shift+I).",
 			"nudges": "Nudges",
@@ -728,7 +728,9 @@
 			"sub": "New subfolder",
 			"move": "Move folder to…",
 			"top": "Top level",
-			"deleteAll": "Delete the folder “{name}” with its subfolders and the {n, plural, one {message} other {# messages}} in them? This can’t be undone."
+			"deleteAll": "Delete the folder “{name}” with its subfolders and the {n, plural, one {message} other {# messages}} in them? This can’t be undone.",
+			"filtersOff": "{n, plural, one {The filter that used it is off now.} other {The # filters that used it are off now.}}",
+			"filtersFailed": "A filter still uses the old folder. Change it in the mailbox’s settings."
 		},
 		"pgp": {
 			"encrypt": "Encrypt (OpenPGP)",
@@ -1084,8 +1086,8 @@
 		},
 		"hl": {
 			"title": "Conditional formatting",
-			"sub": "Colour messages in the list, as Outlook does: from a sender or domain, with words in the subject, or sent to you directly. The first matching rule wins; nothing about the messages changes.",
-			"color": "Colour",
+			"sub": "Color messages in the list, as Outlook does: from a sender or domain, with words in the subject, or sent to you directly. The first matching rule wins; nothing about the messages changes.",
+			"color": "Color",
 			"from": "From contains",
 			"subject": "Subject contains",
 			"toMe": "To me",

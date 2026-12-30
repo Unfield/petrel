@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.34.0] - 2026-12-30
+
 ### Added
 
 - Right-click a task to mark it done, move it to today, tomorrow or next week, or delete it; and a file to open it, download it, send it on or go to its email.
@@ -19,8 +21,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A task opened again, or moved to another day, goes to its place in the list at once.
 - Screen readers call the title of a task its title.
 - With only one mailbox connected, its own folders show in the sidebar, and new ones can be made there.
+- In the settings, the arrow keys choose between options that stand side by side.
 - A folder can have the name of one that is inside another folder.
-- Favorites and quick steps keep working after a folder is renamed.
+- Filters, favorites and quick steps keep working after a folder is renamed or moved. A filter whose folder is deleted is turned off, and Petrel says so.
 - Deleting a folder deletes the ones inside it too, and says so before.
 
 ## [0.33.0] - 2026-12-30
@@ -973,7 +976,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.33.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.34.0...HEAD
+[0.34.0]: https://github.com/Unfield/petrel/compare/v0.33.0...v0.34.0
 [0.33.0]: https://github.com/Unfield/petrel/compare/v0.32.0...v0.33.0
 [0.32.0]: https://github.com/Unfield/petrel/compare/v0.31.1...v0.32.0
 [0.31.1]: https://github.com/Unfield/petrel/compare/v0.31.0...v0.31.1
