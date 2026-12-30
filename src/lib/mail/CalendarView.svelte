@@ -16,6 +16,8 @@
 	import CalendarYear from './CalendarYear.svelte';
 	import PlaceField from './PlaceField.svelte';
 	import RepeatEditor from './RepeatEditor.svelte';
+	import Workplace from './Workplace.svelte';
+	import { WORK_ICONS } from './workplace';
 	import { WORKDAYS, nthOf, weekdayOf, weekNumber } from './repeat';
 	import type { CalEvent, Contact, EventFile, Proposal, RepeatRule, SeriesScope, Task } from './types';
 	import { holidayName, locale, weekStartsOn, wholeHour, ymd, isMac } from './util';
@@ -147,11 +149,29 @@
 		return `${fmt({ day: 'numeric', month: 'short' }, range.from)} – ${fmt({ day: 'numeric', month: 'short', year: 'numeric' }, last)}`;
 	});
 
+	/** Where I work stands at the day, not among its events; a colleague's is
+	 * an event as any other. */
+	const isPlace = (e: CalEvent) => !!e.place && e.allDay && !e.cancelled && store.calendars.some((c) => c.id === e.calendar && !c.shared);
+	const places = $derived.by(() => {
+		const out = new Map<string, CalEvent>();
+		for (const e of events) {
+			if (!isPlace(e) || store.isRemoved(e)) continue;
+			for (let d = startOfDay(new Date(Math.max(+new Date(e.start), +range.from))); d < range.to && covers(e, d); d = addDays(d, 1)) {
+				// What was said for that day alone comes before every week's.
+				if (!out.has(ymd(d)) || !e.occurrence || e.exception) out.set(ymd(d), e);
+			}
+		}
+		return out;
+	});
+	const placeName = (e: CalEvent) => (e.place === 'office' || e.place === 'home' ? t(`cal.wp.${e.place}`) : e.title);
+	let placing = $state.raw<{ day: Date; at: HTMLElement } | null>(null);
+	const mayPlace = $derived(store.calendars.some((c) => !c.shared));
+
 	// Reading a time from its text is slow for the thousands a year can have:
 	// once for each event, not each time two are compared.
 	const shown = $derived(
 		[...events, ...feedEvents]
-			.filter((e) => !store.hiddenCalendars.has(e.calendar) && !store.isRemoved(e))
+			.filter((e) => (view === 'agenda' || !isPlace(e)) && !store.hiddenCalendars.has(e.calendar) && !store.isRemoved(e))
 			.map((e) => ({ e, at: +new Date(e.start) }))
 			.sort((a, b) => a.at - b.at || (a.e.title < b.e.title ? -1 : a.e.title > b.e.title ? 1 : 0))
 			.map((x) => x.e)
@@ -1264,6 +1284,7 @@
 	ondrop={dropped}
 >
 	{#if dropping}<div class="drop"><Icon name="calendar" size={28} /><b>{t('cal.import.drop')}</b></div>{/if}
+	{#if placing}{#key placing}<Workplace {store} {days} day={placing.day} {places} at={placing.at} onclose={() => (placing = null)} />{/key}{/if}
 	<div class="cal-head">
 		<button class="btn sm" onclick={() => go(new Date())}>{t('cal.today')}</button>
 		<button class="tb" onclick={() => step(-1)} title={t('cal.prev')} aria-label={t('cal.prev')}><Icon name="back" /></button>
@@ -1320,6 +1341,8 @@
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 				<div class={['mday', { other: d.getMonth() !== cursor.getMonth(), today: sameDay(d, today), over: carried?.over === +d }]} data-day={+d} onclick={(ev) => ev.target === ev.currentTarget && unpick()} ondblclick={(ev) => ev.target === ev.currentTarget && create(new Date(d.getFullYear(), d.getMonth(), d.getDate(), 9))}>
 					<button class="dnum" onclick={() => show('day', d)}>{d.getDate()}</button>
+					{const p = $derived(places.get(ymd(d)))}
+					{#if p}<span class="wp-m" title={`${t('cal.wp.title')}: ${placeName(p)}`}><Icon name={WORK_ICONS[p.place!]} size={13} /><span class="sr">{placeName(p)}</span></span>{/if}
 					{#if weekStart === 1 && i % perRow === 0}<button class="wk" title={t('cal.weekNo', { n: weekNumber(d) })} onclick={() => show('week', d)} aria-label={t('cal.weekShort', { n: weekNumber(d) })}><span class="wk-long">{t('cal.weekShort', { n: weekNumber(d) })}</span><span class="wk-n">{weekNumber(d)}</span></button>{/if}
 					{#each cells[i]?.list ?? [] as x, n (n)}{@render line(x, d)}{/each}
 					{@render rest(d, i)}
@@ -1359,10 +1382,17 @@
 		</div>
 	{:else}
 		<div class={['tgrid-head', { zones: zone2 }]} style:--n={days.length}>
-			<div class="gutter">{#if zone2}<span class="zn" title={zone2.replaceAll('_', ' ')}>{zoneName}</span><span class="zn">{hereName}</span>{/if}</div>
+			<div class="gutter">{#if mayPlace}<button class="tb wp-set" title={t('cal.wp.title')} aria-label={t('cal.wp.title')} aria-haspopup="dialog" aria-expanded={!!placing} onclick={(ev) => (placing = placing ? null : { day: days.find((d) => sameDay(d, today)) ?? days[0], at: ev.currentTarget })} data-testid="workplace-set"><Icon name="building" size={17} /></button>{/if}{#if zone2}<span class="zn" title={zone2.replaceAll('_', ' ')}>{zoneName}</span><span class="zn">{hereName}</span>{/if}</div>
 			{#each days as d (+d)}
 				<button class={['th', { today: sameDay(d, today) }]} onclick={() => show('day', d)}><span>{fmt({ weekday: 'short' }, d)}</span><b>{d.getDate()}</b></button>
 			{/each}
+			{#if days.some((d) => places.has(ymd(d)))}
+				<div class="gutter"></div>
+				{#each days as d (+d)}
+					{const p = $derived(places.get(ymd(d)))}
+					<div class="wp-cell">{#if p}<button class="wp" title={`${t('cal.wp.title')}: ${placeName(p)}`} aria-label={`${t('cal.wp.title')}, ${fmt({ weekday: 'long' }, d)}: ${placeName(p)}`} aria-haspopup="dialog" onclick={(ev) => (placing = { day: d, at: ev.currentTarget })}><Icon name={WORK_ICONS[p.place!]} size={13} /><span>{placeName(p)}</span></button>{/if}</div>
+				{/each}
+			{/if}
 			<div class="gutter allday-label">{t('cal.allDay')}</div>
 			{#each days as d, i (+d)}
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
@@ -1787,6 +1817,18 @@
 	.th { border: 0; background: none; font: inherit; display: grid; justify-items: center; padding: 6px 0 4px; color: var(--text-2); cursor: pointer; }
 	.th span { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-3); }
 	.th b { font-size: 18px; width: 32px; height: 32px; display: grid; place-items: center; border-radius: 50%; }
+	.wp-set { width: 32px; height: 32px; margin: 12px auto 0; display: grid; place-items: center; color: var(--text-3); }
+	.tgrid-head.zones .wp-set { grid-column: 1 / -1; margin-top: 2px; }
+	.wp-cell { min-width: 0; padding: 0 2px 4px; display: grid; justify-items: center; }
+	.wp { display: flex; align-items: center; gap: 5px; max-width: 100%; height: 22px; padding: 0 8px; border: 0; border-radius: 11px; background: var(--surface-2); color: var(--text-2); font: inherit; font-size: 12px; cursor: pointer; }
+	.wp span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+	.wp:hover { background: var(--surface-3); color: var(--text); }
+	.wp-m { position: absolute; top: 9px; inset-inline-start: 32px; color: var(--text-3); display: grid; }
+	@container cal (max-width: 640px) {
+		.wp { padding: 0 5px; }
+		.wp span { display: none; }
+		.tgrid-head[style*='--n: 1;'] .wp span, .tgrid-head[style*='--n:1;'] .wp span { display: inline; }
+	}
 	.allday-label { font-size: 10.5px; color: var(--text-3); padding: 4px; text-align: end; }
 	.allday { border-inline-start: 1px solid var(--border); padding: 2px; display: grid; gap: 2px; min-height: 26px; align-content: start; min-width: 0; }
 	.tgrid { display: grid; grid-template-columns: 56px repeat(var(--n), minmax(0, 1fr)); flex: 1; min-height: 0; overflow-y: auto; position: relative; }

@@ -1615,3 +1615,87 @@ test('the calendar shows the public holidays of the place chosen', async () => {
 	await page.request.fetch('/api/mail/prefs', { method: 'PATCH', headers: { origin: new URL(page.url()).origin }, data: { holidays: null } });
 	await page.goto('/mail?view=calendar');
 });
+
+test('where I work stands under the day, once or every week', async () => {
+	await page.goto('/mail?view=calendar&date=2027-11-08');
+	await expect(page.locator('.cal-head h2')).toHaveText('Nov 7 – 13, 2027');
+	const menu = page.getByTestId('workplace');
+	const day = (name: string) => menu.getByRole('button', { name });
+	const at = (name: string) => page.getByRole('button', { name: `Where I work, ${name}` });
+	const wps = page.locator('.wp');
+	const height = () => page.locator('.tgrid-head').evaluate((e) => e.clientHeight);
+	const plain = await height();
+	// Three days at once, every week.
+	await page.getByTestId('workplace-set').click();
+	await expect(day('Sunday')).toHaveAttribute('aria-pressed', 'true');
+	for (const d of ['Monday', 'Tuesday', 'Wednesday', 'Sunday']) await day(d).click();
+	await expect(day('Sunday')).toHaveAttribute('aria-pressed', 'false');
+	await menu.getByLabel('Every week').check();
+	await shot('workplace-menu');
+	await menu.getByRole('button', { name: 'Home' }).click();
+	await expect(page.locator('.toast.show')).toContainText('Place of work saved');
+	await expect(wps).toHaveText(['Home', 'Home', 'Home']);
+	// It isn't one of the day's events, and takes no time.
+	await expect(page.locator('.allday .chip-ev', { hasText: 'Home' })).toHaveCount(0);
+	const { events } = { events: (await (await page.request.get(`/api/cal/events?from=${new Date(2027, 10, 8).toISOString()}&to=${new Date(2027, 10, 9).toISOString()}`)).json()) as { place?: string; show?: string; allDay: boolean; reminder?: number }[] };
+	expect(events.filter((e) => e.place).map((e) => [e.place, e.show, e.allDay, e.reminder ?? -1])).toEqual([['home', 'free', true, -1]]);
+	// One day of one week is another place, and Undo takes that back.
+	await press('j');
+	await expect(page.locator('.cal-head h2')).toHaveText('Nov 14 – 20, 2027');
+	await expect(wps).toHaveText(['Home', 'Home', 'Home']);
+	await at('Tuesday').click();
+	await expect(menu.getByRole('button', { name: 'Home' })).toHaveAttribute('aria-pressed', 'true');
+	await menu.getByLabel('Another place').fill('Customer in Lisbon');
+	await page.keyboard.press('Enter');
+	await expect(at('Tuesday')).toHaveText('Customer in Lisbon');
+	await expect(wps).toHaveText(['Home', 'Customer in Lisbon', 'Home']);
+	await shot('workplace');
+	await page.locator('.toast.show').getByRole('button', { name: 'Undo' }).click();
+	await expect(wps).toHaveText(['Home', 'Home', 'Home']);
+	// From here on the office on Mondays; the week before stays.
+	await at('Monday').click();
+	await menu.getByLabel('Every Monday').check();
+	await menu.getByRole('button', { name: 'Office' }).click();
+	await expect(wps).toHaveText(['Office', 'Home', 'Home']);
+	await press('j');
+	await expect(page.locator('.cal-head h2')).toHaveText('Nov 21 – 27, 2027');
+	await expect(wps).toHaveText(['Office', 'Home', 'Home']);
+	await press('k');
+	await press('k');
+	await expect(page.locator('.cal-head h2')).toHaveText('Nov 7 – 13, 2027');
+	await expect(wps).toHaveText(['Home', 'Home', 'Home']);
+	await press('m');
+	await expect(page.locator('.wp-m')).not.toHaveCount(0);
+	await shot('workplace-month');
+	await press('w');
+	// Escape closes it, a phone shows the symbols.
+	await page.getByTestId('workplace-set').click();
+	await page.keyboard.press('Escape');
+	await expect(menu).toHaveCount(0);
+	await page.setViewportSize({ width: 390, height: 780 });
+	await page.locator('.view-pick').selectOption('week');
+	await expect(wps).toHaveCount(3);
+	await wps.first().click();
+	await expect(menu).toBeInViewport({ ratio: 1 });
+	await shot('workplace-phone');
+	await page.keyboard.press('Escape');
+	await page.setViewportSize({ width: 1280, height: 860 });
+	// Taken away for good.
+	await page.goto('/mail?view=calendar&date=2027-11-08');
+	await at('Monday').click();
+	for (const d of ['Tuesday', 'Wednesday']) await day(d).click();
+	await menu.getByLabel('Every week').check();
+	await menu.getByRole('button', { name: 'Remove' }).click();
+	await expect(wps).toHaveCount(0);
+	expect(await height()).toBe(plain);
+	await press('j');
+	await expect(page.locator('.cal-head h2')).toHaveText('Nov 14 – 20, 2027');
+	await expect(at('Tuesday')).toHaveCount(0);
+	// The office is a series of its own by now.
+	await at('Monday').click();
+	await menu.getByLabel('Every Monday').check();
+	await menu.getByRole('button', { name: 'Remove' }).click();
+	await expect(wps).toHaveCount(0);
+	const left = async () => ((await (await page.request.get(`/api/cal/events?from=${new Date(2027, 10, 1).toISOString()}&to=${new Date(2027, 11, 31).toISOString()}`)).json()) as { place?: string }[]).filter((e) => e.place).length;
+	await expect.poll(left, { timeout: 12_000 }).toBe(0);
+});

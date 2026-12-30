@@ -23,7 +23,7 @@
 		if (!store.calendars.length) return;
 		let stale = false;
 		// Paging on asks for the month one stays at.
-		const h = setTimeout(() => store.loadEvents(from, to).then((l) => stale || (events = l), () => {}), 250);
+		const h = setTimeout(() => store.loadEvents(from, to).then((l) => stale || (events = l.filter((e) => !e.place)), () => {}), 250);
 		return () => ((stale = true), clearTimeout(h));
 	});
 	/** How many events each day has. */

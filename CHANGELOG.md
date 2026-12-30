@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.43.0] - 2026-12-30
+
+### Added
+
+- Calendar: where you work, as in Google Calendar and Outlook. The button beside the days of a week says for one or several days whether it's the office, home or another place, once or every week. It stands under the day, keeps no time, and colleagues who see your calendar see it too.
+
 ### Changed
 
 - An HTML message that is only text, as most answers are, no longer sits in a frame within its card. Newsletters and other designed mail keep their sheet of paper.
@@ -1151,7 +1157,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.42.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.43.0...HEAD
+[0.43.0]: https://github.com/Unfield/petrel/compare/v0.42.0...v0.43.0
 [0.42.0]: https://github.com/Unfield/petrel/compare/v0.41.1...v0.42.0
 [0.41.1]: https://github.com/Unfield/petrel/compare/v0.41.0...v0.41.1
 [0.41.0]: https://github.com/Unfield/petrel/compare/v0.40.0...v0.41.0

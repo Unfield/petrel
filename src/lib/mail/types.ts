@@ -260,6 +260,8 @@ export type CalEvent = {
 	away?: boolean;
 	/** Focus time: notifications of new mail wait until its end. */
 	focus?: boolean;
+	/** Where its owner works that day. */
+	place?: WorkPlace;
 	/** Whether its time counts as taken; without it the event doesn't say. */
 	show?: 'busy' | 'free';
 	/** Others who see the calendar only learn when it is. */
@@ -278,6 +280,8 @@ export type CalEvent = {
 	organizer?: Person;
 	attendees?: Person[];
 };
+
+export type WorkPlace = 'office' | 'home' | 'other';
 
 /** What of a series a change is for: all of it, only this one, or this and the later ones. */
 export type SeriesScope = '' | 'this' | 'following';

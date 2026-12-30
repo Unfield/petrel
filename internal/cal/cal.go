@@ -69,6 +69,8 @@ type Event struct {
 	Away bool `json:"away,omitempty"`
 	// Focus marks focus time: notifications of new mail wait until its end.
 	Focus bool `json:"focus,omitempty"`
+	// Place says where its owner works that day: PlaceOffice and so on.
+	Place string `json:"place,omitempty"`
 	// Show is ShowBusy or ShowFree, or "" where the event doesn't say.
 	Show string `json:"show,omitempty"`
 	// Private: others who see the calendar only learn when it is.
@@ -208,7 +210,7 @@ func read(comp *ical.Component) Event {
 	e.Title, _ = comp.Props.Text(ical.PropSummary)
 	e.Location, _ = comp.Props.Text(ical.PropLocation)
 	e.Description, _ = comp.Props.Text(ical.PropDescription)
-	e.Away, e.Focus = IsAway(comp), IsFocus(comp)
+	e.Away, e.Focus, e.Place = IsAway(comp), IsFocus(comp), Place(comp)
 	e.Show, e.Private = Show(comp), IsPrivate(comp)
 	e.Tint, e.Cancelled = Tint(comp), IsCancelled(comp)
 	e.Reminder = Reminder(comp)
@@ -384,6 +386,7 @@ type Input struct {
 	Rule        *Rule
 	Away        bool    // out of office
 	Focus       *bool   // focus time; nil keeps what the event has
+	Place       *string // where its owner works, "" for nothing of it; nil keeps what the event has
 	Show        string  // ShowBusy or ShowFree; "" keeps what the event has
 	Private     *bool   // nil keeps what the event has
 	Tint        *string // its own colour, "" for the calendar's; nil keeps what the event has
@@ -567,6 +570,9 @@ func (c *Client) SaveKeep(ctx context.Context, in Input) (Saved, error) {
 				SetFocus(ch, *in.Focus)
 			}
 		}
+	}
+	if in.Place != nil {
+		SetPlace(comp, *in.Place)
 	}
 	if in.Show != "" {
 		SetShow(comp, in.Show)

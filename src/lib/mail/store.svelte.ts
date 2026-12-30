@@ -3,7 +3,7 @@ import { emailsOn, formatAddresses, withCopy } from './addresses';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
 import { word } from './searchQuery';
-import type { BookingPage, Signature, Vip, Contact, Account, Attachment, Busy, ProfileCard, CalEvent, EventFile, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, StandingSweep, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule, Proposal, Feed } from './types';
+import type { BookingPage, Signature, Vip, Contact, Account, Attachment, Busy, ProfileCard, CalEvent, EventFile, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, WorkPlace, StandingSweep, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule, Proposal, Feed } from './types';
 import { dataURL, display, escapeHTML, quoteHeader, signatureBlock, signatureOf, dressed, locale, writeStyle, ymd, folderTree, keywordOf, type OwnFolder } from './util';
 import { unnamed } from './held';
 import { findWhen } from './when';
@@ -1611,8 +1611,8 @@ export class MailStore {
 
 	/** Deletes several events as removeEvent does one; of a series only the
 	 * ones given. */
-	removeEvents(list: { id: string; occurrence?: string }[], said: string) {
-		const mine: MailStore['removing'] = list.map((e) => ({ id: e.id, occurrence: e.occurrence, scope: e.occurrence ? 'this' : '', steps: [] }));
+	removeEvents(list: { id: string; occurrence?: string; scope?: SeriesScope }[], said: string) {
+		const mine: MailStore['removing'] = list.map((e) => ({ id: e.id, occurrence: e.occurrence, scope: e.scope ?? (e.occurrence ? 'this' : ''), steps: [] }));
 		this.removing.push(...mine);
 		const same = (x: { id: string; occurrence?: string }, y: { id: string; occurrence?: string }) => x.id === y.id && x.occurrence === y.occurrence;
 		const waiting = new Set(mine);
@@ -1637,6 +1637,49 @@ export class MailStore {
 			},
 			() => (this.removing = this.removing.filter((x) => ![...waiting].some((y) => same(x, y))))
 		);
+	}
+
+	/** Says where I work on some days, in place of what they said: only then,
+	 * or every week from then on. */
+	async setWorkplace(list: { day: Date; was?: CalEvent }[], place: WorkPlace, title: string, weekly: boolean) {
+		const usual = this.defaultCalendar();
+		const own = usual && !usual.shared ? usual : this.calendars.find((c) => !c.shared);
+		if (!own) return this.notify(t('cal.noCalendars'), undefined, true);
+		const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+		const base = { allDay: true, show: 'free' as const, reminder: -1, zone };
+		const back: (() => Promise<unknown>)[] = [];
+		try {
+			for (const { day, was } of list) {
+				const until = new Date(day);
+				until.setDate(until.getDate() + 1);
+				const scope: SeriesScope = !was?.occurrence ? '' : weekly ? 'following' : 'this';
+				const { id, before } = await post<{ id: string; before?: string }>('/api/cal/event', {
+					...base, id: was?.id ?? '', calendar: was?.calendar ?? own.id, title, place, scope, occurrence: was?.occurrence,
+					start: was?.start ?? day.toISOString(), end: was?.end ?? until.toISOString(),
+					location: was?.location ?? '', description: was?.description ?? '', url: was?.url ?? '',
+					repeat: weekly ? 'weekly' : (was?.repeat ?? ''), rule: weekly ? undefined : was?.rule
+				});
+				back.push(() =>
+					!was ? post('/api/cal/delete', { id })
+					: before ? api('/api/cal/event', { method: 'PUT', body: JSON.stringify({ id: was.id, before, split: id === was.id ? '' : id }) })
+					: post('/api/cal/event', { ...base, id, occurrence: was.occurrence, scope, calendar: was.calendar, title: was.title, place: was.place, start: was.start, end: was.end, location: was.location ?? '', description: was.description ?? '', url: was.url ?? '', repeat: was.repeat ?? '', rule: was.rule })
+				);
+			}
+		} catch (err) {
+			this.#failed(err);
+		}
+		const turned = () => (this.eventsChanged++, this.calendarTurn++);
+		if (back.length === list.length)
+			this.notify(t('cal.wp.saved'), async () => {
+				try {
+					for (const f of back.reverse()) await f();
+					this.notify(t('cal.undone'));
+				} catch (err) {
+					this.#failed(err);
+				}
+				turned();
+			});
+		turned();
 	}
 
 	/** Takes copies just made away again. */

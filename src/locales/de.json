@@ -2504,6 +2504,19 @@
 			"painted": "{n, plural, one {# Termin} other {# Termine}} umgefärbt",
 			"delete": "{n} Termine löschen",
 			"none": "Diese Termine kannst du nicht ändern"
+		},
+		"wp": {
+			"title": "Arbeitsort",
+			"save": "Speichern",
+			"days": "Tage",
+			"office": "Büro",
+			"home": "Zuhause",
+			"other": "Anderer Ort",
+			"every": "Jeden {day}",
+			"weekly": "Jede Woche",
+			"remove": "Entfernen",
+			"saved": "Arbeitsort gespeichert",
+			"removed": "Arbeitsort entfernt"
 		}
 	},
 	"native": {

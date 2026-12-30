@@ -2185,6 +2185,19 @@
 			"painted": "{n, plural, one {# event} other {# events}} recolored",
 			"delete": "Delete {n} events",
 			"none": "You can’t change these events"
+		},
+		"wp": {
+			"title": "Where I work",
+			"save": "Save",
+			"days": "Days",
+			"office": "Office",
+			"home": "Home",
+			"other": "Another place",
+			"every": "Every {day}",
+			"weekly": "Every week",
+			"remove": "Remove",
+			"saved": "Place of work saved",
+			"removed": "Place of work removed"
 		}
 	},
 	"native": {
