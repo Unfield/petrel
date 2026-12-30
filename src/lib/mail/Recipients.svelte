@@ -5,6 +5,7 @@
 	import { t } from '@ternkit/tern';
 	import { tick } from 'svelte';
 	import { emailsOn, formatAddress, isEmail, meant, parseAddress, splitAddresses } from './addresses';
+	import { anchored } from './anchored';
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
 
@@ -43,6 +44,9 @@
 	const chips = $derived(splitAddresses(typing ? value.slice(0, -typing.length) : value));
 	const FEW = 4;
 	const shown = $derived(within || chips.length <= FEW ? chips : chips.slice(0, FEW - 1));
+
+	/** The same address can be on a line twice, in a draft or a link. */
+	const keyed = $derived(shown.map((c, i) => ({ c, key: `${shown.slice(0, i).filter((x) => x === c).length}:${c}` })));
 
 	export function focus() {
 		input?.focus();
@@ -128,6 +132,7 @@
 		}
 		if (e.key === 'Enter' && plain) (e.preventDefault(), commit());
 		else if (e.key === ' ' && isEmail(typing.trim())) (e.preventDefault(), commit());
+		else if (!typing && chips.length && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') (e.preventDefault(), pickAll());
 		else if (!typing && chips.length && (e.key === 'Backspace' || (e.key === 'ArrowLeft' && plain))) (e.preventDefault(), focusChip(chips.length - 1));
 	}
 
@@ -142,6 +147,30 @@
 	}
 
 	// ─── Chips ────────────────────────────────────────────
+	/** The chips picked together, from one to another; and the one whose menu is open. */
+	let picked = $state<{ from: number; to: number } | null>(null);
+	let menu = $state(-1);
+	const isPicked = (i: number) => !!picked && i >= Math.min(picked.from, picked.to) && i <= Math.max(picked.from, picked.to);
+	function pickAll() {
+		if (!chips.length) return;
+		picked = { from: 0, to: chips.length - 1 };
+		focusChip(chips.length - 1);
+	}
+	function removePicked() {
+		input?.focus();
+		set(chips.filter((_, i) => !isPicked(i)), typing);
+		picked = null;
+	}
+	/** The address, or those picked, for the clipboard. */
+	function copy(e: ClipboardEvent, cut = false) {
+		const i = [...(root?.querySelectorAll('.rcpt') ?? [])].indexOf(document.activeElement!);
+		if (i < 0 || !e.clipboardData) return;
+		e.preventDefault();
+		e.clipboardData.setData('text/plain', chips.filter((_, n) => (picked ? isPicked(n) : n === i)).join(', '));
+		if (!cut) return;
+		if (picked) removePicked();
+		else void remove(i);
+	}
 	const focusChip = (i: number) => root?.querySelectorAll<HTMLElement>('.rcpt')[i]?.focus();
 	// The field takes the focus first: a focused chip that goes away would
 	// look like leaving the line.
@@ -155,6 +184,7 @@
 	}
 	/** Back to text, to correct it. */
 	async function edit(i: number) {
+		menu = -1;
 		input?.focus();
 		const text = chips[i];
 		const rest = chips.filter((_, n) => n !== i);
@@ -164,7 +194,18 @@
 		input?.select();
 	}
 	function chipKeys(e: KeyboardEvent, i: number) {
+		if (e.target !== e.currentTarget) return;
+		if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'a') return (e.preventDefault(), pickAll());
 		if (e.metaKey || e.ctrlKey || e.altKey) return;
+		menu = -1;
+		if (e.shiftKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+			e.preventDefault();
+			const to = Math.max(0, Math.min(chips.length - 1, i + (e.key === 'ArrowLeft' ? -1 : 1)));
+			picked = { from: picked?.from ?? i, to };
+			return focusChip(to);
+		}
+		if (picked && (e.key === 'Backspace' || e.key === 'Delete')) return (e.preventDefault(), removePicked());
+		if (e.key !== 'Shift') picked = null;
 		if (e.key === 'Backspace' || e.key === 'Delete') (e.preventDefault(), void remove(i));
 		else if (e.key === 'Enter' || e.key === 'F2') (e.preventDefault(), void edit(i));
 		else if (e.key === 'ArrowLeft') (e.preventDefault(), focusChip(Math.max(0, i - 1)));
@@ -189,6 +230,8 @@
 	function left(e: FocusEvent) {
 		if (root?.contains(e.relatedTarget as Node)) return;
 		within = false;
+		picked = null;
+		menu = -1;
 		commit();
 	}
 </script>
@@ -202,26 +245,39 @@
 	ondragover={(e) => e.dataTransfer?.types.includes(DRAG) && (e.preventDefault(), e.stopPropagation(), (over = true))}
 	ondragleave={(e) => !root?.contains(e.relatedTarget as Node) && (over = false)}
 	ondrop={dropped}
+	oncopy={(e) => copy(e)}
+	oncut={(e) => copy(e, true)}
+	onpaste={(e) => e.target !== input && (input?.focus(), pasted(e))}
 >
 	<div class={['rcpts', { over, used }]} onclick={(e) => e.target === e.currentTarget && input?.focus()}>
-	{#each shown as c, i (c)}
+	{#each keyed as { c, key }, i (key)}
 		{const a = $derived(parseAddress(c))}
 		{const bad = $derived(!isEmail(a.email))}
 		{const right = $derived(meant(a.email))}
 		{const out = $derived(outside.includes(a.email.toLowerCase()))}
 		<span
-			class={['rcpt', { bad, out }]}
+			class={['rcpt', { bad, out, picked: isPicked(i) }]}
 			role="button"
 			tabindex="-1"
 			title={bad ? t('m.c.badAddress', { x: a.email }) : (a.name ? `${a.name} <${a.email}>` : a.email) + (out ? ' · ' + t('card.external') : '')}
 			draggable="true"
-			ondragstart={(e) => (e.dataTransfer?.setData(DRAG, JSON.stringify({ from: id, address: c })), e.dataTransfer?.setData('text/plain', c))}
+			aria-haspopup="menu"
+			onclick={() => ((picked = null), (menu = menu === i ? -1 : i))}
+			ondragstart={(e) => ((menu = -1), e.dataTransfer?.setData(DRAG, JSON.stringify({ from: id, address: c })), e.dataTransfer?.setData('text/plain', c))}
 			onkeydown={(e) => chipKeys(e, i)}
 			ondblclick={() => edit(i)}
 		>
 			{#if bad}<Icon name="alert" size={13} />{/if}<span class="who">{a.name || a.email}</span>
-			<button tabindex="-1" onclick={(e) => (e.stopPropagation(), remove(i, false), input?.focus())} aria-label={t('m.c.removeRecipient', { x: a.name || a.email })}><Icon name="x" size={12} /></button>
+			<button tabindex="-1" onclick={(e) => (e.stopPropagation(), (menu = -1), (picked = null), remove(i, false), input?.focus())} aria-label={t('m.c.removeRecipient', { x: a.name || a.email })}><Icon name="x" size={12} /></button>
 		</span>
+		{#if menu === i}
+			<div class="pop chip-menu" popover="manual" role="menu" tabindex="-1" data-testid="chip-menu" onmousedown={(e) => e.preventDefault()} {@attach anchored(() => root?.querySelectorAll<HTMLElement>('.rcpt')[i], () => (menu = -1), false, true)}>
+				<div class="chip-who">{#if a.name}<b>{a.name}</b>{/if}<span>{a.email}</span>{#if out}<em>{t('card.external')}</em>{/if}</div>
+				<button role="menuitem" onclick={() => ((menu = -1), void navigator.clipboard?.writeText(a.email).then(() => store.notify(t('card.copied'))))}><Icon name="copy" size={16} />{t('card.copy')}</button>
+				<button role="menuitem" onclick={() => edit(i)}><Icon name="pencil" size={16} />{t('m.c.editRecipient')}</button>
+				<button role="menuitem" onclick={() => ((menu = -1), remove(i, false), input?.focus())}><Icon name="x" size={16} />{t('m.c.dropRecipient')}</button>
+			</div>
+		{/if}
 		{#if right}<button class="meant" onmousedown={(e) => e.preventDefault()} onclick={() => fix(i, right)} data-testid="meant"><Icon name="alert" size={13} />{t('m.c.meant', { x: right })}</button>{/if}
 	{/each}
 	{#if shown.length < chips.length}
@@ -311,6 +367,31 @@
 		text-overflow: ellipsis;
 		white-space: nowrap;
 	}
+	.chip-menu {
+		position: fixed;
+		inset: auto;
+		margin: 0;
+		min-width: 230px;
+		max-width: min(340px, calc(100vw - 16px));
+		color: inherit;
+	}
+	.chip-who {
+		display: grid;
+		gap: 1px;
+		padding: 8px 10px;
+		margin-bottom: 4px;
+		border-bottom: 1px solid var(--border);
+		font-size: 13.5px;
+		overflow-wrap: anywhere;
+		user-select: text;
+	}
+	.chip-who span,
+	.chip-who em {
+		color: var(--text-3);
+		font-size: 13px;
+		font-style: normal;
+	}
+	.rcpt.picked,
 	.rcpt:focus {
 		outline: none;
 		background: var(--accent-soft);

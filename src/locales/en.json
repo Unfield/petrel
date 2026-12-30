@@ -351,6 +351,8 @@
 			"sepFields": "Mail merge fields",
 			"sepField": "Insert: filled in for each recipient",
 			"badAddress": "“{x}” is not an email address",
+			"editRecipient": "Edit address",
+			"dropRecipient": "Remove",
 			"removeRecipient": "Remove {x}",
 			"moreRecipients": "+{n} more",
 			"noSubject": "This message has no subject.",

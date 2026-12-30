@@ -351,6 +351,8 @@
 			"sepFields": "Serienfelder",
 			"sepField": "Einfügen: wird pro Empfänger ausgefüllt",
 			"badAddress": "„{x}“ ist keine E-Mail-Adresse",
+			"editRecipient": "Adresse bearbeiten",
+			"dropRecipient": "Entfernen",
 			"removeRecipient": "{x} entfernen",
 			"moreRecipients": "+{n} weitere",
 			"noSubject": "Die Nachricht hat keinen Betreff.",

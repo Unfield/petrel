@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Click or tap a recipient in a message you're writing to see the whole address, copy it, correct it or remove it.
+- Recipients are picked together with Ctrl+A or ⌘A, or Shift and the arrow keys, to copy, cut or delete them; pasted elsewhere, such as in Bcc, they are recipients again.
+
 ## [0.31.1] - 2026-12-30
 
 ### Security

@@ -625,6 +625,16 @@ test('a quoted message loads nothing and stays in its box', async () => {
 			expect(sent).not.toContain('data-held');
 			expect(asked).toEqual([]);
 		} else {
+			// Copied within the message, they are still held.
+			const n = await body.locator('img[data-held-src]').count();
+			expect(n).toBe(1);
+			await body.focus();
+			await page.keyboard.press('ControlOrMeta+a');
+			await page.keyboard.press('ControlOrMeta+c');
+			await page.keyboard.press('ArrowRight');
+			await page.keyboard.press('ControlOrMeta+v');
+			await expect(body.locator('img[data-held-src]')).toHaveCount(2);
+			expect(asked).toEqual([]);
 			await page.getByTestId('held').getByRole('button').click();
 			await expect.poll(() => new Set(asked).size).toBe(3);
 			await expect(page.getByTestId('held')).toHaveCount(0);

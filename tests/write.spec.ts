@@ -526,6 +526,47 @@ test('pasted HTML is cleaned, whatever it says it is', async () => {
 	await clean();
 });
 
+test('recipients have a menu, and are picked and copied together', async () => {
+	await compose();
+	await page.keyboard.type('Mia Chen <mia@firma.de>, bob@firma.de, carl@firma.de,');
+	await expect(chips('to')).toHaveCount(3);
+	const menu = page.getByTestId('chip-menu');
+	await chips('to').first().click();
+	await expect(menu).toContainText('mia@firma.de');
+	await shot('chip');
+	// At its chip, not beside it.
+	expect(Math.abs((await menu.boundingBox())!.x - (await line('to').locator('.rcpt').first().boundingBox())!.x)).toBeLessThan(2);
+	await page.keyboard.press('Escape');
+	await expect(menu).toHaveCount(0);
+	await expect(page.locator('.compose:not(.min)')).toBeVisible();
+	await chips('to').nth(1).click();
+	await menu.getByRole('menuitem', { name: 'Edit address' }).click();
+	await page.keyboard.type('rob@firma.de,');
+	await expect(chips('to')).toHaveText(['Mia Chen', 'carl@firma.de', 'rob@firma.de']);
+	await chips('to').nth(1).click();
+	await menu.getByRole('menuitem', { name: 'Remove' }).click();
+	await expect(chips('to')).toHaveText(['Mia Chen', 'rob@firma.de']);
+	// All of them, cut from here and pasted there.
+	await page.keyboard.press('ControlOrMeta+a');
+	await expect(line('to').locator('.rcpt.picked')).toHaveCount(2);
+	await page.keyboard.press('ControlOrMeta+x');
+	await expect(chips('to')).toHaveCount(0);
+	await page.locator('.compose:not(.min) .cc-toggle').click();
+	await line('bcc').locator('input').focus();
+	await page.keyboard.press('ControlOrMeta+v');
+	await expect(chips('bcc')).toHaveText(['Mia Chen', 'rob@firma.de']);
+	// Some of them, with Shift.
+	await page.keyboard.type('zoe@firma.de,');
+	await page.keyboard.press('ArrowLeft');
+	await page.keyboard.press('Shift+ArrowLeft');
+	await expect(line('bcc').locator('.rcpt.picked')).toHaveCount(2);
+	await page.keyboard.press('Backspace');
+	await expect(chips('bcc')).toHaveText(['Mia Chen']);
+	// Typing goes on in the field.
+	await page.keyboard.type('yan@firma.de,');
+	await expect(chips('bcc')).toHaveCount(2);
+});
+
 test('a mistyped provider is noticed and put right', async () => {
 	await compose();
 	await page.keyboard.type('mia@gmial.com, tom@mail.com, eva@outlook.dk, ben@web.de, jo@gmail.con,');
