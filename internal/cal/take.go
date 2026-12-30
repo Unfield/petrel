@@ -43,12 +43,14 @@ func dateOf(comp *ical.Component) time.Time {
 	return at
 }
 
-// keepAlarms leaves the reminders as they were set: they are mine, not the
-// organizer's.
-func keepAlarms(comp, was *ical.Component) {
+// keepOwn leaves the reminders and the colour as they were set: they are
+// mine, not the organizer's.
+func keepOwn(comp, was *ical.Component) {
+	SetTint(comp, "")
 	if was == nil {
 		return
 	}
+	SetTint(comp, Tint(was))
 	comp.Children = slices.DeleteFunc(comp.Children, func(ch *ical.Component) bool { return ch.Name == ical.CompAlarm })
 	for _, ch := range was.Children {
 		if ch.Name == ical.CompAlarm {
@@ -135,6 +137,11 @@ func over(comp *ical.Component) bool {
 func (c *Client) TakeInto(ctx context.Context, calendars []Calendar, h Held, inv *ical.Calendar, me, name, status string) error {
 	in, o := Accepted(inv, me, name, status), h.o
 	if o == nil {
+		for _, ch := range in.Children {
+			if ch.Name == ical.CompEvent {
+				SetTint(ch, "")
+			}
+		}
 		if status == "DECLINED" || len(calendars) == 0 {
 			return nil
 		}
@@ -152,7 +159,7 @@ func (c *Client) TakeInto(ctx context.Context, calendars []Calendar, h Held, inv
 			}
 		}
 	case now != nil:
-		keepAlarms(now, was)
+		keepOwn(now, was)
 		// Dates changed before stay so, as long as the series has them.
 		if was == nil || sameProp(was, now, ical.PropDateTimeStart) && sameProp(was, now, ical.PropRecurrenceRule) {
 			for _, h := range had {
@@ -170,12 +177,12 @@ func (c *Client) TakeInto(ctx context.Context, calendars []Calendar, h Held, inv
 			})
 			switch {
 			case i < 0:
-				keepAlarms(d, was)
+				keepOwn(d, was)
 				o.data.Children = append(o.data.Children, d)
 			case sequence(o.data.Children[i]) > sequence(d):
 				setMe(o.data.Children[i], me, name, status)
 			default:
-				keepAlarms(d, o.data.Children[i])
+				keepOwn(d, o.data.Children[i])
 				o.data.Children[i] = d
 			}
 		}

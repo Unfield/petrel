@@ -5,11 +5,11 @@
 	import EventFiles from './EventFiles.svelte';
 	import EventPeople from './EventPeople.svelte';
 	import PointerMenu from './PointerMenu.svelte';
-	import { modal } from './focus';
+	import { modal, radios } from './focus';
 	import { REMINDERS, eventLength, reminderText } from './eventdefaults';
 	import Icon from './Icon.svelte';
 	import { ask } from './question.svelte';
-	import type { MailStore } from './store.svelte';
+	import { EVENT_COLORS, type MailStore } from './store.svelte';
 	import { birthdaysOn } from './birthday';
 	import CalendarPrint from './CalendarPrint.svelte';
 	import CalendarYear from './CalendarYear.svelte';
@@ -78,6 +78,8 @@
 		focus: boolean;
 		show?: 'busy' | 'free';
 		private: boolean;
+		/** Its own colour, '' for the calendar's. */
+		tint: string;
 		/** Minutes before the start, -1 for none. */
 		reminder: number;
 		uid: string;
@@ -299,8 +301,9 @@
 		if (!me) return '';
 		return me.status === 'DECLINED' ? 'declined' : me.status === 'TENTATIVE' ? 'maybe' : !me.status || me.status === 'NEEDS-ACTION' ? 'open' : '';
 	}
-	const look = (e: CalEvent) => [answerTo(e), { over: new Date(e.end) <= now }];
+	const look = (e: CalEvent) => [e.cancelled ? 'declined' : answerTo(e), { over: new Date(e.end) <= now }];
 	function tip(e: CalEvent): string {
+		if (e.cancelled) return `${e.title} · ${t('cal.cancelled')}`;
 		const a = answerTo(e);
 		return a ? `${e.title} · ${t(`cal.st.${a}`)}` : e.title;
 	}
@@ -450,7 +453,7 @@
 		if (!cal) return store.notify(t('cal.noCalendars'), undefined, true);
 		const end = until ?? (allDay ? start : usualEnd(start));
 		peek = null;
-		edit({ id: '', calendar: cal.id, title: '', date: ymd(start), start: hm(start), endDate: ymd(end), end: hm(end), allDay, location: '', description: '', repeat: '', away: false, focus: false, show: allDay ? 'free' : 'busy', private: false, reminder: allDay ? -1 : reminder, uid: crypto.randomUUID(), url: '', files: [], attendees: [] });
+		edit({ id: '', calendar: cal.id, title: '', date: ymd(start), start: hm(start), endDate: ymd(end), end: hm(end), allDay, location: '', description: '', repeat: '', away: false, focus: false, show: allDay ? 'free' : 'busy', private: false, tint: '', reminder: allDay ? -1 : reminder, uid: crypto.randomUUID(), url: '', files: [], attendees: [] });
 	}
 
 	function open(e: CalEvent, ev: MouseEvent) {
@@ -566,7 +569,19 @@
 		const s = new Date(e.start);
 		// All-day events end at the start of the day after.
 		const en = e.allDay ? addDays(new Date(e.end), -1) : new Date(e.end);
-		return { id: e.id, occurrence: e.occurrence, exception: e.exception, calendar: e.calendar, title: e.title, date: ymd(s), start: hm(s), endDate: ymd(en), end: hm(en), allDay: e.allDay, location: e.location ?? '', description: e.description ?? '', repeat: e.repeat ?? '', rule: e.rule && $state.snapshot(e.rule), away: !!e.away, focus: !!e.focus, show: e.show, private: !!e.private, reminder: e.reminder ?? -1, uid: e.uid, url: e.url ?? '', files: $state.snapshot(e.files ?? []), organizer: e.organizer, attendees: e.attendees ?? [] };
+		return { id: e.id, occurrence: e.occurrence, exception: e.exception, calendar: e.calendar, title: e.title, date: ymd(s), start: hm(s), endDate: ymd(en), end: hm(en), allDay: e.allDay, location: e.location ?? '', description: e.description ?? '', repeat: e.repeat ?? '', rule: e.rule && $state.snapshot(e.rule), away: !!e.away, focus: !!e.focus, show: e.show, private: !!e.private, tint: e.tint ?? '', reminder: e.reminder ?? -1, uid: e.uid, url: e.url ?? '', files: $state.snapshot(e.files ?? []), organizer: e.organizer, attendees: e.attendees ?? [] };
+	}
+
+	/** Gives an event a colour of its own, which is nobody else's business. */
+	async function paint(e: CalEvent, tint: string) {
+		menuFor = null;
+		if (tint === (e.tint ?? '')) return;
+		const was = toEdit(e);
+		const scope = await scopeFor(e);
+		if (scope === null) return;
+		const back = !e.occurrence || scope === 'this' ? () => void persist({ ...was, rule: undefined }, scope, undefined, true).then(load) : undefined;
+		await persist({ ...was, tint, rule: undefined }, scope, back, true);
+		load();
 	}
 
 	function setShow(s: string) {
@@ -621,12 +636,12 @@
 	}
 
 	/** Saves an event as edit says; people invited hear of the change. */
-	async function persist(ed: Edit, scope: SeriesScope = '', undo?: () => void): Promise<boolean> {
+	async function persist(ed: Edit, scope: SeriesScope = '', undo?: () => void, quiet = false): Promise<boolean> {
 		const start = ed.allDay ? new Date(`${ed.date}T00:00`) : new Date(`${ed.date}T${ed.start}`);
 		let end = ed.allDay ? addDays(new Date(`${ed.endDate}T00:00`), 1) : new Date(`${ed.endDate}T${ed.end}`);
 		if (end <= start) end = ed.allDay ? addDays(start, 1) : new Date(+start + 3600e3);
-		const invite = mayInvite(ed);
-		const ok = await store.saveEvent({ id: ed.id, calendar: ed.calendar, title: ed.title, start: start.toISOString(), end: end.toISOString(), allDay: ed.allDay, location: ed.location, description: ed.description, repeat: ed.repeat, rule: ed.repeat === 'custom' ? ed.rule : undefined, away: ed.away, focus: ed.focus, show: ed.show, private: ed.private, reminder: ed.reminder, uid: ed.id ? undefined : ed.uid, url: ed.url, files: ed.files.filter((f) => f.url).map(({ name, url }) => ({ name, url })), invite, attendees: invite ? ed.attendees : undefined, occurrence: ed.occurrence, scope }, undo);
+		const invite = !quiet && mayInvite(ed);
+		const ok = await store.saveEvent({ id: ed.id, calendar: ed.calendar, title: ed.title, start: start.toISOString(), end: end.toISOString(), allDay: ed.allDay, location: ed.location, description: ed.description, repeat: ed.repeat, rule: ed.repeat === 'custom' ? ed.rule : undefined, away: ed.away, focus: ed.focus, show: ed.show, private: ed.private, tint: ed.tint, reminder: ed.reminder, uid: ed.id ? undefined : ed.uid, url: ed.url, files: ed.files.filter((f) => f.url).map(({ name, url }) => ({ name, url })), invite, attendees: invite ? ed.attendees : undefined, occurrence: ed.occurrence, scope }, undo);
 		// New colleagues on the list join the event's chat room too.
 		if (ok && invite && ed.url && calOf(ed.calendar)?.meetings) {
 			void store.meeting({ calendar: ed.calendar, uid: ed.uid, title: ed.title, start: start.toISOString(), end: end.toISOString(), attendees: ed.attendees.filter((a) => !a.kind).map((a) => a.email) });
@@ -1003,6 +1018,15 @@
 
 {#snippet lock(e: CalEvent)}{#if e.private}<span class="lock" title={t('cal.private')}><Icon name="lock" size={11} /></span>{/if}{#if e.focus}<span class="lock" title={t('cal.show.focus')}><Icon name="moon" size={11} /></span>{/if}{/snippet}
 
+{#snippet palette(own: string, usual: string | undefined, set: (c: string) => void)}
+	<div class="ev-colors" role="radiogroup" aria-label={t('cal.color')} {@attach radios}>
+		{#each own && !(EVENT_COLORS as readonly string[]).includes(own) ? ['', own, ...EVENT_COLORS] : ['', ...EVENT_COLORS] as c (c)}
+			{const label = $derived(!c ? t('cal.colors.usual') : (EVENT_COLORS as readonly string[]).includes(c) ? t(`cal.colors.${c}` as MessageKey) : c)}
+			<button type="button" class={{ usual: !c }} role="radio" aria-checked={own === c} aria-label={label} title={label} style:--c={c || usual} onclick={() => set(c)}>{#if own === c}<Icon name="check" size={12} />{/if}</button>
+		{/each}
+	</div>
+{/snippet}
+
 {#snippet rest(d: Date, i: number)}
 	{#if cells[i]?.more}<button class="more-ev" data-n={cells[i].more} aria-haspopup="dialog" onclick={(ev) => (dayOpen = { d, at: ev.currentTarget.parentElement!.getBoundingClientRect() })}>{t('cal.more', { n: cells[i].more })}</button>{/if}
 {/snippet}
@@ -1264,7 +1288,7 @@
 		<div class="f"><Icon name="clip" size={18} /><div>
 		<EventFiles bind:this={fileField} {store} bind:files={editing.files} event={editing.id} editable />
 		</div></div>
-		<div class="f"><span class="ev-cal" style:--c={calOf(editing.calendar)?.color}></span><div>
+		<div class="f"><span class="ev-cal" style:--c={editing.tint || calOf(editing.calendar)?.color}></span><div>
 		<div class="ev-row">
 			<select class="ev-in" bind:value={editing.calendar} disabled={!!editing.id} aria-label={t('cal.calendar')}>
 				{#each store.calendars as c (c.id)}<option value={c.id}>{c.name} · {c.email}</option>{/each}
@@ -1274,6 +1298,7 @@
 			</select>
 			{#if !calOf(editing.calendar)?.shared}<label class="check" title={t('cal.privateHint')}><input type="checkbox" bind:checked={editing.private} />{t('cal.private')}</label>{/if}
 		</div>
+		{@render palette(editing.tint, calOf(editing.calendar)?.color, (c) => editing && (editing.tint = c))}
 		{#if editing.focus}<p class="ev-note">{t('cal.focusNote')}</p>{/if}
 		{#if editing.away}<p class="ev-note">{t(editing.private ? 'cal.awayPrivate' : 'cal.awayNote')}</p>{/if}
 		</div></div>
@@ -1349,7 +1374,9 @@
 			!readOnly && 'line',
 			!readOnly && { icon: 'trash', label: t('cal.delete'), danger: true, run: () => remove(m.e) }
 		]}
+		below={readOnly ? undefined : colours}
 	/>
+	{#snippet colours()}{@render palette(m.e.tint ?? '', calOf(m.e.calendar)?.color, (c) => void paint(m.e, c))}{/snippet}
 {/if}
 
 {#if asking}
@@ -1583,6 +1610,11 @@
 	.cal-search { display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border: 1px solid var(--border); border-radius: 9px; background: var(--surface); color: var(--text-3); }
 	.cal-search:focus-within { border-color: var(--accent); }
 	.cal-search input { border: 0; outline: 0; background: none; font: inherit; font-size: 13.5px; color: var(--text); width: 150px; }
+	.ev-colors { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 8px; max-width: 190px; }
+	.ev-dialog .ev-colors { padding: 4px 0; max-width: none; gap: 8px; }
+	.ev-colors button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 50%; background: var(--c); color: #fff; cursor: pointer; }
+	.ev-colors .usual { background: linear-gradient(135deg, var(--c) 50%, var(--surface-3) 50%); }
+	.ev-colors button:hover, .ev-colors [aria-checked=true] { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--c); }
 	.ev-cal { width: 12px; height: 12px; margin: 12px 3px; border-radius: 4px; background: var(--c); }
 	@media (max-width: 720px) {
 		.mday { min-height: 64px; }

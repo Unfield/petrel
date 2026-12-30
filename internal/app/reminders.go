@@ -72,7 +72,7 @@ func (p *Push) unsent(ctx context.Context, userID int64, due []EventView, now ti
 func dueReminders(events []EventView, now time.Time, seen map[string]time.Time) []EventView {
 	var due []EventView
 	for _, e := range events {
-		if e.Reminder == nil {
+		if e.Reminder == nil || e.Cancelled {
 			continue
 		}
 		at := e.Start.Add(-time.Duration(*e.Reminder) * time.Minute)

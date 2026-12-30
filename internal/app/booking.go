@@ -238,7 +238,7 @@ func (d *BookingPage) slots(busy []cal.Busy, now time.Time) []time.Time {
 // busyOf is when an event keeps its owner busy, if it does. An all-day one
 // covers its days in the page's zone, and only if it says busy.
 func busyOf(e *cal.Event, me map[string]bool, loc *time.Location) (cal.Busy, bool) {
-	if !e.Away && (e.Show == cal.ShowFree || e.AllDay && e.Show != cal.ShowBusy) {
+	if e.Cancelled || !e.Away && (e.Show == cal.ShowFree || e.AllDay && e.Show != cal.ShowBusy) {
 		return cal.Busy{}, false
 	}
 	for _, a := range e.Attendees {

@@ -2342,7 +2342,21 @@
 		"guests": "Gäste",
 		"showDay": "Im Kalender zeigen",
 		"drop": "Aus dem Kalender entfernen",
-		"dropped": "Aus dem Kalender entfernt"
+		"dropped": "Aus dem Kalender entfernt",
+		"color": "Farbe",
+		"colors": {
+			"usual": "Farbe des Kalenders",
+			"crimson": "Rot",
+			"darkorange": "Orange",
+			"goldenrod": "Gelb",
+			"seagreen": "Grün",
+			"lightseagreen": "Türkis",
+			"dodgerblue": "Blau",
+			"mediumpurple": "Lila",
+			"deeppink": "Pink",
+			"sienna": "Braun",
+			"slategray": "Grau"
+		}
 	},
 	"native": {
 		"title": "Angemeldet. Zurück zur App …",

@@ -73,6 +73,10 @@ type Event struct {
 	Show string `json:"show,omitempty"`
 	// Private: others who see the calendar only learn when it is.
 	Private bool `json:"private,omitempty"`
+	// Tint is the event's own colour, by its CSS name; "" is its calendar's.
+	Tint string `json:"tint,omitempty"`
+	// Cancelled: called off, but kept in the calendar.
+	Cancelled bool `json:"cancelled,omitempty"`
 	// URL is the event's link, such as its video call (keel Chat).
 	URL string `json:"url,omitempty"`
 	// Files are links to files, and files inside the event.
@@ -206,6 +210,7 @@ func read(comp *ical.Component) Event {
 	e.Description, _ = comp.Props.Text(ical.PropDescription)
 	e.Away, e.Focus = IsAway(comp), IsFocus(comp)
 	e.Show, e.Private = Show(comp), IsPrivate(comp)
+	e.Tint, e.Cancelled = Tint(comp), IsCancelled(comp)
 	e.Reminder = Reminder(comp)
 	e.URL = linkOf(comp)
 	e.Files = Files(comp)
@@ -377,13 +382,14 @@ type Input struct {
 	Description string
 	Repeat      string // "", daily, weekly, monthly, yearly; "custom" keeps the rule, or sets Rule
 	Rule        *Rule
-	Away        bool   // out of office
-	Focus       *bool  // focus time; nil keeps what the event has
-	Show        string // ShowBusy or ShowFree; "" keeps what the event has
-	Private     *bool  // nil keeps what the event has
-	UID         string // for a new event: its UID ("" makes one)
-	URL         string // the event's link (video call); "" removes it
-	Files       []File // the files it links to; nil keeps what the event has
+	Away        bool    // out of office
+	Focus       *bool   // focus time; nil keeps what the event has
+	Show        string  // ShowBusy or ShowFree; "" keeps what the event has
+	Private     *bool   // nil keeps what the event has
+	Tint        *string // its own colour, "" for the calendar's; nil keeps what the event has
+	UID         string  // for a new event: its UID ("" makes one)
+	URL         string  // the event's link (video call); "" removes it
+	Files       []File  // the files it links to; nil keeps what the event has
 	// Reminder: minutes before the start; NoReminder removes it, nil keeps
 	// what the event has.
 	Reminder *int
@@ -573,6 +579,17 @@ func (c *Client) SaveKeep(ctx context.Context, in Input) (Saved, error) {
 			}
 		}
 	}
+	if in.Tint != nil && *in.Tint != Tint(comp) {
+		was := Tint(comp)
+		SetTint(comp, *in.Tint)
+		if !one { // dates with a colour of their own keep it
+			for _, ch := range exceptions {
+				if Tint(ch) == was {
+					SetTint(ch, *in.Tint)
+				}
+			}
+		}
+	}
 	if in.Reminder != nil {
 		SetReminder(comp, *in.Reminder, in.Title)
 	}
@@ -599,9 +616,13 @@ func (c *Client) SaveKeep(ctx context.Context, in Input) (Saved, error) {
 			comp.Props.SetRecurrenceRule(&rrule.ROption{Freq: f})
 		}
 	}
-	if in.Href != "" {
+	switch {
+	case in.Href != "" && comp.Props.Get(ical.PropOrganizer) != nil && !in.Invite:
+		// What only I see changed, such as its colour: the number is the
+		// organizer's, and theirs would look older than mine.
+	case in.Href != "":
 		bump(comp)
-	} else {
+	default:
 		sp := ical.NewProp(ical.PropSequence)
 		sp.Value = "0"
 		comp.Props.Set(sp)

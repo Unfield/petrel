@@ -5,10 +5,11 @@
 
 <script lang="ts">
 	// The menu of a right-click, where the pointer is.
+	import type { Snippet } from 'svelte';
 	import { atPointer } from './anchored';
 	import Icon from './Icon.svelte';
 
-	let { x, y, items, onclose, testid }: { x: number; y: number; items: MenuItem[]; onclose: () => void; testid: string } = $props();
+	let { x, y, items, onclose, testid, below }: { x: number; y: number; items: MenuItem[]; onclose: () => void; testid: string; /** Below the entries: a row of colours. */ below?: Snippet } = $props();
 	const shown = $derived(items.filter((i) => !!i).filter((i, n, all) => i !== 'line' || (n > 0 && n < all.length - 1)));
 	const press = (run: () => unknown) => {
 		// Closed first, what it is for would be gone.
@@ -23,6 +24,7 @@
 			{#if i === 'line'}<hr />
 			{:else}<button role="menuitem" class={{ risky: i.danger }} disabled={i.disabled} onclick={() => press(i.run)}><Icon name={i.icon} size={16} />{i.label}</button>{/if}
 		{/each}
+		{#if below}<hr />{@render below()}{/if}
 	</div>
 </div>
 

@@ -108,6 +108,10 @@ export const SORTS = ['newest', 'oldest', 'from', 'subject', 'size'] as const;
 export type Sort = (typeof SORTS)[number];
 
 /** The colours a calendar can have. */
+/** Colours for a single event, by their CSS names, as calendar files keep
+ * them (RFC 7986). */
+export const EVENT_COLORS = ['crimson', 'darkorange', 'goldenrod', 'seagreen', 'lightseagreen', 'dodgerblue', 'mediumpurple', 'deeppink', 'sienna', 'slategray'] as const;
+
 export const CAL_COLORS = ['#3b6cf6', '#0f9d8f', '#e8590c', '#7c5cff', '#2f9e44', '#e64980', '#1c7ed6', '#f08c00', '#e03131', '#868e96'];
 
 /** What the server says about a change to messages. */
@@ -1472,7 +1476,7 @@ export class MailStore {
 	async myEvents(from: Date, to: Date) {
 		if (!this.calendars.length) await this.loadCalendars();
 		const theirs = new Set(this.calendars.filter((c) => c.shared).map((c) => c.id));
-		return (await this.loadEvents(from, to)).filter((e) => !theirs.has(e.calendar) && !e.attendees?.some((a) => a.status === 'DECLINED' && this.isMe(a.email)));
+		return (await this.loadEvents(from, to)).filter((e) => !e.cancelled && !theirs.has(e.calendar) && !e.attendees?.some((a) => a.status === 'DECLINED' && this.isMe(a.email)));
 	}
 
 	async loadEvents(from: Date, to: Date) {
@@ -1487,7 +1491,11 @@ export class MailStore {
 			const d = new Date(s);
 			return new Date(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate()).toISOString();
 		};
-		return list.map((e) => (e.allDay ? { ...e, start: local(e.start), end: local(e.end) } : e));
+		return list.map((e) => ({
+			...e,
+			...(e.tint && CSS.supports('color', e.tint) ? { color: e.tint } : {}),
+			...(e.allDay ? { start: local(e.start), end: local(e.end) } : {})
+		}));
 	}
 
 	/** Counts what this window changed in the calendars. */
@@ -1495,7 +1503,7 @@ export class MailStore {
 	/** When the focus time that is on now ends, or 0. */
 	focusUntil = $state(0);
 
-	async saveEvent(e: { id: string; calendar: string; title: string; start: string; end: string; allDay: boolean; location: string; description: string; repeat: string; rule?: RepeatRule; away: boolean; focus?: boolean; show?: 'busy' | 'free'; private?: boolean; reminder?: number; uid?: string; url?: string; files?: EventFile[]; invite?: boolean; attendees?: Person[]; occurrence?: string; scope?: SeriesScope }, undo?: () => void): Promise<boolean> {
+	async saveEvent(e: { id: string; calendar: string; title: string; start: string; end: string; allDay: boolean; location: string; description: string; repeat: string; rule?: RepeatRule; away: boolean; focus?: boolean; show?: 'busy' | 'free'; private?: boolean; tint?: string; reminder?: number; uid?: string; url?: string; files?: EventFile[]; invite?: boolean; attendees?: Person[]; occurrence?: string; scope?: SeriesScope }, undo?: () => void): Promise<boolean> {
 		try {
 			const { id, before } = await post<{ id: string; before?: string }>('/api/cal/event', { ...e, zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
 			if (e.uid) this.#made = { uid: e.uid, id };

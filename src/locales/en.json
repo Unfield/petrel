@@ -2023,7 +2023,21 @@
 		"guests": "Guests",
 		"showDay": "Show in calendar",
 		"drop": "Remove from calendar",
-		"dropped": "Removed from your calendar"
+		"dropped": "Removed from your calendar",
+		"color": "Color",
+		"colors": {
+			"usual": "Color of the calendar",
+			"crimson": "Red",
+			"darkorange": "Orange",
+			"goldenrod": "Yellow",
+			"seagreen": "Green",
+			"lightseagreen": "Teal",
+			"dodgerblue": "Blue",
+			"mediumpurple": "Purple",
+			"deeppink": "Pink",
+			"sienna": "Brown",
+			"slategray": "Gray"
+		}
 	},
 	"native": {
 		"title": "Signed in. Back to the app…",

@@ -11,6 +11,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - All mail in the sidebar, as in Gmail: every folder but Trash and Spam in one list, with the folder on each message that isn't in the inbox. What you archive there stays in the list.
 - An answer or a forwarded message comes from the address the mail was written to, if that is another address of the mailbox, as in Gmail and Outlook.
 - Petrel warns before you answer everyone on a message you got as a blind copy, and offers to answer the sender only.
+- Give a single event a color of its own, as in Google Calendar and Outlook: in the event, or with a right-click in the calendar. It is kept in the calendar itself (COLOR, RFC 7986), and only you see it on an event you're invited to.
+- A cancelled event that is still in the calendar is struck through and says so. It no longer reminds you, and its time counts as free.
 
 ### Changed
 
@@ -19,6 +21,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - Answering everyone no longer puts your own other addresses on Cc.
+- After you changed something on an event you're invited to, such as its reminder, the organizer's next update was taken for an old one when you answered it.
 
 ## [0.38.2] - 2026-12-30
 

@@ -319,7 +319,7 @@
 		} catch {}
 		for (const [k, at] of Object.entries(seen)) if (at < now - 86400e3) delete seen[k];
 		for (const e of upcoming) {
-			if (e.reminder === undefined) continue;
+			if (e.reminder === undefined || e.cancelled) continue;
 			const start = +new Date(e.start);
 			const key = `${e.uid}@${e.start}`;
 			// Due, and not more than 15 minutes late (the event still to come or just begun).

@@ -106,7 +106,7 @@
 			{#if !readonly}<button class="tb" onclick={ondelete} title={t('cal.delete')} aria-label={t('cal.delete')} data-testid="peek-delete"><Icon name="trash" /></button>{/if}
 			<button class="tb" onclick={onclose} title={t('cal.close')} aria-label={t('cal.close')}><Icon name="x" /></button>
 		</div>
-		<div class="line head"><span class="sq"></span><div><h3>{e.title || t('cal.untitled')}</h3><p>{when}</p>{#if e.occurrence}<p class="dim">{e.exception ? t('cal.exception') : e.rule ? ruleText(e.rule, new Date(e.start)) : t(`cal.r.${e.repeat === 'custom' ? 'series' : e.repeat}` as MessageKey)}</p>{/if}</div></div>
+		<div class="line head"><span class="sq"></span><div><h3 class={{ off: e.cancelled }}>{e.title || t('cal.untitled')}</h3>{#if e.cancelled}<p class="off-note">{t('cal.cancelled')}</p>{/if}<p>{when}</p>{#if e.occurrence}<p class="dim">{e.exception ? t('cal.exception') : e.rule ? ruleText(e.rule, new Date(e.start)) : t(`cal.r.${e.repeat === 'custom' ? 'series' : e.repeat}` as MessageKey)}</p>{/if}</div></div>
 		{#if e.url}<div class="line"><Icon name="video" size={17} /><a class="btn primary sm" href={e.url} target="_blank" rel="noopener noreferrer">{isCall(e.url) ? t('cal.join') : t('cal.openLink')}</a></div>{/if}
 		{#if e.location}<div class="line"><Icon name="pin" size={17} /><p>{#each linkParts(e.location) as p, i (i)}{#if p.link}<a href={p.x} target="_blank" rel="noopener noreferrer">{p.x}</a>{:else}{p.x}{/if}{/each}{#if mapped}{' · '}<a href="https://www.openstreetmap.org/search?query={encodeURIComponent(e.location ?? '')}" target="_blank" rel="noopener noreferrer">{t('cal.map')}</a>{/if}</p></div>{/if}
 		{#if people.length}
@@ -148,6 +148,8 @@
 	.line .btn { justify-self: start; text-decoration: none; }
 	.sq { width: 13px; height: 13px; border-radius: 4px; background: var(--c); margin: 6px 2px; }
 	h3 { margin: 0 0 2px; font-size: 18px; line-height: 1.3; font-weight: 650; overflow-wrap: anywhere; }
+	.off { text-decoration: line-through; }
+	.off-note { color: var(--danger); font-weight: 600; }
 	p { margin: 0; overflow-wrap: anywhere; }
 	p a { color: var(--accent-ink); }
 	.who .btn { margin-top: 6px; }

@@ -253,6 +253,10 @@ export type CalEvent = {
 	show?: 'busy' | 'free';
 	/** Others who see the calendar only learn when it is. */
 	private?: boolean;
+	/** Its own colour by its CSS name, if not the calendar's; color is the one to show. */
+	tint?: string;
+	/** Called off, but kept in the calendar. */
+	cancelled?: boolean;
 	/** Private in someone else's calendar: only its time is known. */
 	locked?: boolean;
 	/** The event's link, such as its video call in keel Chat. */

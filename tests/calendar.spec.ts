@@ -1328,3 +1328,39 @@ test('files of an event: linked, picked, opened and removed', async () => {
 	await page.keyboard.press('Escape');
 	expect((await page.request.get('/api/cal/file?event=1~/x&file=abc')).status()).toBeGreaterThanOrEqual(400);
 });
+
+test('an event has a colour of its own, and a cancelled one says so', async () => {
+	const t = `Paint ${tag}`;
+	await page.goto('/mail?view=calendar&cal=week&date=2027-06-05');
+	const cal = await page.evaluate(async () => (await (await fetch('/api/cal/calendars')).json())[0].id as string);
+	const put = await page.request.post(`/api/cal/import?calendar=${encodeURIComponent(cal)}`, { headers: { 'content-type': 'text/calendar', origin: new URL(page.url()).origin }, data: `BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nBEGIN:VEVENT\r\nUID:off-${tag}\r\nDTSTAMP:20270501T000000Z\r\nDTSTART:20270605T140000Z\r\nDTEND:20270605T150000Z\r\nSUMMARY:Off ${tag}\r\nSTATUS:CANCELLED\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n` });
+	expect(put.ok()).toBe(true);
+	await page.reload();
+	await expect(ev(`Off ${tag}`).locator('b')).toHaveCSS('text-decoration-line', 'line-through');
+	await ev(`Off ${tag}`).click();
+	await expect(peek()).toContainText('Cancelled');
+	await page.keyboard.press('Escape');
+
+	const colour = () => ev(t).evaluate((e) => getComputedStyle(e).borderInlineStartColor);
+	await draw(6, 9, 10);
+	await dialog().getByPlaceholder('Title').fill(t);
+	await dialog().getByRole('radio', { name: 'Green' }).click();
+	await expect(dialog().getByRole('radio', { name: 'Green' })).toHaveAttribute('aria-checked', 'true');
+	await shot('color-edit');
+	await dialog().getByRole('button', { name: 'Save' }).click();
+	await expect(dialog()).toHaveCount(0);
+	await expect.poll(colour).toBe('rgb(46, 139, 87)');
+	// Another one with a right-click, and back.
+	await ev(t).click({ button: 'right' });
+	await shot('color-menu');
+	await page.getByTestId('event-menu').getByRole('radio', { name: 'Red' }).click();
+	await expect.poll(colour).toBe('rgb(220, 20, 60)');
+	await page.locator('.toast.show:not(.news)').getByRole('button', { name: 'Undo' }).click();
+	await expect.poll(colour).toBe('rgb(46, 139, 87)');
+	await ev(t).click({ button: 'right' });
+	await page.getByTestId('event-menu').getByRole('radio', { name: 'Color of the calendar' }).click();
+	await expect.poll(colour).not.toBe('rgb(46, 139, 87)');
+	await page.reload();
+	await expect(ev(t)).toBeVisible();
+	expect(await colour()).not.toBe('rgb(46, 139, 87)');
+});
