@@ -10,6 +10,7 @@ import (
 	"mime/multipart"
 	"net"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"slices"
 	"sort"
@@ -27,6 +28,7 @@ import (
 	"github.com/emersion/go-smtp"
 
 	"petrel/internal/app"
+	"petrel/internal/cal/caltest"
 	"petrel/internal/mail"
 )
 
@@ -1671,6 +1673,100 @@ func TestInvitation(t *testing.T) {
 	if s := api(t, c, "POST", "/api/cal/proposal", map[string]string{"id": reply, "part": v.Invite.Part}, nil); s != 400 {
 		t.Errorf("took a proposal for someone else's meeting: %d", s)
 	}
+}
+
+// TestOneAnswer: where the calendar's server tells the organizer about a
+// changed answer, Petrel doesn't as well.
+func TestOneAnswer(t *testing.T) {
+	t.Setenv("PETREL_ALLOW_PRIVATE_HOSTS", "true")
+	dav := &caltest.Server{Password: "secret", Calendars: []string{"Personal"}, Schedules: true}
+	srv := httptest.NewServer(dav)
+	defer srv.Close()
+	ip, sp, u := mailServer(t)
+	c := newClient(t)
+	c.PostForm("/signup", url.Values{"name": {"Ada"}, "email": {"ada@petrel.test"}, "password": {"a long enough password"}})
+	c.PostForm("/settings/mailboxes?/connect", url.Values{
+		"email": {"ada@example.test"}, "name": {"Ada"}, "password": {"secret"}, "protocol": {"imap"},
+		"host": {"127.0.0.1"}, "port": {strconv.Itoa(ip)}, "security": {"plain"}, "caldav": {srv.URL + "/dav/"},
+		"smtpHost": {"127.0.0.1"}, "smtpPort": {strconv.Itoa(sp)}, "smtpSecurity": {"plain"},
+	})
+	day := time.Now().UTC().AddDate(0, 0, 3).Format("20060102")
+	put := func(subject, extra string) {
+		t.Helper()
+		raw := "From: Lena <lena@example.com>\r\nTo: ada@example.test\r\nSubject: " + subject + "\r\nMIME-Version: 1.0\r\nContent-Type: text/calendar; method=REQUEST; charset=utf-8; name=invite.ics\r\nContent-Disposition: attachment; filename=invite.ics\r\n\r\n" +
+			"BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Test//EN\r\nMETHOD:REQUEST\r\nBEGIN:VEVENT\r\nUID:one-1@example.com\r\nDTSTAMP:20261117T100000Z\r\nDTSTART:" + day + "T140000Z\r\nDTEND:" + day + "T150000Z\r\nSUMMARY:Review\r\nORGANIZER;CN=Lena:mailto:lena@example.com\r\nATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:ada@example.test\r\n" + extra + "END:VEVENT\r\nEND:VCALENDAR\r\n"
+		if _, err := u.Append("INBOX", lit{bytes.NewReader([]byte(raw)), int64(len(raw))}, &imap.AppendOptions{Time: time.Now()}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	find := func(subject string) string {
+		t.Helper()
+		var in list
+		api(t, c, "GET", "/api/mail/messages?mailbox=inbox", nil, &in)
+		for _, m := range in.Messages {
+			if m.Subject == subject {
+				return m.ID
+			}
+		}
+		t.Fatalf("no message %s: %+v", subject, in.Messages)
+		return ""
+	}
+	// Answers mailed by Petrel land here, those of the server in Replied.
+	mailed := func() int {
+		t.Helper()
+		var in list
+		api(t, c, "GET", "/api/mail/messages?mailbox=inbox", nil, &in)
+		n := 0
+		for _, m := range in.Messages {
+			if strings.HasSuffix(m.Subject, ": Review") {
+				n++
+			}
+		}
+		return n
+	}
+	expect := func(what string, mails int, server ...string) {
+		t.Helper()
+		if n := mailed(); n != mails || !slices.Equal(dav.Replied, server) {
+			t.Fatalf("%s: %d mails, server %v; want %d, %v", what, n, dav.Replied, mails, server)
+		}
+	}
+	respond := func(id string, body map[string]any) {
+		t.Helper()
+		var v struct{ Invite *app.InviteView }
+		api(t, c, "GET", "/api/mail/message?id="+url.QueryEscape(id), nil, &v)
+		if v.Invite == nil {
+			t.Fatal("no invitation")
+		}
+		body["id"], body["part"] = id, v.Invite.Part
+		if s := api(t, c, "POST", "/api/cal/respond", body, nil); s != 200 {
+			t.Fatalf("respond: %d", s)
+		}
+	}
+	put("Invite", "")
+	id := find("Invite")
+	respond(id, map[string]any{"status": "accepted"})
+	expect("a first answer", 1)
+	respond(id, map[string]any{"status": "tentative"})
+	expect("changed", 1, "TENTATIVE")
+	respond(id, map[string]any{"status": "tentative"})
+	expect("the same again", 2, "TENTATIVE")
+	// Declined in the message, then accepted in the calendar.
+	respond(id, map[string]any{"status": "declined"})
+	expect("declined", 2, "TENTATIVE", "DECLINED")
+	var events []app.EventView
+	from := time.Now().UTC()
+	api(t, c, "GET", "/api/cal/events?from="+url.QueryEscape(from.Format(time.RFC3339))+"&to="+url.QueryEscape(from.AddDate(0, 0, 7).Format(time.RFC3339)), nil, &events)
+	if len(events) != 1 || events[0].Attendees[0].Status != "DECLINED" {
+		t.Fatalf("events: %+v", events)
+	}
+	if s := api(t, c, "POST", "/api/cal/answer", map[string]any{"id": events[0].ID, "status": "accepted"}, nil); s != 200 {
+		t.Fatalf("answer: %d", s)
+	}
+	expect("answered in the calendar", 2, "TENTATIVE", "DECLINED", "ACCEPTED")
+	// The server says nothing about a single date.
+	put("One date", "RECURRENCE-ID:"+day+"T140000Z\r\n")
+	respond(find("One date"), map[string]any{"status": "declined"})
+	expect("a single date", 3, "TENTATIVE", "DECLINED", "ACCEPTED")
 }
 
 // TestSendLater: a message kept to send at a time, listed, cancelled back

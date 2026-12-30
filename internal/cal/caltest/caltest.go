@@ -32,6 +32,10 @@ type Server struct {
 	NoRename bool
 	// Colors keeps calendars' colours, as Apple's and keel's servers do.
 	Colors bool
+	// Schedules answers invitations as RFC 6638's servers do: a guest whose
+	// status changes on an event the calendar has. Replied notes them.
+	Schedules bool
+	Replied   []string
 
 	mu    sync.Mutex
 	users map[string]map[string]*ical.Calendar
@@ -76,6 +80,16 @@ func (s *Server) manage(w http.ResponseWriter, r *http.Request, user string) boo
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	at := slices.IndexFunc(s.lists[user], func(c caldav.Calendar) bool { return c.Path == r.URL.Path })
+	if r.Method == "PROPFIND" && r.URL.Path == principal && s.Schedules {
+		body, _ := io.ReadAll(r.Body)
+		r.Body = io.NopCloser(bytes.NewReader(body))
+		if !bytes.Contains(body, []byte("schedule-outbox-URL")) {
+			return false
+		}
+		w.WriteHeader(http.StatusMultiStatus)
+		fmt.Fprintf(w, `<D:multistatus xmlns:D="DAV:" xmlns:C="urn:ietf:params:xml:ns:caldav"><D:response><D:href>%s</D:href><D:propstat><D:prop><C:schedule-outbox-URL><D:href>%soutbox/</D:href></C:schedule-outbox-URL></D:prop><D:status>HTTP/1.1 200 OK</D:status></D:propstat></D:response></D:multistatus>`, principal, principal)
+		return true
+	}
 	if r.Method == "PROPFIND" && r.URL.Path == home && s.Colors {
 		body, _ := io.ReadAll(r.Body)
 		r.Body = io.NopCloser(bytes.NewReader(body))
@@ -215,9 +229,29 @@ func (b *backend) QueryCalendarObjects(ctx context.Context, path string, q *cald
 func (b *backend) PutCalendarObject(_ context.Context, path string, c *ical.Calendar, _ *caldav.PutCalendarObjectOptions) (*caldav.CalendarObject, error) {
 	b.s.mu.Lock()
 	defer b.s.mu.Unlock()
+	if was := b.s.users[b.user][path]; b.s.Schedules && was != nil {
+		if s := status(c, b.user); s != "" && s != status(was, b.user) {
+			b.s.Replied = append(b.s.Replied, s)
+		}
+	}
 	b.s.users[b.user][path] = c
 	o := object(path, c)
 	return &o, nil
+}
+
+// status is what user answered to the whole event.
+func status(c *ical.Calendar, user string) string {
+	for _, ch := range c.Children {
+		if ch.Name != ical.CompEvent || ch.Props.Get(ical.PropRecurrenceID) != nil {
+			continue
+		}
+		for _, p := range ch.Props[ical.PropAttendee] {
+			if strings.EqualFold(p.Value, "mailto:"+user) {
+				return p.Params.Get(ical.ParamParticipationStatus)
+			}
+		}
+	}
+	return ""
 }
 
 func (b *backend) DeleteCalendarObject(_ context.Context, path string) error {

@@ -70,11 +70,70 @@ func sameProp(a, b *ical.Component, name string) bool {
 // those, and an older one than the calendar's changes nothing but my answer.
 // One I declined isn't added.
 func (c *Client) Take(ctx context.Context, calendars []Calendar, inv *ical.Calendar, me, name, status string) error {
-	in := Accepted(inv, me, name, status)
-	o, err := c.held(ctx, calendars, uidIn(in))
+	h, err := c.Held(ctx, calendars, inv)
 	if err != nil {
 		return err
 	}
+	return c.TakeInto(ctx, calendars, h, inv, me, name, status)
+}
+
+// Held is what my calendars had of an invitation's event before I answered.
+type Held struct{ o *object }
+
+// Held finds the event of an invitation in my calendars.
+func (c *Client) Held(ctx context.Context, calendars []Calendar, inv *ical.Calendar) (Held, error) {
+	o, err := c.held(ctx, calendars, uidIn(inv))
+	return Held{o}, err
+}
+
+// Replies tells whether the server itself will mail the organizer when my
+// answer to inv is put into the event it has, so that mine isn't a second
+// one: servers that schedule do when my status on the whole event changes
+// (RFC 6638, 3.2.2), not for one new to them or a single date.
+func (c *Client) Replies(ctx context.Context, h Held, inv *ical.Calendar, me, status string) bool {
+	if h.o == nil {
+		return false
+	}
+	now, _ := split(inv)
+	was, _ := split(h.o.data)
+	if now == nil || was == nil || over(was) {
+		return false
+	}
+	if p := was.Props.Get(ical.PropOrganizer); p == nil || !byServer(p) {
+		return false
+	}
+	for _, p := range was.Props[ical.PropAttendee] {
+		if a := person(&p); strings.EqualFold(a.Email, me) {
+			return byServer(&p) && a.Status != status && c.Invites(ctx)
+		}
+	}
+	return false
+}
+
+// RepliesTo is Replies for an event answered in the calendar.
+func (c *Client) RepliesTo(ctx context.Context, data *ical.Calendar, me, status string) bool {
+	return c.Replies(ctx, Held{&object{data: data}}, data, me, status)
+}
+
+// byServer: nobody else was put in charge of an organizer's or guest's mail.
+func byServer(p *ical.Prop) bool {
+	a := p.Params.Get("SCHEDULE-AGENT")
+	return a == "" || strings.EqualFold(a, "SERVER")
+}
+
+// over: the event ended more than a day ago, and servers stay silent.
+func over(comp *ical.Component) bool {
+	limit := time.Now().Add(-24 * time.Hour)
+	if comp.Props.Get(ical.PropRecurrenceRule) != nil {
+		opt, err := comp.Props.RecurrenceRule()
+		return err == nil && opt != nil && !opt.Until.IsZero() && opt.Until.Before(limit)
+	}
+	return read(comp).End.Before(limit)
+}
+
+// TakeInto is Take, with the event the calendars have.
+func (c *Client) TakeInto(ctx context.Context, calendars []Calendar, h Held, inv *ical.Calendar, me, name, status string) error {
+	in, o := Accepted(inv, me, name, status), h.o
 	if o == nil {
 		if status == "DECLINED" || len(calendars) == 0 {
 			return nil

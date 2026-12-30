@@ -207,6 +207,7 @@ func (m *MailAccounts) Create(ctx context.Context, userID int64, email, name str
 		return MailAccount{}, err
 	}
 	a.ID, _ = res.LastInsertId()
+	forgetCalendars(a.ID) // of one that had the number before
 	return a, nil
 }
 

@@ -714,19 +714,31 @@ func (m *MailAccounts) RespondInvite(ctx context.Context, userID int64, message,
 	if err != nil {
 		return err
 	}
-	err = p.Send(ctx, msg)
-	if err != nil {
+	// Where my calendar has the event, its server may tell the organizer.
+	client, cals, calErr := m.calClient(ctx, userID, account)
+	var held cal.Held
+	if calErr == nil && len(cals) > 0 {
+		held, calErr = client.Held(ctx, cals, raw)
+	}
+	byServer := calErr == nil && other == nil && strings.EqualFold(me, acc.Email) && client.Replies(ctx, held, raw, me, status)
+	if byServer {
+		if err := client.TakeInto(ctx, cals, held, raw, me, name, status); err != nil {
+			return calError(ctx, err)
+		}
+	} else if err := p.Send(ctx, msg); err != nil {
 		return MailError(ctx, err)
 	}
 	if msg, err := p.Get(ctx, id); err == nil {
 		_, _ = m.db.ExecContext(ctx, `INSERT OR REPLACE INTO invite_answers (user_id, account_id, message_id, status, created_at) VALUES (?, ?, ?, ?, ?)`,
 			userID, account, receiptKey(msg), status, time.Now().Unix())
 	}
-	client, cals, err := m.calClient(ctx, userID, account)
-	if err != nil || len(cals) == 0 {
-		return nil // answered; there's no calendar to put it in
+	if byServer || client == nil || len(cals) == 0 {
+		return nil // answered, and in the calendar if there is one
 	}
-	if err := client.Take(ctx, cals, raw, me, name, status); err != nil {
+	if calErr != nil {
+		return calError(ctx, calErr)
+	}
+	if err := client.TakeInto(ctx, cals, held, raw, me, name, status); err != nil {
 		return calError(ctx, err)
 	}
 	return nil
@@ -918,7 +930,8 @@ func (m *MailAccounts) AnswerEvent(ctx context.Context, userID int64, id, status
 	if organizing && other != nil {
 		return kit.Error(http.StatusBadRequest, tr(ctx, "e.calNotInvite"))
 	}
-	if !organizing {
+	// The calendar's server may tell the organizer when it is changed there.
+	if !organizing && (other != nil || !strings.EqualFold(me, acc.Email) || !client.RepliesTo(ctx, raw, me, status)) {
 		msg, err := inviteAnswer(ctx, raw, ev, me, name, &status, other)
 		if err != nil {
 			return err
