@@ -673,7 +673,8 @@
 			"calClip": "Copy, cut, paste an event",
 			"calPick": "Select several events",
 			"click": "Click",
-			"ccBcc": "Cc, Bcc"
+			"ccBcc": "Cc, Bcc",
+			"find": "Find in conversation"
 		},
 		"snoozed": "Snoozed",
 		"labels": "Labels",
@@ -1290,6 +1291,14 @@
 			"every": "Select all {n} messages",
 			"newest": "Select the newest {n} messages",
 			"loading": "Loading …"
+		},
+		"find": {
+			"title": "Find in conversation",
+			"count": "{n} of {total}",
+			"none": "Not found",
+			"next": "Next",
+			"prev": "Previous",
+			"close": "Close"
 		}
 	},
 	"e": {

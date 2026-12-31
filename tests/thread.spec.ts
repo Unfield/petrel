@@ -1417,3 +1417,73 @@ test('leaving a list shows at once, and is offered again if it fails', async () 
 	await shot('left-list');
 	await page.unrouteAll({ behavior: 'wait' });
 });
+
+test('something is found in the whole conversation, folded messages and quotes too', async () => {
+	await page.setViewportSize({ width: 1280, height: 860 });
+	const html = (n: number, body: string) => deliver({ From: PEOPLE[n % 2], To: 'sam@petrel.test', Subject: (n ? 'Re: ' : '') + `Finding ${tag}`, 'Message-ID': `<find${n}-${tag}@office.test>`, ...(n ? { 'In-Reply-To': `<find${n - 1}-${tag}@office.test>`, References: `<find0-${tag}@office.test>` } : {}), Date: new Date(Date.now() - (5 - n) * 60e3).toUTCString(), 'MIME-Version': '1.0', 'Content-Type': 'text/html; charset=utf-8' }, body);
+	const filler = '<p>Nothing to see here.</p>'.repeat(40);
+	await html(0, `<p>The <b>blue</b> harbour is open.</p>${filler}<p>Meet at Café Blau.</p>`);
+	await html(1, `<div style="display:none">blue harbour</div><p>I like the Blue
+		harbour.</p><p>blue</p><p>harbour</p>`);
+	await html(2, `<p>Fine.</p><blockquote type="cite">An old zeppelin flew by.</blockquote>`);
+	await html(3, '<p>See you.</p>');
+	await page.goto('/mail');
+	await page.locator('.list .row', { hasText: `Finding ${tag}` }).first().click();
+	await expect(page.locator('.msg-body').last()).toBeVisible();
+	await page.locator('.reader-inner h1').click();
+	const before = await page.locator('.msg.collapsed').count();
+	const bar = page.getByTestId('find');
+	const status = bar.getByRole('status');
+	/** The one shown, and whether it is in view. */
+	const shown = () =>
+		page.evaluate(() => {
+			const box = document.querySelector('.reader-scroll')!.getBoundingClientRect();
+			for (const f of document.querySelectorAll<HTMLIFrameElement>('iframe.mbody')) {
+				const h = [...((f.contentWindow as Window & typeof globalThis).CSS.highlights.get('petrel-now') ?? [])][0] as Range | undefined;
+				if (!h) continue;
+				const y = f.getBoundingClientRect().top + h.getBoundingClientRect().top;
+				return h.toString().replace(/\s+/g, ' ') + (y >= box.top && y < box.bottom ? '' : ' out of view');
+			}
+			return '';
+		});
+	await page.keyboard.press('ControlOrMeta+f');
+	await expect(bar.getByRole('textbox')).toBeFocused();
+	await page.keyboard.type('blue harbour');
+	// Across a bold word and a line break; not in what is hidden, nor from one paragraph to the next.
+	await expect(status).toHaveText(/of 2/);
+	await expect.poll(shown).toMatch(/^blue harbour$/i);
+	await expect(page.locator('.msg.collapsed')).toHaveCount(0);
+	await shot('find');
+	const first = await status.textContent();
+	await page.keyboard.press('Enter');
+	await expect(status).not.toHaveText(first!);
+	await expect.poll(shown).toMatch(/^blue harbour$/i);
+	await page.keyboard.press('Shift+Enter');
+	await expect(status).toHaveText(first!);
+	// Accents don't matter, and it is far down in the first message.
+	await bar.getByRole('textbox').fill('cafe blau');
+	await expect(status).toHaveText('1 of 1');
+	await expect.poll(shown).toBe('Café Blau');
+	// Only in a quote: that opens.
+	await bar.getByRole('textbox').fill('zeppelin');
+	await expect(status).toHaveText('1 of 1');
+	await expect.poll(shown).toBe('zeppelin');
+	await shot('find-quote');
+	await bar.getByRole('textbox').fill('giraffe (');
+	await expect(status).toHaveText('Not found');
+	// Closed, the messages fold again and the shortcuts work.
+	await page.keyboard.press('Escape');
+	await expect(bar).toHaveCount(0);
+	await expect(page.locator('.msg.collapsed')).toHaveCount(before);
+	// From inside the text, with a word marked.
+	const body = page.frameLocator('iframe.mbody').last().locator('body');
+	await body.locator('p').first().dblclick({ position: { x: 5, y: 8 } });
+	await page.keyboard.press('ControlOrMeta+f');
+	await expect(bar.getByRole('textbox')).toHaveValue('See');
+	await expect(status).toHaveText(/of \d+/);
+	await page.setViewportSize({ width: 390, height: 780 });
+	await shot('find-phone');
+	await page.setViewportSize({ width: 1280, height: 860 });
+	await bar.getByRole('button', { name: 'Close' }).click();
+	await page.keyboard.press('u');
+});

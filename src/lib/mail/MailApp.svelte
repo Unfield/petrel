@@ -521,6 +521,7 @@
 			if (store.ui.tasks && !docked) return void (store.ui.tasks = false);
 			if (store.view === 'calendar') return store.calKeys?.(e);
 			if (store.viewKeys?.(e)) return;
+			if (document.querySelector('.findbar')) return void window.dispatchEvent(new CustomEvent('petrel:findend'));
 			if (store.checked.size) return store.checked.clear();
 			if (store.openId && layout === 'off') return store.close();
 			if (store.search && store.view === 'mail') {
@@ -551,6 +552,12 @@
 			return;
 		}
 		if (e.altKey) return;
+		// In the conversation; pressed again in its bar it's the browser's.
+		if (mod && !e.shiftKey && e.key.toLowerCase() === 'f' && store.view === 'mail' && store.openId) {
+			e.preventDefault();
+			window.dispatchEvent(new CustomEvent('petrel:find'));
+			return;
+		}
 		// Ctrl+A is for the list, as in Outlook; in a message it's for its text.
 		if (mod && !e.shiftKey && e.key.toLowerCase() === 'a' && store.view === 'mail' && store.items.length && !store.stale && !el.closest?.('.reader-scroll') && !(layout === 'off' && store.openId)) {
 			e.preventDefault();

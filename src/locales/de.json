@@ -673,7 +673,8 @@
 			"calClip": "Termin kopieren, ausschneiden, einfügen",
 			"calPick": "Mehrere Termine auswählen",
 			"click": "Klick",
-			"ccBcc": "Cc, Bcc"
+			"ccBcc": "Cc, Bcc",
+			"find": "In der Unterhaltung suchen"
 		},
 		"snoozed": "Zurückgestellt",
 		"labels": "Labels",
@@ -1290,6 +1291,14 @@
 			"every": "Alle {n} Nachrichten auswählen",
 			"newest": "Die neuesten {n} Nachrichten auswählen",
 			"loading": "Wird geladen …"
+		},
+		"find": {
+			"title": "In der Unterhaltung suchen",
+			"count": "{n} von {total}",
+			"none": "Nicht gefunden",
+			"next": "Weiter",
+			"prev": "Zurück",
+			"close": "Schließen"
 		}
 	},
 	"e": {

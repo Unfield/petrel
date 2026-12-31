@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Find something in the open conversation with Ctrl+F or ⌘F, or from the More menu: every message is searched, folded ones too, and quotes when it is nowhere else. Enter and Shift+Enter go through what was found, and accents don't matter. Ctrl+F once more opens the browser's own search.
+
 ## [0.48.1] - 2026-12-31
 
 ### Security

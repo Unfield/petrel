@@ -17,6 +17,8 @@
 	import { canSpeak, pauseSpeaking, readableText, speak, speech, stopSpeaking } from './speak.svelte';
 	import LabelMenu from './LabelMenu.svelte';
 	import MoveMenu from './MoveMenu.svelte';
+	import { Find } from './find.svelte';
+	import FindBar from './FindBar.svelte';
 	import MessageBody from './MessageBody.svelte';
 	import { marked, markedWords } from './searchQuery';
 	import PersonCard from './PersonCard.svelte';
@@ -24,7 +26,7 @@
 	import type { MailStore } from './store.svelte';
 	import type { Attachment, Message, Summary, DraggedPart } from './types';
 	import { PART_TYPE } from './types';
-	import { display, escapeHTML, fmtAgo, fmtDay, fmtShort, fmtSize, locale, fileExt, readSize, inText } from './util';
+	import { display, escapeHTML, fmtAgo, fmtDay, fmtShort, fmtSize, locale, fileExt, readSize, inText, isMac } from './util';
 
 	// Messages shown with their own light colors in dark mode.
 	const original = new SvelteSet<string>();
@@ -404,6 +406,55 @@
 	const words = $derived(markedWords(store.shown, true));
 	const titleWords = $derived(markedWords(store.shown));
 
+	// Finding something in the conversation: all of it is opened for that,
+	// and folded again after, but for the message it was found in.
+	const find = new Find(() => it?.msgs.map((m) => m.id) ?? []);
+	let wereOpen: Set<string> | null = null;
+	async function startFind() {
+		if (!it) return;
+		const marked = [getSelection(), ...[...(scroller?.querySelectorAll('iframe') ?? [])].map((f) => f.contentDocument?.getSelection())].map((s) => s?.toString().trim() ?? '').find((s) => s && s.length < 80 && !s.includes('\n')) ?? '';
+		find.open = true;
+		await tick();
+		window.dispatchEvent(new CustomEvent('petrel:findfocus', { detail: marked }));
+	}
+	function endFind() {
+		const on = find.hits[find.index]?.id;
+		if (wereOpen) for (const id of [...store.expanded]) if (!wereOpen.has(id) && id !== on && !(on && id.endsWith(':all'))) store.expanded.delete(id);
+		wereOpen = null;
+		find.close();
+		(document.activeElement as HTMLElement | null)?.blur();
+	}
+	$effect(() => {
+		const go = () => void startFind();
+		window.addEventListener('petrel:find', go);
+		window.addEventListener('petrel:findend', endFind);
+		return () => (window.removeEventListener('petrel:find', go), window.removeEventListener('petrel:findend', endFind));
+	});
+	// It ends with another conversation, not when this one's messages come.
+	const at = $derived(it?.id);
+	$effect(() => {
+		void at;
+		return () => untrack(() => ((wereOpen = null), find.close()));
+	});
+	$effect(() => {
+		if (!find.query) return;
+		untrack(() => {
+			wereOpen ??= new Set(store.expanded);
+			store.expandAll();
+		});
+	});
+	// The messages come one after the other: what is shown stays in view.
+	$effect(() => {
+		void find.hits;
+		void find.index;
+		if (!find.query) return;
+		const settled = setTimeout(() => {
+			if (!find.hits.length && find.quoted) find.deep = true;
+			else if (scroller) find.show(scroller);
+		}, 60);
+		return () => clearTimeout(settled);
+	});
+
 	function expand(m: Summary) {
 		store.expanded.add(m.id);
 		store.load(m.id);
@@ -512,6 +563,7 @@
 								<button role="menuitem" onclick={() => ((moreOpen = false), store.expandAll())} data-testid="expand-all"><Icon name="down" size={16} />{t('m.a.expandAll')}<span class="kbd" style="margin-inline-start:auto">;</span></button>
 								<button role="menuitem" onclick={() => ((moreOpen = false), store.collapseAll())} data-testid="collapse-all"><Icon name="up" size={16} />{t('m.a.collapseAll')}<span class="kbd" style="margin-inline-start:auto">:</span></button>
 							{/if}
+							<button role="menuitem" onclick={() => ((moreOpen = false), void startFind())} data-testid="find-open"><Icon name="search" size={16} />{t('m.find.title')}<span class="kbd" style="margin-inline-start:auto">{isMac() ? '⌘F' : 'Ctrl+F'}</span></button>
 							{#if !store.solo}<button role="menuitem" onclick={() => ((moreOpen = false), store.openWindow(it.id))} data-testid="open-window"><Icon name="external" size={16} />{t('m.a.window')}</button>{/if}
 							<a role="menuitem" href="/mail/print?id={encodeURIComponent(last.id)}{imagesOn(last) ? '&images=1' : ''}" target="_blank" rel="noopener" onclick={() => (moreOpen = false)}><Icon name="printer" size={16} />{t('m.r.print')}</a>
 							{#if it.msgs.length > 1}
@@ -557,6 +609,7 @@
 				</div>
 			{/if}
 		</div>
+		{#if find.open}<FindBar {find} onclose={endFind} />{/if}
 		<div class="reader-scroll" bind:this={scroller}>
 			<div class="reader-inner">
 				<div class="subject-line">
@@ -778,7 +831,7 @@
 								{#if tr}
 									<div class="msg-body tr-text">{tr.text}</div>
 								{:else}
-									<div class="msg-body"><MessageBody html={full.body.html} plain={full.body.plain} images={imagesOn(m)} messageId={m.id} size={readSize(store.prefs)} junk={m.mailboxRole === 'junk'} dark={store.dark && !original.has(m.id)} {words} onquote={(html) => store.quote(m, html)} onpicture={(cids, i) => enlarge(full, cids, i)} /></div>
+									<div class="msg-body"><MessageBody html={full.body.html} plain={full.body.plain} images={imagesOn(m)} messageId={m.id} size={readSize(store.prefs)} junk={m.mailboxRole === 'junk'} dark={store.dark && !original.has(m.id)} words={find.query ? [] : words} find={find.query} deep={find.deep} onfound={(f) => find.report(m.id, f)} onquote={(html) => store.quote(m, html)} onpicture={(cids, i) => enlarge(full, cids, i)} /></div>
 								{/if}
 								{#if files.length}
 									{const zip = $derived(files.length > 1 && !full.pgp?.encrypted)}

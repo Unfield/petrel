@@ -6,10 +6,11 @@
 	import { t } from '@ternkit/tern';
 	import Icon from './Icon.svelte';
 	import { ask } from './question.svelte';
+	import { findIn } from './find.svelte';
 	import { foundIn } from './searchQuery';
 	import { deceptiveLink, escapeHTML, keepFiles, plainCid } from './util';
 
-	let { html, plain, images, messageId, dark = false, junk = false, size = 1, words = [], onquote, onpicture }: { html: string; plain: boolean; images: boolean; messageId: string; dark?: boolean; /** From the spam folder: every link asks. */ junk?: boolean; /** How much larger than it is, from the settings. */ size?: number; words?: string[]; onquote?: (html: string) => void; /** Shows its pictures large: their Content-IDs, and which. */ onpicture?: (cids: string[], index: number) => void } = $props();
+	let { html, plain, images, messageId, dark = false, junk = false, size = 1, words = [], find = '', deep = false, onfound, onquote, onpicture }: { html: string; plain: boolean; images: boolean; messageId: string; dark?: boolean; /** From the spam folder: every link asks. */ junk?: boolean; /** How much larger than it is, from the settings. */ size?: number; words?: string[]; /** Looked for in the conversation, also in quotes if deep. */ find?: string; deep?: boolean; onfound?: (found: { ranges: Range[]; quoted: number } | null) => void; onquote?: (html: string) => void; /** Shows its pictures large: their Content-IDs, and which. */ onpicture?: (cids: string[], index: number) => void } = $props();
 
 	let frame = $state<HTMLIFrameElement>();
 	let height = $state(60);
@@ -55,7 +56,7 @@
 			   img.petrel-large{cursor:zoom-in}
 			   .petrel-dots{display:flex;width:fit-content;align-items:center;justify-content:center;margin:8px 0;padding:0 8px;height:16px;border:0;border-radius:8px;background:var(--line,#e6e8eb);color:var(--muted,#57606a);font:700 13px/1 system-ui,sans-serif;letter-spacing:1px;cursor:pointer}
 			   .petrel-dots:hover{filter:brightness(.93)}`;
-		return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>${base}${quote}::highlight(petrel-found){background:#ffd666;color:#1f2328}</style></head><body>${body}</body></html>`;
+		return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>${base}${quote}::highlight(petrel-found){background:#ffd666;color:#1f2328}::highlight(petrel-now){background:#ff9632;color:#1f2328}</style></head><body>${body}</body></html>`;
 	});
 
 	// Mail laid out for a wider page is made smaller until it fits, as Outlook
@@ -201,11 +202,24 @@
 	$effect(() => {
 		const w = frame?.contentWindow as (Window & typeof globalThis) | null | undefined;
 		if (!ready || !w?.CSS?.highlights) return;
+		if (find) return;
 		const found = foundIn(w.document, words);
 		// Found only in what was quoted: that opens, or nothing would show why.
 		if (found.length && folded && found.every((r) => folded!.parts.some((p) => p.contains(r.startContainer)))) folded.open();
 		if (found.length) w.CSS.highlights.set('petrel-found', new w.Highlight(...found));
 		else w.CSS.highlights.delete('petrel-found');
+	});
+
+	// What is looked for in the conversation takes their place.
+	$effect(() => {
+		const w = frame?.contentWindow as (Window & typeof globalThis) | null | undefined;
+		if (!ready || !w || !find) return;
+		if (deep && folded && findIn(w.document, find).quoted) untrack(() => folded!.open());
+		const found = findIn(w.document, find);
+		if (found.ranges.length) w.CSS?.highlights?.set('petrel-found', new w.Highlight(...found.ranges));
+		else w.CSS?.highlights?.delete('petrel-found');
+		untrack(() => onfound?.(found));
+		return () => untrack(() => onfound?.(null));
 	});
 
 	// The frame is a page of its own: what happens in it never reaches
@@ -215,7 +229,7 @@
 	function passKey(e: KeyboardEvent) {
 		if (e.isComposing || OWN.test(e.key)) return;
 		const mod = e.metaKey || e.ctrlKey;
-		if (mod && e.key.toLowerCase() !== 'k' && !(e.ctrlKey && e.shiftKey && e.code.startsWith('Digit'))) return;
+		if (mod && !['k', 'f'].includes(e.key.toLowerCase()) && !(e.ctrlKey && e.shiftKey && e.code.startsWith('Digit'))) return;
 		const { key, code, shiftKey, altKey, ctrlKey, metaKey, repeat } = e;
 		if (!frame?.dispatchEvent(new KeyboardEvent('keydown', { key, code, shiftKey, altKey, ctrlKey, metaKey, repeat, bubbles: true, cancelable: true }))) e.preventDefault();
 	}
