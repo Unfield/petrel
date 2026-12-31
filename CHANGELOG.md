@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Colleagues with a profile picture in keel are shown with it in place of their initials: in the list, in messages, on the card over a name, in search and in the contacts, and your own in the account menu. A message that may be forged, or is in Spam, keeps the initials.
+
+### Fixed
+
+- A message sent just before Petrel was opened and arriving just after could go without its notification.
+- A notification names the message that just came. It named the one with the latest date, which could be one told of before.
+- After a pause in the connection, such as sleep, what came meanwhile is told of. It only stood in the list.
+
 ## [0.44.0] - 2026-12-31
 
 ### Changed

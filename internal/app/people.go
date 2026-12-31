@@ -7,11 +7,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
-	"time"
 
 	"github.com/Unfield/Tern/kit"
-
-	"petrel/internal/mail"
 )
 
 // Profile cards (keel design-office.md §23.6): for a keel mailbox, keel
@@ -55,32 +52,9 @@ type Card struct {
 // People returns the card of in.Address as seen from one of the user's
 // keel accounts.
 func (m *MailAccounts) People(ctx context.Context, userID int64, in PeopleInput) (Card, error) {
-	s, err := m.get(ctx, userID, in.Account)
-	if err != nil {
+	res, err := m.keelGet(ctx, userID, in.Account, "/v1/mail/people", url.Values{"address": {strings.ToLower(strings.TrimSpace(in.Address))}})
+	if err != nil || res == nil {
 		return Card{}, err
-	}
-	if m.keel == nil || !isKeel(s.creds) {
-		return Card{}, nil
-	}
-	creds := s.creds
-	if err := m.keelCreds(ctx, s.owner, &creds); err != nil {
-		return Card{}, err
-	}
-	opts := m.opts
-	opts.Refresh = m.keelRefresher(s.owner)
-	tok, err := mail.AccessToken(ctx, &creds, opts)
-	if err != nil {
-		return Card{}, err
-	}
-	q := url.Values{"mailbox": {s.Email}, "address": {strings.ToLower(strings.TrimSpace(in.Address))}}
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, m.keel.issuer+"/v1/mail/people?"+q.Encode(), nil)
-	if err != nil {
-		return Card{}, err
-	}
-	req.Header.Set("Authorization", "Bearer "+tok)
-	res, err := mail.HTTPClient(m.opts, 10*time.Second).Do(req)
-	if err != nil {
-		return Card{}, kit.Error(http.StatusBadGateway, tr(ctx, "e.people"))
 	}
 	defer res.Body.Close()
 	b, _ := io.ReadAll(io.LimitReader(res.Body, 64<<10))

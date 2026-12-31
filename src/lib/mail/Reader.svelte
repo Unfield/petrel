@@ -8,6 +8,7 @@
 	import { anchored } from './anchored';
 	import { codeIn, linesOf } from './code';
 	import Compose from './Compose.svelte';
+	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
 	import InviteCard from './InviteCard.svelte';
 	import Lightbox from './Lightbox.svelte';
@@ -23,7 +24,7 @@
 	import type { MailStore } from './store.svelte';
 	import type { Attachment, Message, Summary, DraggedPart } from './types';
 	import { PART_TYPE } from './types';
-	import { display, escapeHTML, fmtAgo, fmtDay, fmtShort, fmtSize, hue, initials, locale, fileExt } from './util';
+	import { display, escapeHTML, fmtAgo, fmtDay, fmtShort, fmtSize, locale, fileExt } from './util';
 
 	// Messages shown with their own light colors in dark mode.
 	const original = new SvelteSet<string>();
@@ -588,7 +589,7 @@
 					{:else if !isOpen(m, i, it.msgs.length)}
 						<article class="msg collapsed" data-mid={m.id}>
 							<button class="msg-head" onclick={() => expand(m)}>
-								<span class="av lg" style:--h={hue(s.email)}>{initials(s.name || s.email)}</span>
+								<Avatar {store} email={s.email} name={s.name} class="lg" plain={m.mailboxRole === 'junk'} />
 								<div class="mh-who"><b>{display(s)}</b><div class="mh-snip">{m.preview}</div></div>
 								<div class="mh-side">{#if m.hasAttachment}<Icon name="clip" size={14} />{/if}<time>{fmtShort(m.date)}</time></div>
 							</button>
@@ -598,10 +599,10 @@
 						<article class={['msg', { now: now === m.id }]} data-mid={m.id} {@attach fresh.includes(m.id) && untilSeen(m.id)}>
 							<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 							<header class={['msg-head', { foldable }]} onclick={foldable ? (e) => fold(e, m) : undefined}>
-								<span class="av lg" style:--h={hue(s.email)}>{initials(s.name || s.email)}</span>
+								<Avatar {store} email={s.email} name={s.name} class="lg" plain={m.mailboxRole === 'junk' || !!full?.spoofed} />
 								<div class="mh-who">
 									<div>
-										<PersonCard {store} accountId={m.accountId} person={s}><b>{display(s)}</b></PersonCard> <span class="mh-email" title={s.email}>&lt;{s.email}&gt;</span>
+										<PersonCard {store} accountId={m.accountId} person={s} plain={m.mailboxRole === 'junk' || !!full?.spoofed}><b>{display(s)}</b></PersonCard> <span class="mh-email" title={s.email}>&lt;{s.email}&gt;</span>
 										{#if (full ?? m).important}<span class="imp-chip" title={t('m.r.importantSub')}><Icon name="important" size={12} />{t('m.r.important')}</span>{/if}
 										{#if full?.unsubscribe}<button class="unsub" onclick={() => store.unsubscribe(m.id)}>{t('m.r.unsubscribe')}</button>{/if}
 									</div>

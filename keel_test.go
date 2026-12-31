@@ -119,6 +119,35 @@ func newFakeKeel(t *testing.T) *fakeKeel {
 			"job_title": "Admiral", "department": "Navy", "phone": "+1 555 0100",
 			"manager": map[string]any{"user_id": "usr_ada", "name": "Ada", "email": "ada@keel.test"}, "direct_reports": 2})
 	})
+	mux.HandleFunc("GET /v1/mail/people/pictures", func(w http.ResponseWriter, r *http.Request) {
+		if _, ok := k.bearer(r); !ok || r.URL.Query().Get("mailbox") != "ada@keel.test" {
+			w.WriteHeader(404) // as a keel without pictures answers
+			return
+		}
+		writeJSONT(w, map[string]any{"pictures": []any{
+			map[string]any{"user_id": "usr_grace", "version": "v1", "addresses": []string{"grace@keel.test", "g@keel.test"}},
+			map[string]any{"user_id": "usr_../../x", "version": "v1", "addresses": []string{"odd@keel.test"}},
+		}})
+	})
+	mux.HandleFunc("GET /v1/mail/people/picture", func(w http.ResponseWriter, r *http.Request) {
+		q := r.URL.Query()
+		if _, ok := k.bearer(r); !ok || q.Get("mailbox") != "ada@keel.test" || q.Get("v") != "v1" {
+			w.WriteHeader(404)
+			return
+		}
+		w.Header().Set("Content-Type", "image/jpeg")
+		switch q.Get("user") {
+		case "usr_grace":
+			_, _ = w.Write([]byte("\xff\xd8\xff\xe0 a face"))
+		case "usr_page": // says it is a picture
+			_, _ = w.Write([]byte("<script>alert(1)</script>"))
+		case "usr_large":
+			_, _ = w.Write(append([]byte("\xff\xd8\xff"), make([]byte, 200<<10)...))
+		case "usr_svg":
+			w.Header().Set("Content-Type", "image/svg+xml")
+			_, _ = w.Write([]byte("\xff\xd8\xff"))
+		}
+	})
 	mux.HandleFunc("GET /jmap/session", k.session)
 	mux.HandleFunc("POST /jmap/api", k.api)
 	k.srv = httptest.NewServer(mux)
@@ -552,6 +581,40 @@ func TestKeelPeopleCards(t *testing.T) {
 	}
 	if status := api(t, c, "POST", "/api/people", map[string]any{"account": list[0].ID, "address": "no address"}, nil); status/100 != 4 {
 		t.Fatalf("bad address: %d", status)
+	}
+}
+
+// Pictures come through Petrel: only JPEGs of a sensible size, and none
+// where keel has none.
+func TestKeelPictures(t *testing.T) {
+	k := newFakeKeel(t)
+	k.env(t)
+	c := newClient(t)
+	k.signIn(t, c)
+	var list []app.Picture
+	if status := api(t, c, "GET", "/api/people/pictures", nil, &list); status != 200 {
+		t.Fatalf("pictures: %d", status)
+	}
+	if len(list) != 1 || !slices.Equal(list[0].Addresses, []string{"grace@keel.test", "g@keel.test"}) || !strings.Contains(list[0].URL, "user=usr_grace") {
+		t.Fatalf("pictures: %+v", list)
+	}
+	get := func(u string) *kittest.Page {
+		req, _ := http.NewRequest("GET", c.URL(u), nil)
+		return c.Do(req)
+	}
+	p := get(list[0].URL)
+	if p.Status != 200 || p.Body != "\xff\xd8\xff\xe0 a face" {
+		t.Fatalf("picture: %d %q", p.Status, p.Body)
+	}
+	for h, want := range map[string]string{"Content-Type": "image/jpeg", "X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=2592000, immutable"} {
+		if got := p.Header.Get(h); got != want {
+			t.Errorf("%s: %q", h, got)
+		}
+	}
+	for _, change := range [][2]string{{"usr_grace", "usr_page"}, {"usr_grace", "usr_large"}, {"usr_grace", "usr_svg"}, {"usr_grace", "..%2Fx"}, {"v=v1", "v=v2"}, {"account=", "account=9"}} {
+		if p := get(strings.Replace(list[0].URL, change[0], change[1], 1)); p.Status != 404 {
+			t.Errorf("%s: %d", change[1], p.Status)
+		}
 	}
 }
 

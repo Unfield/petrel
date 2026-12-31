@@ -644,6 +644,60 @@ test('hours, the first day of a week and the shortcuts are as the settings say',
 	await expect(heads).toContainText('May 30 – Jun 5, 2027');
 });
 
+test('colleagues are shown with their pictures, and with initials where one is missing', async () => {
+	const face = await page.evaluate(() => {
+		const c = Object.assign(document.createElement('canvas'), { width: 256, height: 256 });
+		const g = c.getContext('2d')!;
+		for (const [color, x, y, r] of [['#7cc4d8', 128, 128, 200], ['#3b2a22', 128, 96, 62], ['#e8b796', 128, 108, 50], ['#22577a', 128, 250, 84]] as const) {
+			g.fillStyle = color;
+			g.beginPath();
+			g.arc(x, y, r, 0, 7);
+			g.fill();
+		}
+		return c.toDataURL('image/jpeg').split(',')[1];
+	});
+	const at = (user: string) => `/api/people/picture?account=1&user=${user}&v=1`;
+	const junk = ((await (await page.request.get('/api/mail/messages?account=all&mailbox=junk&limit=5')).json()).messages as { from: { email: string }[] }[]).map((m) => m.from[0].email.toLowerCase());
+	expect(junk.length).toBeGreaterThan(0);
+	await page.route('**/api/people/pictures', (r) => r.fulfill({ json: [{ url: at('usr_mia'), addresses: junk }, { url: at('usr_mia'), addresses: ['mia.chen@northwind.test'] }, { url: at('usr_gone'), addresses: ['jonas.weber@northwind.test'] }] }));
+	await page.route('**/api/people/picture?*', (r) => (r.request().url().includes('usr_mia') ? r.fulfill({ contentType: 'image/jpeg', body: Buffer.from(face, 'base64') }) : r.fulfill({ status: 404 })));
+	await archive();
+	const of = (name: string) => rows().filter({ has: page.locator('.name', { hasText: name }) }).first();
+	const img = of('Mia Chen').locator('.av img');
+	await expect(img).toBeVisible();
+	await expect.poll(() => img.evaluate((i: HTMLImageElement) => i.naturalWidth)).toBe(256);
+	await expect(of('Jonas Weber').locator('.av')).toHaveText('JW');
+	await expect(of('Jonas Weber').locator('.av img')).toHaveCount(0);
+	// The check mark lies over the picture.
+	await of('Mia Chen').locator('.av-btn').click();
+	const top = await of('Mia Chen').locator('.av').evaluate((e) => {
+		const b = e.getBoundingClientRect();
+		return !!document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.closest('.chk');
+	});
+	expect(top).toBe(true);
+	await shot('pictures-list');
+	await of('Mia Chen').locator('.av-btn').click();
+	await of('Mia Chen').click();
+	const head = page.locator('.reader .msg-head, .msg-head').last();
+	await expect(head.locator('.av img')).toBeVisible();
+	await head.locator('.pc-trigger').hover();
+	await expect(page.getByTestId('person-card').locator('.av img')).toBeVisible();
+	await page.waitForTimeout(300);
+	await shot('pictures-mail');
+	await page.mouse.move(5, 5);
+	await page.goto('/mail?view=contacts&person=mia.chen@northwind.test');
+	await expect(page.locator('.av.huge img')).toBeVisible();
+	await shot('pictures-contact');
+	// In Spam nobody is taken for who they say they are.
+	const asked = page.waitForResponse('**/api/people/pictures');
+	await page.goto('/mail?folder=junk');
+	await asked;
+	await expect(rows().first()).toBeVisible();
+	await page.waitForTimeout(300);
+	await expect(page.locator('.list .av img')).toHaveCount(0);
+	await page.unrouteAll({ behavior: 'wait' });
+});
+
 test('Z undoes one move after another, at once, and Back finds the place in the list again', async () => {
 	await archive();
 	const subject = (n: number) => rows().nth(n).locator('.r-subj').textContent();

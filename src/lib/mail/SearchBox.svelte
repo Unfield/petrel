@@ -2,9 +2,9 @@
 	// The search box in the top bar. While typing it suggests people, past
 	// and saved searches and search words, as Gmail's does.
 	import { t } from '@ternkit/tern';
+	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
 	import SearchOptions from './SearchOptions.svelte';
-	import { hue, initials } from './util';
 	import { lastToken, operators, replaceLast, word } from './searchQuery';
 	import { ROLE_FOLDERS, type MailStore } from './store.svelte';
 
@@ -149,7 +149,7 @@
 			<div role="listbox" id="search-suggestions" aria-label={t('m.search')}>
 				{#each options as o, i (o.key)}
 					<button role="option" id="search-opt-{i}" aria-selected={i === at} class={['s-opt', { on: i === at }]} tabindex="-1" onclick={o.run}>
-						{#if o.email}<span class="av s-av" style:--h={hue(o.email)}>{initials(o.title)}</span>{:else}<span class="s-ic"><Icon name={o.icon!} size={16} /></span>{/if}
+						{#if o.email}<Avatar {store} email={o.email} name={o.title} size="28px" />{:else}<span class="s-ic"><Icon name={o.icon!} size={16} /></span>{/if}
 						<span class="search-q">{o.title}</span>{#if o.sub}<span class="s-sub">{o.sub}</span>{/if}
 					</button>
 				{/each}
@@ -172,6 +172,5 @@
 	.s-opt:hover, .s-opt.on { background: var(--surface-2); }
 	.search-hints .chip { font-family: inherit; }
 	.s-ic { width: 28px; display: grid; place-items: center; color: var(--text-3); flex: none; }
-	.s-av { width: 28px; height: 28px; font-size: 11px; flex: none; }
 	.s-sub { color: var(--text-3); font-size: 12.5px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>

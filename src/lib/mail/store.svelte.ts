@@ -416,6 +416,17 @@ export class MailStore {
 		show(got);
 	}
 
+	/** Where the pictures of colleagues are, by their addresses. */
+	#pictures = $state.raw(new Map<string, string>());
+	picture(email: string): string {
+		return this.#pictures.get(email.toLowerCase()) ?? '';
+	}
+	/** Asks which colleagues have a picture; without an answer it stays as it is. */
+	async loadPictures() {
+		const list = await api<{ url: string; addresses: string[] }[]>('/api/people/pictures').catch(() => null);
+		if (list) this.#pictures = new Map(list.flatMap((p) => p.addresses.map((a) => [a.toLowerCase(), p.url] as const)));
+	}
+
 	async loadAccounts() {
 		void this.loadAway();
 		void this.loadScheduled();

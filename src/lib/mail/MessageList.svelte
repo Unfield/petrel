@@ -2,6 +2,7 @@
 	import { dropTarget, startDrag } from './drag';
 	import { t, type MessageKey } from '@ternkit/tern';
 	import AwayBanner from './AwayBanner.svelte';
+	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
 	import { ask } from './question.svelte';
 	import { rest } from './warm';
@@ -15,7 +16,7 @@
 	import SnoozeMenu from './SnoozeMenu.svelte';
 	import { MailStore, ROLE_FOLDERS, SORTS } from './store.svelte';
 	import type { Item, SwipeAction } from './types';
-	import { dateGroup, display, first, fmtShort, fmtSize, hue, initials, locale } from './util';
+	import { dateGroup, display, first, fmtShort, fmtSize, locale } from './util';
 
 	let { store }: { store: MailStore } = $props();
 
@@ -338,7 +339,7 @@
 					onkeydown={(e) => e.key === 'Enter' && store.open(it.id)}
 				>
 					<button class="av-btn" onclick={(e) => toggle(e, it.id)} title={t('m.h.select')}>
-						<span class="av" style:--h={hue(p.email)}>{initials(p.name || p.email)}<span class="chk"><Icon name="check" size={14} /></span></span>
+						<Avatar {store} email={p.email} name={p.name} plain={it.latest.mailboxRole === 'junk'}><span class="chk"><Icon name="check" size={14} /></span></Avatar>
 					</button>
 					<div class="r-main">
 						<div class="r-from">

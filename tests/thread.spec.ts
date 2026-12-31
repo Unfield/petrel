@@ -539,7 +539,7 @@ test('in focus time new mail makes no notification until it is over', async () =
 		w.Notification = class { static permission = 'granted'; static requestPermission = async () => 'granted'; constructor(title: string, o?: { tag?: string }) { if (o?.tag === 'petrel-new-mail') w.shown.push(title); } close() {} };
 	});
 	const p = await ctx.newPage();
-	const mail = (n: number) => deliver({ From: `Mira ${n} <mira${n}@office.test>`, To: 'sam@petrel.test', Subject: `Focus ${n} ${tag}`, 'Message-ID': `<focus-${tag}-${n}@office.test>`, Date: new Date().toUTCString(), 'MIME-Version': '1.0', 'Content-Type': 'text/plain; charset=utf-8' }, 'Hello');
+	const mail = (n: number, ago = 0) => deliver({ From: `Mira ${n} <mira${n}@office.test>`, To: 'sam@petrel.test', Subject: `Focus ${n} ${tag}`, 'Message-ID': `<focus-${tag}-${n}@office.test>`, Date: new Date(Date.now() - ago).toUTCString(), 'MIME-Version': '1.0', 'Content-Type': 'text/plain; charset=utf-8' }, 'Hello');
 	const shown = () => p.evaluate(() => (window as unknown as { shown: string[] }).shown);
 	const hide = () => p.evaluate(() => Object.defineProperty(document, 'hidden', { get: () => true, configurable: true }));
 	const desktop = async (on: boolean) => {
@@ -600,6 +600,11 @@ test('in focus time new mail makes no notification until it is over', async () =
 	expect(old).toHaveLength(1);
 	await Promise.all([page.request.post('/api/mail/actions', { data: { action: 'read', ids: old }, headers: { origin: new URL(page.url()).origin } }), mail(3)]);
 	await expect.poll(shown, { timeout: 10_000 }).toContain('Mira 3');
+	// Also one that was on its way since before Petrel was opened.
+	const read = ((await (await page.request.get('/api/mail/messages?account=all&mailbox=inbox&unread=true&limit=50')).json()).messages as { id: string; subject: string }[]).filter((m) => m.subject === `Focus 2 ${tag}`).map((m) => m.id);
+	expect(read).toHaveLength(1);
+	await Promise.all([page.request.post('/api/mail/actions', { data: { action: 'read', ids: read }, headers: { origin: new URL(page.url()).origin } }), mail(4, 90e3)]);
+	await expect.poll(shown, { timeout: 10_000 }).toContain('Mira 4');
 	await desktop(false);
 	await ctx.close();
 });

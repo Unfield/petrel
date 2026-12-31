@@ -4,12 +4,13 @@
 	// gets name and address only.
 	import { t } from '@ternkit/tern';
 	import { HoverCard } from '@ternkit/tern/ui';
+	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Address, ProfileCard } from './types';
-	import { display, hue, initials } from './util';
+	import { display } from './util';
 
-	let { store, accountId, person, children }: { store: MailStore; accountId: number; person: Address; children: import('svelte').Snippet } = $props();
+	let { store, accountId, person, plain = false, children }: { store: MailStore; accountId: number; person: Address; plain?: boolean; children: import('svelte').Snippet } = $props();
 
 	let card = $state<ProfileCard | null>(null);
 	function load() {
@@ -50,7 +51,7 @@
 	{/snippet}
 	<div class="pc" data-testid="person-card">
 		<div class="pc-head">
-			<span class="av lg" style:--h={hue(email)}>{initials(name)}</span>
+			<Avatar {store} {email} {name} class="lg" {plain} />
 			<div class="pc-who">
 				<b title={name}>{name}</b>
 				{#if role}<div class="pc-role">{role}</div>{/if}
@@ -70,7 +71,7 @@
 			{#if card?.manager}
 				<div class="pc-section">
 					<div class="pc-label">{t('card.manager')}</div>
-					<div class="pc-row"><span class="av" style:--avatar="24px" style:--h={hue(card.manager.email)}>{initials(card.manager.name)}</span>{card.manager.name}</div>
+					<div class="pc-row"><Avatar {store} email={card.manager.email} name={card.manager.name} size="24px" />{card.manager.name}</div>
 				</div>
 			{/if}
 			{#if card?.direct_reports}<div class="pc-muted pc-section">{t('card.reports', { n: card.direct_reports })}</div>{/if}

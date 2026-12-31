@@ -6,12 +6,13 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import { birthdayText, readBirthday, writeBirthday } from './birthday';
 	import { apartPairs, byWeight, duplicates } from './duplicates';
+	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
 	import PointerMenu from './PointerMenu.svelte';
 	import { ask } from './question.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Contact, ContactDetails, ProfileCard, Summary } from './types';
-	import { display, fmtShort, hue, initials, locale } from './util';
+	import { display, fmtShort, locale } from './util';
 
 	let { store }: { store: MailStore } = $props();
 
@@ -371,7 +372,7 @@
 </script>
 
 {#snippet avatar(c: Contact, lg = false)}
-	<span class={['av', { huge: lg }]} style:--h={hue(c.email)}>{initials(nameOf(c))}{#if !lg}<span class="chk"><Icon name="check" size={16} /></span>{/if}</span>
+	<Avatar {store} email={c.email} name={nameOf(c)} class={lg ? 'huge' : ''}>{#if !lg}<span class="chk"><Icon name="check" size={16} /></span>{/if}</Avatar>
 {/snippet}
 
 <div class={['contacts', { wide, detail }]} bind:clientWidth={width}>
@@ -664,7 +665,7 @@
 	.person-body > *, .form > * { max-width: 640px; }
 	.hero { display: flex; gap: 18px; align-items: center; }
 	.hero > div { min-width: 0; }
-	.av.huge { --avatar: 72px; }
+	.contacts :global(.av.huge) { --avatar: 72px; }
 	h2 { margin: 0; font-size: 21px; font-weight: 680; letter-spacing: -.015em; overflow-wrap: anywhere; }
 	.hero p { margin: 3px 0 0; color: var(--text-2); overflow-wrap: anywhere; }
 	.pills .chip, .form .chip { max-width: 100%; height: auto; min-height: 28px; padding-block: 3px; border-radius: 14px; white-space: normal; overflow-wrap: anywhere; text-align: start; }
@@ -715,7 +716,7 @@
 	.form .acts { margin-top: 4px; }
 	@media (max-width: 720px) {
 		.person-body, .form { padding: 18px 16px 40px; }
-		.av.huge { --avatar: 56px; }
+		.contacts :global(.av.huge) { --avatar: 56px; }
 		h2 { font-size: 18px; }
 	}
 </style>

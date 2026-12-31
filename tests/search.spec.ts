@@ -258,7 +258,7 @@ test('folders in a search: in OR, left out, and offered by name', async () => {
 	};
 	await find('(in:sent roadmap) OR subject:INV-2048');
 	await expect(rows()).toHaveCount(2);
-	await find('roadmap -in:inbox');
+	await find('roadmap -in:inbox -in:drafts'); // another test may be writing an answer to it
 	await expect(rows()).toHaveCount(1);
 	await expect(rows().first()).toContainText('Sent');
 	await box().fill('roadmap in:se');

@@ -161,8 +161,9 @@
 				events?.close();
 				let ready = false;
 				events = new EventSource('/api/mail/events');
-				// Connected again, such as after sleep: what came meanwhile.
-				events.addEventListener('ready', () => (ready ? store.refreshSoon(300) : (ready = true)));
+				// Connected again, such as after sleep: what came meanwhile
+				// is told of like any other.
+				events.addEventListener('ready', () => (ready ? change() : (ready = true)));
 				// Given up on for good (signed out, or an update of Petrel): it's
 				// opened again once the server answers.
 				events.addEventListener('error', () => {
@@ -184,19 +185,23 @@
 					const list = await arrived();
 					// The count stays the same when one is read elsewhere just as
 					// another comes: what came since then is new all the same.
-					const since = Math.max(opened, Date.now() - 10 * 60e3);
+					// A message sent just before Petrel was opened may arrive after.
+					const since = Math.max(opened - 5 * 60e3, Date.now() - 10 * 60e3);
 					const fresh = list.filter((m) => !known.has(same(m)) && +new Date(m.date) > since);
 					// Only now: the list can have a message before word of it comes.
 					for (const m of [...list, ...store.messages]) known.add(same(m));
 					if (n <= 0) n = fresh.length;
 					if (n > 0) {
 						// Not over a note that is showing: its Undo would be gone.
-						if (!store.toast) store.notifyNews(n, list.slice(0, n));
-						desktop(list);
+						// What just came first, whenever it was sent.
+						const news = [...fresh, ...list.filter((m) => !fresh.includes(m))];
+						if (!store.toast) store.notifyNews(n, news.slice(0, n));
+						desktop(news);
 					}
 				}, 400);
 			};
 			listen();
+			void arrived().then((l) => l.forEach((m) => known.add(same(m))));
 		} else if (new URLSearchParams(location.search).get('view') === 'contacts') store.fromURL(new URL(location.href));
 		// Back and forward show what their address asks for.
 		// The router needn't load anything for them.
@@ -326,7 +331,11 @@
 		}
 		if (upcoming.some((e) => e.focus) && !store.calendars.length) await store.loadCalendars().catch(() => {});
 		focus();
-		if (held && !store.focusUntil) desktop(await arrived());
+		if (held && !store.focusUntil) {
+			const list = await arrived();
+			held = false;
+			if (list.length) desktop(list); // else all of it is read by now
+		}
 		let seen: Record<string, number> = {};
 		try {
 			seen = JSON.parse(localStorage.getItem('petrel-reminded') ?? '{}');
@@ -373,6 +382,11 @@
 			}
 		}
 	}
+	onMount(() => {
+		void store.loadPictures();
+		const every = setInterval(() => !document.hidden && store.loadPictures(), 30 * 60e3);
+		return () => clearInterval(every);
+	});
 	onMount(() => {
 		const first = setTimeout(remind, 5000);
 		const every = setInterval(remind, 60e3);
@@ -636,7 +650,7 @@
 		menu="always"
 		menuOpen={mobile ? store.ui.drawer : !store.prefs.rail}
 		onmenu={() => (mobile ? (store.ui.drawer = !store.ui.drawer) : store.setPref('rail', !store.prefs.rail))}
-		user={{ name: user.name, email: user.email }}
+		user={{ name: user.name, email: user.email, image: store.picture(user.email) || null }}
 		account={accountItems}
 		signOut={signOut}
 		theme={{ value: store.prefs.mode, onchange: (v) => store.setPref('mode', v) }}
