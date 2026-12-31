@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.46.0] - 2026-12-31
+
 ### Added
 
 - Snooze and Send later take a time as you type it: “Fri 9 am”, “in 2 hours”, “3 days”, and the same in German.
@@ -1202,7 +1204,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.45.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.46.0...HEAD
+[0.46.0]: https://github.com/Unfield/petrel/compare/v0.45.0...v0.46.0
 [0.45.0]: https://github.com/Unfield/petrel/compare/v0.44.0...v0.45.0
 [0.44.0]: https://github.com/Unfield/petrel/compare/v0.43.0...v0.44.0
 [0.43.0]: https://github.com/Unfield/petrel/compare/v0.42.0...v0.43.0
