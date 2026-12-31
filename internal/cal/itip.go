@@ -15,7 +15,8 @@ type Invite struct {
 	Event  Event  `json:"event"`
 }
 
-// ParseInvite reads a text/calendar part.
+// ParseInvite reads a text/calendar part. A file that isn't about one event
+// of one organizer is no invitation (RFC 5546, 3.2), but one of events.
 func ParseInvite(data []byte) (*Invite, *ical.Calendar, error) {
 	c, err := Decode(data)
 	if err != nil {
@@ -24,6 +25,9 @@ func ParseInvite(data []byte) (*Invite, *ical.Calendar, error) {
 	inv := &Invite{}
 	inv.Method, _ = c.Props.Text(ical.PropMethod)
 	inv.Method = strings.ToUpper(inv.Method)
+	if !oneEvent(c) {
+		inv.Method = ""
+	}
 	for _, ch := range c.Children {
 		if ch.Name == ical.CompEvent && ch.Props.Get(ical.PropRecurrenceID) == nil {
 			inv.Event = read(ch)
@@ -39,6 +43,35 @@ func ParseInvite(data []byte) (*Invite, *ical.Calendar, error) {
 		}
 	}
 	return nil, nil, ErrNoCalendar
+}
+
+// oneEvent tells whether all in a calendar file is one event, or dates of it,
+// of one organizer. What is shown of it, who may change it and what goes in
+// the calendar could each be read from another one otherwise.
+func oneEvent(c *ical.Calendar) bool {
+	var first *ical.Component
+	by := func(ev *ical.Component) string {
+		if p := ev.Props.Get(ical.PropOrganizer); p != nil {
+			return person(p).Email
+		}
+		return ""
+	}
+	whole := 0
+	for _, ch := range c.Children {
+		if ch.Name != ical.CompEvent {
+			continue
+		}
+		if ch.Props.Get(ical.PropRecurrenceID) == nil {
+			whole++
+		}
+		if first == nil {
+			first = ch
+		}
+		if uidOf(ch) != uidOf(first) || by(ch) != by(first) || whole > 1 {
+			return false
+		}
+	}
+	return true
 }
 
 // Answers are the participation statuses a reply can give.

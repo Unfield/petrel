@@ -643,7 +643,7 @@ func (m *MailAccounts) TakeProposal(ctx context.Context, userID int64, message, 
 	if err != nil {
 		return err
 	}
-	inv, _, err := cal.ParseInvite(data)
+	inv, raw, err := cal.ParseInvite(data)
 	if err != nil || inv.Method != "COUNTER" || inv.Event.UID == "" || inv.Event.Organizer == nil || inv.Event.AllDay {
 		return kit.Error(http.StatusBadRequest, tr(ctx, "e.calNotProposal"))
 	}
@@ -659,6 +659,13 @@ func (m *MailAccounts) TakeProposal(ctx context.Context, userID int64, message, 
 	client, cals, err := m.calClient(ctx, userID, account)
 	if err != nil {
 		return calError(ctx, err)
+	}
+	held, err := client.Held(ctx, cals, raw)
+	if err != nil {
+		return calError(ctx, err)
+	}
+	if held.Other(raw) != "" {
+		return kit.Error(http.StatusBadRequest, tr(ctx, "e.calNotProposal"))
 	}
 	if err := client.Move(ctx, cals, inv.Event.UID, inv.Event.Start, inv.Event.End); err != nil {
 		return calError(ctx, err)
@@ -742,7 +749,13 @@ func (m *MailAccounts) RespondInvite(ctx context.Context, userID int64, message,
 	if calErr == nil && len(cals) > 0 {
 		held, calErr = client.Held(ctx, cals, raw)
 	}
-	byServer := calErr == nil && other == nil && strings.TrimSpace(note) == "" && strings.EqualFold(me, acc.Email) && client.Replies(ctx, held, raw, me, status)
+	// Someone else's event with the same ID: theirs doesn't take its place,
+	// and my no isn't one to the other.
+	theirs := held.Other(raw)
+	if theirs != "" && status != "DECLINED" {
+		return kit.Error(http.StatusConflict, tr(ctx, "e.calOther", map[string]any{"email": theirs}))
+	}
+	byServer := calErr == nil && theirs == "" && other == nil && strings.TrimSpace(note) == "" && strings.EqualFold(me, acc.Email) && client.Replies(ctx, held, raw, me, status)
 	if byServer {
 		if err := client.TakeInto(ctx, cals, held, raw, me, name, status); err != nil {
 			return calError(ctx, err)
@@ -754,7 +767,7 @@ func (m *MailAccounts) RespondInvite(ctx context.Context, userID int64, message,
 		_, _ = m.db.ExecContext(ctx, `INSERT OR REPLACE INTO invite_answers (user_id, account_id, message_id, status, created_at) VALUES (?, ?, ?, ?, ?)`,
 			userID, account, receiptKey(msg), status, time.Now().Unix())
 	}
-	if byServer || client == nil || len(cals) == 0 {
+	if byServer || theirs != "" || client == nil || len(cals) == 0 {
 		return nil // answered, and in the calendar if there is one
 	}
 	if calErr != nil {

@@ -22,6 +22,13 @@
 	const zone = $derived(ev.allDay ? { timeZone: 'UTC' } : {});
 	const fmt = (o: Intl.DateTimeFormatOptions, d: Date) => new Intl.DateTimeFormat(locale(), o).format(d);
 	const guest = $derived(ev.attendees?.[0]);
+	/** With the address where the message is from someone else: anyone can
+	 *  write any name into an invitation. */
+	const organizer = $derived.by(() => {
+		const { name, email } = ev.organizer ?? { email: '' };
+		const from = store.full.get(id)?.from?.[0]?.email;
+		return name && name !== email && from?.toLowerCase() !== email.toLowerCase() ? `${name} (${email})` : name || email;
+	});
 	const kind = $derived.by(() => {
 		const name = guest?.name || guest?.email || '';
 		if (inv.method === 'CANCEL') return t('cal.cancelled');
@@ -94,7 +101,7 @@
 		{#if repeats}<span class="rep"><Icon name="repeat" size={14} />{repeats}</span>{/if}
 		{#if was?.location && was.location !== ev.location}{@render before(was.location)}{/if}
 		{#if ev.location}<span class={{ fresh: was && was.location !== ev.location }}>{#each linkParts(ev.location) as p, i (i)}{#if p.link}<a href={p.x} target="_blank" rel="noopener noreferrer">{p.x}</a>{:else}{p.x}{/if}{/each}</span>{/if}
-		{#if ev.organizer && (inv.method === 'REQUEST' || inv.method === 'CANCEL')}<span>{t('cal.organizer')}: {ev.organizer.name || ev.organizer.email}</span>{/if}
+		{#if ev.organizer && (inv.method === 'REQUEST' || inv.method === 'CANCEL')}<span>{t('cal.organizer')}: {organizer}</span>{/if}
 		{#if guests.length > 1}<span data-testid="invite-guests">{t('cal.guests')}: {who.join(', ')}{#if who.length < guests.length}{' '}<button class="more" onclick={() => (all = true)}>{t('cal.more', { n: guests.length - who.length })}</button>{/if}</span>{/if}
 		{#if files.length}<div class="files"><EventFiles {store} {files} /></div>{/if}
 		{#if inv.checked && (inv.method === 'REQUEST' || inv.status !== 'ACCEPTED')}<Overlaps titles={inv.conflicts ?? []} test="invite" />{/if}

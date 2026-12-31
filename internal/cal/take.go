@@ -88,6 +88,18 @@ func (c *Client) Held(ctx context.Context, calendars []Calendar, inv *ical.Calen
 	return Held{o}, err
 }
 
+// Other is who organizes the event my calendars have, when inv has its ID but
+// is from someone else, or "".
+func (h Held) Other(inv *ical.Calendar) string {
+	if h.o == nil {
+		return ""
+	}
+	if by := organizerOf(h.o.data); !strings.EqualFold(by, organizerOf(inv)) {
+		return by
+	}
+	return ""
+}
+
 // Replies tells whether the server itself will mail the organizer when my
 // answer to inv is put into the event it has, so that mine isn't a second
 // one: servers that schedule do when my status on the whole event changes

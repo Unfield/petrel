@@ -1490,7 +1490,8 @@
 		"bookPast": "This booking has already started.",
 		"sweepDays": "Choose after how many days the mail goes.",
 		"sweepMany": "That’s as many senders as Petrel can keep sweeping. Stop one first, in Settings › Mailboxes.",
-		"cantStrip": "The attachments can’t be removed from this message."
+		"cantStrip": "The attachments can’t be removed from this message.",
+		"calOther": "Your calendar has this event from {email}, and this invitation is from someone else. Delete the event first if the new one is right."
 	},
 	"acc": {
 		"settings": {

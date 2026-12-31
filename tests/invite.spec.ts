@@ -409,6 +409,43 @@ test('a changed invitation says what changed, and the calendar follows', async (
 	expect(new Date((await mine(`eve-${tag}`))[0].start)).toEqual(to);
 });
 
+test('nobody changes an event that is someone else’s', async () => {
+	const at = day(12, 9), late = day(12, 15);
+	const lines = (by: string, when: Date, more: string[] = []) => [`UID:boss-${tag}`, `DTSTART:${utc(when)}`, `DTEND:${utc(new Date(+when + 3600e3))}`, `SUMMARY:Review ${tag}`, `ORGANIZER;CN=The Boss:mailto:${by}`, 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:empty@petrel.test', ...more];
+	const mine = async () => (await events(day(11, 0), day(14, 0))).filter((e) => e.uid === `boss-${tag}`).map((e) => new Date(e.start).toISOString());
+	const PLAIN = '';
+	await arrive(`Boss ${tag}`, 'REQUEST', ics('REQUEST', lines('boss@example.com', at)), PLAIN);
+	await expect(card()).toContainText('Organizer: The Boss (boss@example.com)');
+	const said = page.waitForResponse('**/api/cal/respond');
+	await card().getByRole('button', { name: 'Yes' }).click();
+	expect((await said).ok()).toBe(true);
+	expect(await mine()).toEqual([at.toISOString()]);
+	// Two events in one file: Mia's own, which she may change, and one that
+	// passes for the boss's.
+	const both = ics('REQUEST', [...lines('boss@example.com', at), `RECURRENCE-ID:${utc(at)}`, 'SEQUENCE:5', 'END:VEVENT', 'BEGIN:VEVENT', 'DTSTAMP:20261201T000000Z', ...lines('mia@example.com', late), 'SEQUENCE:5']);
+	await arrive(`Both ${tag}`, 'REQUEST', both);
+	await page.waitForTimeout(700); // it would be taken over by itself
+	expect(await mine()).toEqual([at.toISOString()]);
+	await expect(card().getByRole('button', { name: 'Yes' })).toHaveCount(0);
+	// An invitation of hers that has the ID of the boss's.
+	await arrive(`Same ${tag}`, 'REQUEST', ics('REQUEST', lines('mia@example.com', late, ['SEQUENCE:6'])));
+	await card().getByRole('button', { name: 'Yes' }).click();
+	await expect(page.locator('.toast.show:not(.news)')).toContainText('from boss@example.com');
+	await shot('others');
+	expect(await mine()).toEqual([at.toISOString()]);
+	const no = page.waitForResponse('**/api/cal/respond');
+	await card().getByRole('button', { name: 'No', exact: true }).click();
+	expect((await no).ok()).toBe(true);
+	const [e] = (await events(day(11, 0), day(14, 0))).filter((x) => x.uid === `boss-${tag}`) as (Ev & { attendees: { email: string; status: string }[] })[];
+	expect(e.attendees.find((x) => x.email === 'empty@petrel.test')!.status).toBe('ACCEPTED');
+	// Another time for it isn't mine to take.
+	await arrive(`Counter ${tag}`, 'COUNTER', ics('COUNTER', lines('empty@petrel.test', late)));
+	const took = page.waitForResponse('**/api/cal/proposal');
+	await card().getByRole('button', { name: 'Use this time' }).click();
+	expect((await took).status()).toBe(400);
+	expect(await mine()).toEqual([at.toISOString()]);
+});
+
 test('an answer shows how everyone answered, and the others are reminded', async () => {
 	const at = day(10, 9);
 	const headers = { 'Content-Type': 'text/calendar', Authorization: 'Basic ' + Buffer.from('empty@petrel.test:petrel').toString('base64') };

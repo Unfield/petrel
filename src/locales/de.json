@@ -1490,7 +1490,8 @@
 		"bookPast": "Dieser Termin hat schon begonnen.",
 		"sweepDays": "Wähle, nach wie vielen Tagen die E-Mails verschwinden.",
 		"sweepMany": "Mehr Absender kann Petrel nicht aufräumen. Beende erst einen, unter Einstellungen › Postfächer.",
-		"cantStrip": "Aus dieser Nachricht lassen sich die Anhänge nicht entfernen."
+		"cantStrip": "Aus dieser Nachricht lassen sich die Anhänge nicht entfernen.",
+		"calOther": "In deinem Kalender steht dieser Termin von {email}, die Einladung ist aber von jemand anderem. Lösch den Termin zuerst, wenn die neue stimmt."
 	},
 	"acc": {
 		"settings": {
