@@ -55,19 +55,28 @@
 		naming = null;
 		if (!n || id === null) return;
 		if (id === '') {
-			const made = acc && (await store.folderOp('create', { account: acc.id, name: n }));
-			if (made) store.go(made);
+			if (acc) await makeFolder(id, n, acc);
 			return;
 		}
 		const folder = id.slice('ren:c:'.length);
 		const a = store.accounts.find((x) => x.mailboxes.some((b) => b.id === folder));
 		if (!a) return;
 		if (id.startsWith('ren:')) {
-			if (a.mailboxes.find((b) => b.id === folder)?.name !== n) await store.folderOp('rename', { folder, name: n });
-		} else {
-			const made = await store.folderOp('create', { account: a.id, name: n, parent: folder });
-			if (made) store.go(made, acc?.id === a.id ? store.account : a.id);
-		}
+			if (a.mailboxes.find((b) => b.id === folder)?.name !== n && (await store.folderOp('rename', { folder, name: n })) === undefined) again(id, n);
+		} else await makeFolder(id, n, a, folder);
+	}
+	/** Opens it once it's there, unless another list was opened meanwhile. */
+	async function makeFolder(id: string, n: string, a: Account, parent?: string) {
+		const at = () => [store.view, store.query(), store.openId].join();
+		const from = at();
+		const made = await store.folderOp('create', { account: a.id, name: n, parent });
+		if (made === undefined) again(id, n);
+		else if (made && at() === from) store.go(made, !parent || acc?.id === a.id ? store.account : a.id);
+	}
+	/** What was typed stays when the server doesn't take it, unless something
+	 *  else is being written by now. */
+	function again(id: string, n: string) {
+		if (naming === null && !document.activeElement?.closest('input, textarea, [contenteditable]')) startNaming(id, n);
 	}
 
 	// ─── The user's own folders, as a tree ─────────────────
@@ -80,7 +89,7 @@
 	}
 	/** Those in sight, a closed one with what is unread inside it. */
 	const treeOf = (a: Account) => {
-		const all = folderTree(a.mailboxes);
+		const all = folderTree(a.mailboxes, true);
 		const hidden = new Set(all.filter((x) => shut.has(x.box.id)).flatMap((x) => x.inside.map((b) => b.id)));
 		return all.filter((x) => !hidden.has(x.box.id)).map((x) => ({ ...x, n: x.box.unread + (shut.has(x.box.id) ? x.inside.reduce((n, b) => n + b.unread, 0) : 0) }));
 	};
@@ -307,19 +316,20 @@
 			{:else}
 				<!-- svelte-ignore a11y_no_static_element_interactions -->
 				<div
-					class={['folder-row tree', { onto: onto === b.id }]}
+					class={['folder-row tree', { onto: onto === b.id, making: b.making }]}
+					aria-busy={b.making}
 					style:--d={x.depth}
 					data-folder={key}
-					draggable={a.protocol !== 'pop3'}
+					draggable={a.protocol !== 'pop3' && !b.making}
 					ondragstart={(e) => ((carried = { id: b.id, a }), e.dataTransfer?.setData('text/plain', b.name))}
 					ondragend={() => ((carried = null), (onto = ''))}
 					{...intoFolder(a, b.id)}
 				>
 					{#if x.inside.length}<button class={['twisty', { open }]} onclick={() => toggleShut(b.id)} title={open ? t('m.hideFolders') : t('m.showFolders')} aria-label="{open ? t('m.hideFolders') : t('m.showFolders')}: {b.name}" aria-expanded={open}><Icon name="down" size={14} /></button>{/if}
-					<button {@attach dropTarget({ store, target: b.id })} {@attach rest(() => store.warmList({ folder: b.id, account: a.id }))} class={['nav-item', { kid: list === 'k:', active: store.view === 'mail' && here === b.id && (list === 'c:' || store.account === a.id), 'has-unread': x.n > 0 }]} title={x.path} onclick={() => store.go(b.id, list === 'c:' ? store.account : a.id)}>
+					<button {@attach dropTarget({ store, target: b.id })} {@attach rest(() => !b.making && store.warmList({ folder: b.id, account: a.id }))} class={['nav-item', { kid: list === 'k:', active: store.view === 'mail' && here === b.id && (list === 'c:' || store.account === a.id), 'has-unread': x.n > 0 }]} title={x.path} disabled={b.making} onclick={() => store.go(b.id, list === 'c:' ? store.account : a.id)}>
 						<Icon name="folder" size={list === 'k:' ? 16 : undefined} /><span class="label">{b.name}</span>{#if x.n}<span class="count">{x.n}</span>{/if}
 					</button>
-					{@render more(key, ownMenu(a, x, key))}
+					{#if !b.making}{@render more(key, ownMenu(a, x, key))}{/if}
 				</div>
 			{/if}
 			{#if naming === 'sub:' + key}{@render nameForm(x.depth + 1)}{/if}
@@ -861,6 +871,7 @@
 		border-radius: 2px;
 	}
 	/* Folders inside others, each a step further in. */
+	.making { opacity: 0.6; }
 	.tree .nav-item, .naming.tree { padding-inline-start: calc(14px + var(--d) * 16px); }
 	.kids .tree .nav-item, .kids .naming.tree { padding-inline-start: calc(34px + var(--d) * 16px); }
 	.tree .twisty { inset-inline-start: calc(-6px + var(--d) * 16px); }

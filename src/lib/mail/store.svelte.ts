@@ -3,7 +3,7 @@ import { emailsOn, formatAddresses, withCopy } from './addresses';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
 import { word } from './searchQuery';
-import type { Invite, BookingPage, Signature, Vip, Contact, Account, Attachment, Busy, ProfileCard, CalEvent, EventFile, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, WorkPlace, StandingSweep, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule, Proposal, Feed } from './types';
+import type { Mailbox, Invite, BookingPage, Signature, Vip, Contact, Account, Attachment, Busy, ProfileCard, CalEvent, EventFile, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, WorkPlace, StandingSweep, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule, Proposal, Feed } from './types';
 import { cidIn, dataURL, emlName, inText, display, escapeHTML, quoteHeader, signatureBlock, signatureOf, dressed, locale, writeStyle, ymd, folderTree, keywordOf, type OwnFolder } from './util';
 import { unnamed } from './held';
 import { findWhen } from './when';
@@ -467,7 +467,7 @@ export class MailStore {
 		void this.loadFollowUps();
 		void this.loadTasks();
 		try {
-			await this.#newest('accounts', () => api<Account[]>('/api/mail/accounts'), (l) => (this.accounts = l));
+			await this.#newest('accounts', () => api<Account[]>('/api/mail/accounts'), (l) => this.#gotAccounts(l));
 		} catch (e) {
 			if (unreached(e)) return; // said above everything, once
 			this.notify(t('m.t.error', { x: (e as Error).message }), undefined, true);
@@ -2512,25 +2512,81 @@ export class MailStore {
 		void this.loadList({ silent: true });
 	}
 
-	/** Makes, renames, moves, deletes, empties or marks a folder as read.
+	/** The mailboxes as the server last had them, and what is being done to
+	 * their folders: that shows at once, also in a list from before. */
+	#asServed: Account[] = [];
+	#folderEdits = new Map<number, (l: Account[]) => Account[]>();
+	#folderEdit = 0;
+	/** The IDs that renamed and moved folders have by now. */
+	#folderIds = new Map<string, string>();
+	#folderNow(id: string): string {
+		for (let n = 0; n < 50 && this.#folderIds.has(id); n++) id = this.#folderIds.get(id)!;
+		return id;
+	}
+	#gotAccounts(list: Account[]) {
+		this.#asServed = list;
+		// An ID that is there is that folder's, also if another had it once.
+		for (const a of list) for (const b of a.mailboxes) this.#folderIds.delete(b.id);
+		this.accounts = [...this.#folderEdits.values()].reduce((l, edit) => edit(l), list);
+	}
+
+	/** What an operation makes of the folders. Done twice, it's the same. */
+	#edited(op: 'create' | 'rename' | 'move' | 'delete' | 'empty' | 'readAll', args: { folder?: string; parent?: string; name?: string }, account: number, n: number) {
+		const is = (b: Mailbox, id = '') => !!id && (b.id === id || b.id === this.#folderNow(id));
+		const boxes = (all: Mailbox[]): Mailbox[] => {
+			const parent = all.find((b) => is(b, args.parent))?.id;
+			const name = args.name ?? '';
+			if (op === 'create') {
+				const there = all.some((b) => !b.role && b.name === name && (parent ? b.parent === parent : !all.some((x) => !x.role && x.id === b.parent)));
+				return there ? all : [...all, { id: `${account}~new-${n}`, name, role: '', total: 0, unread: 0, parent, making: true }];
+			}
+			if (op === 'delete') {
+				const gone = folderTree(all, true).find((x) => is(x.box, args.folder));
+				return gone ? all.filter((b) => b !== gone.box && !gone.inside.includes(b)) : all;
+			}
+			const change = { rename: { name }, move: { parent }, empty: { total: 0, unread: 0 }, readAll: { unread: 0 } }[op];
+			return all.map((b) => (is(b, args.folder) ? { ...b, ...change } : b));
+		};
+		return (l: Account[]) => l.map((a) => (a.id === account ? { ...a, mailboxes: boxes(a.mailboxes) } : a));
+	}
+
+	/** Makes, renames, moves, deletes, empties or marks a folder as read. It
+	 * shows at once, and goes back if the server says no.
 	 * Answers the folder's ID, if it has a new one; undefined if it failed. */
-	async folderOp(op: 'create' | 'rename' | 'move' | 'delete' | 'empty' | 'readAll', args: { account?: number; folder?: string; parent?: string; name?: string }) {
-		// With another name or place, it and what's inside may have other IDs.
-		const boxes = this.accounts.find((a) => a.mailboxes.some((b) => b.id === args.folder))?.mailboxes ?? [];
-		const was = folderTree(boxes).find((x) => x.box.id === args.folder);
+	async folderOp(op: 'create' | 'rename' | 'move' | 'delete' | 'empty' | 'readAll', args: { account?: number; folder?: string; parent?: string; name?: string }): Promise<string | undefined> {
+		const of = args.account ? this.accountById(args.account) : this.accounts.find((a) => a.mailboxes.some((b) => b.id === args.folder));
+		const n = ++this.#folderEdit;
+		const edit = this.#edited(op, args, of?.id ?? 0, n);
+		const tree = folderTree(of?.mailboxes ?? []).find((x) => x.box.id === args.folder);
+		this.#folderEdits.set(n, edit);
+		this.accounts = edit(this.accounts);
+		if (op === 'delete' && tree && [tree.box, ...tree.inside].some((b) => b.id === this.folder)) this.go('inbox');
+		if (op === 'readAll') this.#patch(this.messages.filter((m) => m.mailboxId === args.folder && !m.seen).map((m) => m.id), { seen: true });
 		try {
-			const res = await post<{ folder?: string; changed: number; filters?: number; filtersFailed?: boolean }>('/api/mail/folders', { op, ...args });
-			// The folder list first, so the new name is there to go to.
-			if (op === 'create' || op === 'rename' || op === 'move' || op === 'delete') await this.loadAccounts();
-			if (op === 'delete' && was && [was.box, ...was.inside].some((b) => b.id === this.folder)) this.go('inbox');
-			if ((op === 'rename' || op === 'move') && was && res.folder) this.#moved(was, res.folder);
-			const said = t(`m.fo.done.${op}` as MessageKey, { n: res.changed });
-			if (res.filtersFailed) this.notify(`${said}. ${t('m.fo.filtersFailed')}`, undefined, true);
-			else if (op === 'delete' && res.filters) this.notify(`${said}. ${t('m.fo.filtersOff', { n: res.filters })}`, undefined, false, 8000);
-			else this.notify(said);
-			this.refreshSoon(200);
-			return res.folder ?? '';
+			// One after the other: the next may be about what this one changes.
+			return await inTurn(['folders ' + of?.id], async (closing) => {
+				const folder = args.folder && this.#folderNow(args.folder);
+				// With another name or place, it and what's inside may have other IDs.
+				const was = folderTree(this.#asServed.find((a) => a.id === of?.id)?.mailboxes ?? []).find((x) => x.box.id === folder);
+				const res = await post<{ folder?: string; changed: number; filters?: number; filtersFailed?: boolean }>('/api/mail/folders', { op, ...args, folder, parent: args.parent && this.#folderNow(args.parent) }, closing);
+				if ((op === 'rename' || op === 'move') && folder && res.folder && res.folder !== folder) {
+					this.#folderIds.delete(res.folder);
+					this.#folderIds.set(folder, res.folder);
+				}
+				// The folder list first, so the new name is there to go to.
+				if (op === 'create' || op === 'rename' || op === 'move' || op === 'delete') await this.loadAccounts();
+				this.#folderEdits.delete(n);
+				if ((op === 'rename' || op === 'move') && was && res.folder) this.#moved(was, res.folder);
+				const said = t(`m.fo.done.${op}` as MessageKey, { n: res.changed });
+				if (res.filtersFailed) this.notify(`${said}. ${t('m.fo.filtersFailed')}`, undefined, true);
+				else if (op === 'delete' && res.filters) this.notify(`${said}. ${t('m.fo.filtersOff', { n: res.filters })}`, undefined, false, 8000);
+				else this.notify(said);
+				this.refreshSoon(200);
+				return res.folder ?? '';
+			});
 		} catch (e) {
+			this.#folderEdits.delete(n);
+			this.#gotAccounts(this.#asServed);
 			this.#failed(e);
 		}
 	}
@@ -2545,6 +2601,11 @@ export class MailStore {
 			const to = all.find((x) => x.path === top + (b.path ?? '').slice((was.box.path ?? '').length));
 			if (to) now.set(b.id, to.id);
 		}
+		for (const [from, to] of now)
+			if (from !== to) {
+				this.#folderIds.delete(to);
+				this.#folderIds.set(from, to);
+			}
 		const { favorites, quickSteps } = this.prefs;
 		if (favorites?.some((f) => (now.get(f.f) ?? f.f) !== f.f) || quickSteps?.some((s) => s.move && (now.get(s.move) ?? s.move) !== s.move)) {
 			this.prefs = {
@@ -2555,7 +2616,12 @@ export class MailStore {
 			this.savePrefs();
 		}
 		const open = now.get(this.folder);
-		if (open && open !== this.folder) this.go(open);
+		if (!open || open === this.folder) return;
+		if (this.openId || this.view !== 'mail') return this.go(open);
+		// The same list, still there: only its messages have other IDs.
+		this.folder = open;
+		this.checked.clear();
+		void this.loadList({ silent: true });
 	}
 
 	#failed(e: unknown) {
@@ -3601,7 +3667,7 @@ export class MailStore {
 				const list = (await res.json()) as Account[];
 				// Someone else signed in: their mail, from the start.
 				if (this.net === 'signedout' && this.accounts.length && !list.some((a) => this.accountById(a.id))) return location.reload();
-				this.accounts = list;
+				this.#gotAccounts(list);
 			} else if (res.status === 401) net = 'signedout';
 		} catch {
 			/* still offline */

@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- Folders are made, renamed, moved, deleted, emptied and marked as read at once, without waiting for the server. If it says no, they go back, and the name you typed is still there to change.
+
+### Fixed
+
+- A new folder no longer opens by itself when you went somewhere else while it was being made.
+- Renaming or moving a folder twice in a row works while the first change is still on its way.
+- The list stays in place when the open folder is renamed or moved.
+
 ## [0.55.3] - 2026-12-31
 
 ### Security

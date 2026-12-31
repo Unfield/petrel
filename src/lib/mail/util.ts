@@ -312,9 +312,10 @@ export function keepFiles(e: DragEvent) {
 export type OwnFolder = { box: Mailbox; depth: number; path: string; inside: Mailbox[] };
 
 /** The user's own folders as a tree, each followed by what's inside it.
- * What is in a standard folder stands at the top. */
-export function folderTree(boxes: Mailbox[]): OwnFolder[] {
-	const own = boxes.filter((b) => !b.role);
+ * What is in a standard folder stands at the top. One still being made can
+ * only be looked at. */
+export function folderTree(boxes: Mailbox[], making = false): OwnFolder[] {
+	const own = boxes.filter((b) => !b.role && (making || !b.making));
 	const ids = new Set(own.map((b) => b.id));
 	const by = (a: Mailbox, b: Mailbox) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
 	const walk = (list: Mailbox[], depth: number, path: string): OwnFolder[] =>

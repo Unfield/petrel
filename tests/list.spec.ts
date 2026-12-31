@@ -726,6 +726,94 @@ test('folders inside others: made, closed, moved, found and deleted', async () =
 	await page.getByRole('button', { name: 'Cancel' }).click();
 });
 
+test('folders change at once, one after the other, and go back if they can’t', async () => {
+	const side = page.locator('nav.sidebar');
+	const x = randomUUID().slice(0, 4);
+	const item = (path: string) => side.locator(`.folder-row.tree .nav-item[title="${path}"]`);
+	const choose = async (path: string, what: string) => {
+		await item(path).click({ button: 'right' });
+		await side.getByRole('menuitem', { name: what }).click();
+	};
+	const type = async (name: string) => {
+		await page.keyboard.press('ControlOrMeta+a');
+		await page.keyboard.type(name);
+		await page.keyboard.press('Enter');
+	};
+	const quick = { timeout: 700 };
+	let release = () => {};
+	let held = Promise.resolve();
+	const hold = () => (held = new Promise<void>((done) => (release = done)));
+	const asked: { op: string; folder?: string; name?: string }[] = [];
+	let refuse = false;
+	await page.route('**/api/mail/folders', async (route) => {
+		asked.push(route.request().postDataJSON());
+		await held;
+		if (refuse) return route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: 'Not today' }) });
+		await route.continue();
+	});
+	await page.goto('/mail');
+	// Made: there at once, to be opened once the server has it.
+	hold();
+	await side.getByRole('button', { name: 'New folder' }).click();
+	await type(`Quick ${x}`);
+	await expect(item(`Quick ${x}`)).toBeVisible(quick);
+	await expect(item(`Quick ${x}`)).toBeDisabled();
+	await shot('folder-making');
+	// Elsewhere by then: it doesn't open by itself.
+	await side.locator('.nav-item[title="Sent"]').click();
+	release();
+	await expect(item(`Quick ${x}`)).toBeEnabled();
+	await expect(page.locator('.toast.show:not(.news)')).toContainText('Folder created');
+	await expect(side.locator('.nav-item[title="Sent"]')).toHaveClass(/active/);
+	// Renamed twice while the first is on its way, with the folder open.
+	await item(`Quick ${x}`).click();
+	await expect(item(`Quick ${x}`)).toHaveClass(/active/);
+	hold();
+	asked.length = 0;
+	await choose(`Quick ${x}`, 'Rename');
+	await type(`Second ${x}`);
+	await expect(item(`Second ${x}`)).toBeVisible(quick);
+	await expect(item(`Quick ${x}`)).toHaveCount(0);
+	await choose(`Second ${x}`, 'Rename');
+	await type(`Third ${x}`);
+	await expect(item(`Third ${x}`)).toBeVisible(quick);
+	expect(asked).toHaveLength(1);
+	release();
+	await expect.poll(() => asked.length).toBe(2);
+	const names = async () => ((await (await page.request.get('/api/mail/accounts')).json()) as { mailboxes: { name: string }[] }[]).flatMap((a) => a.mailboxes.map((b) => b.name)).filter((n) => n.includes(x));
+	await expect.poll(names).toEqual([`Third ${x}`]);
+	expect(asked[1].folder).not.toBe(asked[0].folder);
+	await expect(item(`Third ${x}`)).toHaveClass(/active/);
+	await expect(page.locator('.toast.show:not(.news)')).toContainText('Folder renamed');
+	// Refused: the name is as it was, and what was typed is still there.
+	refuse = true;
+	await choose(`Third ${x}`, 'Rename');
+	await type(`No ${x}`);
+	await expect(page.locator('.toast.show:not(.news)')).toContainText('Not today');
+	const field = side.getByRole('textbox', { name: 'Folder name' });
+	await expect(field).toHaveValue(`No ${x}`);
+	await shot('folder-refused');
+	await page.keyboard.press('Escape');
+	await expect(item(`Third ${x}`)).toBeVisible();
+	const drop = async () => {
+		await choose(`Third ${x}`, 'Delete folder');
+		await page.getByRole('button', { name: 'Delete', exact: true }).click();
+	};
+	await drop();
+	await expect(page.locator('.toast.show:not(.news)')).toContainText('Not today');
+	await expect(item(`Third ${x}`)).toBeVisible();
+	refuse = false;
+	// Deleted while it is open: gone at once, and the inbox is there.
+	await item(`Third ${x}`).click();
+	hold();
+	await drop();
+	await expect(item(`Third ${x}`)).toHaveCount(0, quick);
+	await expect(side.locator('.nav-item[title="Inbox"]')).toHaveClass(/active/, quick);
+	release();
+	await expect.poll(names).toEqual([]);
+	await page.unroute('**/api/mail/folders');
+});
+
 // Here, after the one above: made at the same time in the same mailbox, one
 // test's folder moved the other's away from under the mouse.
 test('a filter follows its folder, and rests when that is deleted', async () => {
@@ -746,7 +834,7 @@ test('a filter follows its folder, and rests when that is deleted', async () => 
 	await page.keyboard.type('Invoices');
 	await page.keyboard.press('Enter');
 	await expect(item('Invoices')).toBeVisible();
-	expect(await rule()).toMatchObject({ enabled: true, then: [{ type: 'move', value: 'Invoices' }] });
+	await expect.poll(rule).toMatchObject({ enabled: true, then: [{ type: 'move', value: 'Invoices' }] }); // the name shows before the server has it
 	await item('Invoices').click({ button: 'right' });
 	await side.getByRole('menuitem', { name: 'Delete folder' }).click();
 	await page.getByRole('button', { name: 'Delete', exact: true }).click();
