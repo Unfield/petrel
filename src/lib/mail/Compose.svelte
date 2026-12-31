@@ -6,7 +6,7 @@
 
 <script lang="ts">
 	import { t } from '@ternkit/tern';
-	import { onDestroy, onMount, untrack } from 'svelte';
+	import { onDestroy, onMount, tick, untrack } from 'svelte';
 	import { filePicker, openPicker } from './filepicker.svelte';
 	import Availability from './Availability.svelte';
 	import HelpWrite from './HelpWrite.svelte';
@@ -1354,6 +1354,12 @@
 		else if (e.key === 'Escape') (e.stopPropagation(), (mention = null), (mOptions = []));
 	}
 
+	/** Opens Cc and Bcc, to write in one of them. */
+	async function copies(f: 'cc' | 'bcc') {
+		update({ showCc: true });
+		await tick();
+		root?.querySelector<HTMLElement>(`#${f}${c.key}`)?.focus();
+	}
 	function keydown(e: KeyboardEvent) {
 		if (e.key === 'Escape' && (fmtOpen || laterOpen || tplOpen || moreOpen || sigOpen)) {
 			e.stopPropagation();
@@ -1373,6 +1379,12 @@
 			e.preventDefault();
 			if (e.shiftKey && c.replyTo) sendArchive();
 			else send();
+		}
+		// Tab goes from To straight to the subject, so Cc and Bcc have keys.
+		if ((e.metaKey || e.ctrlKey) && e.shiftKey && !e.altKey && /^[cb]$/i.test(e.key)) {
+			e.preventDefault();
+			e.stopPropagation();
+			return void copies(e.key.toLowerCase() === 'c' ? 'cc' : 'bcc');
 		}
 		if (!(e.metaKey || e.ctrlKey) || e.altKey || !body?.contains(e.target as Node)) return;
 		// The browser's own, like bold, tell nobody when nothing is marked.
@@ -1400,7 +1412,7 @@
 		{:else}
 			<Recipients {store} id="{f}{c.key}" {label} {outside} value={c[f]} onchange={(v) => (update({ [f]: v }), changed())} ontake={take} />
 		{/if}
-		{#if f === 'to' && !c.showCc}<button class="cc-toggle" onclick={() => update({ showCc: true })}>{t('m.c.ccBcc')}</button>{/if}
+		{#if f === 'to' && !c.showCc}<button class="cc-toggle" tabindex="-1" aria-keyshortcuts="Control+Shift+C Meta+Shift+C" title="{mod} Shift C" onclick={() => copies('cc')}>{t('m.c.ccBcc')}</button>{/if}
 	</div>
 {/snippet}
 

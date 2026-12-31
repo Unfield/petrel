@@ -169,8 +169,11 @@
 
 	// Reading a time from its text is slow for the thousands a year can have:
 	// once for each event, not each time two are compared.
+	/** Events being saved, as they will be: shown at once, in place of the
+	 * one they change. */
+	let soon = $state.raw<{ e: CalEvent; was: string; saved: Promise<unknown> }[]>([]);
 	const shown = $derived(
-		[...events, ...feedEvents]
+		[...(soon.length ? events.filter((e) => !soon.some((s) => s.was === e.id)) : events), ...soon.map((s) => s.e), ...feedEvents]
 			.filter((e) => (view === 'agenda' || !isPlace(e)) && !store.hiddenCalendars.has(e.calendar) && !store.isRemoved(e))
 			.map((e) => ({ e, at: +new Date(e.start) }))
 			.sort((a, b) => a.at - b.at || (a.e.title < b.e.title ? -1 : a.e.title > b.e.title ? 1 : 0))
@@ -329,7 +332,7 @@
 		if (!me) return '';
 		return me.status === 'DECLINED' ? 'declined' : me.status === 'TENTATIVE' ? 'maybe' : !me.status || me.status === 'NEEDS-ACTION' ? 'open' : '';
 	}
-	const look = (e: CalEvent) => [{ cut: kept1(e), picked: picks.has(keyOf(e)) }, e.cancelled ? 'declined' : answerTo(e), { over: new Date(e.end) <= now }];
+	const look = (e: CalEvent) => [{ cut: kept1(e), picked: picks.has(keyOf(e)) }, e.cancelled ? 'declined' : answerTo(e), { over: new Date(e.end) <= now, soon: soon.some((s) => s.e === e) }];
 	function tip(e: CalEvent): string {
 		if (e.cancelled) return `${e.title} · ${t('cal.cancelled')}`;
 		const a = answerTo(e);
@@ -488,7 +491,14 @@
 		if (moved) return; // the click that ends a drag
 		if (adds(ev)) return pick(e);
 		unpick();
-		peek = { e, at: (ev.currentTarget as HTMLElement).getBoundingClientRect() };
+		const at = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+		const making = soon.find((s) => s.e === e);
+		if (!making) return void (peek = { e, at });
+		// Not on the server yet: it opens as soon as it is.
+		void making.saved.then(() => {
+			const real = events.find((x) => x.uid === e.uid);
+			if (real && !peek && !editing) peek = { e: real, at };
+		});
 	}
 
 	// Several at once, as in Outlook: Ctrl or ⌘ and a click adds an event or
@@ -584,6 +594,7 @@
 		const menu = (ev: MouseEvent) => {
 			if (ev.shiftKey || e.locked) return; // the browser's own
 			ev.preventDefault();
+			if (soon.some((s) => s.e === e)) return;
 			window.dispatchEvent(new CustomEvent('petrel:closemenus'));
 			peek = null;
 			const r = el.getBoundingClientRect();
@@ -744,7 +755,7 @@
 		if (repeats) fitStart(editing);
 		const scope = editing.id ? await scopeFor(editing, !repeats) : '';
 		if (scope === null || !editing) return;
-		saving = true;
+		const series = !!editing.id && (!!was.occurrence || !!was.repeat || !!editing.repeat);
 		// Undo takes a new event away again, or puts back what one was like;
 		// a series the store puts back.
 		const { uid } = editing;
@@ -753,16 +764,51 @@
 			: !was.occurrence || scope === 'this'
 				? () => void persist(was.occurrence ? { ...was, rule: undefined } : was, scope).then(load)
 				: undefined;
-		if (await persist(repeats || !editing.id ? editing : { ...editing, rule: undefined }, scope, back)) editing = null;
-		saving = false;
-		load();
+		// A series changes on many days: that takes the server.
+		if (series) {
+			saving = true;
+			if (await persist(repeats ? editing : { ...editing, rule: undefined }, scope, back)) editing = null;
+			saving = false;
+			return void load();
+		}
+		const ed = $state.snapshot(editing) as Edit, mine = before;
+		editing = null;
+		const saved = persist(ed, scope, back).then(async (ok) => {
+			// Not lost: it opens again, as it was typed.
+			if (!ok) return void (store.unsavedEvents = [...store.unsavedEvents, { ed, before: mine }]);
+			await load();
+			for (let i = 0; i < 100 && loading; i++) await new Promise((done) => setTimeout(done, 50));
+		});
+		const e = { ...asEvent(ed), id: 'soon:' + ed.uid };
+		soon = [...soon, { e, was: ed.id, saved }];
+		void saved.finally(() => (soon = soon.filter((s) => s.saved !== saved)));
+	}
+	$effect(() => {
+		const [x, ...rest] = store.unsavedEvents;
+		if (!x || editing) return;
+		untrack(() => {
+			store.unsavedEvents = rest;
+			edit(x.ed as Edit);
+			before = x.before;
+		});
+	});
+
+	/** When an event as edited is; never shorter than nothing. */
+	function span(ed: Edit): [Date, Date] {
+		const start = ed.allDay ? new Date(`${ed.date}T00:00`) : new Date(`${ed.date}T${ed.start}`);
+		let end = ed.allDay ? addDays(new Date(`${ed.endDate}T00:00`), 1) : new Date(`${ed.endDate}T${ed.end}`);
+		if (end <= start) end = ed.allDay ? addDays(start, 1) : new Date(+start + 3600e3);
+		return [start, end];
+	}
+	/** How an event as edited will look in the calendar. */
+	function asEvent(ed: Edit): CalEvent {
+		const [start, end] = span(ed), cal = calOf(ed.calendar);
+		return { id: ed.id, href: '', calendar: ed.calendar, account: cal?.account ?? 0, color: ed.tint || cal?.color || 'var(--accent)', uid: ed.uid, title: ed.title, start: start.toISOString(), end: end.toISOString(), allDay: ed.allDay, location: ed.location, description: ed.description, away: ed.away, focus: ed.focus, show: ed.show, private: ed.private };
 	}
 
 	/** Saves an event as edit says; people invited hear of the change. */
 	async function persist(ed: Edit, scope: SeriesScope = '', undo?: () => void, quiet = false, each?: (id: string) => void): Promise<boolean> {
-		const start = ed.allDay ? new Date(`${ed.date}T00:00`) : new Date(`${ed.date}T${ed.start}`);
-		let end = ed.allDay ? addDays(new Date(`${ed.endDate}T00:00`), 1) : new Date(`${ed.endDate}T${ed.end}`);
-		if (end <= start) end = ed.allDay ? addDays(start, 1) : new Date(+start + 3600e3);
+		const [start, end] = span(ed);
 		const invite = !quiet && mayInvite(ed);
 		const ok = await store.saveEvent({ id: ed.id, calendar: ed.calendar, title: ed.title, start: start.toISOString(), end: end.toISOString(), allDay: ed.allDay, location: ed.location, description: ed.description, repeat: ed.repeat, rule: ed.repeat === 'custom' ? ed.rule : undefined, away: ed.away, focus: ed.focus, show: ed.show, private: ed.private, tint: ed.tint, reminder: ed.reminder, uid: ed.id ? undefined : ed.uid, url: ed.url, files: ed.files.filter((f) => f.url).map(({ name, url }) => ({ name, url })), invite, attendees: invite ? ed.attendees : undefined, occurrence: ed.occurrence, scope }, undo, each);
 		// New colleagues on the list join the event's chat room too.
@@ -839,7 +885,7 @@
 	const copies = (m: PointerEvent) => m.altKey || m.ctrlKey;
 	let moved = false;
 	function mayMove(e: CalEvent) {
-		return mayInvite(toEdit(e));
+		return !soon.some((s) => s.e === e) && mayInvite(toEdit(e));
 	}
 	function grab(ev: PointerEvent, e: CalEvent, key: string, resize: boolean) {
 		if (ev.button !== 0 || !mayMove(e)) return;
@@ -1849,6 +1895,7 @@
 	.ev.short span:not(.lock) { flex: 0 100 auto; min-width: 0; }
 	/* Many at once leave slivers: their titles run down them. */
 	.ev { container: ev / inline-size; }
+	.soon { cursor: progress; }
 	.ev.tight { padding-inline: 1px; border-inline-start-width: 2px; }
 	@container ev (max-width: 30px) {
 		.ev:not(.short) b { writing-mode: vertical-rl; font-size: 11px; line-height: 12px; max-height: 100%; }

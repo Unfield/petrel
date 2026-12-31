@@ -663,7 +663,8 @@
 			"turnOn": "Einschalten",
 			"calClip": "Termin kopieren, ausschneiden, einfügen",
 			"calPick": "Mehrere Termine auswählen",
-			"click": "Klick"
+			"click": "Klick",
+			"ccBcc": "Cc, Bcc"
 		},
 		"snoozed": "Zurückgestellt",
 		"labels": "Labels",

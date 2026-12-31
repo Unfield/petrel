@@ -1731,6 +1731,9 @@ export class MailStore {
 	}
 
 
+	/** Events that couldn't be saved, to go on with in the calendar. */
+	unsavedEvents = $state.raw<{ ed: unknown; before: string }[]>([]);
+
 	/** Counts what changed the calendars from outside the calendar's view. */
 	calendarTurn = $state(0);
 
@@ -3622,16 +3625,28 @@ export class MailStore {
 	}
 	/** Several at once, the first on top. */
 	async newTasks(list: { title: string; due?: string }[]): Promise<boolean> {
+		// Shown at once, until the server has them.
+		const soon: Task[] = list.map((x) => {
+			const id = 'new:' + crypto.randomUUID();
+			return { id, uid: id, calendar: '', account: 0, title: x.title, due: x.due, done: false, created: new Date().toISOString() };
+		});
+		this.#taskTurn++;
+		this.tasks = [...soon, ...this.tasks];
 		try {
 			// Where the mailbox last used has a calendar, else the first that does.
 			if (!this.calendars.length) await this.loadCalendars();
 			const own = this.calendars.filter((c) => !c.shared);
 			const at = own.find((c) => c.account === this.defaultAccount()) ?? own[0];
 			const account = at?.account ?? this.defaultAccount();
-			for (const [back, x] of list.entries()) await post('/api/cal/tasks', { account, title: x.title, due: x.due ?? null, back });
+			const save = this.#taskSaves.then(async () => {
+				for (const [back, x] of list.entries()) await post('/api/cal/tasks', { account, title: x.title, due: x.due ?? null, back });
+			});
+			this.#taskSaves = save.catch(() => {});
+			await save;
 			await this.loadTasks();
 			return true;
 		} catch (e) {
+			this.tasks = this.tasks.filter((x) => !soon.some((y) => y.id === x.id));
 			this.#failed(e);
 			// Some may be there.
 			if (list.length > 1) await this.loadTasks();

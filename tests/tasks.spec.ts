@@ -351,6 +351,7 @@ test('a pasted list, the keyboard and the menu of a right-click', async () => {
 	await page.keyboard.press('ArrowUp');
 	await expect(field).toBeFocused();
 	const oak = task(`Oak ${tag}`).locator('.tk-open');
+	await expect(panel().locator('li[inert]')).toHaveCount(0); // saved
 	await oak.focus();
 	await page.keyboard.press('Enter');
 	await expect(panel().getByRole('textbox', { name: 'Title' })).toBeFocused();
@@ -379,4 +380,32 @@ test('a pasted list, the keyboard and the menu of a right-click', async () => {
 	await oak.click({ button: 'right' });
 	await menu.getByRole('menuitem', { name: 'Mark as done' }).click();
 	await expect(oak).toHaveCount(0);
+});
+
+test('a new task is there at once, and its words come back if it fails', async () => {
+	if (!(await panel().isVisible())) await page.getByTestId('tasks-nav').click();
+	const field = panel().getByRole('textbox', { name: /^New task/ });
+	const t = `Quick one ${tag}`;
+	let waiting: ((ok: boolean) => void) | undefined;
+	/** Answers the request once it is there. */
+	const answer = async (ok: boolean) => {
+		await expect.poll(() => !!waiting).toBe(true);
+		waiting!(ok);
+		waiting = undefined;
+	};
+	await page.route('**/api/cal/tasks', async (r) => (r.request().method() !== 'POST' || (await new Promise<boolean>((done) => (waiting = done))) ? r.continue() : r.abort()));
+	await field.fill(t);
+	await field.press('Enter');
+	await expect(task(t)).toHaveCount(1);
+	await expect(field).toHaveValue('');
+	await answer(false);
+	await expect(task(t)).toHaveCount(0);
+	await expect(field).toHaveValue(t);
+	await field.press('Enter');
+	await expect(task(t)).toHaveCount(1);
+	await answer(true);
+	await expect(task(t).getByRole('checkbox')).toBeEnabled();
+	await page.unroute('**/api/cal/tasks');
+	await expect(panel().locator('li[inert]')).toHaveCount(0);
+	await expect(task(t)).toHaveCount(1);
 });

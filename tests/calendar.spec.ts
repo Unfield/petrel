@@ -791,6 +791,7 @@ test('the work week has the days worked, and so do free times', async () => {
 	await dialog().locator('.ev-title').fill(t);
 	await dialog().getByRole('button', { name: 'Save' }).click();
 	await expect(cols().nth(0).locator('.ev', { hasText: t })).toBeVisible();
+	await expect(page.locator('.ev.soon')).toHaveCount(0); // saved, so it can be moved
 	await drag(t, 1, 0);
 	await expect(cols().nth(1).locator('.ev', { hasText: t })).toBeVisible();
 	await expect(cols().nth(0).locator('.ev', { hasText: t })).toHaveCount(0);
@@ -1698,4 +1699,46 @@ test('where I work stands under the day, once or every week', async () => {
 	await expect(wps).toHaveCount(0);
 	const left = async () => ((await (await page.request.get(`/api/cal/events?from=${new Date(2027, 10, 1).toISOString()}&to=${new Date(2027, 11, 31).toISOString()}`)).json()) as { place?: string }[]).filter((e) => e.place).length;
 	await expect.poll(left, { timeout: 12_000 }).toBe(0);
+});
+
+test('a new event stands in the calendar at once, and is not lost if it cannot be saved', async () => {
+	await page.goto('/mail?view=calendar&date=2027-06-09');
+	await expect(page.locator('.cal-head .spinner')).toBeHidden();
+	const t = `At once ${tag}`;
+	let waiting: ((ok: boolean) => void) | undefined;
+	/** Answers the request once it is there. */
+	const answer = async (ok: boolean) => {
+		await expect.poll(() => !!waiting).toBe(true);
+		waiting!(ok);
+		waiting = undefined;
+	};
+	await page.route('**/api/cal/event', async (r) => ((await new Promise<boolean>((done) => (waiting = done))) ? r.continue() : r.abort()));
+	await draw(3, 9, 10);
+	await dialog().locator('.ev-title').fill(t);
+	await dialog().getByRole('button', { name: 'Save' }).click();
+	await expect(dialog()).toBeHidden();
+	await expect(ev(t)).toHaveCount(1);
+	// Clicked before it is saved, it opens once it is.
+	await ev(t).click();
+	await expect(peek()).toBeHidden();
+	await answer(true);
+	await expect(peek()).toContainText(t);
+	await expect(ev(t)).toHaveCount(1);
+	await page.keyboard.press('Escape');
+	// The same for a change, but this one fails.
+	await ev(t).click();
+	await page.getByTestId('peek-edit').click();
+	await dialog().locator('.ev-title').fill(`${t} moved`);
+	await dialog().getByRole('button', { name: 'Save' }).click();
+	await expect(ev(`${t} moved`)).toHaveCount(1);
+	await expect(ev(t)).toHaveCount(1);
+	await answer(false);
+	await expect(dialog().locator('.ev-title')).toHaveValue(`${t} moved`);
+	await expect(ev(`${t} moved`)).toHaveCount(0);
+	await page.unroute('**/api/cal/event');
+	await dialog().getByRole('button', { name: 'Save' }).click();
+	await expect(dialog()).toBeHidden();
+	await expect(page.locator('.cal-head .spinner')).toBeHidden();
+	await page.reload();
+	await expect(ev(`${t} moved`)).toHaveCount(1);
 });

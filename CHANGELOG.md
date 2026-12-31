@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- ⌘ Shift C and ⌘ Shift B, with Ctrl on Windows, open Cc and Bcc while writing.
+
+### Changed
+
+- A new or changed event stands in the calendar at once, without waiting for the server. If it can't be saved, it opens again as it was typed. A new task is in the list at once, too.
+
+### Fixed
+
+- Tab goes from To to the subject. It stopped at Cc/Bcc, and the subject typed blind opened those fields instead.
+
 ## [0.45.0] - 2026-12-31
 
 ### Added

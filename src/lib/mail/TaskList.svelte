@@ -177,8 +177,9 @@
 
 {#snippet row(x: Task)}
 	{const active = $derived(store.taskOpen === x.id)}
+	{const making = $derived(x.id.startsWith('new:'))}
 	<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-	<li class={{ done: x.done, active }} data-task={x.id} oncontextmenu={(e) => context(e, x)} onpointerdown={(e) => !active && !x.done && carryTask(e, x.title, (at) => ymd(new Date(at)), (due) => dueOn(x, due))}>
+	<li class={{ done: x.done, active }} inert={making} data-task={x.id} oncontextmenu={(e) => context(e, x)} onpointerdown={(e) => !active && !x.done && carryTask(e, x.title, (at) => ymd(new Date(at)), (due) => dueOn(x, due))}>
 		<button class="tk-check" role="checkbox" aria-checked={x.done} aria-label={t('m.tk.done')} onclick={() => store.checkTask(x)}>
 			<Icon name={x.done ? 'checkSquare' : 'square'} size={19} />
 		</button>

@@ -663,7 +663,8 @@
 			"turnOn": "Turn on",
 			"calClip": "Copy, cut, paste an event",
 			"calPick": "Select several events",
-			"click": "Click"
+			"click": "Click",
+			"ccBcc": "Cc, Bcc"
 		},
 		"snoozed": "Snoozed",
 		"labels": "Labels",

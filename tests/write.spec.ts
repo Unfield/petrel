@@ -1198,3 +1198,23 @@ test('a copy to myself, and as much of a message in the list as the settings say
 	await page.goto('/mail');
 	await set('Appearance', 'preview-lines', 'Automatic');
 });
+
+test('Tab goes from To to the subject, and Cc and Bcc have keys', async () => {
+	await page.goto('/mail');
+	await expect(page.locator('.list .row:not(.skeleton)').first()).toBeVisible();
+	await expect(async () => {
+		await page.keyboard.press('c');
+		await expect(page.locator('.compose')).toHaveCount(1, { timeout: 1000 });
+	}).toPass();
+	const box = page.locator('.compose');
+	await expect(box.locator('input[id^=to]')).toBeFocused();
+	await page.keyboard.type('mira@example.com');
+	await page.keyboard.press('Tab');
+	await expect(box.getByPlaceholder('Subject')).toBeFocused();
+	await page.keyboard.press('ControlOrMeta+Shift+b');
+	await expect(box.locator('input[id^=bcc]')).toBeFocused();
+	await page.keyboard.press('ControlOrMeta+Shift+c');
+	await expect(box.locator('input[id^=cc]')).toBeFocused();
+	await box.getByRole('button', { name: 'Discard draft' }).click();
+	await expect(box).toHaveCount(0);
+});
