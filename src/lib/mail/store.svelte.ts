@@ -3,7 +3,7 @@ import { emailsOn, formatAddresses, withCopy } from './addresses';
 import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
 import { word } from './searchQuery';
-import type { BookingPage, Signature, Vip, Contact, Account, Attachment, Busy, ProfileCard, CalEvent, EventFile, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, WorkPlace, StandingSweep, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule, Proposal, Feed } from './types';
+import type { Invite, BookingPage, Signature, Vip, Contact, Account, Attachment, Busy, ProfileCard, CalEvent, EventFile, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, WorkPlace, StandingSweep, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule, Proposal, Feed } from './types';
 import { dataURL, display, escapeHTML, quoteHeader, signatureBlock, signatureOf, dressed, locale, writeStyle, ymd, folderTree, keywordOf, type OwnFolder } from './util';
 import { unnamed } from './held';
 import { findWhen } from './when';
@@ -1128,11 +1128,30 @@ export class MailStore {
 		return api<{ saved: Contact[]; learned: Contact[]; directory: { name?: string; email: string }[] }>('/api/contacts/list?q=' + encodeURIComponent(q));
 	}
 
-	/** Saves a contact; was is their address before, when it changed. It
-	 * throws what's wrong with it. */
+	/** Another contact has one of these addresses: the server says whose. */
+	taken(c: Contact, was = ''): boolean {
+		const mine = [c.email, ...(c.others ?? [])].map((e) => e.trim().toLowerCase());
+		return this.people.some((p) => p.saved && p.email !== was && [p.email, ...(p.others ?? [])].some((e) => mine.includes(e.toLowerCase())));
+	}
+	#peopleSaves: Promise<unknown> = Promise.resolve();
+	/** Saves a contact, shown at once; was is their address before, when it
+	 * changed. It throws what's wrong with it, and all is as it was. */
 	async savePerson(c: Contact, was = '') {
 		const { email, name, phone, company, notes, groups, others = [], birthday = '', more = { phones: [], title: '', address: '', website: '' } } = c;
-		await post('/api/contacts/list', { was, email, name, phone, company, notes, groups, others, birthday, more });
+		const main = email.trim().toLowerCase();
+		const now: Contact = { ...c, email: main, name: name.trim(), saved: true };
+		const those = new Set([main, was, ...others.map((e) => e.toLowerCase())]);
+		const gone = this.people.filter((p) => those.has(p.email));
+		const sure = !this.taken(c, was);
+		if (sure) this.people = [now, ...this.people.filter((p) => !those.has(p.email))];
+		try {
+			const save = this.#peopleSaves.then(() => post('/api/contacts/list', { was, email, name, phone, company, notes, groups, others, birthday, more }));
+			this.#peopleSaves = save.catch(() => {});
+			await save;
+		} catch (err) {
+			if (sure) this.people = [...gone, ...this.people.filter((p) => !those.has(p.email))];
+			throw err;
+		}
 		for (const key of [...this.#cards.keys()]) if ([email, ...others].some((e) => key.endsWith(' ' + e.toLowerCase()))) this.#cards.delete(key);
 		await this.loadPeople();
 	}
@@ -1564,6 +1583,7 @@ export class MailStore {
 	focusUntil = $state(0);
 
 	async saveEvent(e: { id: string; calendar: string; title: string; start: string; end: string; allDay: boolean; location: string; description: string; repeat: string; rule?: RepeatRule; away: boolean; focus?: boolean; show?: 'busy' | 'free'; private?: boolean; tint?: string; reminder?: number; uid?: string; url?: string; files?: EventFile[]; invite?: boolean; attendees?: Person[]; occurrence?: string; scope?: SeriesScope }, undo?: () => void, /** One of several: told its id, it says nothing itself. */ each?: (id: string) => void): Promise<boolean> {
+		this.#supersede();
 		try {
 			const { id, before } = await post<{ id: string; before?: string }>('/api/cal/event', { ...e, zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
 			if (each) return (each(id), true);
@@ -1814,18 +1834,43 @@ export class MailStore {
 		}
 	}
 
-	/** Answers an invitation in a message, or proposes another time. */
+	/** Answers go out one after the other: the last one given counts. */
+	#answers: Promise<unknown> = Promise.resolve();
+	/** By message, the answer being sent and the one that surely stands. */
+	#answering = new Map<string, { status: string; stands?: string }>();
+	/** Answers an invitation in a message, or proposes another time. An answer
+	 * shows at once, and goes back if it can't be sent. */
 	async respond(id: string, part: string, status: 'accepted' | 'tentative' | 'declined', other?: Proposal): Promise<boolean> {
-		try {
-			await post('/api/cal/respond', { id, part, status, other });
-			this.notify(other ? t('cal.proposeSent') : t(`cal.sent.${status}`));
-			this.calendarTurn++;
+		const set = (x: Partial<Invite>) => {
 			const m = this.full.get(id);
-			if (m?.invite) this.full.set(id, { ...m, invite: { ...m.invite, status: status.toUpperCase(), taken: m.invite.change === 'new' || m.invite.taken } });
+			if (m?.invite) this.full.set(id, { ...m, invite: { ...m.invite, ...x } });
+		};
+		const before = this.#answering.get(id);
+		if (!other && before?.status === status) return true; // a double click
+		const mine = { status, stands: before ? before.stands : this.full.get(id)?.invite?.status };
+		this.#answering.set(id, mine);
+		const last = () => this.#answering.get(id) === mine;
+		if (!other) set({ status: status.toUpperCase() });
+		try {
+			const sent = this.#answers.then(() => post('/api/cal/respond', { id, part, status, other }));
+			this.#answers = sent.catch(() => {});
+			await sent;
+			this.calendarTurn++;
+			const now = this.#answering.get(id);
+			if (now) now.stands = status.toUpperCase();
+			if (last()) {
+				this.notify(other ? t('cal.proposeSent') : t(`cal.sent.${status}`));
+				set({ status: status.toUpperCase() });
+			}
+			const inv = this.full.get(id)?.invite;
+			set({ taken: inv?.change === 'new' || inv?.taken });
 			return true;
 		} catch (err) {
+			if (last()) set({ status: mine.stands });
 			this.#failed(err);
 			return false;
+		} finally {
+			if (last()) this.#answering.delete(id);
 		}
 	}
 
@@ -1912,6 +1957,12 @@ export class MailStore {
 		clearTimeout(this.#toastTimer);
 		this.toast = { id: ++this.#seq, msg, undo, error };
 		this.#toastTimer = setTimeout(() => (this.toast = null), ms ?? (undo ? 6500 : error ? 7000 : 3500));
+	}
+
+	/** Something else is on its way: until its own note comes, the one before
+	 * must not offer to undo what isn't the last thing done any more. */
+	#supersede() {
+		if (this.toast?.undo) this.toast = null;
 	}
 
 	/** What was moved lately, the last at the end, each to be undone in turn. */
@@ -2195,10 +2246,15 @@ export class MailStore {
 
 	/** Sends a sender's mail to the trash from now on, and this message too. */
 	async block(m: Summary) {
+		// What is open now: another one may be by the time the server answers.
+		const at = this.item(this.openId)?.id ?? m.id;
+		this.#supersede();
 		try {
-			const res = await post<{ email: string }>('/api/mail/block', { id: m.id });
-			this.notify(t('m.r.blocked', { email: res.email }));
-			this.trash([this.item(this.openId)?.id ?? m.id]);
+			const { email, known } = await post<{ email: string; known?: boolean }>('/api/mail/block', { id: m.id });
+			// Undo lets the sender through again, unless they were blocked before.
+			const off = known ? undefined : () => void post('/api/mail/blocked', { accountId: m.accountId, email }).catch((e) => this.#failed(e));
+			if (this.inTrash || !this.item(at)) this.notify(t('m.r.blocked', { email }), off);
+			else this.move([at], 'trash', 'm.r.blocked', undefined, { email }, off);
 		} catch (e) {
 			this.#failed(e);
 		}
@@ -2214,11 +2270,13 @@ export class MailStore {
 		}
 	}
 	async unblock(b: { accountId: number; email: string }) {
+		const before = this.blocked;
+		this.blocked = (before ?? []).filter((x) => !(x.accountId === b.accountId && x.email === b.email));
 		try {
 			await post('/api/mail/blocked', { accountId: b.accountId, email: b.email });
-			this.blocked = (this.blocked ?? []).filter((x) => !(x.accountId === b.accountId && x.email === b.email));
 			this.notify(t('m.s.unblocked', { email: b.email }));
 		} catch (e) {
+			if (before) void this.loadBlocked();
 			this.#failed(e);
 		}
 	}
@@ -2398,7 +2456,7 @@ export class MailStore {
 						this.refreshSoon(400);
 					};
 		const say = () => {
-			const said = t(toast, { x: mailbox ? this.boxName(mailbox) : '', n: itemIds.length, when: String(extra.when ?? '') });
+			const said = t(toast, { x: mailbox ? this.boxName(mailbox) : '', n: itemIds.length, when: String(extra.when ?? ''), email: String(extra.email ?? '') });
 			this.notify(said, undo);
 			if (undo) this.#undos = [...this.#undos.slice(-19), { undo, said, at: Date.now() }];
 		};
@@ -2635,15 +2693,20 @@ export class MailStore {
 	/** Votes on a message: a reply whose subject is the choice, as Outlook's. */
 	async vote(m: Message, choice: string) {
 		const to = m.replyTo?.[0]?.email || m.from[0]?.email;
-		if (!to) return;
+		const before = this.votes.get(m.id);
+		if (!to || before === choice) return;
+		this.votes.set(m.id, choice);
 		try {
 			await post('/api/mail/send', {
 				accountId: m.accountId, identityId: this.answersAs(m) ?? 0, to, cc: '', bcc: '', subject: `${choice}: ${m.subject.trim()}`,
 				html: `<p>${escapeHTML(choice)}</p>`, text: choice, replyTo: m.id, attachments: [], draftId: ''
 			});
-			this.votes.set(m.id, choice);
 			this.notify(t('m.vote.sent', { x: choice }));
 		} catch (e) {
+			if (this.votes.get(m.id) === choice) {
+				if (before) this.votes.set(m.id, before);
+				else this.votes.delete(m.id);
+			}
 			this.#failed(e);
 		}
 	}
@@ -3496,6 +3559,7 @@ export class MailStore {
 	/** Keeps a message to send at a time; it waits on the server. */
 	async schedule(c: Compose, html: string, text: string, at: Date) {
 		this.closeCompose(c.key);
+		this.#supersede();
 		try {
 			const draftId = await this.#settled(c);
 			const res = await post<{ id: number }>('/api/mail/schedule', { ...this.#payload({ ...c, draftId }, dressed(html, writeStyle(this.prefs)), text), sendAt: at.toISOString() });
@@ -3609,6 +3673,7 @@ export class MailStore {
 
 	async #addTasks(list: Summary[]) {
 		if (!list.length) return;
+		this.#supersede();
 		try {
 			for (const m of list) {
 				const title = m.subject.replace(/^((re|fwd?|aw|wg)\s*:\s*)+/i, '').trim() || t('m.noSubject');
@@ -3663,7 +3728,7 @@ export class MailStore {
 		const saving = this.saveTask(task, { done });
 		// Said at once: the note before it would offer to undo something else.
 		if (done && !task.repeat) this.notify(t('m.tk.checked'), () => void this.saveTask(this.tasks.find((x) => x.id === task.id) ?? task, { done: false }));
-		else if (done && this.toast?.undo) this.toast = null;
+		else if (done) this.#supersede();
 		await saving;
 		const next = done && task.repeat ? this.tasks.find((x) => x.id === task.id && !x.done && x.due) : undefined;
 		if (next) {

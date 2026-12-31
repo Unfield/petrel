@@ -384,41 +384,41 @@ func (m *MailAccounts) Unsubscribe(ctx context.Context, userID int64, message st
 
 // Block makes a filter that sends a message's sender to the trash from now
 // on, and returns the address.
-func (m *MailAccounts) Block(ctx context.Context, userID int64, message string) (string, error) {
+func (m *MailAccounts) Block(ctx context.Context, userID int64, message string) (email string, known bool, err error) {
 	account, id, ok := SplitID(message)
 	if !ok {
-		return "", kit.NotFound()
+		return "", false, kit.NotFound()
 	}
 	p, _, err := m.Provider(ctx, userID, account)
 	if err != nil {
-		return "", MailError(ctx, err)
+		return "", false, MailError(ctx, err)
 	}
 	msg, err := p.Get(ctx, id)
 	if err != nil {
-		return "", MailError(ctx, err)
+		return "", false, MailError(ctx, err)
 	}
 	if len(msg.From) == 0 || msg.From[0].Email == "" {
-		return "", kit.Error(http.StatusBadRequest, tr(ctx, "e.noSender"))
+		return "", false, kit.Error(http.StatusBadRequest, tr(ctx, "e.noSender"))
 	}
 	from := strings.ToLower(msg.From[0].Email)
 	f, err := m.Filters(ctx, userID, account)
 	if err != nil {
-		return "", err
+		return "", false, err
 	}
 	if !f.Supported {
-		return "", kit.Error(http.StatusBadRequest, tr(ctx, "e.noSieve"))
+		return "", false, kit.Error(http.StatusBadRequest, tr(ctx, "e.noSieve"))
 	}
 	for _, r := range f.Rules {
 		if len(r.If) == 1 && r.If[0].Field == "from" && r.If[0].Value == from && r.Enabled {
-			return from, nil // blocked already
+			return from, true, nil
 		}
 	}
 	rule := mail.Rule{Name: tr(ctx, "acc.f.blocked", map[string]any{"email": from}), Enabled: true,
 		If: []mail.Condition{{Field: "from", Op: "contains", Value: from}}, Then: []mail.Action{{Type: "delete"}, {Type: "stop"}}}
 	if err := m.SaveFilters(ctx, userID, account, append([]mail.Rule{rule}, f.Rules...), f.Vacation); err != nil {
-		return "", kit.Error(http.StatusBadGateway, err.Error())
+		return "", false, kit.Error(http.StatusBadGateway, err.Error())
 	}
-	return from, nil
+	return from, false, nil
 }
 
 // Message reads one message, cleaned to show, and learns its sender as a

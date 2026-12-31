@@ -11,10 +11,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Rename an attachment before sending it: the pencil on the file. Its ending stays, even if you leave it out.
 - Messages can be shown smaller or larger: Settings → Reading → Text size of messages.
 
+### Changed
+
+- Answers to invitations, votes and saved contacts show at once, without waiting for the server. If something can't be saved, it goes back, and a contact's form opens again as it was typed.
+
 ### Fixed
 
 - Undo right after ticking off a task undid what came before it on a slow connection.
 - When a second message came while the note about the first was showing, nothing was said about it.
+- Blocking a sender says so, and its Undo lets them through again: it only brought the message back.
+- Opening another message right after blocking a sender could move that one to the trash.
+- On a slow connection, a note's Undo stayed on offer while something newer was being saved, and undid the wrong thing.
 
 ## [0.46.0] - 2026-12-31
 

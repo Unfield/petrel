@@ -474,15 +474,15 @@ test('pictures in the text open large, and a file dropped beside does not lead a
 	await expect(page.locator('.reader-inner h1')).toContainText(`Views ${tag}`);
 
 	// Whether the browser may do with a dropped file what it likes.
-	const let_go = (where: 'list' | 'text') => page.evaluate((where) => {
+	const freedgo = (where: 'list' | 'text') => page.evaluate((where) => {
 		const f = [...document.querySelectorAll<HTMLIFrameElement>('iframe.mbody')].at(-1)!;
 		const [w, at] = where === 'text' ? [f.contentWindow as unknown as typeof globalThis, f.contentDocument!.body] : [globalThis, document.querySelector('.list')!];
 		const files = new w.DataTransfer();
 		files.items.add(new w.File(['x'], 'x.txt'));
 		return ['dragover', 'drop'].map((type) => at.dispatchEvent(new w.DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: files })));
 	}, where);
-	expect(await let_go('list')).toEqual([false, false]);
-	expect(await let_go('text')).toEqual([false, false]);
+	expect(await freedgo('list')).toEqual([false, false]);
+	expect(await freedgo('text')).toEqual([false, false]);
 });
 
 test('one message is reported as suspicious, not its conversation', async () => {
@@ -1292,5 +1292,45 @@ test('a conversation is cleaned up: what a later message quotes in full goes, th
 	await page.waitForTimeout(600);
 	await more('clean-up');
 	await expect(toast).toContainText('Nothing to clean up');
+	await page.goto('/mail');
+});
+
+test('blocking a sender takes their message, not the one opened since, and Undo lets them through', async () => {
+	const x = randomUUID().slice(0, 4);
+	const send = (who: string) => deliver({ From: `${who} ${x} <${who.toLowerCase()}-${x}@example.test>`, To: 'sam@petrel.test', Subject: `Offer ${who} ${x}`, Date: new Date().toUTCString(), 'Message-ID': `<${randomUUID()}@example.test>` }, 'Only today');
+	await send('Pushy');
+	await send('Kind');
+	await page.goto('/mail?q=' + encodeURIComponent(x));
+	const at = (who: string) => rows().filter({ hasText: `${who} ${x}` });
+	await expect(at('Pushy')).toHaveCount(1);
+	await expect(at('Kind')).toHaveCount(1);
+	// The dev server has no filters of its own.
+	let answer: (() => void) | undefined;
+	const freed: unknown[] = [];
+	await page.route('**/api/mail/block', async (route) => {
+		await new Promise<void>((done) => (answer = done));
+		await route.fulfill({ contentType: 'application/json', body: JSON.stringify({ email: `pushy-${x}@example.test` }) });
+	});
+	await page.route('**/api/mail/blocked', async (route) => {
+		freed.push(route.request().postDataJSON());
+		await route.fulfill({ contentType: 'application/json', body: '{}' });
+	});
+	await at('Pushy').click();
+	await expect(page.locator('.subject-line')).toContainText(`Offer Pushy ${x}`);
+	await page.locator('.tb[title="More"]').click();
+	await page.getByRole('menuitem', { name: `Block pushy-${x}@example.test` }).click();
+	await expect.poll(() => !!answer).toBe(true);
+	await at('Kind').click();
+	await expect(page.locator('.subject-line')).toContainText(`Offer Kind ${x}`);
+	answer!();
+	const note = page.locator('.toast.show:not(.news)');
+	await expect(note).toContainText(`Blocked pushy-${x}@example.test`);
+	await expect(at('Pushy')).toHaveCount(0);
+	await expect(at('Kind')).toHaveCount(1);
+	await expect(page.locator('.subject-line')).toContainText(`Offer Kind ${x}`);
+	await note.getByRole('button', { name: 'Undo' }).click();
+	await expect(at('Pushy')).toHaveCount(1);
+	await expect.poll(() => freed).toEqual([{ accountId: expect.any(Number), email: `pushy-${x}@example.test` }]);
+	await page.unrouteAll({ behavior: 'wait' });
 	await page.goto('/mail');
 });

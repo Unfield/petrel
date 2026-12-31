@@ -231,7 +231,26 @@
 			const c = $state.snapshot(editing);
 			c.others = c.others?.map((x) => x.trim()).filter(Boolean);
 			const email = c.email.trim().toLowerCase();
-			await store.savePerson(c, was);
+			// The form goes at once, unless it likely needs a word: a day there
+			// isn't, or an address someone else has.
+			const sure = (!c.birthday || !!readBirthday(c.birthday)) && !store.taken(c, was);
+			const saved = store.savePerson(c, was);
+			if (sure) {
+				const form = { c, was, before, born: { ...born }, person: store.person };
+				editing = null;
+				store.openPerson(email, false);
+				void saved.catch((err) => {
+					const said = (err as Error).message;
+					if (editing) return store.notify(said, undefined, true);
+					// Not lost: it opens again, as it was typed.
+					if (store.person === email) store.openPerson(form.person, false);
+					({ was, before, born } = form);
+					editing = { ...c, others: c.others ?? [], more: { ...noMore(), ...c.more } };
+					wrong = said;
+				});
+				return;
+			}
+			await saved;
 			editing = null;
 			store.openPerson(email, false);
 		} catch (err) {

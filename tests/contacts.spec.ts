@@ -385,3 +385,35 @@ test('selected like mail, with a menu, and edited on a double click', async () =
 	await page.keyboard.press('Escape');
 	await page.getByTestId('contacts-search').fill('');
 });
+
+test('a contact is there before the server has answered, and not lost if it fails', async () => {
+	await page.goto('/mail?view=contacts');
+	await expect(people().locator('li').first()).toBeVisible();
+	const waiting: ((ok: boolean) => void)[] = [];
+	await page.route('**/api/contacts/list', async (route) => {
+		if (route.request().method() !== 'POST') return route.continue();
+		if (await new Promise<boolean>((done) => waiting.push(done))) await route.continue();
+		else await route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: 'Not today' }) });
+	});
+	await page.getByTestId('contact-add').click();
+	await field('Name').fill(`Quinn ${tag}`);
+	await field('Email address').fill(`quinn.${tag}@office.test`);
+	await field('Notes').fill('Met in Oslo');
+	await save();
+	await expect(card().getByRole('heading', { name: `Quinn ${tag}` })).toBeVisible();
+	await expect(who(`Quinn ${tag}`)).toHaveCount(1);
+	await expect.poll(() => waiting.length).toBe(1);
+	waiting[0](false);
+	// The form again, with all that was typed.
+	await expect(field('Notes')).toHaveValue('Met in Oslo');
+	await expect(card()).toContainText('Not today');
+	await expect(who(`Quinn ${tag}`)).toHaveCount(0);
+	await save();
+	await expect.poll(() => waiting.length).toBe(2);
+	waiting[1](true);
+	await expect(who(`Quinn ${tag}`)).toHaveCount(1);
+	await page.unrouteAll({ behavior: 'wait' });
+	await page.reload();
+	await expect(who(`Quinn ${tag}`)).toHaveCount(1);
+	await expect(card()).toContainText('Met in Oslo');
+});

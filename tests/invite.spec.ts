@@ -375,3 +375,33 @@ test('an answer shows how everyone answered, and the others are reminded', async
 	await arrive(`Older ${tag}`, 'REPLY', ics('REPLY', [...event, guest('Mia Winter', 'DECLINED')]));
 	await expect(card().getByTestId('guest-answers')).toContainText('2 accepted, 1 declined, 2 haven’t answered');
 });
+
+test('an answer shows at once, and goes back if it cannot be sent', async () => {
+	await arrive(`Quick ${tag}`, 'REQUEST', ics('REQUEST', [`UID:quick-${tag}`, `DTSTART:${utc(day(9, 7))}`, `DTEND:${utc(day(9, 8))}`, `SUMMARY:Quick ${tag}`, 'ORGANIZER;CN=Mia Winter:mailto:mia@example.com', 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:empty@petrel.test']));
+	const answer = (name: string) => card().getByRole('button', { name, exact: true });
+	const asked: string[] = [];
+	const waiting: ((ok: boolean) => void)[] = [];
+	await page.route('**/api/cal/respond', async (route) => {
+		asked.push(route.request().postDataJSON().status);
+		if (await new Promise<boolean>((done) => waiting.push(done))) await route.continue();
+		else await route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: 'Not today' }) });
+	});
+	await answer('Yes').click();
+	await expect(answer('Yes')).toHaveAttribute('aria-pressed', 'true');
+	await expect.poll(() => waiting.length).toBe(1);
+	await answer('Yes').click(); // once is enough
+	// Thought better of it: that goes after the first.
+	await answer('No').click();
+	await expect(answer('No')).toHaveAttribute('aria-pressed', 'true');
+	await page.waitForTimeout(200);
+	expect(asked).toEqual(['accepted']);
+	waiting[0](true);
+	await expect.poll(() => waiting.length).toBe(2);
+	await expect(answer('No')).toHaveAttribute('aria-pressed', 'true');
+	waiting[1](false);
+	// The first one stands.
+	await expect(answer('Yes')).toHaveAttribute('aria-pressed', 'true');
+	await expect(answer('No')).toHaveAttribute('aria-pressed', 'false');
+	expect(asked).toEqual(['accepted', 'declined']);
+	await page.unrouteAll({ behavior: 'wait' });
+});

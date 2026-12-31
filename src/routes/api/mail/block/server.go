@@ -15,9 +15,11 @@ type In struct {
 
 type Out struct {
 	Email string `json:"email"`
+	// Known: they were blocked before.
+	Known bool `json:"known,omitempty"`
 }
 
 func POST(ctx *kit.Ctx, in In) (Out, error) {
-	email, err := app.Current.Mail.Block(ctx, app.UserID(ctx), in.ID)
-	return Out{Email: email}, err
+	email, known, err := app.Current.Mail.Block(ctx, app.UserID(ctx), in.ID)
+	return Out{Email: email, Known: known}, err
 }
