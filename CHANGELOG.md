@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Drag an event from the hours of the calendar up to the all-day row, and it takes the whole day; drag it down again, and it gets a time.
+- Make an event of whole days longer or shorter by dragging either end of its bar, in the week and in the month. In the hours, the upper edge now changes when an event begins, as the lower one changes when it ends.
+
 ## [0.49.1] - 2026-12-31
 
 ### Security

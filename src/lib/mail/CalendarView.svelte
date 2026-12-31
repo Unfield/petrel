@@ -876,8 +876,9 @@
 	}
 
 	// Dragging an event, as in Gmail and Outlook: its body moves it (to
-	// another day too), its bottom edge changes its end; in quarter hours. In
-	// the month it moves by days. Only my own events, not someone else's
+	// another day too), its edges change when it begins or ends; in quarter hours.
+	// Over the row for all-day events it becomes one, and one from there gets
+	// hours in the grid. In the month it moves by days. Only my own events, not someone else's
 	// invitation or a shared calendar's.
 	const QUARTER = HOUR / 4;
 	let drag = $state<{ key: string; dy: number; dh: number; dx: number; px: number; copy?: boolean; /** With the others picked. */ all?: boolean } | null>(null);
@@ -887,7 +888,7 @@
 	function mayMove(e: CalEvent) {
 		return !soon.some((s) => s.e === e) && mayInvite(toEdit(e));
 	}
-	function grab(ev: PointerEvent, e: CalEvent, key: string, resize: boolean) {
+	function grab(ev: PointerEvent, e: CalEvent, key: string, resize: '' | 'start' | 'end') {
 		if (ev.button !== 0 || !mayMove(e)) return;
 		const el = ev.currentTarget as HTMLElement;
 		const col = el.closest('.col') as HTMLElement | null;
@@ -897,22 +898,28 @@
 		const x0 = ev.clientX, y0 = ev.clientY;
 		const all = !resize && withPicked(e).length > 1;
 		moved = false;
+		// An edge stops a quarter hour before the other one.
+		const least = QUARTER - ((+new Date(e.end) - +new Date(e.start)) / 3600e3) * HOUR;
 		const onmove = (m: PointerEvent) => {
 			const dy = Math.round((m.clientY - y0) / QUARTER) * QUARTER;
 			const dx = resize ? 0 : Math.max(-from, Math.min(cols.length - 1 - from, Math.round((m.clientX - x0) / width)));
 			if (!moved && Math.abs(m.clientY - y0) < 4 && Math.abs(m.clientX - x0) < 4) return;
 			moved = true;
-			drag = resize ? { key, dy: 0, dh: dy, dx: 0, px: 0 } : { key, dy, dh: 0, dx, px: dx * width, copy: copies(m), all };
+			const top = resize || all ? undefined : under(m, '.allday');
+			carried = top ? { e, from: +startOfDay(new Date(e.start)), over: Number(top.dataset.day), copy: copies(m), whole: true } : null;
+			if (top) return void (drag = null);
+			drag = resize === 'end' ? { key, dy: 0, dh: Math.max(least, dy), dx: 0, px: 0 } : resize ? { key, dy: Math.min(-least, dy), dh: -Math.min(-least, dy), dx: 0, px: 0 } : { key, dy, dh: 0, dx, px: dx * width, copy: copies(m), all };
 		};
 		const onup = (u: PointerEvent) => {
 			removeEventListener('pointermove', onmove);
 			removeEventListener('pointerup', onup);
 			removeEventListener('pointercancel', onup);
-			const d = drag;
-			drag = null;
+			const d = drag, c = carried;
+			drag = carried = null;
 			// The click after a drag shouldn't open the event.
 			setTimeout(() => (moved = false));
 			if (u.type === 'pointercancel') return;
+			if (c) return void (c.copy ? copyTo : move)(e, new Date(c.over), addDays(new Date(c.over), 1), true);
 			if (!d || (!d.dy && !d.dh && !d.dx)) return;
 			const by = (d.dy / HOUR) * 3600e3;
 			// The next column may be days later: the work week leaves some out.
@@ -932,8 +939,8 @@
 	const asCopy = (e: CalEvent): Edit => ({ ...toEdit(e), id: '', occurrence: undefined, exception: undefined, uid: crypto.randomUUID(), repeat: '', rule: undefined, url: '', organizer: undefined });
 	/** A copy of an event at another time; one with people is looked at
 	 * first, as they'd be invited. */
-	async function copyTo(e: CalEvent, start: Date, end: Date) {
-		const c = asCopy({ ...e, start: start.toISOString(), end: end.toISOString() });
+	async function copyTo(e: CalEvent, start: Date, end: Date, allDay = e.allDay) {
+		const c = asCopy({ ...e, allDay, focus: e.focus && !allDay, start: start.toISOString(), end: end.toISOString() });
 		if (c.attendees.length) return edit({ ...c, attendees: c.attendees.map((a) => ({ ...a, status: 'NEEDS-ACTION' })) });
 		if (await persist(c, '', () => void store.dropEvent(c.uid))) load();
 	}
@@ -1025,17 +1032,21 @@
 	}
 
 	/** Moves an event there, shown at once; Undo puts it back. */
-	async function move(e: CalEvent, start: Date, end: Date) {
+	async function move(e: CalEvent, start: Date, end: Date, allDay = e.allDay) {
 		const scope = await scopeFor(e);
 		if (scope === null) return;
-		const put = (at: Date, to: Date) => (events = events.map((x) => (x.id === e.id && x.occurrence === e.occurrence ? { ...x, start: at.toISOString(), end: to.toISOString() } : x)));
-		put(start, end);
+		put(e, start, end, allDay);
 		const back = async () => {
+			put(e, new Date(e.start), new Date(e.end), e.allDay);
 			await persist({ ...toEdit(e), rule: undefined }, scope);
 			load();
 		};
-		if (!(await persist(toEdit({ ...e, rule: undefined, start: start.toISOString(), end: end.toISOString() }), scope, !e.occurrence || scope === 'this' ? () => void back() : undefined))) put(new Date(e.start), new Date(e.end));
+		if (!(await persist(toEdit({ ...e, rule: undefined, allDay, focus: e.focus && !allDay, start: start.toISOString(), end: end.toISOString() }), scope, !e.occurrence || scope === 'this' ? () => void back() : undefined))) put(e, new Date(e.start), new Date(e.end), e.allDay);
 		load();
+	}
+	/** Shows an event at another time, before it is saved there. */
+	function put(e: CalEvent, start: Date, end: Date, allDay = e.allDay) {
+		events = events.map((x) => (x.id === e.id && x.occurrence === e.occurrence ? { ...x, allDay, start: start.toISOString(), end: end.toISOString() } : x));
 	}
 
 	// Drawing a new event over free time.
@@ -1071,7 +1082,8 @@
 	}
 
 	// Dragging to another day of the month.
-	let carried = $state<{ e: CalEvent | Task; from: number; over: number; copy: boolean } | null>(null);
+	let carried = $state<{ e: CalEvent | Task; from: number; over: number; copy: boolean; /** Over the hours, where it begins there. */ at?: Date; /** From the hours, to be all day. */ whole?: boolean } | null>(null);
+	const under = (m: PointerEvent, what: string) => document.elementsFromPoint(m.clientX, m.clientY).find((x): x is HTMLElement => x.matches(what));
 	const isCarried = (e: CalEvent) => !!carried && !carried.copy && (carried.e === e || ('start' in carried.e && picks.has(keyOf(carried.e)) && picks.has(keyOf(e))));
 	function carry(ev: PointerEvent, e: CalEvent | Task, d: Date) {
 		const task = !('start' in e);
@@ -1081,8 +1093,13 @@
 		const onmove = (m: PointerEvent) => {
 			if (!moved && Math.hypot(m.clientX - x0, m.clientY - y0) < 5) return;
 			moved = true;
-			const over = document.elementsFromPoint(m.clientX, m.clientY).find((x): x is HTMLElement => x.matches('.mday, .allday'))?.dataset.day;
-			carried = { e, from: +d, over: over ? Number(over) : (carried?.over ?? +d), copy: !task && copies(m) };
+			const cell = under(m, '.mday, .allday, .col');
+			const over = cell ? Number(cell.dataset.day) : (carried?.over ?? +d);
+			// One of all days gets hours in the grid; several together, or one
+			// with hours that takes more than a day, go by days.
+			const hours = !task && e.allDay && cell?.matches('.col') && withPicked(e).length < 2;
+			const at = cell && hours ? quarter(Math.max(0, Math.min(95, Math.floor((m.clientY - cell.getBoundingClientRect().top) / QUARTER))), new Date(over)) : undefined;
+			carried = { e, from: +d, over, copy: !task && copies(m), at };
 		};
 		const onup = (u: PointerEvent) => {
 			removeEventListener('pointermove', onmove);
@@ -1092,10 +1109,48 @@
 			carried = null;
 			setTimeout(() => (moved = false));
 			const days = c ? Math.round((c.over - c.from) / 864e5) : 0;
+			if (c?.at && !task && u.type === 'pointerup') return void (c.copy ? copyTo : move)(e, c.at, usualEnd(c.at), false);
 			if (!days || u.type !== 'pointerup') return;
 			if (task) void store.saveTask(e, { due: ymd(addDays(d, days)) + 'T00:00:00Z' });
 			else if (withPicked(e).length > 1) void shiftAll(picked, { days, ms: 0 }, c!.copy);
 			else void (c!.copy ? copyTo : move)(e, addDays(new Date(e.start), days), addDays(new Date(e.end), days));
+		};
+		addEventListener('pointermove', onmove);
+		addEventListener('pointerup', onup);
+		addEventListener('pointercancel', onup);
+		escapable(onup);
+	}
+
+	/** An end of a bar, drawn to another day: it begins or ends there. */
+	function stretch(ev: PointerEvent, e: CalEvent, side: 'start' | 'end') {
+		ev.stopPropagation();
+		if (ev.button !== 0 || ev.pointerType === 'touch' || !mayMove(e)) return;
+		ev.preventDefault();
+		const s0 = new Date(e.start), e0 = new Date(e.end);
+		let s = s0, en = e0;
+		moved = false;
+		const onmove = (m: PointerEvent) => {
+			const cell = under(m, '.mday, .allday, .col');
+			if (!cell) return;
+			const day = new Date(Number(cell.dataset.day));
+			const on = (d: Date, clock: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate(), clock.getHours(), clock.getMinutes());
+			let [a, b] = [s0, e0];
+			if (side === 'start') a = on(day, s0);
+			else b = e.allDay ? addDays(day, 1) : on(day, e0);
+			// Never before it begins: a day is the least, or what the hours leave.
+			if (b <= a) side === 'start' ? (a = e.allDay ? addDays(e0, -1) : on(addDays(e0, a.getHours() * 60 + a.getMinutes() < e0.getHours() * 60 + e0.getMinutes() ? 0 : -1), s0)) : (b = e.allDay ? addDays(startOfDay(s0), 1) : on(addDays(s0, e0.getHours() * 60 + e0.getMinutes() > s0.getHours() * 60 + s0.getMinutes() ? 0 : 1), e0));
+			if (+a === +s && +b === +en) return;
+			moved = true;
+			put(e, (s = a), (en = b));
+		};
+		const onup = (u: PointerEvent) => {
+			removeEventListener('pointermove', onmove);
+			removeEventListener('pointerup', onup);
+			removeEventListener('pointercancel', onup);
+			setTimeout(() => (moved = false));
+			const changed = +s !== +s0 || +en !== +e0;
+			if (changed) put(e, s0, e0); // a series asks first
+			if (changed && u.type === 'pointerup') void move(e, s, en);
 		};
 		addEventListener('pointermove', onmove);
 		addEventListener('pointerup', onup);
@@ -1306,7 +1361,7 @@
 		<div class="gap"></div>
 	{:else if 'bar' in x}
 		{const { e, span, before, after } = $derived(x.bar)}
-		<button class={['chip-ev solid bar', look(e), { before, after, carried: isCarried(e) }]} style:--c={e.color} style:--span={span} onpointerdown={(ev) => carry(ev, e, heldDay(ev, d, span))} onclick={(ev) => open(e, ev)} {@attach acts(e)} title={tip(e)}>{#if !e.allDay && !before}<i>{time(new Date(e.start))}</i>{/if}{@render lock(e)}{e.title || t('cal.untitled')}</button>
+		<button class={['chip-ev solid bar', look(e), { before, after, carried: isCarried(e) }]} style:--c={e.color} style:--span={span} onpointerdown={(ev) => carry(ev, e, heldDay(ev, d, span))} onclick={(ev) => open(e, ev)} {@attach acts(e)} title={tip(e)}>{#if !e.allDay && !before}<i>{time(new Date(e.start))}</i>{/if}{@render lock(e)}{e.title || t('cal.untitled')}{#if mayMove(e)}{#if !before}<span class="bar-end" aria-hidden="true" onpointerdown={(ev) => stretch(ev, e, 'start')}></span>{/if}{#if !after}<span class="bar-end last" aria-hidden="true" onpointerdown={(ev) => stretch(ev, e, 'end')}></span>{/if}{/if}</button>
 	{:else if 'holiday' in x}
 		{@render holiday(x.holiday)}
 	{:else if 'cake' in x}
@@ -1447,7 +1502,7 @@
 			<div class="gutter allday-label">{t('cal.allDay')}</div>
 			{#each days as d, i (+d)}
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
-				<div class={['allday', { over: carried?.over === +d }]} data-day={+d} onclick={(ev) => ev.target === ev.currentTarget && !unpick() && create(d, true)}>
+				<div class={['allday', { over: carried?.over === +d && !carried.at }]} data-day={+d} onclick={(ev) => ev.target === ev.currentTarget && !unpick() && create(d, true)}>
 					{#each cells[i]?.list ?? [] as x, n (n)}{@render line(x, d)}{/each}
 					{@render rest(d, i)}
 				</div>
@@ -1461,6 +1516,7 @@
 				<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 				<div class={['col', { today: sameDay(d, today) }]} data-day={+d} style:--ws={worked(d) ? (store.prefs.workStart ?? 9) : 24} style:--we={worked(d) ? (store.prefs.workEnd ?? 17) : 24} onpointerdown={(ev) => draw(ev, d)} onclick={(e) => { if (e.target === e.currentTarget && !moved && !unpick()) create(quarter(Math.floor(e.offsetY / (HOUR / 2)) * 2, d)); }}>
 					{#if drawn?.day === +d}<div class="drawn" style:top="{drawn.from * QUARTER}px" style:height="{(drawn.to - drawn.from) * QUARTER}px">{time(quarter(drawn.from, d))} – {time(quarter(drawn.to, d))}</div>{/if}
+					{#if carried?.at && carried.over === +d && 'start' in carried.e}{const from = $derived((carried.at.getHours() + carried.at.getMinutes() / 60) * HOUR)}<div class="drawn" style:top="{from}px" style:height="{((+usualEnd(carried.at) - +carried.at) / 3600e3) * HOUR}px">{carried.e.title || t('cal.untitled')}<br />{time(carried.at)} – {time(usualEnd(carried.at))}</div>{/if}
 					{#each layoutDay(d) as p (p.e.id + p.e.start)}
 						{#if p.rest}
 							<button class="ev-rest" title={p.rest.map((e) => `${time(new Date(e.start))} ${e.title || t('cal.untitled')}`).join('\n')} aria-label={t('cal.more', { n: p.rest.length })} aria-haspopup="dialog" style:top="{p.top}px" style:height="{p.height}px" style:left="calc({(p.col / p.cols) * 100}% + 2px)" style:width="calc({(1 / p.cols) * 100}% - 4px)" onclick={(ev) => (dayOpen = { d, at: ev.currentTarget.getBoundingClientRect() })}>+{p.rest.length}</button>
@@ -1471,19 +1527,19 @@
 						{#if g?.copy}<div class={['ev', look(p.e)]} aria-hidden="true" style:--c={p.e.color} style:top="{p.top}px" style:height="{p.height}px" style:left="calc({(p.col / p.cols) * 100}% + 2px)" style:width="calc({(p.span / p.cols) * 100}% - 4px)"><b>{p.e.title || t('cal.untitled')}</b><span>{time(new Date(p.e.start))}</span></div>{/if}
 						<button
 							title={tip(p.e)}
-							class={['ev', look(p.e), { movable, dragging: !!g, copying: g?.copy, short: p.height + (g?.dh ?? 0) < 36, tight: p.cols > 3 && view !== 'day' }]}
+							class={['ev', look(p.e), { movable, carried: isCarried(p.e), dragging: !!g, copying: g?.copy, short: p.height + (g?.dh ?? 0) < 36, tight: p.cols > 3 && view !== 'day' }]}
 							style:--c={p.e.color}
 							style:top="{p.top + (g?.dy ?? 0)}px"
 							style:height="{Math.max(QUARTER, p.height + (g?.dh ?? 0))}px"
 							style:left="calc({(p.col / p.cols) * 100}% + 2px)"
 							style:width="calc({(p.span / p.cols) * 100}% - {p.cols > 3 && view !== 'day' ? 2 : 4}px)"
 							style:translate={g?.px ? `${g.px}px 0` : undefined}
-							onpointerdown={(ev) => grab(ev, p.e, key, false)}
+							onpointerdown={(ev) => grab(ev, p.e, key, '')}
 							onclick={(ev) => open(p.e, ev)}
 							{@attach acts(p.e)}
 						>
 							<b>{@render lock(p.e)}{p.e.title || t('cal.untitled')}</b><span>{g ? time(new Date(+new Date(p.e.start) + (g.dy / HOUR) * 3600e3)) + ' – ' + time(new Date(+new Date(p.e.end) + ((g.dy + g.dh) / HOUR) * 3600e3)) : time(new Date(p.e.start))}{p.e.location ? ' · ' + p.e.location : ''}</span>
-							{#if movable}<span class="ev-resize" aria-hidden="true" onpointerdown={(ev) => (ev.stopPropagation(), grab(ev, p.e, key, true))}></span>{/if}
+							{#if movable}<span class="ev-resize" aria-hidden="true" onpointerdown={(ev) => (ev.stopPropagation(), grab(ev, p.e, key, 'end'))}></span>{#if p.height >= 30 && sameDay(new Date(p.e.start), d)}<span class="ev-resize first" aria-hidden="true" onpointerdown={(ev) => (ev.stopPropagation(), grab(ev, p.e, key, 'start'))}></span>{/if}{/if}
 						</button>
 						{/if}
 					{/each}
@@ -1910,6 +1966,10 @@
 	.ev.movable { touch-action: none; cursor: grab; }
 	.ev.dragging { z-index: 5; cursor: grabbing; box-shadow: 0 6px 18px rgb(0 0 0 / .18); opacity: .92; }
 	.ev-resize { position: absolute; inset-inline: 0; bottom: 0; height: 6px; cursor: ns-resize; }
+	.ev-resize.first { bottom: auto; top: 0; height: 5px; }
+	.ev.carried { opacity: .45; }
+	.bar-end { position: absolute; inset-block: 0; inset-inline-start: 0; width: 7px; cursor: ew-resize; }
+	.bar-end.last { inset-inline: auto 0; }
 	.lock { display: inline-block; vertical-align: -1px; margin-inline-end: 3px; }
 	.ev b { font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 	.ev span { color: var(--text-2); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

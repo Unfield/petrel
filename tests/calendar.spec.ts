@@ -1457,6 +1457,87 @@ test('the address knows the day, and reloading stays there', async () => {
 	await expect(head).toHaveText(week);
 });
 
+test('an event is dragged between all day and the hours, and made longer at either end', async () => {
+	await page.setViewportSize({ width: 1280, height: 860 });
+	const calendars = (await (await page.request.get('/api/cal/calendars')).json()) as { id: string }[];
+	const at = (n: number, h = 0) => new Date(2027, 4, n, h);
+	const title = `Offsite ${tag}`;
+	const made = await page.request.post('/api/cal/event', { data: { id: '', calendar: calendars[0].id, title, start: at(11, 10), end: at(11, 12), allDay: false, location: '', description: 'Bring shoes', repeat: '' } });
+	expect(made.ok(), await made.text()).toBe(true);
+	const saved = async () => ((await (await page.request.get(`/api/cal/events?from=${at(3).toISOString()}&to=${at(30).toISOString()}`)).json()) as { title: string; start: string; end: string; allDay: boolean; description: string }[]).filter((e) => e.title === title).map((e) => [e.allDay, e.allDay ? e.start.slice(0, 10) : new Date(e.start).toISOString(), e.allDay ? e.end.slice(0, 10) : new Date(e.end).toISOString(), e.description]);
+	const timed = (a: Date, b: Date) => [[false, a.toISOString(), b.toISOString(), 'Bring shoes']];
+	const whole = (a: string, b: string) => [[true, `2027-05-${a}`, `2027-05-${b}`, 'Bring shoes']]; // ends as the day after begins
+	await page.goto('/mail?view=calendar&date=2027-05-12');
+	const month = page.locator('.cal-head h2');
+	await expect(page.locator('.cal-item').first()).toBeVisible();
+	await press('w');
+	for (let i = 0; i < 30 && !(await page.locator(`.col[data-day="${+at(12)}"]`).count()); i++) await page.locator('.cal-head').getByRole('button', { name: 'Later', exact: true }).click();
+	await expect(month).toContainText('2027');
+	const top = (n: number) => page.locator(`.allday[data-day="${+at(n)}"]`), col = (n: number) => page.locator(`.col[data-day="${+at(n)}"]`);
+	const box = async (l: ReturnType<typeof page.locator>) => (await l.boundingBox())!;
+	const bar = page.locator('.allday .bar', { hasText: title });
+	const pull = async (from: [number, number], to: [number, number], look?: string) => {
+		await page.mouse.move(...from);
+		await page.mouse.down();
+		await page.mouse.move((from[0] + to[0]) / 2, (from[1] + to[1]) / 2, { steps: 4 });
+		await page.mouse.move(...to, { steps: 4 });
+		if (look) await shot(look);
+		await page.mouse.up();
+	};
+	const mid = (b: { x: number; y: number; width: number; height: number }): [number, number] => [b.x + b.width / 2, b.y + b.height / 2];
+	// Its upper edge: it begins an hour later, and ends when it did.
+	await ev(title).scrollIntoViewIfNeeded();
+	let b = await box(ev(title));
+	await pull([b.x + b.width / 2, b.y + 2], [b.x + b.width / 2, b.y + 2 + HOUR]);
+	await expect.poll(saved).toEqual(timed(at(11, 11), at(11, 12)));
+	// Up to the row of days, a day later.
+	b = await box(ev(title));
+	await pull([b.x + 15, b.y + 14], mid(await box(top(12))), 'to-allday');
+	await expect.poll(saved).toEqual(whole('12', '13'));
+	await expect(bar).toHaveCount(1);
+	await expect(ev(title)).toHaveCount(0);
+	// Longer at its end, then at its beginning, then shorter than a day: one stays.
+	b = await box(bar);
+	await pull([b.x + b.width - 3, b.y + b.height / 2], mid(await box(top(14))), 'stretched');
+	await expect.poll(saved).toEqual(whole('12', '15'));
+	await expect(peek()).toBeHidden();
+	b = await box(bar);
+	await pull([b.x + 3, b.y + b.height / 2], mid(await box(top(11))));
+	await expect.poll(saved).toEqual(whole('11', '15'));
+	b = await box(bar);
+	await pull([b.x + b.width - 3, b.y + b.height / 2], mid(await box(top(10))));
+	await expect.poll(saved).toEqual(whole('11', '12'));
+	// Undo takes back the last step.
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect.poll(saved).toEqual(whole('11', '15'));
+	// Called off with Escape, it is as it was.
+	b = await box(bar);
+	await page.mouse.move(b.x + b.width - 3, b.y + b.height / 2);
+	await page.mouse.down();
+	await page.mouse.move(...mid(await box(top(12))), { steps: 4 });
+	await page.keyboard.press('Escape');
+	await page.mouse.up();
+	await expect.poll(async () => Math.round((await box(bar)).width)).toBe(Math.round(b.width));
+	// Down into the hours, where it lasts as long as a new one.
+	const c = await box(col(13));
+	b = await box(bar);
+	await pull([b.x + 30, b.y + b.height / 2], [c.x + c.width / 2, c.y + 14 * HOUR + 4], 'to-hours');
+	await expect.poll(saved).toEqual(timed(at(13, 14), at(13, 15)));
+	await expect(ev(title)).toHaveCount(1);
+	await expect(bar).toHaveCount(0);
+	await page.getByRole('button', { name: 'Undo' }).click();
+	await expect.poll(saved).toEqual(whole('11', '15'));
+	// In the month, across the end of a week.
+	await press('m');
+	const cell = (n: number) => page.locator(`.mday[data-day="${+at(n)}"]`);
+	b = await box(page.locator('.mday .bar', { hasText: title }));
+	await pull([b.x + b.width - 3, b.y + b.height / 2], mid(await box(cell(18))));
+	await expect.poll(saved).toEqual(whole('11', '19'));
+	await expect(page.locator('.mday .bar', { hasText: title })).toHaveCount(2);
+	await shot('stretched-month');
+	await press('w');
+});
+
 test('files of an event: linked, picked, opened and removed', async () => {
 	const t = `Files ${tag}`;
 	await page.goto('/mail?view=calendar&date=2027-05-12');
