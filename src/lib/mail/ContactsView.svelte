@@ -5,7 +5,7 @@
 	import { onMount, untrack } from 'svelte';
 	import { SvelteSet } from 'svelte/reactivity';
 	import { birthdayText, readBirthday, writeBirthday } from './birthday';
-	import { apartPairs, byWeight, duplicates } from './duplicates';
+	import { apartPairs, byWeight, duplicates, foldIn } from './duplicates';
 	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
 	import PointerMenu from './PointerMenu.svelte';
@@ -221,6 +221,50 @@
 		editing.email = editing.others[i];
 		editing.others[i] = old;
 	}
+	/** In bytes, as the server keeps them. */
+	const MAX_NOTES = 4000;
+	/** Who has an address typed here: the two can become one from the form. */
+	const holder = $derived.by(() => {
+		if (!editing || !wrong || wrongDay) return undefined;
+		const those = store.holders(editing, was);
+		return those.length === 1 ? those[0] : undefined;
+	});
+	async function mergeInto(h: Contact) {
+		if (!editing || saving) return;
+		joinGroup();
+		saving = true;
+		const c = $state.snapshot(editing) as Contact;
+		c.others = (c.others ?? []).map((x) => x.trim()).filter(Boolean);
+		try {
+			let open = h.email;
+			if (was) {
+				// Theirs come with them; the address wanted as the main one stays that.
+				const theirs = [h.email, ...(h.others ?? [])];
+				const main = c.email.trim().toLowerCase();
+				const mine = { ...c, email: theirs.includes(main) ? was : main, others: c.others.filter((x) => !theirs.includes(x.toLowerCase()) && x.toLowerCase() !== was) };
+				await store.savePerson(mine, was);
+				const list = theirs.includes(main) ? [h, mine] : [mine, h];
+				open = list[0].email;
+				was = mine.email; // saved, should the merging fail
+				before = JSON.stringify(editing);
+				if (!(await store.mergePeople(list))) return;
+			} else {
+				const old = $state.snapshot(h) as Contact;
+				const both = foldIn(old, c);
+				if (new TextEncoder().encode(both.notes ?? '').length > MAX_NOTES) throw new Error(t('e.mergeNotes'));
+				await store.savePerson(both, old.email);
+				store.notify(t('acc.c.addedTo', { x: nameOf(old) }), async () => {
+					await store.savePerson(old, old.email).catch((err) => store.notify((err as Error).message, undefined, true));
+				});
+			}
+			editing = null;
+			store.openPerson(open, false);
+		} catch (err) {
+			wrong = (err as Error).message;
+		} finally {
+			saving = false;
+		}
+	}
 	async function save(e: SubmitEvent) {
 		e.preventDefault();
 		if (!editing || saving) return;
@@ -234,7 +278,7 @@
 			// The form goes at once, unless it likely needs a word: a day there
 			// isn't, or an address someone else has.
 			const sure = (!c.birthday || !!readBirthday(c.birthday)) && !store.taken(c, was);
-			const saved = store.savePerson(c, was);
+			const saved = store.savePerson(c, was, !was);
 			if (sure) {
 				const form = { c, was, before, born: { ...born }, person: store.person };
 				editing = null;
@@ -529,6 +573,10 @@
 				{/each}
 				{#if (editing.others?.length ?? 0) < 20}<button type="button" class="link add-mail" onclick={() => editing && (editing.others = [...(editing.others ?? []), ''])}><Icon name="plus" size={14} />{t('acc.c.addMail')}</button>{/if}
 				{#if wrong && !wrongDay}<p class="wrong" role="alert">{wrong}</p>{/if}
+				{#if holder}
+					{const h = $derived(holder)}
+					<button type="button" class="btn sm merge-with" disabled={saving} onclick={() => mergeInto(h)} data-testid="merge-with"><Icon name="merge" size={16} />{t('acc.c.mergeWith', { x: nameOf(h) })}</button>
+				{/if}
 				<label>{t('acc.c.phone')}<input type="tel" bind:value={editing.phone} autocomplete="off" maxlength="50" /></label>
 				{#each editing.more!.phones as _, i (i)}
 					<div class="more-mail">
@@ -738,6 +786,7 @@
 	.form .new-group { width: 130px; border-radius: 999px; }
 	.two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(200px, 100%), 1fr)); gap: 16px; }
 	.wrong { margin: -8px 0 0; color: var(--danger); font-size: 13px; }
+	.merge-with { justify-self: start; max-width: 100%; margin-top: -4px; }
 	.form .acts { margin-top: 4px; }
 	@media (max-width: 720px) {
 		.person-body, .form { padding: 18px 16px 40px; }

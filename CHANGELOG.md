@@ -6,10 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.53.0] - 2026-12-31
+
 ### Added
 
 - A click on a time in an event, a proposal or a booking page lists the times below it, as in Google Calendar; for the end, with how long each makes it. Typing works as before.
 - Quick steps come with suggestions to add with a click, such as “Read and delete”.
+- When an address typed for a contact already belongs to another, the form offers to merge the two at once. What both had stays, and it can be undone.
 
 ### Changed
 
@@ -19,6 +22,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Adding a contact with an address someone in your contacts already has no longer writes over their name, numbers and notes. The form says whose it is.
+- A double click on an event that was made just now opens it to edit; before, it could show only the summary.
+- On a phone, a tap on a sender’s name in a conversation shows who they are; before, it folded the message.
 - The inbox tabs fit in a narrow list, also in German and with counts on all three.
 - “Search” in the calendar’s bar is no longer cut off in German, and the search field’s / hint goes once something is typed.
 
@@ -1361,7 +1367,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.52.1...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.53.0...HEAD
+[0.53.0]: https://github.com/Unfield/petrel/compare/v0.52.1...v0.53.0
 [0.52.1]: https://github.com/Unfield/petrel/compare/v0.52.0...v0.52.1
 [0.52.0]: https://github.com/Unfield/petrel/compare/v0.51.0...v0.52.0
 [0.51.0]: https://github.com/Unfield/petrel/compare/v0.50.0...v0.51.0

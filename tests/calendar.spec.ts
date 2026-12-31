@@ -1988,3 +1988,25 @@ test('a click on a time lists the times, the end with how long it makes the even
 	await page.keyboard.press('Escape');
 	await page.goto('/mail');
 });
+
+test('a double click on an event still being saved edits it', async () => {
+	const t = `Swift ${tag}`;
+	await page.setViewportSize({ width: 1280, height: 860 });
+	await page.goto('/mail?view=calendar');
+	await press('w');
+	for (let i = 0; i < 6; i++) await press('j');
+	await page.route('**/api/cal/**', async (route) => {
+		if (route.request().method() === 'POST') await new Promise((r) => setTimeout(r, 900));
+		await route.continue();
+	});
+	await draw(2, 13, 14);
+	await page.keyboard.type(t);
+	await page.keyboard.press('Enter');
+	await expect(ev(t)).toHaveCount(1);
+	await ev(t).dblclick();
+	await expect(dialog().locator('.ev-title')).toHaveValue(t);
+	await page.unrouteAll({ behavior: 'wait' });
+	await page.keyboard.press('Escape');
+	await expect(dialog()).toHaveCount(0);
+	await page.goto('/mail');
+});

@@ -54,6 +54,9 @@ type Save struct {
 	// More is what else is known; left out, it stays.
 	More   *app.Details `json:"more"`
 	Remove bool         `json:"remove"`
+	// IsNew says that it's someone new: whoever has the address already is
+	// not written over.
+	IsNew bool `json:"isNew"`
 }
 
 func POST(ctx *kit.Ctx, in Save) (struct{}, error) {
@@ -61,5 +64,9 @@ func POST(ctx *kit.Ctx, in Save) (struct{}, error) {
 	if in.Remove {
 		return struct{}{}, app.Current.Mail.DeleteContact(ctx, user, in.Email)
 	}
-	return struct{}{}, app.Current.Mail.SaveContact(ctx, user, app.Contact{Email: in.Email, Name: in.Name, Phone: in.Phone, Company: in.Company, Notes: in.Notes, Groups: in.Groups, Birthday: in.Birthday, Others: in.Others, More: in.More}, in.Was)
+	c := app.Contact{Email: in.Email, Name: in.Name, Phone: in.Phone, Company: in.Company, Notes: in.Notes, Groups: in.Groups, Birthday: in.Birthday, Others: in.Others, More: in.More}
+	if in.IsNew {
+		return struct{}{}, app.Current.Mail.NewContact(ctx, user, c)
+	}
+	return struct{}{}, app.Current.Mail.SaveContact(ctx, user, c, in.Was)
 }

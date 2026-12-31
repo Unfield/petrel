@@ -36,3 +36,27 @@ export function duplicates(people: Contact[], apart: string[]): Contact[][] {
 	}
 	return [...new Set(at.values())].filter((g) => g.length > 1).map(byWeight);
 }
+
+/** A contact with what was typed about them added: what they had stays, and
+ * nothing typed is lost. */
+export function foldIn(had: Contact, typed: Contact): Contact {
+	const more = { phones: [], title: '', address: '', website: '', ...had.more };
+	const extra = { phones: [], title: '', address: '', website: '', ...typed.more };
+	const digits = (p: string) => p.replace(/[^\d+]/g, '');
+	const phones = [had.phone, ...more.phones, typed.phone, ...extra.phones].filter((p, i, all) => p?.trim() && all.findIndex((x) => digits(x) === digits(p)) === i);
+	const addresses = [...new Set([had.email, ...(had.others ?? []), typed.email, ...(typed.others ?? [])].map((e) => e.trim().toLowerCase()).filter(Boolean))];
+	const groups = [...(had.groups ?? [])];
+	for (const g of typed.groups ?? []) if (!groups.some((x) => x.toLowerCase() === g.toLowerCase())) groups.push(g);
+	const notes = typed.notes?.trim() && !had.notes?.includes(typed.notes.trim()) ? [had.notes, typed.notes.trim()].filter(Boolean).join('\n') : had.notes;
+	return {
+		...had,
+		name: had.name || typed.name,
+		others: addresses.slice(1),
+		phone: phones[0] ?? '',
+		company: had.company || typed.company,
+		birthday: had.birthday || typed.birthday,
+		groups,
+		notes,
+		more: { phones: phones.slice(1), title: more.title || extra.title, address: more.address || extra.address, website: more.website || extra.website }
+	};
+}

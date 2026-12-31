@@ -1794,7 +1794,9 @@
 			"dupes": "Duplicate contacts",
 			"dupesNone": "No duplicate contacts.",
 			"dupesHint": "These contacts have the same name or phone number. Merging keeps all their addresses, groups and notes.",
-			"writeAt": "Write to {x}"
+			"writeAt": "Write to {x}",
+			"mergeWith": "Merge with {x}",
+			"addedTo": "Added to {x}."
 		},
 		"pgp": {
 			"title": "Encryption",

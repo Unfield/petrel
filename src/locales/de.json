@@ -1794,7 +1794,9 @@
 			"dupes": "Doppelte Kontakte",
 			"dupesNone": "Keine doppelten Kontakte.",
 			"dupesHint": "Diese Kontakte haben denselben Namen oder dieselbe Telefonnummer. Beim Zusammenführen bleiben alle Adressen, Gruppen und Notizen erhalten.",
-			"writeAt": "An {x} schreiben"
+			"writeAt": "An {x} schreiben",
+			"mergeWith": "Mit {x} zusammenführen",
+			"addedTo": "Zu {x} hinzugefügt."
 		},
 		"pgp": {
 			"title": "Verschlüsselung",

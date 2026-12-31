@@ -1038,6 +1038,13 @@ func TestContactAddresses(t *testing.T) {
 	if r := api(t, c, "POST", "/api/contacts/list", map[string]any{"name": "Thief", "email": "grace@home.example"}, nil); r != 400 {
 		t.Errorf("a further address became a contact of its own: %d", r)
 	}
+	// Someone new doesn't write over who has the address.
+	if r := api(t, c, "POST", "/api/contacts/list", map[string]any{"name": "Thief", "email": "Murray@vassar.example", "isNew": true}, nil); r != 400 {
+		t.Errorf("a new contact took the place of another: %d", r)
+	}
+	if p := saved("")["murray@vassar.example"]; p.Name != "Grace Murray" || p.Notes != "Maths" {
+		t.Errorf("written over: %+v", p)
+	}
 	api(t, c, "POST", "/api/contacts/merge", map[string]any{"emails": []string{"g@navy.example", "murray@vassar.example"}}, nil)
 	p := saved("")["g@navy.example"]
 	if len(saved("")) != 1 || p.Name != "Grace Hopper" || p.Phone != "1" || p.Birthday != "1906-12-09" || strings.Join(p.Groups, " ") != "Navy Teachers" || len(p.Others) != 3 || p.Notes != "Grace Murray\nMaths" || strings.Join(p.More.Phones, " ") != "2" {

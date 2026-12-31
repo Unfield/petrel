@@ -743,7 +743,7 @@ test('tracking pixels are gone, and the message says so', async () => {
 	await page.locator('.row', { hasText: 'Skyline Travel' }).first().click();
 	await expect(page.getByTestId('trackers')).toHaveText('1 tracker removed');
 	await shot('trackers');
-	await page.getByRole('button', { name: 'Show images' }).click();
+	await page.getByRole('button', { name: 'Show images' }).first().click(); // another test may have answered it
 	const body = page.frameLocator('.msg-body iframe, iframe.msg-body').first();
 	await expect(body.locator('img[alt="Skyline Travel"]')).toHaveCount(1);
 	await expect(body.locator('img')).toHaveCount(1);
@@ -1713,4 +1713,24 @@ test('something is found in the whole conversation, folded messages and quotes t
 	await page.setViewportSize({ width: 1280, height: 860 });
 	await bar.getByRole('button', { name: 'Close' }).click();
 	await page.keyboard.press('u');
+});
+
+test('in a conversation a tap on a name shows the card and leaves the message open', async () => {
+	const subject = `Names ${randomUUID().slice(0, 4)}`;
+	const first = `<${randomUUID()}@people.test>`;
+	const mail = (id: string, more: Record<string, string>) => deliver({ From: 'Tara Tap <tara@people.test>', To: 'sam@petrel.test', Subject: subject, 'Message-ID': id, 'Content-Type': 'text/plain', ...more }, 'Hello');
+	await mail(first, { Date: new Date(Date.now() - 6e4).toUTCString() });
+	await mail(`<${randomUUID()}@people.test>`, { Date: new Date().toUTCString(), 'In-Reply-To': first, References: first });
+	const ctx = await page.context().browser()!.newContext({ locale: 'en-US', hasTouch: true, isMobile: true, viewport: { width: 390, height: 780 }, storageState: await page.context().storageState() });
+	const p = await ctx.newPage();
+	await p.goto('/mail?q=' + encodeURIComponent(`subject:"${subject}"`));
+	await p.locator('.row', { hasText: subject }).first().tap();
+	await expect(p.locator('.msg')).toHaveCount(2);
+	// Both are open.
+	for (const b of await p.locator('.msg.collapsed .msg-head').all()) await b.tap();
+	await expect(p.locator('header.msg-head')).toHaveCount(2);
+	await p.locator('header.msg-head.foldable .pc-trigger').first().tap();
+	await expect(p.getByTestId('person-card')).toContainText('tara@people.test');
+	await expect(p.locator('header.msg-head')).toHaveCount(2);
+	await ctx.close();
 });

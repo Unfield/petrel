@@ -56,6 +56,23 @@ func (m *MailAccounts) SaveContact(ctx context.Context, userID int64, c Contact,
 	return m.oneChange(ctx, func(tx *sql.Tx) error { return saveContact(ctx, tx, userID, c, was) })
 }
 
+// NewContact saves someone new; one who has the address already stays as
+// they are, and the error names them.
+func (m *MailAccounts) NewContact(ctx context.Context, userID int64, c Contact) error {
+	return m.oneChange(ctx, func(tx *sql.Tx) error {
+		email := strings.ToLower(strings.TrimSpace(c.Email))
+		var name string
+		err := tx.QueryRowContext(ctx, `SELECT name FROM contacts WHERE user_id = ? AND email = ? AND saved = 1 AND main = ''`, userID, email).Scan(&name)
+		if err == nil {
+			return kit.Error(http.StatusBadRequest, tr(ctx, "e.addressTaken", map[string]any{"x": email, "name": cmp.Or(name, email)}))
+		}
+		if !errors.Is(err, sql.ErrNoRows) {
+			return err
+		}
+		return saveContact(ctx, tx, userID, c, "")
+	})
+}
+
 func saveContact(ctx context.Context, tx *sql.Tx, userID int64, c Contact, was string) error {
 	c.Email = strings.ToLower(strings.TrimSpace(c.Email))
 	was = cmp.Or(strings.ToLower(strings.TrimSpace(was)), c.Email)

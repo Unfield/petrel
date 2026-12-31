@@ -1166,13 +1166,17 @@ export class MailStore {
 
 	/** Another contact has one of these addresses: the server says whose. */
 	taken(c: Contact, was = ''): boolean {
+		return this.holders(c, was).length > 0;
+	}
+	/** The other contacts that have one of these addresses. */
+	holders(c: Contact, was = ''): Contact[] {
 		const mine = [c.email, ...(c.others ?? [])].map((e) => e.trim().toLowerCase());
-		return this.people.some((p) => p.saved && p.email !== was && [p.email, ...(p.others ?? [])].some((e) => mine.includes(e.toLowerCase())));
+		return this.people.filter((p) => p.saved && p.email !== was && [p.email, ...(p.others ?? [])].some((e) => mine.includes(e.toLowerCase())));
 	}
 	#peopleSaves: Promise<unknown> = Promise.resolve();
 	/** Saves a contact, shown at once; was is their address before, when it
 	 * changed. It throws what's wrong with it, and all is as it was. */
-	async savePerson(c: Contact, was = '') {
+	async savePerson(c: Contact, was = '', isNew = false) {
 		const { email, name, phone, company, notes, groups, others = [], birthday = '', more = { phones: [], title: '', address: '', website: '' } } = c;
 		const main = email.trim().toLowerCase();
 		const now: Contact = { ...c, email: main, name: name.trim(), saved: true };
@@ -1181,7 +1185,7 @@ export class MailStore {
 		const sure = !this.taken(c, was);
 		if (sure) this.people = [now, ...this.people.filter((p) => !those.has(p.email))];
 		try {
-			const save = this.#peopleSaves.then(() => post('/api/contacts/list', { was, email, name, phone, company, notes, groups, others, birthday, more }));
+			const save = this.#peopleSaves.then(() => post('/api/contacts/list', { was, email, name, phone, company, notes, groups, others, birthday, more, isNew }));
 			this.#peopleSaves = save.catch(() => {});
 			await save;
 		} catch (err) {

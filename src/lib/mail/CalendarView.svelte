@@ -502,6 +502,8 @@
 			const then = events.filter((x) => x.calendar === e.calendar && +new Date(x.start) === +new Date(e.start));
 			const real = then.find((x) => x.uid === e.uid) ?? then.find((x) => x.title === e.title) ?? events.find((x) => x.uid === e.uid);
 			if (real && !peek && !editing) peek = { e: real, at };
+			// A double click edits, as ever.
+			if (real && ev.detail === 2 && peek && !editing && !readonly(real)) editPeeked();
 		});
 	}
 

@@ -394,7 +394,7 @@
 	});
 	/** A click on an open message's head, beside its buttons, folds it. */
 	function fold(e: MouseEvent, m: Summary) {
-		if ((e.target as Element).closest('button, a, input, [role=dialog], [popover]') || getSelection()?.toString()) return;
+		if ((e.target as Element).closest('button, a, input, [role=button], [role=dialog], [popover]') || getSelection()?.toString()) return;
 		store.expanded.delete(m.id);
 	}
 	/** The conversation's name: without the Re: and Fwd: of its newest message. */

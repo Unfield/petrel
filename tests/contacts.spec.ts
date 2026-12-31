@@ -269,6 +269,49 @@ test('several addresses for one person', async () => {
 	await expect(card().locator('.facts li').nth(1)).toContainText(`noor-${tag}@work.example`);
 });
 
+test('an address someone else has: the two are merged from the form', async () => {
+	const other = `mira-${tag}@old.example`;
+	await page.goto('/mail?view=contacts');
+	const create = async (name: string, email: string, phone: string) => {
+		await page.getByTestId('contact-add').click();
+		await field('Name').fill(name);
+		await field('Email address').fill(email);
+		await field('Phone').first().fill(phone);
+	};
+	await create(`Mira ${tag}`, other, '+49 40 111');
+	await save();
+	const mira = people().locator('li', { hasText: `Mira ${tag}` });
+	await expect(mira).toHaveCount(1);
+	// Someone new with her address: what was typed is added to her.
+	await create(`M. Vogel ${tag}`, other, '+49 40 222');
+	await save();
+	const merge = card().getByTestId('merge-with');
+	await expect(merge).toHaveText(`Merge with Mira ${tag}`);
+	await shot('merge-with');
+	await merge.click();
+	await expect(card().getByRole('heading', { name: `Mira ${tag}` })).toBeVisible();
+	await expect(card()).toContainText('+49 40 111');
+	await expect(card()).toContainText('+49 40 222');
+	await expect(people().locator('li', { hasText: `M. Vogel ${tag}` })).toHaveCount(0);
+	await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+	await expect(card()).not.toContainText('+49 40 222');
+	// Two that are there already.
+	await create(`Vogel ${tag}`, `vogel-${tag}@new.example`, '+49 40 333');
+	await save();
+	await expect(card().getByRole('heading', { name: `Vogel ${tag}` })).toBeVisible();
+	await card().getByRole('button', { name: 'Edit' }).click();
+	await card().getByRole('button', { name: 'Add another address' }).click();
+	await field('Another email address').fill(other);
+	await save();
+	await merge.click();
+	await expect(card().getByRole('heading', { name: `Vogel ${tag}` })).toBeVisible();
+	for (const x of [`vogel-${tag}@new.example`, other, '+49 40 333', '+49 40 111']) await expect(card()).toContainText(x);
+	await expect(mira).toHaveCount(0);
+	await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+	await expect(mira).toHaveCount(1);
+	await expect(people().locator('li', { hasText: `Vogel ${tag}` })).toHaveCount(1);
+});
+
 test('duplicates are merged, kept apart, and come back', async () => {
 	const file = page.getByTestId('contacts-file');
 	await file.setInputFiles({ name: 'c.csv', mimeType: 'text/csv', buffer: Buffer.from(`Name,E-mail 1 - Value,Phone 1 - Value,Notes,Labels\nEmil ${tag},emil-${tag}@a.example,+49 30 1234567,Likes tea,Tea\n"${tag}, Emil",emil-${tag}@b.example,0170 999,,Jazz\n`) });
