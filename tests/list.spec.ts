@@ -445,11 +445,26 @@ test('the right-click menu stays when the list moves, and goes when it is scroll
 test('the head of the list keeps its words apart from its buttons, and more filters are in reach', async () => {
 	const ctx = await page.context().browser()!.newContext({ locale: 'de-DE', viewport: { width: 1280, height: 800 }, storageState: await page.context().storageState() });
 	const p = await ctx.newPage();
-	await p.goto('/mail?folder=junk');
-	await expect(p.locator('.list-sub')).toContainText('ungelesen');
-	const words = (await p.locator('.list-sub').boundingBox())!;
-	const button = (await p.locator('.list-head .spacer ~ *').first().boundingBox())!;
-	expect(words.x + words.width).toBeLessThanOrEqual(button.x + 1);
+	// In every frame, both measured at once: buttons come as the page loads.
+	await p.addInitScript(() => {
+		const seen = ((window as unknown as { gaps: number[] }).gaps = [] as number[]);
+		const look = () => {
+			const words = document.querySelector('.list-sub')?.getBoundingClientRect();
+			const button = document.querySelector('.list-head .spacer ~ *')?.getBoundingClientRect();
+			if (words && button) seen.push(button.left - words.right);
+			requestAnimationFrame(look);
+		};
+		look();
+	});
+	for (let i = 0; i < 5; i++) {
+		await p.goto('/mail?folder=junk');
+		await expect(p.locator('.list-sub')).toContainText('ungelesen');
+		await expect(p.locator('.list-head').getByTitle('Alle als gelesen markieren')).toBeVisible();
+		await p.waitForTimeout(100);
+		const gaps = await p.evaluate(() => (window as unknown as { gaps: number[] }).gaps);
+		expect(gaps.length).toBeGreaterThan(3);
+		expect(Math.min(...gaps)).toBeGreaterThanOrEqual(-1);
+	}
 	const chips = p.locator('.chips');
 	await chips.hover();
 	await p.mouse.wheel(0, 400);

@@ -33,6 +33,44 @@ async function roadmap() {
 	await expect(page.locator('.reader-inner h1')).toContainText('Q4 roadmap');
 }
 
+test('a conversation says when the rest of it could not be loaded', async () => {
+	const thread = (url: URL) => url.pathname === '/api/mail/thread';
+	await page.route(thread, (r) => r.fulfill({ status: 502, contentType: 'application/json', body: '{"message":"Down"}' }));
+	await roadmap();
+	const note = page.getByTestId('thread-partial');
+	await expect(note).toBeVisible();
+	expect(await page.locator('.msg').count()).toBeLessThan(3);
+	await shot('partial');
+	// Again, and it still fails.
+	await note.getByRole('button', { name: 'Try again' }).click();
+	await expect(note.getByRole('button', { name: 'Try again' })).toBeEnabled();
+	await expect(note).toBeVisible();
+	await page.setViewportSize({ width: 390, height: 800 });
+	await shot('partial-phone');
+	await page.setViewportSize({ width: 1280, height: 800 });
+	// Another conversation, whole, doesn't say so.
+	await page.unroute(thread);
+	await page.locator('.row', { hasText: 'API rate limits' }).click();
+	await expect(page.locator('.reader-inner h1')).toContainText('API rate limits');
+	await expect(note).toHaveCount(0);
+	await page.route(thread, (r) => r.fulfill({ status: 502, contentType: 'application/json', body: '{"message":"Down"}' }));
+	await roadmap();
+	await expect(note).toBeVisible();
+	await page.unroute(thread);
+	await note.getByRole('button', { name: 'Try again' }).click();
+	await expect(page.locator('.msg')).toHaveCount(3);
+	await expect(note).toHaveCount(0);
+	// What was loaded before stays, and says nothing.
+	await page.route(thread, (r) => r.fulfill({ status: 502, contentType: 'application/json', body: '{"message":"Down"}' }));
+	const again = page.waitForResponse((r) => thread(new URL(r.url())));
+	await page.evaluate(() => (dispatchEvent(new Event('offline')), dispatchEvent(new Event('online'))));
+	await again;
+	await page.waitForTimeout(200);
+	await expect(page.locator('.msg')).toHaveCount(3);
+	await expect(note).toHaveCount(0);
+	await page.unroute(thread);
+});
+
 test('a conversation starts at what is new, with details on demand', async () => {
 	await roadmap();
 	await expect(page.locator('.msg')).toHaveCount(3);

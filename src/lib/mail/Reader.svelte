@@ -474,6 +474,8 @@
 		if (!full || full.pgp || full.smime || m.mailboxRole === 'trash' || m.mailboxRole === 'drafts' || store.accountById(m.accountId)?.protocol === 'pop3') return [];
 		return full.attachments.filter((a) => !a.inline && !inText(full.body.html, a) && !(full.invite && a.type.startsWith('text/calendar')));
 	}
+	/** The rest of the conversation is being asked for again. */
+	let asking = $state(false);
 	function dragPart(e: DragEvent, message: string, a: Attachment) {
 		if (!e.dataTransfer) return;
 		const type = a.type || 'application/octet-stream';
@@ -632,6 +634,9 @@
 					</div>
 				</div>
 
+				{#if store.partial === it.id}
+					<div class="msg-error thread-part" role="status" data-testid="thread-partial"><Icon name="alert" size={16} /><span>{t('m.r.partial')}</span><button class="btn sm" disabled={asking} onclick={async () => { asking = true; await store.restOfThread(); asking = false; }}>{t('m.net.retry')}</button></div>
+				{/if}
 				{#each it.msgs as m, i (m.id)}
 					{const s = $derived(m.from[0] ?? { email: '?' })}
 					{const full = $derived(store.full.get(m.id))}

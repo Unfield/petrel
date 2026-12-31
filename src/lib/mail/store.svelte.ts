@@ -899,11 +899,20 @@ export class MailStore {
 		return { id: it.id, msgs, latest: it.latest };
 	}
 
+	/** The conversation that shows only the messages of its folder, as the
+	 * rest of it couldn't be loaded. */
+	partial = $state('');
+	/** Asks for the rest of the open conversation again. */
+	async restOfThread() {
+		const it = this.item(this.openId);
+		if (it) await this.#loadThread(it);
+	}
 	async #loadThread(it: Item) {
 		if (!this.prefs.threads) return;
 		try {
 			const asked = ++this.#clock;
 			const res = await api<{ messages: Summary[] }>('/api/mail/thread?id=' + encodeURIComponent(it.latest.id));
+			if (this.partial === it.id) this.partial = '';
 			if (this.openId !== it.id) return;
 			// What's being read stays open when something newer joins it.
 			this.expanded.add(it.latest.id);
@@ -911,7 +920,8 @@ export class MailStore {
 			const last = this.conversation(it.id)?.msgs.at(-1);
 			if (last) void this.load(last.id);
 		} catch {
-			/* the folder's own messages are shown */
+			// The folder's own messages are shown, or what was loaded before.
+			if (this.openId === it.id && !this.#threads.has(it.id)) this.partial = it.id;
 		}
 	}
 

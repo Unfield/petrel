@@ -765,7 +765,8 @@
 			"sweep": "E-Mails von {x} aufräumen…",
 			"attachmentCount": "{n} Anhänge",
 			"attachmentOne": "1 Anhang",
-			"smime": "Diese Nachricht ist mit S/MIME verschlüsselt. Petrel kann sie nicht öffnen: Lade smime.p7m herunter und öffne die Datei in einem Mailprogramm, das dein Zertifikat hat."
+			"smime": "Diese Nachricht ist mit S/MIME verschlüsselt. Petrel kann sie nicht öffnen: Lade smime.p7m herunter und öffne die Datei in einem Mailprogramm, das dein Zertifikat hat.",
+			"partial": "Ein Teil dieser Unterhaltung konnte nicht geladen werden."
 		},
 		"fo": {
 			"new": "Neuer Ordner",

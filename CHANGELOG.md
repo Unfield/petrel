@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.51.0] - 2026-12-31
+
 ### Added
 
 - Drag messages from the list further than to a folder, as in Outlook: into a message you're writing, and they are attached whole; onto Calendar, for an event with the message's people, text and date; onto Tasks; or onto the desktop, to keep one as a file (Chrome and Edge).
@@ -13,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- When the rest of a conversation can't be loaded, such as your own answers in Sent, Petrel says so and offers to try again. Until now it showed what it had, as if that were all.
 - Emptying Trash or Spam no longer brings the messages back for a moment when the list was just being refreshed.
 
 ## [0.50.0] - 2026-12-31
@@ -1318,7 +1321,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.50.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.51.0...HEAD
+[0.51.0]: https://github.com/Unfield/petrel/compare/v0.50.0...v0.51.0
 [0.50.0]: https://github.com/Unfield/petrel/compare/v0.49.1...v0.50.0
 [0.49.1]: https://github.com/Unfield/petrel/compare/v0.49.0...v0.49.1
 [0.49.0]: https://github.com/Unfield/petrel/compare/v0.48.1...v0.49.0

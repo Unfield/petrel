@@ -765,7 +765,8 @@
 			"sweep": "Sweep mail from {x}…",
 			"attachmentCount": "{n} attachments",
 			"attachmentOne": "1 attachment",
-			"smime": "This message is encrypted with S/MIME, which Petrel can’t open. Download smime.p7m and open it in a mail program that has your certificate."
+			"smime": "This message is encrypted with S/MIME, which Petrel can’t open. Download smime.p7m and open it in a mail program that has your certificate.",
+			"partial": "Part of this conversation couldn’t be loaded."
 		},
 		"fo": {
 			"new": "New folder",
