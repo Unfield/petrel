@@ -74,7 +74,7 @@ func send(ctx *kit.Ctx, bg context.Context, user int64, in app.Draft) (Out, erro
 		}
 		_ = app.Current.Mail.AddFollowUp(bg, user, in.AccountID, list[i], time.Now(), in.FollowUp)
 	}
-	if a, id, ok := app.SplitID(in.DraftID); ok && a == in.AccountID {
+	if id := app.Current.Mail.LastDraft(bg, user, in); id != "" {
 		_ = p.Destroy(bg, []string{id}) // sent: the draft goes
 	}
 	if a, id, ok := app.SplitID(in.ReplyTo); ok && a == in.AccountID {

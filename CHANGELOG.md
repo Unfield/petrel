@@ -15,6 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A new folder no longer opens by itself when you went somewhere else while it was being made.
 - Renaming or moving a folder twice in a row works while the first change is still on its way.
 - The list stays in place when the open folder is renamed or moved.
+- Closing or reloading the page while a draft is being saved no longer leaves the draft in Drafts twice.
+- Deleting, moving, marking or saving can’t hit another message when a folder was deleted and made anew on the server meanwhile (IMAP).
 
 ## [0.55.3] - 2026-12-31
 

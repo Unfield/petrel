@@ -21,19 +21,20 @@ type Draft struct {
 	Subject     string    `json:"subject" validate:"max=998"`
 	HTML        string    `json:"html"`
 	Text        string    `json:"text"`
-	ReplyTo     string    `json:"replyTo"`               // the global ID of the message this answers
-	Attachments []FileRef `json:"attachments"`           // uploads, or parts of messages
-	DraftID     string    `json:"draftId"`               // the saved draft this replaces
-	IdentityID  int64     `json:"identityId"`            // who it's from: 0 for the mailbox's default
-	Encrypt     bool      `json:"encrypt"`               // OpenPGP: to every recipient's key
-	Sign        bool      `json:"sign"`                  // OpenPGP: with the sender's unlocked key
-	FollowUp    int       `json:"followUp"`              // days to wait for a reply before reminding; 0: don't
-	Important   bool      `json:"important"`             // sent as high importance
-	Receipt     bool      `json:"receipt"`               // asks for a read receipt
-	Reaction    string    `json:"reaction"`              // sends an emoji reaction to ReplyTo
-	Separately  bool      `json:"separately"`            // one copy to each To recipient, placeholders filled in
-	Vote        []string  `json:"vote"`                  // choices to vote between, as Outlook's voting buttons
-	Key         string    `json:"key" validate:"max=64"` // the browser's name for this send: sent once, however often it asks
+	ReplyTo     string    `json:"replyTo"`                    // the global ID of the message this answers
+	Attachments []FileRef `json:"attachments"`                // uploads, or parts of messages
+	DraftID     string    `json:"draftId"`                    // the saved draft this replaces
+	DraftKey    string    `json:"draftKey" validate:"max=64"` // the browser's name for the draft, over all its saves
+	IdentityID  int64     `json:"identityId"`                 // who it's from: 0 for the mailbox's default
+	Encrypt     bool      `json:"encrypt"`                    // OpenPGP: to every recipient's key
+	Sign        bool      `json:"sign"`                       // OpenPGP: with the sender's unlocked key
+	FollowUp    int       `json:"followUp"`                   // days to wait for a reply before reminding; 0: don't
+	Important   bool      `json:"important"`                  // sent as high importance
+	Receipt     bool      `json:"receipt"`                    // asks for a read receipt
+	Reaction    string    `json:"reaction"`                   // sends an emoji reaction to ReplyTo
+	Separately  bool      `json:"separately"`                 // one copy to each To recipient, placeholders filled in
+	Vote        []string  `json:"vote"`                       // choices to vote between, as Outlook's voting buttons
+	Key         string    `json:"key" validate:"max=64"`      // the browser's name for this send: sent once, however often it asks
 }
 
 // maxSeparately is how many copies one message may go out as.

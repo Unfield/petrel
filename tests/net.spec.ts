@@ -76,6 +76,36 @@ test('closed without a connection: it goes to Drafts later, even after a reload'
 	expect(await kept()).toBe(0);
 });
 
+test('a tab closed before the answer to its last save leaves one draft', async () => {
+	test.setTimeout(40_000);
+	const lose = async (what: () => Promise<void>) => {
+		let arrived = () => {};
+		const saved = new Promise<void>((done) => (arrived = done));
+		await page.route('**/api/mail/draft', async (r) => {
+			await r.fetch(); // it's saved, but the page goes before it hears of it
+			arrived();
+			await r.abort('connectionreset').catch(() => {});
+		});
+		await what();
+		await saved;
+		await page.reload();
+		await page.unroute('**/api/mail/draft');
+		await expect(page.getByText('A draft that hadn’t been saved is in Drafts now.')).toBeVisible({ timeout: 9000 });
+		await expect.poll(kept).toBe(0);
+	};
+	// Its first save.
+	await lose(() => write(`Twice ${tag}`, 'Once.'));
+	expect(await count('drafts', `Twice ${tag}`)).toBe(1);
+	// A later one, of a window whose draft was saved before.
+	await write(`Later ${tag}`, 'One.');
+	await expect(box().getByText('Draft saved')).toBeVisible({ timeout: 9000 });
+	await lose(async () => {
+		await box().locator('.c-body').click();
+		await page.keyboard.type(' Two.');
+	});
+	expect(await count('drafts', `Later ${tag}`)).toBe(1);
+});
+
 test('sent without a connection it waits, can be taken back, and goes when it is back', async () => {
 	test.setTimeout(40_000);
 	await write(`Wait ${tag}`, 'On its way.');

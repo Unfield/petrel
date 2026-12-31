@@ -3246,7 +3246,7 @@ export class MailStore {
 		if (me && ![c.to, c.cc, c.bcc].flatMap((l) => emailsOn(l ?? '')).includes(me)) c = { ...c, ...withCopy(c, this.prefs.copyMe!, me) };
 		this.composes = [
 			...this.composes.map((x) => ({ ...x, min: true, max: false })),
-			{ key: ++this.#seq, to: '', cc: '', bcc: '', subject: '', attachments: [], min: false, max: false, showCc: false, ...c, accountId, identityId: id?.id, html }
+			{ key: ++this.#seq, to: '', cc: '', bcc: '', subject: '', attachments: [], min: false, max: false, showCc: false, draftKey: crypto.randomUUID(), ...c, accountId, identityId: id?.id, html }
 		];
 	}
 
@@ -3614,7 +3614,7 @@ export class MailStore {
 
 	#payload(c: Compose, html: string, text: string) {
 		return {
-			accountId: c.accountId, identityId: c.identityId ?? 0, followUp: c.followUp ?? 0, important: !!c.important, receipt: !!c.receipt, separately: !!c.separately, vote: (c.vote ?? '').split(';').map((x) => x.trim()).filter(Boolean), encrypt: !!c.encrypt, sign: !!c.sign, to: c.to, cc: c.cc, bcc: c.bcc, subject: c.subject, html, text, replyTo: c.replyTo ?? '', draftId: c.draftId ?? '',
+			accountId: c.accountId, identityId: c.identityId ?? 0, followUp: c.followUp ?? 0, important: !!c.important, receipt: !!c.receipt, separately: !!c.separately, vote: (c.vote ?? '').split(';').map((x) => x.trim()).filter(Boolean), encrypt: !!c.encrypt, sign: !!c.sign, to: c.to, cc: c.cc, bcc: c.bcc, subject: c.subject, html, text, replyTo: c.replyTo ?? '', draftId: c.draftId ?? '', draftKey: c.draftKey ?? '',
 			attachments: c.attachments.filter((a) => a.upload || a.message).map((a) => ({ upload: a.upload, message: a.message, part: a.part, name: a.renamed ? a.name : undefined }))
 		};
 	}

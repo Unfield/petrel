@@ -29,11 +29,7 @@ func POST(ctx *kit.Ctx, in app.Draft) (Out, error) {
 	if err != nil {
 		return Out{}, err
 	}
-	replace := ""
-	if a, id, ok := app.SplitID(in.DraftID); ok && a == in.AccountID {
-		replace = id
-	}
-	id, err := p.SaveDraft(ctx, m, replace)
+	id, err := app.Current.Mail.SaveDraft(ctx, user, p, in, m)
 	if errors.Is(err, mail.ErrUnsupported) {
 		return Out{}, nil
 	}

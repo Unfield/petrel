@@ -211,6 +211,9 @@ export type Compose = {
 	/** The pictures of the message quoted may load. */
 	images?: boolean;
 	draftId?: string;
+	/** The server knows its draft by this, also when the answer to a save got
+	 * lost: the next one replaces it still. */
+	draftKey?: string;
 	identityId?: number;
 	encrypt?: boolean; // OpenPGP
 	sign?: boolean;

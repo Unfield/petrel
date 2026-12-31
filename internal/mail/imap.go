@@ -714,24 +714,49 @@ func findPart(pr *parsed, id string) *partRef {
 	return pr.parts[id]
 }
 
-// byBox groups message IDs by mailbox, skipping any whose mailbox was
-// recreated since (another UIDVALIDITY).
-func (p *imapProvider) byBox(ids []string) map[string][]imap.UID {
-	out := map[string][]imap.UID{}
+// boxUID is a message in a mailbox as it was numbered then.
+type boxUID struct {
+	validity uint32
+	uid      imap.UID
+}
+
+// byBox groups message IDs by mailbox.
+func (p *imapProvider) byBox(ids []string) map[string][]boxUID {
+	out := map[string][]boxUID{}
 	for _, id := range ids {
-		box, _, uid, err := decID(id)
+		box, validity, uid, err := decID(id)
 		if err == nil {
-			out[box] = append(out[box], uid)
+			out[box] = append(out[box], boxUID{validity, uid})
 		}
 	}
 	return out
 }
 
+// selectThese opens a mailbox for some of its messages. Those numbered before
+// it was made anew (another UIDVALIDITY) are left out: other messages have
+// their numbers now.
+func (p *imapProvider) selectThese(cl *imapclient.Client, box string, msgs []boxUID) ([]imap.UID, error) {
+	if err := p.selectBox(cl, box); err != nil {
+		return nil, err
+	}
+	var uids []imap.UID
+	for _, m := range msgs {
+		if m.validity == p.validity[box] {
+			uids = append(uids, m.uid)
+		}
+	}
+	return uids, nil
+}
+
 func (p *imapProvider) SetFlags(ctx context.Context, ids []string, seen, flagged *bool) error {
 	return p.do(ctx, func(cl *imapclient.Client) error {
-		for box, uids := range p.byBox(ids) {
-			if err := p.selectBox(cl, box); err != nil {
+		for box, msgs := range p.byBox(ids) {
+			uids, err := p.selectThese(cl, box, msgs)
+			if err != nil {
 				return err
+			}
+			if len(uids) == 0 {
+				continue
 			}
 			set := imap.UIDSetNum(uids...)
 			for _, change := range []struct {
@@ -787,12 +812,16 @@ func (p *imapProvider) Move(ctx context.Context, ids []string, mailboxID string)
 		}
 	}
 	err = p.do(ctx, func(cl *imapclient.Client) error {
-		for box, uids := range p.byBox(ids) {
+		for box, msgs := range p.byBox(ids) {
 			if box == dest {
 				continue
 			}
-			if err := p.selectBox(cl, box); err != nil {
+			uids, err := p.selectThese(cl, box, msgs)
+			if err != nil {
 				return err
+			}
+			if len(uids) == 0 {
+				continue
 			}
 			set := imap.UIDSetNum(uids...)
 			if cl.Caps().Has(imap.CapMove) || cl.Caps().Has(imap.CapIMAP4rev2) {
@@ -823,9 +852,13 @@ func (p *imapProvider) Move(ctx context.Context, ids []string, mailboxID string)
 
 func (p *imapProvider) Destroy(ctx context.Context, ids []string) error {
 	return p.do(ctx, func(cl *imapclient.Client) error {
-		for box, uids := range p.byBox(ids) {
-			if err := p.selectBox(cl, box); err != nil {
+		for box, msgs := range p.byBox(ids) {
+			uids, err := p.selectThese(cl, box, msgs)
+			if err != nil {
 				return err
+			}
+			if len(uids) == 0 {
+				continue
 			}
 			if err := p.expunge(cl, imap.UIDSetNum(uids...)); err != nil {
 				return err
@@ -904,8 +937,9 @@ func (p *imapProvider) SaveDraft(ctx context.Context, m Outgoing, replace string
 			id = p.findDraft(cl, drafts, msgID)
 		}
 		if replace != "" {
-			if box, _, uid, err := decID(replace); err == nil {
-				if err := p.selectBox(cl, box); err == nil {
+			if box, validity, uid, err := decID(replace); err == nil {
+				// Not in a folder made anew since: there it's another message's.
+				if err := p.selectBox(cl, box); err == nil && p.validity[box] == validity {
 					_ = p.expunge(cl, imap.UIDSetNum(uid))
 				}
 			}
@@ -934,9 +968,13 @@ func (p *imapProvider) findDraft(cl *imapclient.Client, box, msgID string) strin
 
 func (p *imapProvider) SetKeywords(ctx context.Context, ids []string, add, remove []string) error {
 	return p.do(ctx, func(cl *imapclient.Client) error {
-		for box, uids := range p.byBox(ids) {
-			if err := p.selectBox(cl, box); err != nil {
+		for box, msgs := range p.byBox(ids) {
+			uids, err := p.selectThese(cl, box, msgs)
+			if err != nil {
 				return err
+			}
+			if len(uids) == 0 {
+				continue
 			}
 			for _, change := range []struct {
 				op    imap.StoreFlagsOp
