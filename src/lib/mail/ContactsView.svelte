@@ -758,6 +758,7 @@
 	.notes p { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 	.mails-head { display: flex; justify-content: space-between; align-items: center; margin-top: 24px; min-height: 28px; }
 	.link { border: 0; background: none; color: var(--accent-ink); font: inherit; font-size: 13px; font-weight: 550; cursor: pointer; padding: 4px; }
+	@media (pointer: coarse) { .link { padding: 9px 6px; } }
 	.mails li button { width: 100%; display: flex; gap: 12px; align-items: center; padding: 9px 10px; margin-inline: -10px; width: calc(100% + 20px); border: 0; border-radius: 10px; background: none; color: var(--text-3); font: inherit; text-align: start; cursor: pointer; }
 	.mails li button:hover { background: var(--surface-2); }
 	.m-text { flex: 1; min-width: 0; display: grid; }

@@ -885,6 +885,15 @@ button.lchip:hover { filter: brightness(1.08); }
   .pm .by-touch { display: revert !important; }
   .r-star { position: relative; }
   .r-star::after { content: ''; position: absolute; inset: -12px -14px -10px -10px; }
+  .pm :is(.chip, .fchip, .sec-add, .fmore, .pc-trigger, .sw, .ev-colors button) { position: relative; }
+  .pm :is(.chip, .fchip, .sec-add, .fmore, .pc-trigger, .sw, .ev-colors button)::after { content: ''; position: absolute; inset: -7px -3px; }
+  .pm :is(.sec-add, .fmore, .sw)::after { inset: -8px; }
+  .pm .sw::after { inset: -5px; }
+  .pm .fchip { height: 28px; border-radius: 14px; }
+  .pm .pc-trigger::after { inset: -14px -8px -1px; }
+  .pm .mh-to { padding-block: 4px 9px; margin-bottom: -6px; }
+  .pm .btn.sm, .pm .img-banner .btn { min-height: 36px; }
+  .pm .c-field select.from { min-height: 40px; }
   .pm .rcpt button { position: relative; }
   .pm .rcpt button::after { content: ''; position: absolute; inset: -8px; }
 }

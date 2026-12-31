@@ -1732,5 +1732,12 @@ test('in a conversation a tap on a name shows the card and leaves the message op
 	await p.locator('header.msg-head.foldable .pc-trigger').first().tap();
 	await expect(p.getByTestId('person-card')).toContainText('tara@people.test');
 	await expect(p.locator('header.msg-head')).toHaveCount(2);
+	// Small controls take a finger beside them, and none takes another's tap.
+	await p.goto('/mail');
+	await expect(p.locator('.row').first()).toBeVisible();
+	const hits = await p.evaluate(() => [...document.querySelectorAll('.chips .chip')].slice(0, 3).map((c) => { const r = c.getBoundingClientRect(); return [r.top - 5, r.top + 14, r.bottom + 5].every((y) => document.elementFromPoint(r.left + r.width / 2, y)?.closest('.chip') === c); }));
+	expect(hits).toEqual([true, true, true]);
+	const chip = (await p.locator('.fchip').first().boundingBox())!;
+	expect(chip.height).toBeGreaterThanOrEqual(28);
 	await ctx.close();
 });

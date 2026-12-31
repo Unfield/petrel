@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- On a touchscreen, small controls are easier to hit: filters, attachments in the list, colors, the menus of folders, a sender’s name and the line with the recipients.
+
+### Fixed
+
+- The accent colors in the settings have names in your language, and a screen reader says which one is chosen.
+
 ## [0.53.0] - 2026-12-31
 
 ### Added

@@ -101,7 +101,7 @@
 		fjord: { name: 'Fjord', light: ['#e9eff2', '#fbfdfe', '#d8e2e7', '#7c8f99'], dark: ['#0a101c', '#101828', '#1d2a44', '#6c7a92'] },
 		contrast: { name: 'Contrast', light: ['#ffffff', '#ffffff', '#111111', '#333333'], dark: ['#000000', '#000000', '#f2f2f2', '#cfcfcf'] }
 	};
-	const ACCENTS = [['Blue', '#3b6cf6'], ['Violet', '#7c5cff'], ['Teal', '#0f9d8f'], ['Green', '#2f9e44'], ['Orange', '#e8590c'], ['Rose', '#e64980'], ['Graphite', '#4b5563']];
+	const ACCENTS = [['dodgerblue', '#3b6cf6'], ['mediumpurple', '#7c5cff'], ['lightseagreen', '#0f9d8f'], ['seagreen', '#2f9e44'], ['darkorange', '#e8590c'], ['deeppink', '#e64980'], ['slategray', '#4b5563']] as const; // named as the calendar's colors
 	const LANGS: Record<string, string> = { en: 'English', de: 'Deutsch' };
 	const custom = $derived(!ACCENTS.some(([, c]) => c === store.prefs.accent.toLowerCase()));
 	// Time zones the browser knows, for the calendar's second one.
@@ -231,10 +231,10 @@
 								<div class="s-label">{t('m.s.accent')}</div>
 								<div class="swatches">
 									{#each ACCENTS as [n, c] (c)}
-										<button class={['sw', { on: store.prefs.accent.toLowerCase() === c }]} style:--c={c} title={n} onclick={() => set('accent', c)}>{#if store.prefs.accent.toLowerCase() === c}<Icon name="check" size={15} />{/if}</button>
+										<button class={['sw', { on: store.prefs.accent.toLowerCase() === c }]} style:--c={c} title={t(`cal.colors.${n}`)} aria-label={t(`cal.colors.${n}`)} aria-pressed={store.prefs.accent.toLowerCase() === c} onclick={() => set('accent', c)}>{#if store.prefs.accent.toLowerCase() === c}<Icon name="check" size={15} />{/if}</button>
 									{/each}
 									<label class={['sw custom', { on: custom }]} style:--c={custom ? store.prefs.accent : '#888'} title={t('m.s.custom')}>
-										<input type="color" value={store.prefs.accent} oninput={(e) => (store.prefs = { ...store.prefs, accent: e.currentTarget.value })} onchange={() => store.savePrefs()} />
+										<input type="color" aria-label={t('m.s.custom')} value={store.prefs.accent} oninput={(e) => (store.prefs = { ...store.prefs, accent: e.currentTarget.value })} onchange={() => store.savePrefs()} />
 									</label>
 								</div>
 							</div>
@@ -784,6 +784,7 @@
 	.st-box span { flex: 1; min-width: 0; display: grid; gap: 2px; }
 	.st-box b { font-weight: 600; font-size: 14px; color: var(--text); overflow: hidden; text-overflow: ellipsis; }
 	.st-box small { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 13px; }
+	@media (pointer: coarse) { .st-box small a { padding-block: 8px; } }
 	.st-box a { color: var(--accent-ink); font-weight: 550; text-decoration: none; padding-block: 3px; }
 	.st-box a:hover { text-decoration: underline; }
 	.st-phone { display: none; }
