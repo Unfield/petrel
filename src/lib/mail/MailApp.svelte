@@ -545,10 +545,7 @@
 			'#': () => on.length && store.trash(on),
 			'!': () => on.length && store.folder !== 'junk' && store.junk(on),
 			z: () => {
-				const u = store.toast?.undo;
-				if (!u) return;
-				store.toast = null;
-				u();
+				store.undoLast();
 			},
 			Delete: () => on.length && store.trash(on),
 			s: () => on.length && store.toggleFlags(on),
@@ -754,11 +751,7 @@
 			{:else}<span class="tmsg">{store.toast.msg}</span>{/if}
 			{#if store.toast.undo}
 				<button
-					onclick={() => {
-						const u = store.toast?.undo;
-						store.toast = null;
-						u?.();
-					}}>{t('m.undo')}</button
+					onclick={() => store.undoLast()}>{t('m.undo')}</button
 				>
 			{/if}
 			<button class="x" onclick={() => (store.toast = null)} aria-label="Close"><Icon name="x" size={16} /></button>

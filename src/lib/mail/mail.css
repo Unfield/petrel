@@ -283,12 +283,15 @@ body:has(.drag-badge) .cat-tab, .cat-tab.drop-hover { transition: background .1s
 .lchip.box { --c: var(--text-3); }
 
 .r-actions {
-  position: absolute; inset-inline-end: 10px; top: 50%; transform: translateY(-50%); display: none; gap: 2px; padding: 3px;
+  /* Beside the star, which it would cover. */
+  position: absolute; inset-inline-end: 38px; top: 50%; transform: translateY(-50%); display: none; gap: 2px; padding: 3px;
   background: var(--surface); border: 1px solid var(--border); border-radius: 12px; box-shadow: var(--shadow);
 }
 .r-actions button { width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: var(--text-2); display: grid; place-items: center; cursor: pointer; }
 .r-actions button:hover { background: var(--surface-3); color: var(--text); }
 .row:hover .r-actions { display: flex; }
+/* One line of text ends before them, rather than looking out behind. */
+@media (hover: hover) { .pm:not([data-density=spacious], [data-preview="1"], [data-preview="2"], [data-preview="3"]) .row:hover .r-text { padding-inline-end: 138px; } }
 @media (hover: none) { .row:hover .r-actions { display: none; } }
 
 .pm[data-density=spacious] .r-text { white-space: normal; }

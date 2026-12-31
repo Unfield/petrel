@@ -10,11 +10,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Labels, and the folder of a message found, stand before the subject in the list, as in Gmail. They had a line of their own, so more messages fit on the screen now, and the compact list shows them too.
 - An invitation's file has a calendar as its symbol in the list.
+- Z goes on undoing: after the last move the one before it, up to five minutes back. Undone messages are back in the list at once, without waiting for the server.
+- Back returns to where you were in the list, from the calendar, a search or another folder. It went to the top.
 
 ### Fixed
 
 - In a narrow reading pane the notes above a message, such as that you don't often hear from its sender, stood further in than its text.
 - A new message could go without its notification when the list had loaded it already and another was read at that moment.
+- The star of a message in the list could not be clicked with the mouse: the buttons that come up on the row lay over it.
 
 ## [0.43.0] - 2026-12-30
 

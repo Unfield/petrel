@@ -211,7 +211,8 @@
 			"sweptOn": "Mail from {email} is swept from now on",
 			"sweptGoesOn": "Petrel keeps doing this.",
 			"sweepOff": "Mail from {email} is no longer swept",
-			"notLoaded": "The message couldn’t be loaded: {x}"
+			"notLoaded": "The message couldn’t be loaded: {x}",
+			"undone": "Undone: {x}"
 		},
 		"undo": "Undo",
 		"empty": {

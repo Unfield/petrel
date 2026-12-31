@@ -211,7 +211,8 @@
 			"sweptOn": "E-Mails von {email} werden ab jetzt aufgeräumt",
 			"sweptGoesOn": "Petrel macht das ab jetzt regelmäßig.",
 			"sweepOff": "E-Mails von {email} werden nicht mehr aufgeräumt",
-			"notLoaded": "Die Nachricht konnte nicht geladen werden: {x}"
+			"notLoaded": "Die Nachricht konnte nicht geladen werden: {x}",
+			"undone": "Rückgängig gemacht: {x}"
 		},
 		"undo": "Rückgängig",
 		"empty": {

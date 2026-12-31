@@ -496,6 +496,14 @@ export class MailStore {
 
 	/** The lists shown before, as they were left, by their query: coming
 	 * back shows them at once, while the server is asked what's new. */
+	/** The row each list was scrolled to and how far below the top it was,
+	 * by the list's query: Back goes there again, a click on the folder to
+	 * its start. */
+	tops = new Map<string, { id: string; y: number }>();
+	#back = false;
+	topOf(query: string) {
+		return this.#back ? this.tops.get(query) : undefined;
+	}
 	#lists = new Map<string, { messages: Summary[]; total: number; passed: number; extra: number; hasMore: boolean; served: string[] }>();
 	#keepList(query: string, list: { messages: Summary[]; total: number; passed: number; extra: number; hasMore: boolean; served: string[] }) {
 		this.#lists.delete(query);
@@ -512,7 +520,6 @@ export class MailStore {
 	#arrived = false;
 	/** The messages shown are still the last list's, while this one comes. */
 	stale = $state(false);
-	/** Puts messages back in the list they were taken from, shown or not. */
 	/** Messages moved away and back have new IDs. A refresh brings them for
 	 * the first page only, so those further down get theirs here. */
 	#renamed(query: string, ids: Map<string, string>) {
@@ -527,10 +534,21 @@ export class MailStore {
 			kept.served = kept.served.map(by);
 		}
 	}
-	#putBack(query: string, before: Summary[]) {
+	/** The messages of the list about to go, each with its place in it. */
+	#placed(gone: Set<string>): [number, Summary][] {
+		return this.messages.map((m, i): [number, Summary] => [i, m]).filter(([, m]) => gone.has(m.id));
+	}
+	/** Puts messages back in the list they were taken from, shown or not. */
+	#putBack(query: string, taken: [number, Summary][]) {
+		// Only these, each in its place: what else came or went stays as it is.
+		const into = (l: Summary[]) => {
+			const all = [...l];
+			for (const [at, m] of taken) if (!l.some((x) => x.id === m.id)) all.splice(at, 0, m);
+			return this.#inOrder(all);
+		};
 		const kept = this.#lists.get(query);
-		if (query === this.#listQuery) this.messages = before;
-		else if (kept) kept.messages = before;
+		if (query === this.#listQuery) this.messages = into(this.messages);
+		else if (kept) kept.messages = into(kept.messages);
 	}
 	async loadList({ silent = false, more = false, limit = 50 } = {}) {
 		if (this.solo) return;
@@ -564,6 +582,7 @@ export class MailStore {
 				this.hasMore = kept.hasMore;
 				this.#arrived = true;
 			}
+			this.#back = false;
 			this.stale = !kept && this.messages.length > 0;
 			this.#stepLater = false;
 			this.#listQuery = query;
@@ -804,6 +823,7 @@ export class MailStore {
 			const account = a && /^\d+$/.test(a) ? Number(a) : a === 'all' || open ? 'all' : this.home();
 			if (this.view !== 'mail' || folder !== this.folder || account !== this.account || search !== this.shown || (!!search && here !== this.searchHere)) {
 				this.go(folder, account, search, here);
+				this.#back = true;
 				this.#pendingOpen = open;
 			} else if (open !== this.openId && (!open || !this.openId || this.itemFor(open)?.id !== this.openId)) {
 				if (!open) this.close();
@@ -1878,6 +1898,30 @@ export class MailStore {
 		this.#toastTimer = setTimeout(() => (this.toast = null), ms ?? (undo ? 6500 : error ? 7000 : 3500));
 	}
 
+	/** What was moved lately, the last at the end, each to be undone in turn. */
+	#undos: { undo: () => void; said: string; at: number }[] = [];
+	/** The IDs messages have since an undo moved them, by those before. */
+	#ids = new Map<string, string>();
+	#idNow(id: string): string {
+		for (let i = 0; i < 20 && this.#ids.has(id); i++) id = this.#ids.get(id)!;
+		return id;
+	}
+
+	/** Undoes what the note at the bottom offers; without one, the move
+	 * before it, up to five minutes back, as Outlook's Ctrl Z does. */
+	undoLast() {
+		const undo = this.toast?.undo;
+		if (undo) {
+			this.#undos = this.#undos.filter((u) => u.undo !== undo);
+			this.toast = null;
+			return undo();
+		}
+		const last = this.#undos.pop();
+		if (!last || last.at < Date.now() - 5 * 60e3) return void (this.#undos = []);
+		last.undo();
+		this.notify(t('m.t.undone', { x: last.said }));
+	}
+
 	/** Says something nobody asked for, such as a reminder: when what is
 	 * shown now, an Undo above all, has had its time. */
 	announce(msg: string, ms: number) {
@@ -2286,9 +2330,9 @@ export class MailStore {
 		}
 		const others = this.shown && this.prefs.threads && action !== 'delete' ? itemIds.filter((id) => id !== this.openId || itemIds.length > 1).map((id) => this.item(id)).filter((i): i is Item => !!i) : [];
 		const next = this.#neighbour(itemIds);
-		const before = this.messages;
 		const from = this.#listQuery;
 		const gone = new Set([...ids, ...this.idsOf(itemIds).map((m) => m.id)]);
+		const taken = stays ? [] : this.#placed(gone);
 		if (!stays) this.messages = this.messages.filter((m) => !gone.has(m.id));
 		this.checked.clear();
 		// A window of its own closes once the server has done it.
@@ -2311,7 +2355,7 @@ export class MailStore {
 			if (stays) this.#renamed(from, new Map(Object.entries(moved)));
 			this.refreshSoon(stays ? 0 : undefined);
 		}).catch((e) => {
-			this.#putBack(from, before);
+			this.#putBack(from, taken);
 			this.#failed(e);
 		});
 		const undo =
@@ -2319,20 +2363,29 @@ export class MailStore {
 				? undefined
 				: async () => {
 						alsoUndo?.();
+						// They show again at once, whatever the server still has to do.
+						this.#putBack(from, taken);
 						const moved = await done.catch(() => ({}) as Record<string, string>);
-						this.#putBack(from, before);
+						const now = (id: string) => this.#idNow(moved[id] ?? id);
 						// Put each message back where it was, by its ID where it is now.
 						const byBox = new Map<string, string[]>();
-						for (const m of msgs) byBox.set(m.mailboxId, [...(byBox.get(m.mailboxId) ?? []), moved[m.id] ?? m.id]);
+						for (const m of msgs) byBox.set(m.mailboxId, [...(byBox.get(m.mailboxId) ?? []), now(m.id)]);
 						try {
 							const back = Object.assign({}, ...(await Promise.all([...byBox].map(([box, list]) => this.#act(list, action === 'report' ? 'unreport' : 'move', box)))));
-							this.#renamed(from, new Map(msgs.map((m) => [m.id, back[moved[m.id] ?? m.id] ?? m.id])));
+							const ids = new Map(msgs.map((m) => [m.id, (back[now(m.id)] ?? now(m.id)) as string]));
+							if (stays) for (const m of msgs) ids.set(now(m.id), ids.get(m.id)!);
+							this.#renamed(from, ids);
+							for (const [was, is] of ids) if (was !== is) this.#ids.set(was, is);
 						} catch (e) {
 							this.#failed(e);
 						}
 						this.refreshSoon(400);
 					};
-		const say = () => this.notify(t(toast, { x: mailbox ? this.boxName(mailbox) : '', n: itemIds.length, when: String(extra.when ?? '') }), undo);
+		const say = () => {
+			const said = t(toast, { x: mailbox ? this.boxName(mailbox) : '', n: itemIds.length, when: String(extra.when ?? '') });
+			this.notify(said, undo);
+			if (undo) this.#undos = [...this.#undos.slice(-19), { undo, said, at: Date.now() }];
+		};
 		// What to say depends on the server's answer.
 		if (answered) done.then(say, () => {});
 		else say();
@@ -2531,7 +2584,7 @@ export class MailStore {
 			const id = own?.id ?? m.id;
 			return action === 'trash' ? this.trash([id]) : this.move([id], action, toast, undefined, {}, undefined, answered);
 		}
-		const before = this.messages;
+		const taken = this.#placed(new Set([m.id]));
 		const from = this.#listQuery;
 		const thread = this.#threads.get(own.id);
 		if (thread) this.#threads.set(own.id, thread.filter((x) => x.id !== m.id));
@@ -2545,14 +2598,14 @@ export class MailStore {
 		if (last) void this.load(last.id);
 		const done = this.#act([m.id], action, undefined, {}, (r) => (toast = answered?.(r) ?? toast));
 		const back = () => {
-			this.#putBack(from, before);
+			this.#putBack(from, taken);
 			this.opened = own;
 			if (thread) this.#threads.set(own.id, thread);
 		};
 		done.then(() => this.refreshSoon()).catch((e) => (back(), this.#failed(e)));
 		const undo = async () => {
-			const moved = await done.catch(() => ({}) as Record<string, string>);
 			back();
+			const moved = await done.catch(() => ({}) as Record<string, string>);
 			await this.#act([moved[m.id] ?? m.id], action === 'report' ? 'unreport' : 'move', m.mailboxId).catch((e) => this.#failed(e));
 			this.refreshSoon(400);
 		};

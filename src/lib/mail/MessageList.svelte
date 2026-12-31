@@ -134,6 +134,29 @@
 		for (const m of [...it.msgs].reverse()) for (const f of m.files ?? []) if (!out.includes(f)) out.push(f);
 		return out;
 	}
+	// A row, not a distance: rows out of sight have only a guessed height.
+	function keepPlace(el: HTMLElement) {
+		if (store.stale) return;
+		const box = el.getBoundingClientRect();
+		const rowAt = (y: number) => document.elementFromPoint(box.left + box.width / 2, box.top + y)?.closest<HTMLElement>('.row[data-id]');
+		const row = el.scrollTop > 0 && (rowAt(50) ?? rowAt(90)); // a date may stand at the first
+		if (row) store.tops.set(store.listKey, { id: row.dataset.id!, y: row.getBoundingClientRect().top - box.top });
+		else if (el.scrollTop === 0) store.tops.delete(store.listKey);
+	}
+	function place(el: HTMLElement, key: string) {
+		const at = store.topOf(key);
+		el.scrollTop = 0;
+		if (!at) return;
+		let frame = 0;
+		let left = 3; // its neighbours get their heights once in sight
+		const go = () => {
+			const row = el.querySelector(`.row[data-id="${CSS.escape(at.id)}"]`);
+			if (row) el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - at.y;
+			if (row && --left) frame = requestAnimationFrame(go);
+		};
+		go();
+		return () => cancelAnimationFrame(frame);
+	}
 	function fileIcon(name: string): 'image' | 'file' | 'calendar' {
 		if (/\.ics$/i.test(name)) return 'calendar';
 		return /\.(png|jpe?g|gif|webp|heic|svg)$/i.test(name) ? 'image' : 'file';
@@ -257,7 +280,7 @@
 		{/each}
 	</div>
 	{#each store.net === 'ok' ? [...new Set(store.errors)] : [] as e (e)}<div class="list-error" role="alert"><Icon name="alert" size={16} /><span>{e}</span><button class="btn sm" onclick={() => store.loadList()} disabled={store.loading}>{t('m.net.retry')}</button></div>{/each}
-	<div class={['list', { selecting: n > 0, stale: store.stale }]} {@attach swiping} {@attach (el) => (void store.listKey, (el.scrollTop = 0), undefined)} role="listbox" aria-label={store.folderName()}>
+	<div class={['list', { selecting: n > 0, stale: store.stale }]} {@attach swiping} {@attach (el) => place(el, store.listKey)} onscroll={(e) => keepPlace(e.currentTarget)} role="listbox" aria-label={store.folderName()}>
 		{#if store.loading && !store.items.length}
 			{#each Array(8) as _, i (i)}
 				<div class="row skeleton"><span class="av"></span><div class="r-main"><i style:width="{40 + ((i * 17) % 30)}%"></i><i style:width="{60 + ((i * 13) % 35)}%"></i></div></div>

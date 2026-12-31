@@ -643,3 +643,65 @@ test('hours, the first day of a week and the shortcuts are as the settings say',
 	await expect(heads).toContainText('9 AM');
 	await expect(heads).toContainText('May 30 – Jun 5, 2027');
 });
+
+test('Z undoes one move after another, at once, and Back finds the place in the list again', async () => {
+	await archive();
+	const subject = (n: number) => rows().nth(n).locator('.r-subj').textContent();
+	const [a, b, c] = [await subject(0), await subject(1), await subject(2)];
+	for (let i = 0; i < 2; i++) {
+		await rows().first().locator('.av-btn').click();
+		await page.keyboard.press('#');
+		await expect.poll(() => subject(0)).toBe(i ? c : b);
+	}
+	await expect(page.locator('.toast.show')).toContainText('trash');
+	// Back in the list before the server has answered.
+	let let_go = () => {};
+	const held = new Promise<void>((o) => (let_go = o));
+	await page.route('**/api/mail/actions', async (r) => (await held, r.continue()));
+	await page.keyboard.press('z');
+	await expect.poll(() => subject(0), { timeout: 1500 }).toBe(b);
+	await page.keyboard.press('z');
+	await expect.poll(() => subject(0), { timeout: 1500 }).toBe(a);
+	expect(await subject(1)).toBe(b);
+	await expect(page.locator('.toast.show')).toContainText('Undone:');
+	const moved = Promise.all([a, b].map(() => page.waitForResponse((r) => r.url().includes('/api/mail/actions'))));
+	let_go();
+	expect((await moved).every((r) => r.ok())).toBe(true);
+	await page.unrouteAll({ behavior: 'wait' });
+	await page.reload();
+	await expect.poll(() => subject(0)).toBe(a);
+	expect(await subject(1)).toBe(b);
+	// The star can be clicked with the mouse on the row.
+	await rows().nth(1).hover();
+	await rows().nth(1).locator('.r-star').click();
+	await expect(rows().nth(1).locator('.r-star')).toHaveClass(/on/);
+	await shot('list-hover');
+	await rows().nth(1).locator('.r-star').click();
+	await expect(rows().nth(1).locator('.r-star')).not.toHaveClass(/on/);
+	const top = () => page.locator('.list').evaluate((e) => Math.round(e.scrollTop));
+	const firstSeen = () => page.locator('.list').evaluate((e) => {
+		const box = e.getBoundingClientRect();
+		// A date may stand at the first of these.
+		const row = [50, 90].map((y) => document.elementFromPoint(box.left + box.width / 2, box.top + y)?.closest('.row')).find(Boolean);
+		return row ? `${row.querySelector('.r-subj')!.textContent} ${Math.round(row.getBoundingClientRect().top - box.top)}` : '';
+	});
+	const nav = (name: string) => page.locator('.sidebar').getByText(name, { exact: true }).first().click();
+	for (const name of ['Calendar', 'Sent']) {
+		await page.locator('.list').evaluate((e) => (e.scrollTop = 1200));
+		await page.waitForTimeout(300);
+		const was = await firstSeen();
+		expect(was).toContain('Status report');
+		await nav(name);
+		await expect(page).not.toHaveURL(/folder=archive/);
+		await page.goBack();
+		await expect(rows().first()).toBeVisible();
+		await expect.poll(firstSeen).toBe(was);
+		await page.waitForTimeout(700); // and after the server's answer
+		expect(await firstSeen()).toBe(was);
+	}
+	// Asked for anew, it starts at the top.
+	await nav('Sent');
+	await nav('Archive');
+	await expect(rows().first()).toBeVisible();
+	expect(await top()).toBe(0);
+});
