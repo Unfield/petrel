@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.49.1] - 2026-12-31
+
+### Security
+
+- Links on parts of a picture (image maps) ask before they open as well, if they pretend to lead somewhere else or are in spam. Until now they opened without asking.
+- The same questions come on the page for printing. There, links in spam opened without asking.
+- Before its links are guarded, nothing in a message can be used, by mouse or by keyboard, whatever its styles say.
+
 ## [0.49.0] - 2026-12-31
 
 ### Added
@@ -1287,7 +1295,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.49.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.49.1...HEAD
+[0.49.1]: https://github.com/Unfield/petrel/compare/v0.49.0...v0.49.1
 [0.49.0]: https://github.com/Unfield/petrel/compare/v0.48.1...v0.49.0
 [0.48.1]: https://github.com/Unfield/petrel/compare/v0.48.0...v0.48.1
 [0.48.0]: https://github.com/Unfield/petrel/compare/v0.47.1...v0.48.0

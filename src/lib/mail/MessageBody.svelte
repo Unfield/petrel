@@ -56,7 +56,7 @@
 			   img.petrel-large{cursor:zoom-in}
 			   .petrel-dots{display:flex;width:fit-content;align-items:center;justify-content:center;margin:8px 0;padding:0 8px;height:16px;border:0;border-radius:8px;background:var(--line,#e6e8eb);color:var(--muted,#57606a);font:700 13px/1 system-ui,sans-serif;letter-spacing:1px;cursor:pointer}
 			   .petrel-dots:hover{filter:brightness(.93)}`;
-		return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>${base}${quote}html:not([data-guarded]) a{pointer-events:none}::highlight(petrel-found){background:#ffd666;color:#1f2328}::highlight(petrel-now){background:#ff9632;color:#1f2328}</style></head><body>${body}</body></html>`;
+		return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>${base}${quote}::highlight(petrel-found){background:#ffd666;color:#1f2328}::highlight(petrel-now){background:#ff9632;color:#1f2328}</style></head><body inert>${body}</body></html>`;
 	});
 
 	// Mail laid out for a wider page is made smaller until it fits, as Outlook
@@ -311,7 +311,7 @@
 
 	// A page counts as loaded once all its pictures are, and a sender can make
 	// one take as long as they like. So it is set up as soon as its text is
-	// there; until then its links do nothing.
+	// there; until then it is inert, to the mouse and the keyboard.
 	let done: Document | undefined;
 	$effect(() => {
 		void doc;
@@ -336,17 +336,19 @@
 		measure();
 	}
 
+	/** All that opens a page: also a part of a picture. */
+	const LINKS = 'a[href], area[href]';
 	function setup(d: Document) {
 		done = d;
 		paint();
 
-		for (const a of d.querySelectorAll('a[href]')) a.setAttribute('rel', 'noopener noreferrer');
+		for (const a of d.querySelectorAll(LINKS)) a.setAttribute('rel', 'noopener noreferrer');
 		// A link whose text names another site than it opens asks first, and
 		// so does every one in spam.
 		const follow = async (e: MouseEvent) => {
-			const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+			const a = (e.target as Element | null)?.closest?.(LINKS) as HTMLAnchorElement | HTMLAreaElement | null;
 			if (!a || e.button > 1 || !/^https?:$/.test(a.protocol)) return;
-			const shown = deceptiveLink(a.textContent ?? '', a.href);
+			const shown = deceptiveLink(a.textContent?.trim() || (a.matches('area') ? a : a.querySelector('img[alt]'))?.getAttribute('alt') || '', a.href);
 			if (!shown && !junk) return;
 			e.preventDefault();
 			const yes = await ask(shown ? t('m.r.linkTitle') : t('m.r.linkJunk'), { note: shown ? t('m.r.linkNote', { shown }) : t('m.r.linkJunkNote'), link: a.href, yes: t('m.r.linkOpen'), danger: true, careful: true });
@@ -360,7 +362,7 @@
 		for (const w of ['wheel', 'touchmove']) d.addEventListener(w, () => frame?.dispatchEvent(new WheelEvent('wheel', { bubbles: true })), { passive: true });
 		d.addEventListener('click', follow);
 		d.addEventListener('auxclick', follow);
-		d.documentElement.dataset.guarded = '';
+		d.body.inert = false;
 		d.addEventListener('selectionchange', marked);
 		d.addEventListener('pointerdown', () => ((pressed = true), (mark = null)));
 		d.addEventListener('pointerup', () => ((pressed = false), marked()));

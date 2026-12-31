@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { t } from '@ternkit/tern';
 	import { onMount } from 'svelte';
+	import Ask from '$lib/mail/Ask.svelte';
 	import MessageBody from '$lib/mail/MessageBody.svelte';
 	import { locale } from '$lib/mail/util';
 	import type { PageProps } from './$types';
@@ -32,11 +33,12 @@
 		<dt>{t('m.r.date')}</dt><dd>{onPaper(m.date)}</dd>
 		{#if m.attachments.length}<dt>{t('m.r.attachments')}</dt><dd>{m.attachments.map((a) => a.name).join(', ')}</dd>{/if}
 	</dl>
-	<MessageBody html={m.body.html} plain={m.body.plain} images={data.images} messageId={m.id} />
+	<MessageBody html={m.body.html} plain={m.body.plain} images={data.images} messageId={m.id} junk={m.mailboxRole === 'junk'} />
 	</section>
 	{/each}
 	<button class="again" onclick={() => print()}>{t('m.r.print')}</button>
 </article>
+<div class="asks"><Ask /></div>
 
 <style>
 	:global(html), :global(body) {
@@ -91,7 +93,33 @@
 		background: #f6f6f6;
 		cursor: pointer;
 	}
+	/* The question before a link opens: this page is without the mailbox's styles. */
+	.asks {
+		--surface: #fff;
+		--surface-2: #f3f4f6;
+		--border: #d5d8dd;
+		--text: #111;
+		--text-2: #444;
+		color-scheme: light;
+		font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+	}
+	.asks :global(.btn) {
+		display: inline-flex;
+		align-items: center;
+		height: 36px;
+		padding: 0 16px;
+		font: inherit;
+		font-weight: 600;
+		border: 1px solid var(--border);
+		border-radius: 999px;
+		background: var(--surface);
+		color: var(--text);
+		cursor: pointer;
+	}
 	@media print {
+		.asks {
+			display: none;
+		}
 		.again {
 			display: none;
 		}

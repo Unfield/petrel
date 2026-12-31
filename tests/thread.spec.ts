@@ -348,6 +348,54 @@ test('what is changed while the list is refreshed stays changed', async () => {
 	await expect(row('gone')).toHaveCount(0);
 });
 
+test('links in an image map ask as well, on paper too', async () => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	const subject = `Click the map ${tag}`;
+	const to = 'http://127.0.0.1:1180/matches.ics';
+	await page.route('**/api/mail/attachment?*map*', (r) => r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="120"><rect width="300" height="120" fill="#38f"/></svg>' }));
+	await page.context().route('**/matches.ics', (r) => r.fulfill({ contentType: 'text/html', body: 'opened' }));
+	await deliver({ From: 'Bank <info@bank.test>', To: 'sam@petrel.test', Subject: subject, 'Message-ID': `<${Math.random()}@bank.test>`, Date: new Date().toUTCString(), 'MIME-Version': '1.0', 'Content-Type': 'text/html; charset=utf-8' },
+		`<p><img src="cid:map@bank.test" width="300" height="120" usemap="#m"></p><map name="m"><area shape="rect" coords="0,0,150,120" href="${to}" alt="www.paypal.com"><area shape="rect" coords="150,0,300,120" href="${to}" alt="More"></map><p><a href="${to}" style="pointer-events:auto!important">Read more</a></p>`);
+	await page.goto('/mail');
+	const row = page.locator('.list .row', { hasText: subject });
+	for (const tab of ['primary', 'notifications']) {
+		await page.getByTestId(`tab-${tab}`).click();
+		if (await row.first().waitFor({ timeout: 3000 }).then(() => true, () => false)) break;
+	}
+	await row.click();
+	const body = page.frameLocator('iframe.mbody'), box = page.getByTestId('ask');
+	const asks = async (what: string) => {
+		await expect(box).toContainText(what);
+		await page.keyboard.press('Escape');
+		await expect(box).toHaveCount(0);
+		expect(page.context().pages()).toHaveLength(1);
+	};
+	await body.locator('img').click({ position: { x: 60, y: 60 } });
+	await asks('This link goes somewhere else');
+	// Nothing in it can be used, by mouse or keys, before it is guarded.
+	expect(await page.locator('iframe.mbody').getAttribute('srcdoc')).toContain('<body inert>');
+	await page.locator('.subject-line h1').click();
+	await page.keyboard.press('!');
+	await page.locator('.sidebar .nav-item', { hasText: 'Spam' }).click();
+	await row.click();
+	await body.locator('img').click({ position: { x: 240, y: 60 } });
+	await asks('Open a link from spam?');
+	await body.locator('area').last().focus();
+	await page.keyboard.press('Enter');
+	await asks('Open a link from spam?');
+	// Laid out for paper, the same holds.
+	const paper = (await page.getByRole('region', { name: 'Reading pane' }).getByRole('button', { name: 'More', exact: true }).click(), await page.getByRole('menuitem', { name: 'Print' }).first().getAttribute('href'))!;
+	await page.addInitScript(() => (window.print = () => {}));
+	await page.goto(paper);
+	await body.getByText('Read more').click();
+	await expect(box).toBeVisible();
+	await shot('print-ask');
+	await asks('Open a link from spam?');
+	await page.context().unrouteAll({ behavior: 'wait' });
+	await page.unrouteAll({ behavior: 'wait' });
+	await page.goto('/mail');
+});
+
 test('a link asks before the pictures are there', async () => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	const subject = `Slow pictures ${tag}`;
