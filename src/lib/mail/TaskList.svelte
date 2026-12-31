@@ -211,11 +211,9 @@
 						{#each REPEATS as r (r)}<option value={r}>{t(`m.tk.rep.${r}`)}</option>{/each}
 						{#if x.repeat === 'custom'}<option value="custom">{t('m.tk.rep.custom')}</option>{/if}
 					</select>
+					<button class="tb tk-del" onclick={() => store.deleteTask(x)} title={t('m.tk.delete')} aria-label={t('m.tk.delete')}><Icon name="trash" size={16} /></button>
 				</div>
-				<div class="tk-foot">
-					{#if x.message}<button class="tk-link" onclick={() => show(x)}><Icon name="mail" size={14} />{t('m.tk.open')}</button>{/if}
-					<button class="tb" onclick={() => store.deleteTask(x)} title={t('m.tk.delete')} aria-label={t('m.tk.delete')}><Icon name="trash" size={16} /></button>
-				</div>
+				{#if x.message}<div class="tk-foot"><button class="tk-link" onclick={() => show(x)}><Icon name="mail" size={14} />{t('m.tk.open')}</button></div>{/if}
 			{:else}
 				<button class="tk-open" onclick={(e) => toggle(x, e.detail === 0)}>
 					<span class="tk-title">{x.title}</span>
@@ -336,6 +334,8 @@
 	@media (hover: none) { .tk-x { opacity: 1; } }
 	.tk-days { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 	.chip, .tk-days input, .tk-days select { height: 28px; padding: 0 10px; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); color: var(--text-2); font: inherit; font-size: 12.5px; cursor: pointer; box-sizing: border-box; }
+	.tk-days select { field-sizing: content; }
+	.tk-del { width: 28px; height: 28px; margin-inline-start: auto; }
 	.chip.on { background: var(--accent-soft); color: var(--accent-ink); border-color: transparent; font-weight: 600; }
 	.tk-foot { display: flex; align-items: center; justify-content: flex-end; }
 	.tk-foot .tk-link { margin-inline-end: auto; font-size: 13px; }

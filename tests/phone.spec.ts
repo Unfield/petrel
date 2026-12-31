@@ -119,3 +119,32 @@ test('writing on a wide screen: nothing is cut off', async () => {
 	expect(last.x + last.width).toBeLessThanOrEqual(foot.x + foot.width);
 	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/compose-wide.png` });
 });
+
+test('on a phone the date stands beside the sender, and the button to write makes room', async () => {
+	await page.setViewportSize({ width: 390, height: 500 });
+	await page.goto('/mail');
+	const fab = page.locator('.fab');
+	const list = page.locator('.list');
+	await expect(page.getByText('Lena Fischer').first()).toBeVisible();
+	const wide = (await fab.boundingBox())!.width;
+	await list.evaluate((el) => el.scrollTo(0, 120));
+	await expect(fab).toHaveClass(/small/);
+	await expect.poll(async () => (await fab.boundingBox())!.width).toBeLessThan(60);
+	await expect(fab).toHaveAccessibleName('Compose');
+	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/phone-fab.png` });
+	await list.evaluate((el) => el.scrollTo(0, 0));
+	await expect.poll(async () => Math.round((await fab.boundingBox())!.width)).toBe(Math.round(wide));
+
+	await page.getByText('Lena Fischer').first().click();
+	const head = page.locator('header.msg-head').first();
+	await expect(head.locator('.mh-near')).toBeVisible();
+	const rows = await head.evaluate((el) => ['.mh-who', '.mh-side'].map((q) => el.querySelector(q)!.getBoundingClientRect()).map((r) => [r.top, r.bottom, r.left, r.right]));
+	expect(rows[1][0]).toBeLessThan(rows[0][1]);
+	expect(rows[1][2]).toBeGreaterThanOrEqual(rows[0][3]);
+	expect(rows[1][3]).toBeLessThanOrEqual(390);
+	await expect(head.getByTitle('Forward')).toBeHidden();
+	await head.getByTestId('message-menu').click();
+	await expect(page.getByRole('menuitem', { name: 'Forward', exact: true })).toBeVisible();
+	await page.keyboard.press('Escape');
+	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/phone-head.png` });
+});

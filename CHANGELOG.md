@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- In a narrow reading pane and on a phone, a message’s date stands beside its sender, as in Gmail, instead of taking a line of its own with the buttons. Forward is in the message’s menu there.
+- On a phone the button to write shrinks to its pencil while you scroll down the list, so it covers less of it.
+- An open task is shorter: date, repetition and the bin share a line.
+
+### Fixed
+
+- The inbox tabs fit in a narrow list, also in German and with counts on all three.
+- “Search” in the calendar’s bar is no longer cut off in German, and the search field’s / hint goes once something is typed.
+
 ## [0.52.1] - 2026-12-31
 
 ### Fixed

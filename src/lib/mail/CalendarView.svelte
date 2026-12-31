@@ -1452,7 +1452,7 @@
 		<span class="spacer"></span>
 		<label class="cal-search">
 			<Icon name="search" size={15} />
-			<input bind:this={searchInput} bind:value={query} type="search" placeholder={t('cal.search')} aria-label={t('cal.search')} onfocus={ensurePool} onkeydown={(e) => e.key === 'Escape' && ((query = ''), searchInput?.blur())} data-testid="cal-search" />
+			<input bind:this={searchInput} bind:value={query} type="search" placeholder={t('m.h.search')} title={t('cal.search')} aria-label={t('cal.search')} onfocus={ensurePool} onkeydown={(e) => e.key === 'Escape' && ((query = ''), searchInput?.blur())} data-testid="cal-search" />
 		</label>
 		<div class="views" role="radiogroup" aria-label={t('cal.view')}>
 			{#each VIEWS as v (v)}

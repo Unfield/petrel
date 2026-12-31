@@ -674,16 +674,18 @@
 								<div class="mh-who">
 									<div>
 										<PersonCard {store} accountId={m.accountId} person={s} plain={m.mailboxRole === 'junk' || !!full?.spoofed}><b>{display(s)}</b></PersonCard> <span class="mh-email" title={s.email}>&lt;{s.email}&gt;</span>
+										<!-- In a narrow pane, beside the name. -->
+										<time class="mh-near" datetime={m.date} title={new Date(m.date).toLocaleString(locale())}>{fmtShort(m.date)}</time>
 										{#if (full ?? m).important}<span class="imp-chip" title={t('m.r.importantSub')}><Icon name="important" size={12} />{t('m.r.important')}</span>{/if}
 										{#if full?.unsubscribe}{#if store.leftList.has(m.id)}<span class="unsub left" role="status">{t('m.sub.left')}</span>{:else}<button class="unsub" onclick={() => store.unsubscribe({ id: m.id, email: s.email })}>{t('m.r.unsubscribe')}</button>{/if}{/if}
 									</div>
 									<button class="mh-to" onclick={() => (details.has(m.id) ? details.delete(m.id) : details.add(m.id))} aria-expanded={details.has(m.id)} title={t('m.r.details')} data-testid="details"><span>{t('m.toLine', { x: [...m.to, ...m.cc].map((a) => (isMe(a.email) ? t('m.me') : display(a))).join(', ') || '—' })}</span><Icon name={details.has(m.id) ? 'up' : 'down'} size={13} /></button>
 								</div>
 								<div class="mh-side">
-									<time datetime={m.date} title={new Date(m.date).toLocaleString(locale())}>{fmtDay(m.date)}{#if fmtAgo(m.date)}<span class="mh-ago">{` (${fmtAgo(m.date)})`}</span>{/if}</time>
+									<time class="mh-far" datetime={m.date} title={new Date(m.date).toLocaleString(locale())}>{fmtDay(m.date)}{#if fmtAgo(m.date)}<span class="mh-ago">{` (${fmtAgo(m.date)})`}</span>{/if}</time>
 									{const usual = $derived(ways(m)[0])}
 									<button class="tb" onclick={() => reply(m, usual)} title={t(`m.a.${usual}`)}><Icon name={usual} /></button>
-									<button class="tb" onclick={() => reply(m, 'forward')} title={t('m.a.forward')}><Icon name="forward" /></button>
+									<button class="tb mh-far" onclick={() => reply(m, 'forward')} title={t('m.a.forward')}><Icon name="forward" /></button>
 									{#if store.dark && full && !full.body.plain}
 										{const orig = $derived(original.has(m.id))}
 										<button class="tb" onclick={() => (orig ? original.delete(m.id) : original.add(m.id))} title={orig ? t('m.r.darkBody') : t('m.r.lightBody')} aria-pressed={orig} data-testid="body-light"><Icon name={orig ? 'moon' : 'sun'} /></button>
@@ -719,7 +721,7 @@
 										</div>
 									{/if}
 									{#if it.msgs.length > 1 && i !== it.msgs.length - 1}
-										<button class="tb" onclick={() => store.expanded.delete(m.id)} title={t('m.a.collapse')}><Icon name="up" /></button>
+										<button class="tb mh-far" onclick={() => store.expanded.delete(m.id)} title={t('m.a.collapse')}><Icon name="up" /></button>
 									{/if}
 								</div>
 							</header>

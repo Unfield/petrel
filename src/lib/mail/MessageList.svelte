@@ -269,7 +269,7 @@
 						store.tab = c;
 						store.checked.clear();
 						store.loadList();
-					}}><Icon name={icon} size={16} />{t(`m.cat.${c}` as MessageKey)}{#if unread}<span class="tab-n" aria-label={t('m.cat.unread', { n: unread })}>{unread > 99 ? '99+' : unread}</span>{/if}</button
+					}}><Icon name={icon} size={16} /><span class="tab-t">{t(`m.cat.${c}` as MessageKey)}</span>{#if unread}<span class="tab-n" aria-label={t('m.cat.unread', { n: unread })}>{unread > 99 ? '99+' : unread}</span>{/if}</button
 				>
 			{/each}
 		</div>

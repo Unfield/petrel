@@ -505,6 +505,17 @@
 		return true;
 	}
 
+	/** Scrolling down a list, the button to write gets out of its way. */
+	let goingDown = $state(false);
+	let listTop = 0;
+	function listScrolled(e: Event) {
+		const el = e.target as HTMLElement;
+		if (!el.classList?.contains('list')) return;
+		const by = el.scrollTop - listTop;
+		if (Math.abs(by) < 6 && el.scrollTop > 6) return;
+		goingDown = by > 0 && el.scrollTop > 6;
+		listTop = el.scrollTop;
+	}
 	/** The first key of a two-key shortcut (g i, * a), for a moment. */
 	let prefix = '';
 	let prefixTimer: ReturnType<typeof setTimeout> | undefined;
@@ -687,7 +698,7 @@
 
 <svelte:head><title>{title ? `${title} · ${brandName.name}` : brandName.name}</title></svelte:head>
 
-<svelte:window ondragover={keepFiles} ondrop={keepFiles} onkeydowncapture={(e) => menuKeys(e) && e.stopPropagation()} onkeyup={menuDone} onkeydown={keydown} onclick={clicked} bind:innerWidth={width} />
+<svelte:window onscrollcapture={listScrolled} ondragover={keepFiles} ondrop={keepFiles} onkeydowncapture={(e) => menuKeys(e) && e.stopPropagation()} onkeyup={menuDone} onkeydown={keydown} onclick={clicked} bind:innerWidth={width} />
 
 <div
 	class={['pm app', { solo, writing, rail, 'tasks-on': store.ui.tasks && docked, 'drawer-open': store.ui.drawer, resizing: !!resizing, rows: resizing === 'rows' }]}
@@ -790,7 +801,7 @@
 	</div>
 
 	{#if hasAccounts && !solo && store.view !== 'calendar' && store.view !== 'contacts'}
-		<button class="fab" onclick={() => store.compose()}><Icon name="pencil" /><span>{t('m.compose')}</span></button>
+		<button class={['fab', { small: goingDown }]} onclick={() => store.compose()} aria-label={t('m.compose')}><Icon name="pencil" /><span>{t('m.compose')}</span></button>
 	{/if}
 
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->

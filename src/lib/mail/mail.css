@@ -195,14 +195,15 @@ mark.hit { background: color-mix(in oklab, #f5b400 32%, transparent); color: var
 .list-head.bulk .spacer { min-width: 4px; }
 .list-head.bulk .pop { inset-inline-start: auto; inset-inline-end: 0; }
 .cat-tabs { container-type: inline-size; display: flex; border-bottom: 1px solid var(--border); flex: none; overflow-x: auto; scrollbar-width: none; }
-.cat-tab { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 8px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--text-2); font: inherit; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
+.cat-tab { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 10px 8px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--text-2); font: inherit; font-size: 13.5px; cursor: pointer; white-space: nowrap; }
 .cat-tab:hover { background: var(--surface-2); color: var(--text); }
 body:has(.drag-badge) .cat-tab, .cat-tab.drop-hover { transition: background .1s; }
 .cat-tab.drop-hover { background: var(--accent-soft); color: var(--accent-ink); box-shadow: inset 0 0 0 2px var(--accent); }
 .cat-tab.on { color: var(--accent-ink); border-bottom-color: var(--accent); font-weight: 600; }
 .tab-n { flex: none; min-width: 18px; height: 18px; box-sizing: border-box; padding-inline: 5px; border-radius: 9px; background: var(--accent-fill); color: var(--accent-fg); font-size: 11px; font-weight: 700; line-height: 18px; text-align: center; }
 /* The count needs the icon's place in a narrow list. */
-@container (max-width: 460px) { .cat-tab { padding-inline: 5px; } .cat-tab:has(.tab-n) svg { display: none; } }
+@container (max-width: 460px) { .cat-tab { padding-inline: 5px; } .cat-tabs:has(.tab-n) .cat-tab svg { display: none; } }
+.tab-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .chips { display: flex; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--border); overflow-x: auto; scrollbar-width: none; flex: none; }
 /* The chips fade out at the edge while there are more. */
 .chips::after { content: ''; flex: none; width: 32px; position: sticky; inset-inline-end: -12px; margin-inline-start: -6px; pointer-events: none; background: linear-gradient(to right, transparent, var(--surface) 80%); }
@@ -338,8 +339,6 @@ body:has(.drag-badge) .cat-tab, .cat-tab.drop-hover { transition: background .1s
   .msg-body, .atts { padding-inline: 16px; }
   .img-banner, .first-contact { margin-inline: 16px; }
   .mh-email { display: none; }
-  .msg-head { grid-template-columns: 40px minmax(0, 1fr); }
-  .mh-side { grid-column: 1 / -1; justify-content: flex-end; margin-top: -6px; }
   .subject-line h1 { font-size: 19px; }
 }
 .reader-inner { max-width: 880px; margin-inline: auto; padding: 22px 28px 48px; }
@@ -614,6 +613,10 @@ body:has(.drag-badge) .cat-tab, .cat-tab.drop-hover { transition: background .1s
   .main { padding: 0; }
   .pane { border-radius: 0; border-inline: 0; border-bottom: 0; }
   .fab { display: inline-flex; }
+  .fab span { max-width: 180px; overflow: hidden; white-space: nowrap; transition: max-width .2s var(--ease), margin .2s var(--ease), opacity .15s; }
+  .fab { transition: padding .2s var(--ease); }
+  .fab.small { padding-inline: 14px; }
+  .fab.small span { max-width: 0; margin-inline-start: -10px; opacity: 0; }
   /* While reading it would lie on Reply and Forward. */
   .app:has(.main.reading) .fab { display: none; }
   .msg-body, .atts { padding-inline: 16px; }
@@ -702,8 +705,6 @@ body:has(.drag-badge) .cat-tab, .cat-tab.drop-hover { transition: background .1s
   .img-banner { margin-inline: 14px; }
   .msg-loading, .msg-error { padding-inline-start: 14px; margin-inline-start: 14px; }
   .mh-email { display: none; }
-  .msg-head { grid-template-columns: 40px minmax(0, 1fr); }
-  .mh-side { grid-column: 1 / -1; justify-content: flex-end; margin-top: -6px; }
   .subject-line h1 { font-size: 19px; }
 }
 
@@ -861,8 +862,12 @@ button.lchip:hover { filter: brightness(1.08); }
   /* News of mail can wait while an event is filled in: it would lie on its title. */
   :root:has(.ev-dialog) .toast.news { display: none; } }
 @media (min-width: 721px) { .only-m { display: none; } }
+/* The date stands beside the name, short; forwarding is in the menu, and a
+ * click on the head folds the message. */
+.mh-near { display: none; color: var(--text-3); font-size: 12.5px; white-space: nowrap; margin-inline-start: 2px; }
 @container reader (max-width: 600px) {
-  .mh-ago { display: none; }
+  .mh-near { display: inline; }
+  .mh-side .mh-far { display: none; }
   .atts-save { margin-inline: 14px; }
   .first-contact, .img-banner { margin-inline: 16px; }
 }
