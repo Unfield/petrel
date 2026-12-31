@@ -172,11 +172,24 @@
 	// once for each event, not each time two are compared.
 	/** Events being saved, as they will be: shown at once, in place of the
 	 * one they change (was, by keyOf). */
-	let soon = $state.raw<{ e: CalEvent; was: string; saved: Promise<unknown> }[]>([]);
+	type Soon = { e: CalEvent; was: string; saved: Promise<unknown>; /** Not one of a series. */ single: boolean; /** As it is saved, once it was moved meanwhile. */ first?: CalEvent };
+	let soon = $state.raw<Soon[]>([]);
+	const making = (e: CalEvent) => soon.find((s) => s.e === e);
+	/** The event on the server for one that is being saved, once it is there. */
+	async function ready(s: Soon): Promise<CalEvent | undefined> {
+		await s.saved;
+		const e = s.first ?? s.e;
+		// From one on, a series is a new one, with a UID of its own.
+		const then = events.filter((x) => x.calendar === e.calendar && +new Date(x.start) === +new Date(e.start));
+		return then.find((x) => x.uid === e.uid) ?? then.find((x) => x.title === e.title) ?? events.find((x) => x.uid === e.uid);
+	}
+	/** Deleted before they were saved: by UID and start. */
+	let unwanted = $state.raw<string[]>([]);
+	const uidAt = (e: CalEvent) => e.uid + ' ' + +new Date(e.start);
 	const waiting = $derived(new Set(soon.map((s) => s.was)));
 	const shown = $derived(
 		[...(soon.length ? events.filter((e) => !waiting.has(keyOf(e))) : events), ...soon.map((s) => s.e), ...feedEvents]
-			.filter((e) => (view === 'agenda' || !isPlace(e)) && !store.hiddenCalendars.has(e.calendar) && !store.isRemoved(e))
+			.filter((e) => (view === 'agenda' || !isPlace(e)) && !store.hiddenCalendars.has(e.calendar) && !store.isRemoved(e) && !unwanted.includes(uidAt(e)))
 			.map((e) => ({ e, at: +new Date(e.start) }))
 			.sort((a, b) => a.at - b.at || (a.e.title < b.e.title ? -1 : a.e.title > b.e.title ? 1 : 0))
 			.map((x) => x.e)
@@ -334,7 +347,7 @@
 		if (!me) return '';
 		return me.status === 'DECLINED' ? 'declined' : me.status === 'TENTATIVE' ? 'maybe' : !me.status || me.status === 'NEEDS-ACTION' ? 'open' : '';
 	}
-	const look = (e: CalEvent) => [{ cut: kept1(e), picked: picks.has(keyOf(e)) }, e.cancelled ? 'declined' : answerTo(e), { over: new Date(e.end) <= now, soon: soon.some((s) => s.e === e) }];
+	const look = (e: CalEvent) => [{ cut: kept1(e), picked: picks.has(keyOf(e)) }, e.cancelled ? 'declined' : answerTo(e), { over: new Date(e.end) <= now, soon: !!making(e) }];
 	function tip(e: CalEvent): string {
 		if (e.cancelled) return `${e.title} · ${t('cal.cancelled')}`;
 		const a = answerTo(e);
@@ -494,13 +507,10 @@
 		if (adds(ev)) return pick(e);
 		unpick();
 		const at = (ev.currentTarget as HTMLElement).getBoundingClientRect();
-		const making = soon.find((s) => s.e === e);
-		if (!making) return void (peek = { e, at });
+		const s = making(e);
+		if (!s) return void (peek = { e, at });
 		// Not on the server yet: it opens as soon as it is.
-		void making.saved.then(() => {
-			// From one on, a series is a new one, with a UID of its own.
-			const then = events.filter((x) => x.calendar === e.calendar && +new Date(x.start) === +new Date(e.start));
-			const real = then.find((x) => x.uid === e.uid) ?? then.find((x) => x.title === e.title) ?? events.find((x) => x.uid === e.uid);
+		void ready(s).then((real) => {
 			if (real && !peek && !editing) peek = { e: real, at };
 			// A double click edits, as ever.
 			if (real && ev.detail === 2 && peek && !editing && !readonly(real)) editPeeked();
@@ -543,7 +553,7 @@
 	}
 	/** An event, or all that are picked if it is one of them. */
 	const withPicked = (e: CalEvent) => (picks.has(keyOf(e)) ? picked : [e]);
-	const mine = (e: CalEvent) => !readonly(e) && mayMove(e);
+	const mine = (e: CalEvent) => !readonly(e) && !making(e) && mayMove(e);
 	const oneOf = (e: CalEvent): SeriesScope => (e.occurrence ? 'this' : '');
 
 	/** Moves or copies events by days and time, their distances kept; of a
@@ -582,14 +592,17 @@
 		if (done.length === list.length) store.notify(said(done.length), undo && (() => void undo(done)));
 	}
 	function removeAll(es: CalEvent[]) {
-		const list = es.filter((e) => !readonly(e));
-		if (!list.length) return store.notify(t('cal.many.none'), undefined, true);
+		const list = es.filter((e) => !readonly(e) && !making(e));
+		const yet = es.filter(making);
+		if (!list.length && !yet.length) return store.notify(t('cal.many.none'), undefined, true);
 		unpick();
+		for (const e of yet) void remove(e);
+		if (!list.length) return;
 		store.removeEvents(list, t('cal.many.deleted', { n: list.length }));
 	}
 	function paintAll(es: CalEvent[], tint: string) {
 		menuFor = null;
-		const list = es.filter((e) => !readonly(e) && tint !== (e.tint ?? ''));
+		const list = es.filter((e) => !readonly(e) && !making(e) && tint !== (e.tint ?? ''));
 		const save = (l: CalEvent[], c?: string) => (e: CalEvent, each: (id: string) => void) => persist({ ...toEdit(e), tint: c ?? e.tint ?? '', rule: undefined }, oneOf(e), undefined, true, each);
 		if (list.length) void saveAll(list, save(list, tint), (n) => t('cal.many.painted', { n }), (done) => saveAll(done, save(done), () => t('cal.undone')));
 	}
@@ -600,7 +613,7 @@
 		const menu = (ev: MouseEvent) => {
 			if (ev.shiftKey || e.locked) return; // the browser's own
 			ev.preventDefault();
-			if (soon.some((s) => s.e === e)) return;
+			if (making(e)) return;
 			window.dispatchEvent(new CustomEvent('petrel:closemenus'));
 			peek = null;
 			const r = el.getBoundingClientRect();
@@ -791,8 +804,8 @@
 		soon = [
 			...soon,
 			...(olds.length
-				? olds.map((x) => ({ e: { ...x, ...will, ...shifted(x, span(was), span(ed), ed.allDay), id: 'soon:' + x.id }, was: keyOf(x), saved }))
-				: [{ e: { ...will, id: 'soon:' + ed.uid }, was: '', saved }])
+				? olds.map((x) => ({ single: !series, e: { ...x, ...will, ...shifted(x, span(was), span(ed), ed.allDay), id: 'soon:' + x.id }, was: keyOf(x), saved }))
+				: [{ single: !ed.repeat, e: { ...will, id: 'soon:' + ed.uid }, was: '', saved }])
 		];
 		void saved.finally(() => (soon = soon.filter((s) => s.saved !== saved)));
 	}
@@ -940,7 +953,7 @@
 	const copies = (m: PointerEvent) => m.altKey || m.ctrlKey;
 	let moved = false;
 	function mayMove(e: CalEvent) {
-		return !soon.some((s) => s.e === e) && mayInvite(toEdit(e));
+		return (making(e)?.single ?? true) && mayInvite(toEdit(e));
 	}
 	function grab(ev: PointerEvent, e: CalEvent, key: string, resize: '' | 'start' | 'end') {
 		if (ev.button !== 0 || !mayMove(e)) return;
@@ -1085,8 +1098,25 @@
 		slotMenu = { slot, x: ev.clientX, y: ev.clientY };
 	}
 
+	/** Where events that are being saved were moved to. */
+	const wanted = new Map<CalEvent, CalEvent>();
 	/** Moves an event there, shown at once; Undo puts it back. */
 	async function move(e: CalEvent, start: Date, end: Date, allDay = e.allDay) {
+		const s = making(e);
+		if (s) {
+			// Shown there at once; saved there after the first saving, wherever
+			// it was moved to last.
+			const again = !!s.first, first = s.first ?? s.e;
+			const next = { ...e, allDay, focus: e.focus && !allDay, start: start.toISOString(), end: end.toISOString() };
+			soon = soon.map((x) => (x === s ? { ...s, e: next, first } : x));
+			wanted.set(first, next);
+			if (again) return;
+			const real = await ready({ ...s, first });
+			const to = wanted.get(first);
+			wanted.delete(first);
+			if (real && to) void move(real, new Date(to.start), new Date(to.end), to.allDay);
+			return;
+		}
 		const scope = await scopeFor(e);
 		if (scope === null) return;
 		const done = ahead(touched(e, scope), (x) => ({ allDay, ...shifted(x, [new Date(e.start), new Date(e.end)], [start, end], allDay) }));
@@ -1214,6 +1244,17 @@
 
 	async function remove(e: CalEvent) {
 		if (readonly(e)) return;
+		const s = making(e);
+		if (s) {
+			// Gone from view at once, and from the server once it is there.
+			const gone = [uidAt(e), uidAt(s.first ?? e)];
+			unwanted = [...unwanted, ...gone];
+			if (s.first) wanted.delete(s.first);
+			const real = await ready(s);
+			if (real) void remove(real);
+			unwanted = unwanted.filter((x) => !gone.includes(x));
+			return;
+		}
 		const scope = e.occurrence ? await askScope('delete') : '';
 		if (scope === null) return;
 		editing = peek = null;

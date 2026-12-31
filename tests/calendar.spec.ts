@@ -2010,3 +2010,41 @@ test('a double click on an event still being saved edits it', async () => {
 	await expect(dialog()).toHaveCount(0);
 	await page.goto('/mail');
 });
+
+test('an event is moved and deleted while it is still being saved', async () => {
+	const errors: string[] = [];
+	const note = (e: Error) => errors.push(e.message);
+	page.on('pageerror', note);
+	await page.goto('/mail?view=calendar');
+	await expect(cols()).toHaveCount(7);
+	await page.route('**/api/cal/event', async (r) => {
+		await new Promise((done) => setTimeout(done, 1500));
+		await r.continue();
+	});
+	await draw(1, 12, 13);
+	await page.keyboard.type('Hasty one');
+	await page.keyboard.press('Enter');
+	await expect(page.locator('.ev.soon', { hasText: 'Hasty one' })).toBeVisible();
+	await drag('Hasty one', 1, 1);
+	await drag('Hasty one', 1, 1);
+	expect(await where('Hasty one')).toBe('3');
+	const stored = page.waitForResponse((r) => r.url().endsWith('/api/cal/event') && JSON.parse(r.request().postData() ?? '{}').id);
+	await stored;
+	await draw(5, 12, 13);
+	await page.keyboard.type('Hasty two');
+	await page.keyboard.press('Enter');
+	await expect(page.locator('.ev.soon', { hasText: 'Hasty two' })).toBeVisible();
+	const gone = page.waitForResponse((r) => r.url().endsWith('/api/cal/delete'), { timeout: 20_000 });
+	await ev('Hasty two').first().focus();
+	await page.keyboard.press('Delete');
+	await expect(ev('Hasty two')).toHaveCount(0);
+	expect((await gone).status()).toBeLessThan(300);
+	await page.unrouteAll({ behavior: 'wait' });
+	await page.reload();
+	await expect(ev('Hasty one').first()).toBeVisible();
+	expect(await where('Hasty one')).toBe('3');
+	await expect(ev('Hasty one').first()).toContainText('2:00');
+	await expect(ev('Hasty two')).toHaveCount(0);
+	page.off('pageerror', note);
+	expect(errors).toEqual([]);
+});

@@ -12,6 +12,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- An event deleted right after it was added is gone, also over a slow connection; it used to stay in the calendar. It can be dragged elsewhere right away as well.
+- The hint of a button no longer stays on the page after the button is gone.
 - The accent colors in the settings have names in your language, and a screen reader says which one is chosen.
 
 ## [0.53.0] - 2026-12-31

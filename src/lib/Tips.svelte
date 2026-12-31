@@ -96,7 +96,9 @@
 			const el = e.target as HTMLElement;
 			if (el?.matches?.(':focus-visible') && el.matches(SELECTOR)) show(el, true);
 		};
-		const blur = (e: FocusEvent) => e.target === anchor && hide();
+		// An element taken off the page loses the focus while the page is being
+		// changed: what is open can't be changed in the midst of that.
+		const blur = (e: FocusEvent) => queueMicrotask(() => e.target === anchor && hide());
 		const leave = () => hide();
 		const key = (e: KeyboardEvent) => e.key === 'Escape' && open && hide();
 		document.addEventListener('pointerover', over);
