@@ -430,6 +430,9 @@
 
 	const items = $derived(it ? [it.id] : []);
 	const last = $derived(it?.msgs[it.msgs.length - 1]);
+	// My reactions on their way, until their messages are in the conversation.
+	const pending = $derived(store.reacting.filter((p) => it?.msgs.some((m) => m.id === p.to) && !it.msgs.some((m) => isMe(m.from[0]?.email) && store.full.get(m.id)?.reaction === p.emoji && +new Date(m.date) > p.at - 2000)));
+
 	// Replies answer the newest message that isn't an emoji reaction or read receipt.
 	const answer = $derived(it ? store.replyTarget(it) : undefined);
 </script>
@@ -606,7 +609,7 @@
 									<div>
 										<PersonCard {store} accountId={m.accountId} person={s} plain={m.mailboxRole === 'junk' || !!full?.spoofed}><b>{display(s)}</b></PersonCard> <span class="mh-email" title={s.email}>&lt;{s.email}&gt;</span>
 										{#if (full ?? m).important}<span class="imp-chip" title={t('m.r.importantSub')}><Icon name="important" size={12} />{t('m.r.important')}</span>{/if}
-										{#if full?.unsubscribe}<button class="unsub" onclick={() => store.unsubscribe(m.id)}>{t('m.r.unsubscribe')}</button>{/if}
+										{#if full?.unsubscribe}{#if store.leftList.has(m.id)}<span class="unsub left" role="status">{t('m.sub.left')}</span>{:else}<button class="unsub" onclick={() => store.unsubscribe({ id: m.id, email: s.email })}>{t('m.r.unsubscribe')}</button>{/if}{/if}
 									</div>
 									<button class="mh-to" onclick={() => (details.has(m.id) ? details.delete(m.id) : details.add(m.id))} aria-expanded={details.has(m.id)} title={t('m.r.details')} data-testid="details"><span>{t('m.toLine', { x: [...m.to, ...m.cc].map((a) => (isMe(a.email) ? t('m.me') : display(a))).join(', ') || '—' })}</span><Icon name={details.has(m.id) ? 'up' : 'down'} size={13} /></button>
 								</div>
@@ -820,6 +823,13 @@
 						</article>
 					{/if}
 				{/each}
+				{#each pending as p (p.at)}
+					<div class="reaction-row" data-testid="reaction">
+						<span class="reaction-emoji">{p.emoji}</span>
+						<span>{t('m.react.you')}</span>
+						<time>{fmtShort(new Date(p.at).toISOString())}</time>
+					</div>
+				{/each}
 
 				{#if last}
 					{const a = $derived(answer ?? last)}
@@ -985,7 +995,11 @@
 		text-decoration: underline;
 		cursor: pointer;
 	}
-	.unsub:hover {
+	.unsub.left {
+		text-decoration: none;
+		cursor: default;
+	}
+	button.unsub:hover {
 		color: var(--text);
 	}
 	.pop-end {

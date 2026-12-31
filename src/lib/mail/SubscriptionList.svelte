@@ -23,9 +23,7 @@
 
 	async function leave(s: Subscription) {
 		busy = s.email;
-		if (await store.unsubscribe(s.message)) {
-			store.setPref('unsubscribed', [s.email.toLowerCase(), ...(store.prefs.unsubscribed ?? []).filter((e) => e !== s.email.toLowerCase())].slice(0, 500));
-		}
+		await store.unsubscribe({ id: s.message, email: s.email });
 		busy = '';
 	}
 
@@ -51,7 +49,7 @@
 		{:else}
 			<ul class="sub-list">
 				{#each subs as s (s.email)}
-					{const gone = $derived(left.has(s.email.toLowerCase()))}
+					{const gone = $derived(left.has(s.email.toLowerCase()) || store.leftList.has(s.message))}
 					<li>
 						<span class="av">{(s.name || s.email).slice(0, 1).toUpperCase()}</span>
 						<div class="sub-main">

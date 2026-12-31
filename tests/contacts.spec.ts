@@ -417,3 +417,37 @@ test('a contact is there before the server has answered, and not lost if it fail
 	await expect(who(`Quinn ${tag}`)).toHaveCount(1);
 	await expect(card()).toContainText('Met in Oslo');
 });
+
+test('a group has its new name at once, and the old one if that fails', async () => {
+	await page.goto('/mail?view=contacts');
+	await page.getByTestId('contact-add').click();
+	await field('Name').fill(`Rue ${tag}`);
+	await field('Email address').fill(`rue.${tag}@office.test`);
+	await save();
+	await who(`Rue ${tag}`).getByRole('checkbox').click();
+	await page.getByRole('button', { name: 'Group', exact: true }).click();
+	const waiting: (() => void)[] = [];
+	const held = async (route: import('@playwright/test').Route) => {
+		await new Promise<void>((done) => waiting.push(done));
+		if (route.request().url().endsWith('/group')) await route.fulfill({ status: 400, json: { message: 'Not today' } });
+		else await route.continue();
+	};
+	await page.route('**/api/contacts/change', held);
+	await page.route('**/api/contacts/group', held);
+	await page.locator('.pop').getByRole('textbox', { name: 'New group' }).fill(`Crew ${tag}`);
+	await page.locator('.pop').getByRole('textbox', { name: 'New group' }).press('Enter');
+	await expect(group(`Crew ${tag}`)).toContainText('1');
+	await expect.poll(() => waiting.length).toBe(1);
+	waiting[0]();
+	await group(`Crew ${tag}`).click();
+	await page.getByRole('button', { name: 'Rename group' }).click();
+	const f = page.getByRole('textbox', { name: 'Rename group' });
+	await f.fill(`Band ${tag}`);
+	await f.press('Enter');
+	await expect(group(`Band ${tag}`)).toHaveAttribute('aria-pressed', 'true');
+	await expect.poll(() => waiting.length).toBe(2);
+	waiting[1]();
+	await expect(group(`Crew ${tag}`)).toHaveAttribute('aria-pressed', 'true');
+	await expect(group(`Band ${tag}`)).toHaveCount(0);
+	await page.unrouteAll({ behavior: 'wait' });
+});

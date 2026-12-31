@@ -601,6 +601,7 @@ export class MailStore {
 			this.#listQuery = query;
 		}
 		const same = query === this.#listQuery;
+		let again = false;
 		if (more && (!same || !this.#arrived)) return;
 		if (more) this.loadingMore = true;
 		if (!silent) this.loading = true;
@@ -609,7 +610,11 @@ export class MailStore {
 			const res = await api<{ messages: Summary[]; pinned?: Summary[]; total: number; next: number; errors: string[] }>(
 				'/api/mail/messages?' + this.query(offset, limit)
 			);
-			if (token !== this.#listToken) return;
+			if (token !== this.#listToken) {
+				// The list was refreshed meanwhile: the same page is asked for anew.
+				again = more && query === this.#listQuery;
+				return;
+			}
 			if (more) {
 				const have = new Set(this.messages.map((m) => m.id));
 				const fresh = res.messages.filter((m) => !have.has(m.id));
@@ -668,6 +673,7 @@ export class MailStore {
 		} finally {
 			if (more) this.loadingMore = false;
 			if (token === this.#listToken && !more) this.loading = false;
+			if (again) await this.loadList({ silent, more, limit });
 		}
 	}
 
@@ -1206,21 +1212,30 @@ export class MailStore {
 
 	/** Puts people in a group, or takes them out of it. */
 	async groupPeople(emails: string[], group: string, on: boolean) {
+		const those = new Set(emails);
+		const others = (p: Contact) => (p.groups ?? []).filter((g) => g.toLowerCase() !== group.toLowerCase());
+		this.people = this.people.map((p) => (those.has(p.email) ? { ...p, groups: on ? [...others(p), group] : others(p) } : p));
 		try {
 			await post('/api/contacts/change', on ? { emails, add: group } : { emails, drop: group });
 			await this.loadPeople();
 		} catch (err) {
+			await this.loadPeople();
 			this.#failed(err);
 		}
 	}
 
 	/** Renames a contact group, or removes it, its people staying. */
-	async renameGroup(name: string, to: string) {
+	async renameGroup(name: string, to: string): Promise<boolean> {
+		const is = (g: string, x: string) => g.toLowerCase() === x.toLowerCase();
+		this.people = this.people.map((p) => (p.groups?.some((g) => is(g, name)) ? { ...p, groups: [...p.groups.filter((g) => !is(g, name) && !is(g, to)), ...(to ? [to] : [])] } : p));
 		try {
 			await post('/api/contacts/group', { name, to });
 			await this.loadPeople();
+			return true;
 		} catch (err) {
+			await this.loadPeople();
 			this.#failed(err);
+			return false;
 		}
 	}
 
@@ -1406,12 +1421,14 @@ export class MailStore {
 	}
 
 	async renameCalendar(c: CalendarInfo, name: string) {
+		this.calendars = this.calendars.map((x) => (x.id === c.id ? { ...x, name } : x));
 		try {
 			const { kept } = await post<{ kept: boolean }>('/api/cal/calendars', { calendar: c.id, name });
 			await this.#keepColors();
 			await this.#look(c.id, { name: kept ? '' : name });
 			await this.loadCalendars();
 		} catch (e) {
+			this.calendars = this.calendars.map((x) => (x.id === c.id && x.name === name ? { ...x, name: c.name } : x));
 			this.#failed(e);
 		}
 	}
@@ -1796,15 +1813,28 @@ export class MailStore {
 		}
 	}
 
+	/** Shows an invitation changed before the server has answered; what it
+	 * returns puts it back. */
+	#onInvite(id: string, now: Partial<Invite>): () => void {
+		const set = (x: Partial<Invite>) => {
+			const m = this.full.get(id);
+			if (m?.invite) this.full.set(id, { ...m, invite: { ...m.invite, ...x } });
+		};
+		const inv = this.full.get(id)?.invite;
+		const was = Object.fromEntries((Object.keys(now) as (keyof Invite)[]).map((k) => [k, inv?.[k]])) as Partial<Invite>;
+		set(now);
+		return () => set(was);
+	}
+
 	/** Moves my meeting to the time a guest proposed. */
 	async takeProposal(id: string, part: string) {
+		const back = this.#onInvite(id, { status: 'ACCEPTED' });
 		try {
 			await post('/api/cal/proposal', { id, part });
 			this.notify(t('cal.takenSaid'));
 			this.calendarTurn++;
-			const m = this.full.get(id);
-			if (m?.invite) this.full.set(id, { ...m, invite: { ...m.invite, status: 'ACCEPTED' } });
 		} catch (err) {
+			back();
 			this.#failed(err);
 		}
 	}
@@ -1832,13 +1862,13 @@ export class MailStore {
 
 	/** Takes an event called off in a message out of the calendar. */
 	async dropCancelled(id: string, part: string) {
+		const back = this.#onInvite(id, { held: false });
 		try {
 			await post('/api/cal/cancelled', { id, part });
 			this.notify(t('cal.dropped'));
 			this.calendarTurn++;
-			const m = this.full.get(id);
-			if (m?.invite) this.full.set(id, { ...m, invite: { ...m.invite, held: false } });
 		} catch (err) {
+			back();
 			this.#failed(err);
 		}
 	}
@@ -2127,17 +2157,34 @@ export class MailStore {
 		return api<Subscription[]>('/api/mail/subscriptions');
 	}
 
+	/** Messages whose list is being left, or was. */
+	leftList = $state.raw<ReadonlySet<string>>(new Set());
+
 	/** Leaves a message's list; says whether it went (or its page opened). */
-	async unsubscribe(id: string): Promise<boolean> {
+	async unsubscribe(m: { id: string; email: string }): Promise<boolean> {
+		if (this.leftList.has(m.id)) return true;
+		this.leftList = new Set([...this.leftList, m.id]);
+		const back = () => (this.leftList = new Set([...this.leftList].filter((x) => x !== m.id)));
 		try {
-			const res = await post<{ done: boolean; url?: string }>('/api/mail/unsubscribe', { id });
+			const res = await post<{ done: boolean; url?: string }>('/api/mail/unsubscribe', { id: m.id });
+			if (!res.done) back();
 			if (res.done) this.notify(t('m.r.unsubscribed'));
 			else if (res.url) {
-				window.open(res.url, '_blank', 'noopener,noreferrer');
+				// Without noopener here, to tell when the browser blocked it.
+				const w = window.open('about:blank', '_blank');
+				if (!w) {
+					this.notify(t('m.c.popupBlocked'), undefined, true);
+					return false;
+				}
+				w.opener = null;
+				w.location.replace(res.url);
 				this.notify(t('m.r.unsubPage'));
 			}
-			return res.done || !!res.url;
+			const email = m.email.toLowerCase();
+			this.setPref('unsubscribed', [email, ...(this.prefs.unsubscribed ?? []).filter((e) => e !== email)].slice(0, 500));
+			return true;
 		} catch (e) {
+			back();
 			this.#failed(e);
 			return false;
 		}
@@ -2218,10 +2265,12 @@ export class MailStore {
 		await this.loadSweeps();
 	}
 	async stopSweep(s: StandingSweep) {
+		this.sweeps = this.sweeps?.filter((x) => x.accountId !== s.accountId || x.email !== s.email) ?? null;
 		try {
 			await this.#setSweep(s, true);
 			this.notify(t('m.t.sweepOff', { email: s.email }), () => void this.#setSweep(s).catch((e) => this.#failed(e)));
 		} catch (e) {
+			void this.loadSweeps().catch(() => {});
 			this.#failed(e);
 		}
 	}
@@ -3032,6 +3081,9 @@ export class MailStore {
 		this.compose({ accountId: ms[0].accountId, subject, html: '', attachments });
 	}
 
+	/** Reactions shown until the messages carrying them are here. */
+	reacting = $state.raw<{ to: string; emoji: string; at: number }[]>([]);
+
 	/** Reacts to a message with an emoji, as Gmail does: a short reply to
 	 * everyone on it that Gmail and Petrel show as a reaction, and other
 	 * mail programs as its text. */
@@ -3045,17 +3097,18 @@ export class MailStore {
 		const me = this.accountById(m.accountId);
 		const who = me?.displayName || me?.email || '';
 		const text = t('m.react.text', { name: who, emoji });
-		try {
+		const shown = { to: m.id, emoji, at: Date.now() };
+		this.reacting = [...this.reacting, shown];
+		const run = async () => {
 			await post('/api/mail/send', {
 				accountId: m.accountId, identityId: this.answersAs(m) ?? 0, to: to.join(', '), cc: cc.join(', '), bcc: '',
 				subject: 'Re: ' + (m.subject || '').replace(/^((re|aw)\s*:\s*)+/i, ''),
 				html: `<p>${escapeHTML(text)}</p>`, text, replyTo: m.id, reaction: emoji, attachments: [], draftId: ''
-			});
-			this.notify(t('m.react.sent', { emoji }));
+			}, true);
 			this.refreshSoon(800);
-		} catch (e) {
-			this.#failed(e);
-		}
+		};
+		// Once Undo has had its time: a message sent can't be called back.
+		this.#later(t('m.react.sent', { emoji }), run, () => (this.reacting = this.reacting.filter((x) => x !== shown)));
 	}
 
 	/** The message replies go to: the conversation's newest that isn't a reaction or read receipt. */
@@ -3861,6 +3914,7 @@ export class MailStore {
 
 	/** Another time to send a waiting message at. */
 	async reschedule(s: Scheduled, at: Date, undo = true) {
+		this.scheduled = this.scheduled.map((x) => (x.id === s.id ? { ...x, sendAt: at.toISOString() } : x));
 		try {
 			await post('/api/mail/scheduled', { id: s.id, action: 'move', sendAt: at.toISOString() });
 			const was = new Date(s.sendAt);
@@ -3873,6 +3927,7 @@ export class MailStore {
 	}
 
 	async scheduledAction(id: number, action: 'cancel' | 'now') {
+		this.scheduled = this.scheduled.filter((x) => x.id !== id);
 		try {
 			await post('/api/mail/scheduled', { id, action });
 			this.notify(t(action === 'cancel' ? 'm.sl.cancelled' : 'm.sl.sentNow'));

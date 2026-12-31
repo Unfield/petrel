@@ -45,7 +45,8 @@
 			if (ioFile) ioFile.value = '';
 		}
 	}
-	void untrack(() => (store.loadBlocked(), store.loadSweeps().catch(() => {})));
+	let sweepsError = $state('');
+	void untrack(() => (store.loadBlocked(), store.loadSweeps().catch((e) => (sweepsError = (e as Error).message))));
 
 	// The settings by category, each with the texts a search looks in.
 	const ROWS: Record<SettingsSection, Record<string, MessageKey[]>> = {
@@ -696,7 +697,7 @@
 							<div class="s-row" data-testid="sweeps">
 								<div class="s-label">{t('m.sw.list')}</div>
 								{#if store.sweeps === null}
-									<div class="s-hint">…</div>
+									<div class="s-hint">{sweepsError || '…'}</div>
 								{:else if !store.sweeps.length}
 									<div class="s-hint">{t('m.sw.listNone')}</div>
 								{:else}

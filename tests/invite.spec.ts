@@ -473,3 +473,27 @@ test('a signed message packed in one file is opened, an encrypted one says so', 
 	await expect(file).toContainText('smime.p7m');
 	await shot('sealed');
 });
+
+test('an answer in the calendar shows at once, and is put back if it fails', async () => {
+	const at = day(1, 15);
+	await arrive(`Grid ${tag}`, 'REQUEST', ics('REQUEST', [`UID:grid-${tag}@example.com`, `SUMMARY:Grid ${tag}`, `DTSTART:${utc(at)}`, `DTEND:${utc(day(1, 16))}`, 'ORGANIZER;CN=Mia Winter:mailto:mia@example.com', 'ATTENDEE;PARTSTAT=NEEDS-ACTION;RSVP=TRUE:mailto:empty@petrel.test']));
+	await card().getByRole('button', { name: 'Yes', exact: true }).click();
+	await expect.poll(async () => (await events(day(1, 0), day(2, 0))).some((e) => e.title === `Grid ${tag}`)).toBe(true);
+	let go = () => {};
+	await page.route('**/api/cal/answer', async (route) => {
+		await new Promise<void>((done) => (go = done));
+		await route.fulfill({ status: 502, json: { message: 'Not today' } });
+	});
+	await page.goto(`/mail?view=calendar&date=${ymd(at)}`);
+	const ev = page.locator('.ev, .chip-ev', { hasText: `Grid ${tag}` }).first();
+	await expect(ev).toBeVisible();
+	await expect(ev).not.toHaveClass(/declined/);
+	await ev.click({ button: 'right' });
+	await page.getByTestId('event-menu').getByRole('menuitem', { name: 'No', exact: true }).click();
+	await expect(ev).toHaveClass(/declined/);
+	await shot('grid-declined');
+	go();
+	await expect(page.locator('.toast.show:not(.news)')).toContainText('Not today');
+	await expect(ev).not.toHaveClass(/declined/);
+	await page.unrouteAll({ behavior: 'wait' });
+});

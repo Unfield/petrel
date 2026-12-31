@@ -216,6 +216,27 @@ test('everything is selected while more is loading, and not asked for forever', 
 	await page.unrouteAll({ behavior: 'wait' });
 });
 
+test('everything is selected also when the list is refreshed on the way', async () => {
+	const isMore = (url: string) => Number(new URL(url).searchParams.get('offset') ?? 0) > 0;
+	const list = (url: URL) => url.pathname === '/api/mail/messages';
+	let go: (() => void) | undefined;
+	await archive();
+	await page.route(list, async (route) => {
+		if (!go && isMore(route.request().url())) await new Promise<void>((done) => (go = done));
+		await route.continue();
+	});
+	await page.locator('.list-head > .icon-btn').click();
+	await page.getByTestId('select-everything').click();
+	await expect.poll(() => !!go).toBe(true);
+	// Back online: the list is asked for again, and the page on its way is older.
+	const fresh = page.waitForResponse((r) => list(new URL(r.url())) && !isMore(r.url()), { timeout: 6000 });
+	await page.evaluate(() => (dispatchEvent(new Event('offline')), dispatchEvent(new Event('online'))));
+	await fresh;
+	go!();
+	await expect.poll(() => checked().count(), { timeout: 8000 }).toBeGreaterThanOrEqual(700);
+	await page.unrouteAll({ behavior: 'wait' });
+});
+
 test('emptying the trash shows at once, comes back if it fails, and leaves other folders alone', async () => {
 	const waiting: ((ok: boolean) => void)[] = [];
 	await page.route('**/api/mail/folders', async (route) => {

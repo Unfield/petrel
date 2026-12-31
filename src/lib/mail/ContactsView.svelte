@@ -336,8 +336,10 @@
 		const to = renaming?.replace(/,/g, ' ').trim();
 		renaming = null;
 		if (!to || !shownGroup || to === shownGroup.name) return;
-		await store.renameGroup(shownGroup.name, to);
+		const was = shownGroup.name;
+		const done = store.renameGroup(was, to);
 		group = to;
+		if (!(await done) && group === to) group = was;
 	}
 	const focus = (el: HTMLInputElement) => el.focus();
 

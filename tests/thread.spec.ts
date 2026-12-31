@@ -1364,3 +1364,56 @@ test('a file marked as part of the text is listed, and a picture that cannot be 
 	await box.getByRole('button', { name: /discard/i }).first().click();
 	await expect(page.locator('.compose')).toHaveCount(0);
 });
+
+test('a reaction is there at once and can be taken back', async () => {
+	await page.setViewportSize({ width: 1280, height: 860 });
+	await deliver({ From: PEOPLE[0], To: 'sam@petrel.test', Subject: `React ${tag}`, 'Message-ID': `<react-${tag}@office.test>`, Date: new Date().toUTCString() }, 'We got the contract!');
+	const sent: string[] = [];
+	const seen = (r: { url(): string; postData(): string | null }) => void (r.url().endsWith('/api/mail/send') && sent.push(r.postData() ?? ''));
+	page.on('request', seen);
+	await page.goto('/mail');
+	await page.locator('.list .row', { hasText: `React ${tag}` }).first().click();
+	const mine = page.getByTestId('reaction');
+	const react = async () => {
+		await page.getByTestId('react').click();
+		await page.locator('.emoji-pop button').first().click();
+		await expect(mine).toContainText('You reacted', { timeout: 1000 });
+	};
+	await react();
+	await shot('reacted');
+	await page.locator('.toast.show:not(.news)').getByRole('button', { name: 'Undo' }).click();
+	await expect(mine).toHaveCount(0);
+	expect(sent).toHaveLength(0);
+	await react();
+	await expect.poll(() => sent.length, { timeout: 12_000 }).toBe(1);
+	expect(sent[0]).toContain('"reaction"');
+	await page.waitForTimeout(1500);
+	await expect(mine).toHaveCount(1);
+	page.off('request', seen);
+});
+
+test('leaving a list shows at once, and is offered again if it fails', async () => {
+	await deliver({ From: PEOPLE[0], To: 'sam@petrel.test', Subject: `Leave ${tag}`, 'Message-ID': `<leave-${tag}@office.test>`, 'List-Unsubscribe': '<mailto:leave@office.test>', Date: new Date().toUTCString() }, 'News.');
+	const waiting: ((ok: boolean) => void)[] = [];
+	await page.route('**/api/mail/unsubscribe', async (route) => {
+		const ok = await new Promise<boolean>((done) => waiting.push(done));
+		await route.fulfill(ok ? { json: { done: true } } : { status: 502, json: { message: 'Not today' } });
+	});
+	await page.goto('/mail');
+	await page.getByTestId('tab-newsletters').click();
+	await page.locator('.list .row', { hasText: `Leave ${tag}` }).first().click();
+	const leave = page.locator('.reader-inner').getByRole('button', { name: 'Unsubscribe', exact: true });
+	const left = page.locator('.reader-inner .unsub.left');
+	await leave.click();
+	await expect(left).toHaveText('Unsubscribed');
+	await expect.poll(() => waiting.length).toBe(1);
+	waiting[0](false);
+	await expect(page.locator('.toast.show:not(.news)')).toContainText('Not today');
+	await leave.click();
+	await expect.poll(() => waiting.length).toBe(2);
+	waiting[1](true);
+	await expect(page.locator('.toast.show:not(.news)')).toContainText('Unsubscribed');
+	await expect(left).toHaveText('Unsubscribed');
+	await shot('left-list');
+	await page.unrouteAll({ behavior: 'wait' });
+});

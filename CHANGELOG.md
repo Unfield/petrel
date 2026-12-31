@@ -6,14 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.48.0] - 2026-12-31
+
 ### Added
 
 - The files in Outlook's winmail.dat are listed one by one, to open, save and send on.
 - Messages signed with S/MIME that came as nothing but a file smime.p7m are shown with their text, pictures and files. The signature itself isn't checked.
 - A message encrypted with S/MIME says so, and how to open it, rather than look empty.
 
+### Changed
+
+- A reaction shows below the message at once, and Undo takes it back before it is sent.
+- Answering an event in the calendar, unsubscribing, renaming calendars and contact groups, putting people in groups and rescheduling messages show at once, without waiting for the server. If it fails, all is put back.
+
 ### Fixed
 
+- When the browser blocked the page to unsubscribe on, Petrel said it had opened. It now says what to do.
+- Selecting a whole folder stopped partway when new mail came in meanwhile.
 - Messages with a small mistake in their header looked empty, with a file called "attachment" in place of the text. They are read as other mail programs do.
 - A message whose text has a file name looked empty too, on IMAP and POP3 mailboxes. Its text is shown.
 - Umlauts and other characters turned into � when the sender's program didn't say how they are written. Quotes, dashes and € in mail from older Windows programs were missing.
@@ -1252,7 +1261,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.47.1...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.48.0...HEAD
+[0.48.0]: https://github.com/Unfield/petrel/compare/v0.47.1...v0.48.0
 [0.47.1]: https://github.com/Unfield/petrel/compare/v0.47.0...v0.47.1
 [0.47.0]: https://github.com/Unfield/petrel/compare/v0.46.0...v0.47.0
 [0.46.0]: https://github.com/Unfield/petrel/compare/v0.45.0...v0.46.0

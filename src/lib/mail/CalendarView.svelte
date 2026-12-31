@@ -1196,6 +1196,9 @@
 		answering = true;
 		// Where this event shows now: another may be open once it's answered.
 		const mine = [peek && toEdit(peek.e), editing].flatMap((ed) => (ed && ed.id === e.id && (ed.occurrence ?? '') === (e.occurrence ?? '') ? (myAttendee(ed) ?? []) : []));
+		// And in the grid.
+		const me = myAddresses(e.calendar);
+		for (const x of events) if (x.id === e.id) mine.push(...(x.attendees ?? []).filter((a) => me.has(a.email.toLowerCase()) && !mine.includes(a)));
 		const was = mine.map((me) => me.status);
 		const show = (to: (string | undefined)[]) => mine.forEach((me, i) => (me.status = to[i]));
 		if (!other) show(mine.map(() => status.toUpperCase()));
