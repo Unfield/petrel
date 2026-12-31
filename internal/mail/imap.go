@@ -554,7 +554,7 @@ func envAddrs(list []imap.Address) []Address {
 	out := make([]Address, 0, len(list))
 	for _, a := range list {
 		if e := a.Addr(); e != "" {
-			out = append(out, Address{Name: a.Name, Email: e})
+			out = append(out, Address{Name: decodeText(a.Name, ""), Email: e})
 		}
 	}
 	return out
@@ -568,7 +568,7 @@ func (p *imapProvider) summary(box string, m *imapclient.FetchMessageBuffer, pr 
 	var refs []string
 	inReplyTo := ""
 	if e := m.Envelope; e != nil {
-		s.Subject, s.MessageID = e.Subject, e.MessageID
+		s.Subject, s.MessageID = decodeText(e.Subject, ""), e.MessageID
 		s.From, s.To, s.Cc = envAddrs(e.From), envAddrs(e.To), envAddrs(e.Cc)
 		if !e.Date.IsZero() {
 			s.Date = e.Date
@@ -1071,6 +1071,11 @@ func (p *imapProvider) Close() error {
 	return nil
 }
 
+func isBody(typ string) bool {
+	typ = strings.ToLower(typ)
+	return typ == "text/plain" || typ == "text/html"
+}
+
 // attachmentNames lists the files a message carries, from its body
 // structure: parts given as attachments, or named parts that aren't text
 // or pictures shown in the message.
@@ -1082,14 +1087,15 @@ func attachmentNames(bs imap.BodyStructure) []string {
 		if !ok {
 			return true
 		}
-		name := strings.TrimSpace(sp.Filename())
+		name := strings.TrimSpace(decodeText(sp.Filename(), ""))
 		d := sp.Disposition()
 		switch {
 		case d != nil && strings.EqualFold(d.Value, "attachment"):
 			if name == "" {
 				name = none.name(sp.MediaType())
 			}
-		case name == "", d == nil && sp.ID == "" && strings.EqualFold(sp.Type, "text"), inText(sp.MediaType(), name, sp.ID, ""):
+		// The first text is the message itself, even with a name.
+		case name == "", isBody(sp.MediaType()) && (len(path) == 0 || path[len(path)-1] == 1), d == nil && sp.ID == "" && strings.EqualFold(sp.Type, "text"), inText(sp.MediaType(), name, sp.ID, ""):
 			return true
 		}
 		if len(out) < 20 {

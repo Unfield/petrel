@@ -354,17 +354,19 @@ type jmapEmail struct {
 }
 
 type jmapPart struct {
-	PartID      string `json:"partId"`
-	BlobID      string `json:"blobId"`
-	Size        int64  `json:"size"`
-	Name        string `json:"name"`
-	Type        string `json:"type"`
-	CID         string `json:"cid"`
-	Disposition string `json:"disposition"`
+	PartID      string  `json:"partId"`
+	BlobID      string  `json:"blobId"`
+	Size        int64   `json:"size"`
+	Name        string  `json:"name"`
+	Type        string  `json:"type"`
+	CID         string  `json:"cid"`
+	Disposition string  `json:"disposition"`
+	Headers     []field `json:"headers"`
 }
 
 type bodyValue struct {
-	Value string `json:"value"`
+	Value   string `json:"value"`
+	Problem bool   `json:"isEncodingProblem"`
 }
 
 var summaryProps = []string{"id", "threadId", "mailboxIds", "keywords", "from", "to", "cc", "subject", "preview", "receivedAt", "sentAt", "hasAttachment", "messageId", "size",
@@ -374,7 +376,16 @@ var summaryProps = []string{"id", "threadId", "mailboxIds", "keywords", "from", 
 func addrs(list []jmapAddr) []Address {
 	out := make([]Address, 0, len(list))
 	for _, a := range list {
-		out = append(out, Address{Name: a.Name, Email: a.Email})
+		if strings.ContainsAny(a.Email, ";,") {
+			out = append(out, looseAddresses(a.Email)...)
+			continue
+		}
+		out = append(out, Address{Name: decodeText(a.Name, ""), Email: a.Email})
+	}
+	if slices.ContainsFunc(out, func(a Address) bool { return !isAddress(a.Email) }) {
+		if list := joinNames(out); len(list) > 0 {
+			return list
+		}
 	}
 	return out
 }
@@ -687,6 +698,7 @@ func (p *jmapProvider) getEmail(ctx context.Context, id string) (*jmapEmail, err
 		"header:List-Unsubscribe:asURLs", "header:List-Unsubscribe-Post:asText", "header:Autocrypt:asText", "header:X-Petrel-Vote:asText", "header:Disposition-Notification-To:asText", "header:Authentication-Results:asText:all", "headers", "bodyStructure")
 	res, err := p.call(ctx, nil, invocation{"Email/get", map[string]any{
 		"accountId": acc, "ids": []string{id}, "properties": props,
+		"bodyProperties":      []string{"partId", "blobId", "size", "name", "type", "cid", "disposition", "headers"},
 		"fetchTextBodyValues": true, "fetchHTMLBodyValues": true, "maxBodyValueBytes": 4 << 20,
 	}, "g"})
 	if err != nil {
@@ -732,13 +744,22 @@ func (p *jmapProvider) Get(ctx context.Context, id string) (*Message, error) {
 	if len(e.InReplyTo) > 0 {
 		m.InReplyTo = e.InReplyTo[0]
 	}
+	texts := map[string]string{}
+	value := func(part jmapPart) string {
+		s, ok := texts[part.PartID]
+		if !ok {
+			s = p.textOf(ctx, part, e.BodyValues[part.PartID])
+			texts[part.PartID] = s
+		}
+		return s
+	}
 	var pieces []piece
 	for _, part := range e.HTMLBody {
-		pieces = append(pieces, piece{e.BodyValues[part.PartID].Value, part.Type == "text/html"})
+		pieces = append(pieces, piece{value(part), part.Type == "text/html"})
 	}
 	m.HTML = joinHTML(pieces)
 	for _, part := range e.TextBody {
-		m.Text = joinText(m.Text, e.BodyValues[part.PartID].Value)
+		m.Text = joinText(m.Text, value(part))
 	}
 	none := unnamed{}
 	for _, a := range e.files() {
@@ -800,6 +821,31 @@ func (p *jmapProvider) head(ctx context.Context, blob, ct string, n int64) []byt
 	defer rc.Close()
 	b, _ := io.ReadAll(io.LimitReader(rc, n))
 	return b
+}
+
+// textOf is the text of a part. Where the server couldn't make characters of
+// it, its bytes are read here: they are often text whose charset wasn't named.
+func (p *jmapProvider) textOf(ctx context.Context, part jmapPart, v bodyValue) string {
+	s := v.Value
+	if v.Problem && strings.Contains(s, "�") && part.BlobID != "" && part.Size < 4<<20 {
+		if rc, err := p.download(ctx, part.BlobID, "application/octet-stream", "text"); err == nil {
+			if b, err := io.ReadAll(io.LimitReader(rc, 4<<20)); err == nil && len(b) > 0 {
+				s = string(b)
+			}
+			rc.Close()
+		}
+	}
+	s = decodeText(s, part.Type)
+	if part.Type != "text/plain" {
+		return s
+	}
+	for _, h := range part.Headers {
+		if strings.EqualFold(h.Name, "Content-Type") {
+			_, params := headerValue(h.Value)
+			return flowed(s, params)
+		}
+	}
+	return s
 }
 
 func (p *jmapProvider) Attachment(ctx context.Context, id, attID string) (Attachment, io.ReadCloser, error) {

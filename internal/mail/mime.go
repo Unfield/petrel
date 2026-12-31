@@ -17,7 +17,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/emersion/go-message"
-	_ "github.com/emersion/go-message/charset" // decode every charset mail uses
+	"github.com/emersion/go-message/charset" // decodes every charset mail uses
 	gomail "github.com/emersion/go-message/mail"
 )
 
@@ -46,6 +46,7 @@ func parse(r io.Reader, keepBodies bool) (*parsed, error) {
 	if e == nil {
 		return nil, err
 	}
+	e = repaired(e)
 	p := &parsed{header: gomail.Header{Header: e.Header}, parts: map[string]*partRef{}}
 	n, none := 0, unnamed{}
 	// A message can come in pieces, such as text, a photo and more text: all
@@ -53,10 +54,13 @@ func parse(r io.Reader, keepBodies bool) (*parsed, error) {
 	var either [][]int // the multipart/alternative parts
 	var pieces []piece
 	_ = e.Walk(func(path []int, part *message.Entity, err error) error {
-		if err != nil {
+		if part == nil || (err != nil && !message.IsUnknownCharset(err) && !message.IsUnknownEncoding(err)) {
 			return nil
 		}
-		ct, params, _ := part.Header.ContentType()
+		ct, params, broken := part.Header.ContentType()
+		if broken != nil || (ct != "" && !strings.Contains(ct, "/")) {
+			ct, params = mediaType(part.Header.Get("Content-Type"))
+		}
 		if strings.HasPrefix(ct, "multipart/") {
 			if ct == "multipart/alternative" {
 				either = append(either, slices.Clone(path))
@@ -66,25 +70,36 @@ func parse(r io.Reader, keepBodies bool) (*parsed, error) {
 		if ct == ampType {
 			return nil
 		}
-		disp, dparams, _ := part.Header.ContentDisposition()
+		disp, dparams, err := part.Header.ContentDisposition()
+		if err != nil {
+			disp, dparams = headerValue(part.Header.Get("Content-Disposition"))
+		}
 		name := dparams["filename"]
 		if name == "" {
 			name = params["name"]
 		}
-		isText := (ct == "text/plain" || ct == "text/html" || ct == "") && disp != "attachment" && name == ""
+		name = decodeText(name, "")
+		inEither := slices.ContainsFunc(either, func(a []int) bool { return len(a) <= len(path) && slices.Equal(a, path[:len(a)]) })
+		// The text itself can have a name too: it is what comes first.
+		first := len(path) == 0 || path[len(path)-1] == 0 || inEither
+		isText := disp != "attachment" && ((isPlain(ct) && name == "") || ct == "text/html" && name == "" || (ct == "text/plain" || ct == "text/html") && first)
 		body, _ := io.ReadAll(io.LimitReader(part.Body, maxPart))
 		if isText {
-			s := string(body)
-			if !utf8.ValidString(s) {
-				s = strings.ToValidUTF8(s, "�")
+			if cs := params["charset"]; broken != nil && cs != "" {
+				// Not decoded yet, as its header couldn't be read.
+				if cr, err := charset.Reader(cs, bytes.NewReader(body)); err == nil {
+					body, _ = io.ReadAll(cr)
+				}
 			}
+			s := decodeText(string(body), ct)
 			if ct == "text/html" {
 				pieces = append(pieces, piece{s, true})
 				return nil
 			}
+			s = flowed(s, params)
 			p.text = joinText(p.text, s)
 			// In an alternative, the HTML says the same.
-			if !slices.ContainsFunc(either, func(a []int) bool { return len(a) <= len(path) && slices.Equal(a, path[:len(a)]) }) {
+			if !inEither {
 				pieces = append(pieces, piece{s, false})
 			}
 			return nil
@@ -176,11 +191,46 @@ func inText(typ, name, cid, disposition string) bool {
 	return inline && (name == "" || (cid != "" && strings.HasPrefix(strings.ToLower(typ), "image/")))
 }
 
+// repaired makes a message readable whose Content-Type breaks the rules, so
+// that its parts are found.
+func repaired(e *message.Entity) *message.Entity {
+	ct, params, err := e.Header.ContentType()
+	if err != nil {
+		ct, params = mediaType(e.Header.Get("Content-Type"))
+	}
+	if !strings.HasPrefix(ct, "multipart/") || (err == nil && params["boundary"] != "") {
+		return e
+	}
+	h := e.Header.Copy()
+	h.Del("Content-Transfer-Encoding") // decoded already
+	if params["boundary"] == "" {      // no parts to be told apart
+		h.SetContentType("text/plain", nil)
+	} else {
+		h.SetContentType(ct, map[string]string{"boundary": params["boundary"]})
+	}
+	if out, _ := message.New(h, e.Body); out != nil {
+		return out
+	}
+	return e
+}
+
+// subjectOf reads a subject, also one that was sent as it is.
+func subjectOf(h gomail.Header) string {
+	s, err := h.Subject()
+	if err != nil {
+		s = h.Get("Subject")
+	}
+	return decodeText(s, "")
+}
+
 func addresses(h gomail.Header, key string) []Address {
 	list, err := h.AddressList(key)
 	if err != nil {
 		// A malformed header: keep what can be read.
 		raw := h.Get(key)
+		if list := looseAddresses(raw); len(list) > 0 {
+			return list
+		}
 		if raw == "" {
 			return []Address{}
 		}
@@ -188,7 +238,7 @@ func addresses(h gomail.Header, key string) []Address {
 	}
 	out := make([]Address, 0, len(list))
 	for _, a := range list {
-		out = append(out, Address{Name: a.Name, Email: a.Address})
+		out = append(out, Address{Name: decodeText(a.Name, ""), Email: a.Address})
 	}
 	return out
 }

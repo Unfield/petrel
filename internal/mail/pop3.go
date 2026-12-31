@@ -259,7 +259,7 @@ func (p *pop3Provider) summary(uidl string, pr *parsed, f [2]bool) Summary {
 	}
 	h := pr.header
 	s.From, s.To, s.Cc = addresses(h, "From"), addresses(h, "To"), addresses(h, "Cc")
-	s.Subject, _ = h.Subject()
+	s.Subject = subjectOf(h)
 	s.Date, _ = h.Date()
 	s.MessageID, _ = h.MessageID()
 	s.Preview = listPreview(pr.text, pr.html, 200)

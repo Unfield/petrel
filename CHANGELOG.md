@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Messages with a small mistake in their header looked empty, with a file called "attachment" in place of the text. They are read as other mail programs do.
+- A message whose text has a file name looked empty too, on IMAP and POP3 mailboxes. Its text is shown.
+- Umlauts and other characters turned into � when the sender's program didn't say how they are written. Quotes, dashes and € in mail from older Windows programs were missing.
+- Lines that the sender's program broke at 70 characters are joined again, so text fills the width, also on a phone.
+- Addresses separated by semicolons, or names with a comma and no quotes, were taken for one broken address, so a reply to all couldn't be sent.
+- Attachments kept their name only if it was written by the rules: names with spaces or umlauts became "attachment".
+
 ## [0.47.1] - 2026-12-31
 
 ### Fixed

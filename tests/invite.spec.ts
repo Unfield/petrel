@@ -426,3 +426,18 @@ test('an answer shows at once, and goes back if it cannot be sent', async () => 
 	expect(asked).toEqual(['accepted', 'declined']);
 	await page.unrouteAll({ behavior: 'wait' });
 });
+
+test('a message that breaks the rules is read all the same', async () => {
+	const [acc] = (await (await page.request.get('/api/mail/accounts')).json()) as { id: number; mailboxes: { id: string; role: string }[] }[];
+	const subject = `Loose ${tag}`;
+	const raw = [`From: Mia Winter <mia@example.com>`, 'To: empty@petrel.test', `Subject: ${subject}`, `Date: ${new Date().toUTCString()}`, `Message-ID: <loose-${tag}@example.com>`, 'MIME-Version: 1.0', 'Content-Type: multipart/mixed; boundary=b', '', '--b', 'Content-Type: text/plain; format=flowed; name=text.txt', 'Content-Disposition: inline; filename=text.txt', '', 'Sch\xf6ne Gr\xfc\xdfe aus K\xf6ln, wo der Rhein seit gestern wieder so viel \r\nWasser hat, dass man am Ufer steht.', '--b', 'Content-Type: application/pdf', 'Content-Disposition: attachment; filename="Meine Rechnung.pdf"', '', '%PDF-1.4', '--b--', ''].join('\r\n');
+	const res = await page.request.post(`/api/mail/import?account=${acc.id}&mailbox=${encodeURIComponent(acc.mailboxes.find((b) => b.role === 'inbox')!.id)}`, { multipart: { file: { name: 'm.eml', mimeType: 'message/rfc822', buffer: Buffer.from(raw, 'latin1') } } });
+	expect(res.ok(), await res.text()).toBe(true);
+	await page.goto('/mail');
+	await page.locator('.list .row', { hasText: subject }).first().click();
+	const text = page.frameLocator('iframe.mbody').last().locator('body');
+	await expect(text).toContainText('Schöne Grüße aus Köln, wo der Rhein seit gestern wieder so viel Wasser hat');
+	await expect(page.locator('.reader-inner [data-att]')).toHaveCount(1);
+	await expect(page.locator('.reader-inner')).toContainText('Meine Rechnung.pdf');
+	await shot('loose');
+});
