@@ -84,12 +84,15 @@
 						<option value="larger">{t('m.so.larger')}</option>
 						<option value="smaller">{t('m.so.smaller')}</option>
 					</select>
-					<input bind:value={f.mb} inputmode="decimal" disabled={!f.size} aria-label="MB" /><span class="unit">MB</span>
+					{#if f.size}<input bind:value={f.mb} inputmode="decimal" aria-label="MB" /><span class="unit">MB</span>{/if}
 				</span>
 			</div>
-			<div class="checks">
-				<label class="check"><input type="checkbox" bind:checked={f.unread} />{t('m.so.unread')}</label>
-				<label class="check"><input type="checkbox" bind:checked={f.starred} />{t('m.so.starred')}</label>
+			<div class="field">
+				<span></span>
+				<div class="checks">
+					<label class="check"><input type="checkbox" bind:checked={f.unread} />{t('m.so.unread')}</label>
+					<label class="check"><input type="checkbox" bind:checked={f.starred} />{t('m.so.starred')}</label>
+				</div>
 			</div>
 			<div class="foot">
 				<button type="button" class="btn" onclick={clear}>{t('m.so.clear')}</button>

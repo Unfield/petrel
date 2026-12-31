@@ -85,6 +85,11 @@
 }
 
 /* ───────────── App frame ───────────── */
+/* Search is what the bar is for in mail: wide and in the middle, so a long
+   one can be read. */
+@container tern-appbar (min-width: 40.01rem) {
+  .pm .tern-appbar .search { flex: 0 1 720px; margin-inline: auto; }
+}
 .app { display: grid; grid-template-rows: auto minmax(0, 1fr); }
 .msearch {
   flex: 1; max-width: 720px; min-width: 0; display: flex; align-items: center; gap: 10px;
@@ -804,9 +809,8 @@ button.lchip:hover { filter: brightness(1.08); }
 /* The top bar is Tern's AppBar, in Petrel's colours (see .pm above). */
 .pm .tern-appbar { background: var(--surface); }
 .pm .tern-appbar .mbrand { display: inline-flex; align-items: center; gap: 10px; font-weight: 680; font-size: 18px; letter-spacing: -.015em; color: var(--text); }
-.pm .tern-appbar .msearch { width: min(640px, 46vw); }
+.pm .tern-appbar .msearch { width: 100%; }
 .pm .tern-appbar .top-actions { display: flex; align-items: center; gap: 2px; }
-@media (max-width: 720px) { .pm .tern-appbar .msearch { width: 100%; } }
 /* Phones zoom in on fields with smaller letters, and don't zoom back. */
 @media (pointer: coarse) {
   .pm :is(input, select, textarea), .pm .c-field input, .pm .ac input, .pm .c-body { font-size: 16px !important; }

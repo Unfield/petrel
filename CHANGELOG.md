@@ -6,10 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.44.0] - 2026-12-31
+
 ### Changed
 
 - Labels, and the folder of a message found, stand before the subject in the list, as in Gmail. They had a line of their own, so more messages fit on the screen now, and the compact list shows them too.
-- An invitation's file has a calendar as its symbol in the list.
+- A message with an invitation says “Event” with a calendar in the list, where it had the name of its file, such as “invite.ics”.
+- The search field is wider and in the middle of the bar, so a longer search can be read whole.
+- In an invitation Yes, Maybe and No are one control that shows your answer, with what else you can do below it.
+- In the search options a size can be typed once larger or smaller is chosen, and the boxes stand in line with the fields.
 - Z goes on undoing: after the last move the one before it, up to five minutes back. Undone messages are back in the list at once, without waiting for the server.
 - Back returns to where you were in the list, from the calendar, a search or another folder. It went to the top.
 
@@ -1170,7 +1175,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.43.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.44.0...HEAD
+[0.44.0]: https://github.com/Unfield/petrel/compare/v0.43.0...v0.44.0
 [0.43.0]: https://github.com/Unfield/petrel/compare/v0.42.0...v0.43.0
 [0.42.0]: https://github.com/Unfield/petrel/compare/v0.41.1...v0.42.0
 [0.41.1]: https://github.com/Unfield/petrel/compare/v0.41.0...v0.41.1

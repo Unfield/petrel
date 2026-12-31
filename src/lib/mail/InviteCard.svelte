@@ -97,11 +97,16 @@
 		{/if}
 		{#if inv.method === 'REQUEST'}
 			<div class="actions">
-				{#each ANSWERS as [s, label, code] (s)}
-					<button class={['btn sm', { primary: inv.status === code }]} onclick={() => store.respond(id, inv.part, s)}>{t(label)}</button>
-				{/each}
+				<div class="answer" role="group" aria-label={kind}>
+					{#each ANSWERS as [s, label, code] (s)}
+						<button class={{ on: inv.status === code }} aria-pressed={inv.status === code} onclick={() => store.respond(id, inv.part, s)}>{#if inv.status === code}<Icon name="check" size={14} />{/if}{t(label)}</button>
+					{/each}
+				</div>
+				{@render join()}
+			</div>
+			<div class="actions besides">
 				{#if !ev.allDay && !ev.repeat}<button class="btn sm" aria-expanded={proposing} onclick={() => (proposing = !proposing)} data-testid="invite-propose"><Icon name="clock" size={14} />{t('cal.propose')}</button>{/if}
-				{@render links()}
+				{@render day()}
 			</div>
 			{#if proposing}
 				<ProposeForm {store} event={ev} send={async (p) => (await store.respond(id, inv.part, 'tentative', p)) && (proposing = false)} />
@@ -122,8 +127,13 @@
 
 {#snippet before(x: string)}<span class="was"><span class="sr">{t('cal.changed.before')}: </span><s>{x}</s></span>{/snippet}
 
-{#snippet links()}
+{#snippet links()}{@render join()}{@render day()}{/snippet}
+
+{#snippet join()}
 	{#if on && ev.url}<a class="btn sm" href={ev.url} target="_blank" rel="noopener noreferrer"><Icon name={isCall(ev.url) ? 'video' : 'link'} size={14} />{isCall(ev.url) ? t('cal.join') : t('cal.openLink')}</a>{/if}
+{/snippet}
+
+{#snippet day()}
 	{#if store.calendars.length}<button class="btn sm" onclick={showDay} data-testid="invite-day"><Icon name="calendar" size={14} />{t('cal.showDay')}</button>{/if}
 {/snippet}
 
@@ -145,6 +155,18 @@
 	.kind { font-size: 12px; color: var(--text-3); font-weight: 600; }
 	.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
 	.actions a { text-decoration: none; }
+	/* One choice of three, so one control. */
+	.answer { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; background: var(--surface); overflow: hidden; }
+	.answer button { display: inline-flex; align-items: center; justify-content: center; gap: 5px; min-width: 62px; height: 32px; padding-inline: 14px; border: 0; background: none; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; }
+	.answer button + button { border-inline-start: 1px solid var(--border); }
+	.answer button:hover { background: var(--surface-3); }
+	.answer button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 999px; }
+	.answer button.on { background: var(--accent-fill); color: var(--accent-fg); }
+	/* What else can be done stands back behind the answer. */
+	.besides { margin-top: 4px; margin-inline-start: -8px; }
+	.besides :global(.btn) { border-color: transparent; background: none; color: var(--accent-ink); padding-inline: 8px; }
+	.besides :global(.btn:hover) { background: var(--surface-3); }
+	.besides:empty { display: none; }
 	.about span a { color: var(--accent-ink); }
 	.rep { display: inline-flex; align-items: center; gap: 6px; }
 	.about .more { display: inline; width: auto; height: auto; min-height: 0; border: 0; padding: 0; background: none; font: inherit; color: var(--accent-ink); cursor: pointer; }

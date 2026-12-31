@@ -72,7 +72,7 @@ test('another time is proposed for an invitation', async () => {
 	await send.click();
 	expect((await sent).postDataJSON().other).toMatchObject({ start: new Date(+at + 4.5 * 3600e3).toISOString(), note: 'Mornings are full.' });
 	await expect(form).toHaveCount(0);
-	await expect(card().getByRole('button', { name: 'Maybe' })).toHaveClass(/primary/);
+	await expect(card().getByRole('button', { name: 'Maybe' })).toHaveAttribute('aria-pressed', 'true');
 	// It stands where it was until Mia decides.
 	await expect.poll(async () => (await events(day(3, 0), day(4, 0))).find((e) => e.uid === `plans-${tag}`)?.start).toMatch(at.toISOString().slice(0, 16));
 });
@@ -229,6 +229,7 @@ test('an invitation says all about the event, and leads to its day', async () =>
 	await expect(card().getByRole('link', { name: 'Agenda.docx' })).toHaveAttribute('href', 'https://files.test/agenda');
 	const guests = card().getByTestId('invite-guests');
 	await expect(guests).toHaveText('Guests: You, Tom Becker, Aylin Kaya, Jo Lind 3 more');
+	await expect(page.locator('.row.open').getByTestId('file-chip')).toHaveText('Event'); // not its file's name
 	await shot('all');
 	await guests.getByRole('button').click();
 	await expect(guests).toHaveText('Guests: You, Tom Becker, Aylin Kaya, Jo Lind, Kim Roth, Ed Voss, Una Sand');
