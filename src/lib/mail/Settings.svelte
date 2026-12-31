@@ -116,6 +116,17 @@
 		if (next.length) set('workDays', next);
 	}
 	const steps = $derived(store.prefs.quickSteps ?? []);
+	/** Steps to start with, as Outlook has them; those already there are left out. */
+	const readySteps = $derived(
+		(
+			[
+				[t('m.qs.doneName'), t('m.qs.ready.done'), { read: true, move: 'archive' }],
+				[t('m.qs.ready.laterName'), t('m.qs.ready.later'), { read: true, star: true, move: 'archive' }],
+				[t('m.qs.ready.goneName'), t('m.qs.ready.gone'), { read: true, move: 'trash' }],
+				...store.prefs.labels.slice(0, 2).map((l) => [l.name, t('m.qs.ready.label', { x: l.name }), { read: true, label: keywordOf(l.name), move: 'archive' }])
+			] as [string, string, Omit<QuickStep, 'name'>][]
+		).filter(([, , a]) => !steps.some((s) => !!s.read === !!a.read && !!s.star === !!a.star && (s.label ?? '') === (a.label ?? '') && s.move === a.move))
+	);
 	const setStep = (i: number, p: Partial<QuickStep>) => set('quickSteps', steps.map((x, j) => (j === i ? { ...x, ...p } : x)));
 	// The mailboxes' own folders a step can move to, named with their mailbox when there are several.
 	const moveFolders = $derived(
@@ -645,6 +656,14 @@
 									</div>
 								{/each}
 								<button class="btn" onclick={() => set('quickSteps', [...steps, { name: steps.length ? t('m.qs.newName', { n: steps.length + 1 }) : t('m.qs.doneName'), read: true, move: 'archive' }])} data-testid="qs-add"><Icon name="plus" size={16} />{t('m.qs.add')}</button>
+								{#if readySteps.length && steps.length < 9}
+									<h4 class="qs-ready-h">{t('m.qs.ready.title')}</h4>
+									<div class="qs-ready" data-testid="qs-ready">
+										{#each readySteps as [name, does, acts] (does)}
+											<button onclick={() => set('quickSteps', [...steps, { name, ...acts }])}><Icon name="plus" size={16} /><span><b>{name}</b><span>{does}</span></span></button>
+										{/each}
+									</div>
+								{/if}
 							</div>
 						{/if}
 					</section>
@@ -791,6 +810,12 @@
 	.new-events label { display: grid; gap: 5px; font-size: 13px; color: var(--text-2); }
 	.work-hours select, .new-events select, .zone2 { height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; font-variant-numeric: tabular-nums; }
 	.qs-step { margin-bottom: 12px; }
+	.qs-ready-h { margin: 20px 0 8px; font-size: 13px; font-weight: 650; }
+	.qs-ready { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 8px; }
+	.qs-ready button { display: flex; align-items: flex-start; gap: 8px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; text-align: start; cursor: pointer; }
+	.qs-ready button:hover { background: var(--surface-2); }
+	.qs-ready button > span { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+	.qs-ready button > span > span { color: var(--text-3); font-size: 12.5px; }
 	.io-pick, .io-acts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
 	.io-pick select, .swipe-pick select { height: 36px; padding: 0 10px; border-radius: 9px; border: 1px solid var(--border); background: var(--surface); color: var(--text); font: inherit; font-size: 13.5px; max-width: 100%; }
 	.qs-key { width: 34px; flex: none; font-size: 12px; color: var(--text-3); font-variant-numeric: tabular-nums; }

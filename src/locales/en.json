@@ -1112,7 +1112,16 @@
 			"noMove": "Don't move",
 			"moveX": "Move to {x}",
 			"newName": "Quick step {n}",
-			"doneName": "Done"
+			"doneName": "Done",
+			"ready": {
+				"title": "Suggestions",
+				"done": "Marks read and archives",
+				"laterName": "Follow up",
+				"later": "Stars, marks read and archives",
+				"goneName": "Read and delete",
+				"gone": "Marks read and moves to the trash",
+				"label": "Labels “{x}”, marks read and archives"
+			}
 		},
 		"fwdAtt": {
 			"subject": "{n} forwarded messages",

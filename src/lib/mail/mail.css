@@ -361,6 +361,13 @@ body:has(.drag-badge) .cat-tab, .cat-tab.drop-hover { transition: background .1s
 .mh-details { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 12px; margin: 0 20px 14px 68px; padding: 10px 12px; border-radius: 10px; background: var(--surface-2); font-size: 13px; }
 .mh-details dt { color: var(--text-3); }
 .mh-details dd { margin: 0; overflow-wrap: anywhere; user-select: text; }
+.pop.time-list { position: fixed; inset: auto; margin: 0; min-width: 0; max-height: 236px; color: var(--text); font-size: 14px; user-select: none; }
+.time-list [role=option] { padding: 6px 10px; border-radius: 7px; cursor: pointer; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.time-list [role=option] span { margin-inline-start: 4px; color: var(--text-3); font-size: 12.5px; }
+.time-list [role=option]:hover { background: var(--surface-2); }
+.time-list [aria-selected=true], .time-list [aria-selected=true]:hover { background: var(--accent-soft); color: var(--accent-ink); font-weight: 600; }
+/* The list below is the picker. */
+@media (pointer: fine) { input.listed::-webkit-calendar-picker-indicator { display: none; } }
 .pop.msg-menu { position: fixed; inset: auto; margin: 0; color: inherit; max-height: calc(100dvh - 16px); overflow-y: auto; }
 .mh-to, .mh-snip { color: var(--text-3); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mh-side { display: flex; align-items: center; gap: 2px; color: var(--text-3); font-size: 12.5px; white-space: nowrap; min-width: 0; }

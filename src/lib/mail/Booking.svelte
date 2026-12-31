@@ -1,6 +1,7 @@
 <script lang="ts">
 	// Booking pages, as Google Calendar's appointment schedules: times others
 	// pick from by a link. Made, changed and switched off here.
+	import { timeList } from './timelist';
 	import { t } from '@ternkit/tern';
 	import { modal } from './focus';
 	import Icon from './Icon.svelte';
@@ -82,9 +83,9 @@
 						<div class="bk-day">
 							<label class="bk-on"><input type="checkbox" bind:checked={h.on} />{nameOf(d)}</label>
 							{#if h.on}
-								<input type="time" required value={clock(h.from)} onchange={(e) => (h.from = minutes(e.currentTarget.value))} aria-label={t('book.from', { x: nameOf(d) })} />
+								<input type="time" required value={clock(h.from)} onchange={(e) => (h.from = minutes(e.currentTarget.value))} aria-label={t('book.from', { x: nameOf(d) })} {@attach timeList()} />
 								<span aria-hidden="true">–</span>
-								<input type="time" required value={clock(h.to)} onchange={(e) => (h.to = minutes(e.currentTarget.value))} aria-label={t('book.to', { x: nameOf(d) })} />
+								<input type="time" required value={clock(h.to)} onchange={(e) => (h.to = minutes(e.currentTarget.value))} aria-label={t('book.to', { x: nameOf(d) })} {@attach timeList(() => clock(h.from))} />
 							{:else}<span class="bk-off">{t('book.unavailable')}</span>{/if}
 						</div>
 					{/each}

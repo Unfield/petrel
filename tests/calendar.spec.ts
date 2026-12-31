@@ -1946,3 +1946,45 @@ test('two events moved one after the other both stay where they were put', async
 	await page.reload();
 	for (const x of [a, b]) await expect(ev(x)).toContainText('11:00 AM');
 });
+
+test('a click on a time lists the times, the end with how long it makes the event', async () => {
+	await page.setViewportSize({ width: 1280, height: 860 });
+	await page.goto('/mail?view=calendar');
+	await page.getByRole('button', { name: 'New event' }).first().click();
+	const form = page.getByRole('dialog', { name: 'New event' });
+	const start = form.locator('input[type=time]').first();
+	const end = form.locator('input[type=time]').last();
+	const list = page.locator('.time-list');
+	await form.getByLabel('Starts').fill('2027-07-05');
+	await start.fill('10:00');
+	await end.fill('11:00');
+	await start.click();
+	await expect(list.getByRole('option')).toHaveCount(48);
+	await expect(list.getByRole('option', { selected: true })).toHaveText('10:00 AM');
+	await expect(list.getByRole('option', { selected: true })).toBeInViewport({ ratio: 1 });
+	await list.getByRole('option', { name: '1:30 PM', exact: true }).click();
+	await expect(list).toHaveCount(0);
+	await expect(start).toHaveValue('13:30');
+	await expect(end).toHaveValue('14:30');
+	await end.click();
+	await expect(list.getByRole('option').first()).toHaveText('1:45 PM 15 min');
+	await expect(list.getByRole('option', { selected: true })).toHaveText('2:30 PM 1 hr');
+	await expect(list.getByRole('option').last()).toHaveText('11:30 PM 10 hr');
+	await shot('time-list');
+	// Escape closes the list, not the form.
+	await page.keyboard.press('Escape');
+	await expect(list).toHaveCount(0);
+	await expect(form).toBeVisible();
+	await end.click();
+	await list.getByRole('option', { name: /^3:00 PM/ }).click();
+	await expect(end).toHaveValue('15:00');
+	await expect(start).toHaveValue('13:30');
+	// It ends on another day: any time.
+	await form.getByLabel('Ends').fill('2027-07-06');
+	await end.click();
+	await expect(list.getByRole('option')).toHaveCount(48);
+	await page.keyboard.press('Tab');
+	await page.keyboard.press('Escape');
+	await page.keyboard.press('Escape');
+	await page.goto('/mail');
+});

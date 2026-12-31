@@ -155,6 +155,24 @@ test('reset leaves what the user made, and can be undone', async () => {
 	await page.keyboard.press('Escape');
 });
 
+test('quick steps are suggested until they are there', async () => {
+	await open();
+	await dialog().getByRole('button', { name: 'Quick steps', exact: true }).click();
+	const ready = dialog().getByTestId('qs-ready');
+	const steps = dialog().locator('.qs-step');
+	const before = await steps.count();
+	await expect(ready.getByRole('button', { name: /^Done/ })).toHaveCount(0); // the one above does that
+	await shot('set-quick-ready');
+	await ready.getByRole('button', { name: /Read and delete/ }).click();
+	await expect(steps).toHaveCount(before + 1);
+	await expect(steps.last().getByLabel('Name')).toHaveValue('Read and delete');
+	await expect(steps.last().getByLabel('Move', { exact: true })).toHaveValue('trash');
+	await expect(ready.getByRole('button', { name: /Read and delete/ })).toHaveCount(0);
+	await steps.last().getByRole('button', { name: 'Remove' }).click();
+	await expect(ready.getByRole('button', { name: /Read and delete/ })).toBeVisible();
+	await page.keyboard.press('Escape');
+});
+
 test('settings of a newer version survive a change here', async () => {
 	const saved = async () => (await page.request.get('/api/mail/prefs')).json();
 	const res = await page.request.post('/api/mail/prefs', { data: { ...(await saved()), writeFont: 'serif', fromTomorrow: { a: 1 } }, headers: { origin: new URL(page.url()).origin } });

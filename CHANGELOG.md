@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- A click on a time in an event, a proposal or a booking page lists the times below it, as in Google Calendar; for the end, with how long each makes it. Typing works as before.
+- Quick steps come with suggestions to add with a click, such as “Read and delete”.
+
 ### Changed
 
 - In a narrow reading pane and on a phone, a message’s date stands beside its sender, as in Gmail, instead of taking a line of its own with the buttons. Forward is in the message’s menu there.

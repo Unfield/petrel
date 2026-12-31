@@ -1112,7 +1112,16 @@
 			"noMove": "Nicht verschieben",
 			"moveX": "Verschieben nach {x}",
 			"newName": "Schnellschritt {n}",
-			"doneName": "Erledigt"
+			"doneName": "Erledigt",
+			"ready": {
+				"title": "Vorschläge",
+				"done": "Als gelesen markieren und archivieren",
+				"laterName": "Nachfassen",
+				"later": "Mit Stern markieren, als gelesen markieren und archivieren",
+				"goneName": "Gelesen und löschen",
+				"gone": "Als gelesen markieren und in den Papierkorb verschieben",
+				"label": "Label „{x}“ vergeben, als gelesen markieren und archivieren"
+			}
 		},
 		"fwdAtt": {
 			"subject": "{n} weitergeleitete Nachrichten",

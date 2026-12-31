@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { timeList } from './timelist';
 	import { flushSync, onMount, untrack } from 'svelte';
 	import { i18n, t, type MessageKey } from '@ternkit/tern';
 	import EventPeek from './EventPeek.svelte';
@@ -1620,13 +1621,13 @@
 			<span class="ev-when">
 			<span class="ev-lbl" aria-hidden="true">{t('cal.starts')}</span>
 			<input type="date" bind:value={() => editing!.date, (date) => setStart({ date })} aria-label={t('cal.starts')} />
-			{#if !editing.allDay}<input type="time" bind:value={() => editing!.start, (start) => setStart({ start })} aria-label={t('cal.startTime')} />{/if}
+			{#if !editing.allDay}<input type="time" bind:value={() => editing!.start, (start) => setStart({ start })} aria-label={t('cal.startTime')} {@attach timeList()} />{/if}
 			</span>
 			<span class="ev-dash">–</span>
 			<span class="ev-when">
 			<span class="ev-lbl" aria-hidden="true">{t('cal.ends')}</span>
 			<input type="date" bind:value={editing.endDate} min={editing.date} aria-label={t('cal.ends')} />
-			{#if !editing.allDay}<input type="time" bind:value={editing.end} aria-label={t('cal.endTime')} />{/if}
+			{#if !editing.allDay}<input type="time" bind:value={editing.end} aria-label={t('cal.endTime')} {@attach timeList(() => (editing?.endDate === editing?.date ? editing?.start : undefined))} />{/if}
 			</span>
 		</div>
 		<div class="ev-row">

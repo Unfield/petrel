@@ -1,5 +1,6 @@
 <script lang="ts">
 	// Another time for an event someone else organizes, with a word to them.
+	import { timeList } from './timelist';
 	import { t } from '@ternkit/tern';
 	import { untrack } from 'svelte';
 	import Overlaps from './Overlaps.svelte';
@@ -51,7 +52,7 @@
 <form class="other" onsubmit={submit} data-testid="propose-form">
 	<div class="fields">
 		<input type="date" required bind:value={other.date} aria-label={t('cal.starts')} />
-		<span class="times"><input type="time" required value={other.start} onchange={(e) => setStart(e.currentTarget.value)} aria-label={t('cal.startTime')} /> – <input type="time" required bind:value={other.end} aria-label={t('cal.endTime')} /></span>
+		<span class="times"><input type="time" required value={other.start} onchange={(e) => setStart(e.currentTarget.value)} aria-label={t('cal.startTime')} {@attach timeList()} /> – <input type="time" required bind:value={other.end} aria-label={t('cal.endTime')} {@attach timeList(() => other.start)} /></span>
 	</div>
 	{#if clash}<Overlaps titles={clash} test="propose" />{/if}
 	<textarea rows="2" maxlength="2000" bind:value={other.note} placeholder={t('cal.proposeNote')} aria-label={t('cal.proposeNote')}></textarea>
