@@ -1404,3 +1404,45 @@ test('an attachment goes out under the name given to it', async () => {
 	await page.locator('.list .row:not(.skeleton)').first().click();
 	await expect(page.locator('.reader-scroll')).toContainText('Contract signed.txt');
 });
+
+test('a draft opened again while it is being saved has what was written last', async () => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await compose();
+	await page.keyboard.type('again@example.com,');
+	await page.getByPlaceholder('Subject').fill('Opened again at once');
+	await body().click();
+	await page.keyboard.type('First words');
+	await page.keyboard.press('Escape');
+	await expect(page.locator('.toast')).toContainText('Draft saved');
+	await page.goto('/mail?folder=drafts');
+	const row = page.locator('.list .row', { hasText: 'Opened again at once' });
+	await row.click();
+	await expect(body()).toContainText('First words');
+	await page.route('**/api/mail/draft', async (r) => {
+		await new Promise((done) => setTimeout(done, 1500));
+		await r.continue();
+	});
+	await body().click();
+	await page.keyboard.press('ControlOrMeta+End');
+	await page.keyboard.type(' and the last');
+	await page.keyboard.press('Escape');
+	await expect(page.locator('.compose')).toHaveCount(0);
+	await row.click();
+	await expect(body()).toContainText('First words and the last');
+	await expect(page.locator('.compose')).toHaveCount(1);
+	// Its save is done, and the list may not know of it: the newest opens.
+	await page.waitForResponse((r) => r.url().endsWith('/api/mail/draft'));
+	await page.unrouteAll({ behavior: 'wait' });
+	await body().click();
+	await page.keyboard.press('ControlOrMeta+End');
+	await page.keyboard.type(' of all');
+	const saved = page.waitForResponse((r) => r.url().endsWith('/api/mail/draft'));
+	await page.keyboard.press('Escape');
+	await saved;
+	await row.click();
+	await expect(body()).toContainText('First words and the last of all');
+	await page.keyboard.press('Escape');
+	await page.goto('/mail?folder=drafts');
+	await expect(row).toHaveCount(1);
+	await page.goto('/mail');
+});

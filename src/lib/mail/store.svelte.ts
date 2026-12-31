@@ -3454,13 +3454,18 @@ export class MailStore {
 		return true;
 	}
 
+	/** Closed windows whose draft is still being saved, as they were. */
+	#closing = new Map<number, Compose>();
 	/** Closes a message being written, and keeps it as a draft. */
 	async putAway(c: Compose, html: string, text: string) {
 		if (this.giveBack('draft', c, html, text)) return;
 		this.closeCompose(c.key);
 		const again = { ...c, html, min: false, at: undefined };
 		const held = this.keepDraft(c, html, text);
+		this.#closing.set(c.key, again);
 		const how = await this.saveDraft(c, html, text);
+		// Opened again meanwhile: the window has it.
+		if (!this.#closing.delete(c.key)) return void (how === 'saved' && this.release(c.key));
 		if (how === 'saved') {
 			this.release(c.key);
 			this.notify(t('m.t.draftSaved'), () => (this.composes = [...this.composes, again]));
@@ -3704,6 +3709,7 @@ export class MailStore {
 	saveDraft(c: Compose, html: string, text: string): Promise<Saved> {
 		const run = (this.#saving.get(c.key) ?? Promise.resolve('saved')).then(async (): Promise<Saved> => {
 			if (this.#dropped.has(c.key)) return 'saved';
+			if (c.draftId) this.#idsOf(c.key).add(c.draftId);
 			try {
 				const res = await post<{ id: string }>('/api/mail/draft', this.#payload({ ...c, draftId: this.#draftOf(c) }, html, text));
 				if (!res.id) return 'here';
@@ -3814,7 +3820,17 @@ export class MailStore {
 	async editDraft(m: Pick<Summary, 'id' | 'accountId'>) {
 		const open = this.composes.find((c) => c.draftId === m.id || this.#idsOf(c.key).has(m.id));
 		if (open) return this.updateCompose(open.key, { min: false, at: undefined });
-		await this.#begin('draft ' + m.id, () => this.#openDraft(m));
+		// The list may still show a draft as it was before the last save. Each
+		// save makes a new one: the window just closed has it, or its newest.
+		const key = [...this.#draftIds].find(([, ids]) => ids.has(m.id))?.[0];
+		const closing = key === undefined ? undefined : this.#closing.get(key);
+		if (closing) {
+			this.#closing.delete(closing.key);
+			this.composes = [...this.composes, closing];
+			return;
+		}
+		const id = (key !== undefined && this.#saved.get(key)) || m.id;
+		await this.#begin('draft ' + id, () => this.#openDraft({ id, accountId: m.accountId }));
 	}
 	async #openDraft(m: Pick<Summary, 'id' | 'accountId'>) {
 		const full = await this.#whole(m.id);
