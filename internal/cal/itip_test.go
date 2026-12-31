@@ -15,13 +15,13 @@ func TestInvite(t *testing.T) {
 	if inv.Method != "REQUEST" || inv.Event.Title != "Design review" || inv.Event.Organizer.Email != "lena@example.com" || len(inv.Event.Attendees) != 2 || inv.Event.Attendees[0].Status != "NEEDS-ACTION" {
 		t.Fatalf("invite: %+v", inv)
 	}
-	reply, err := Reply(raw, "sam@example.com", "Sam", "ACCEPTED")
+	reply, err := Reply(raw, "sam@example.com", "Sam", "ACCEPTED", "Ten minutes late, sorry")
 	if err != nil {
 		t.Fatal(err)
 	}
 	b, _ := Encode(reply)
 	s := string(b)
-	for _, want := range []string{"METHOD:REPLY", "UID:abc-123@example.com", "SEQUENCE:2", "PARTSTAT=ACCEPTED", "mailto:sam@example.com", "ORGANIZER"} {
+	for _, want := range []string{"METHOD:REPLY", "UID:abc-123@example.com", "SEQUENCE:2", "PARTSTAT=ACCEPTED", "mailto:sam@example.com", "ORGANIZER", `COMMENT:Ten minutes late\, sorry`} {
 		if !strings.Contains(s, want) {
 			t.Errorf("reply lacks %q:\n%s", want, s)
 		}
@@ -34,9 +34,9 @@ func TestInvite(t *testing.T) {
 		t.Errorf("my copy:\n%s", mine)
 	}
 	// Invited at an address the invitation doesn't list (an alias).
-	r2, _ := Reply(raw, "s.taylor@example.com", "", "DECLINED")
+	r2, _ := Reply(raw, "s.taylor@example.com", "", "DECLINED", "")
 	b2, _ := Encode(r2)
-	if !strings.Contains(string(b2), "mailto:s.taylor@example.com") || !strings.Contains(string(b2), "PARTSTAT=DECLINED") {
+	if !strings.Contains(string(b2), "mailto:s.taylor@example.com") || !strings.Contains(string(b2), "PARTSTAT=DECLINED") || strings.Contains(string(b2), "COMMENT") {
 		t.Errorf("alias reply:\n%s", b2)
 	}
 }

@@ -2220,6 +2220,13 @@
 			"remove": "Remove",
 			"saved": "Place of work saved",
 			"removed": "Place of work removed"
+		},
+		"note": {
+			"add": "Add a note",
+			"hint": "Note to the organizer",
+			"how": "It is sent when you answer.",
+			"send": "Send note",
+			"sent": "Answer sent with your note"
 		}
 	},
 	"native": {

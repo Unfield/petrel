@@ -668,13 +668,13 @@ func (m *MailAccounts) TakeProposal(ctx context.Context, userID int64, message, 
 
 // inviteAnswer is the mail that tells an event's organizer my answer, or
 // the other time I propose, which makes status a maybe.
-func inviteAnswer(ctx context.Context, raw *ical.Calendar, ev *cal.Event, me, name string, status *string, other *Proposal) (mail.Outgoing, error) {
+func inviteAnswer(ctx context.Context, raw *ical.Calendar, ev *cal.Event, me, name string, status *string, note string, other *Proposal) (mail.Outgoing, error) {
 	var none mail.Outgoing
 	method := "REPLY"
 	word := map[string]string{"ACCEPTED": "cal.accepted", "TENTATIVE": "cal.tentative", "DECLINED": "cal.declined"}[*status]
 	said := map[string]any{"name": firstNonEmpty(name, me), "title": ev.Title}
 	subject, text := tr(ctx, word), tr(ctx, word+"Text", said)
-	reply, err := cal.Reply(raw, me, name, *status)
+	reply, err := cal.Reply(raw, me, name, *status, note)
 	if err != nil {
 		return none, kit.Error(http.StatusBadRequest, tr(ctx, "e.calNotInvite"))
 	}
@@ -692,6 +692,9 @@ func inviteAnswer(ctx context.Context, raw *ical.Calendar, ev *cal.Event, me, na
 			text += "\n\n" + other.Note
 		}
 	}
+	if other == nil && note != "" {
+		text += "\n\n" + note
+	}
 	ics, err := cal.Encode(reply)
 	if err != nil {
 		return none, err
@@ -702,8 +705,9 @@ func inviteAnswer(ctx context.Context, raw *ical.Calendar, ev *cal.Event, me, na
 
 // RespondInvite answers an invitation: by mail to the organizer, and in
 // the first calendar of the account it came to, unless declined. An answer
-// that proposes another time is a maybe until the organizer decides.
-func (m *MailAccounts) RespondInvite(ctx context.Context, userID int64, message, part, status string, other *Proposal) error {
+// that proposes another time is a maybe until the organizer decides. A note
+// goes along with it, by mail: a calendar server has no place for one.
+func (m *MailAccounts) RespondInvite(ctx context.Context, userID int64, message, part, status, note string, other *Proposal) error {
 	status = strings.ToUpper(status)
 	if !cal.Answers[status] {
 		return kit.Error(http.StatusBadRequest, tr(ctx, "e.calAnswer"))
@@ -728,7 +732,7 @@ func (m *MailAccounts) RespondInvite(ctx context.Context, userID int64, message,
 	}
 	// Answer as whichever of my addresses was invited.
 	me, name := m.invited(ctx, userID, account, acc, inv)
-	msg, err := inviteAnswer(ctx, raw, &inv.Event, me, name, &status, other)
+	msg, err := inviteAnswer(ctx, raw, &inv.Event, me, name, &status, strings.TrimSpace(note), other)
 	if err != nil {
 		return err
 	}
@@ -738,7 +742,7 @@ func (m *MailAccounts) RespondInvite(ctx context.Context, userID int64, message,
 	if calErr == nil && len(cals) > 0 {
 		held, calErr = client.Held(ctx, cals, raw)
 	}
-	byServer := calErr == nil && other == nil && strings.EqualFold(me, acc.Email) && client.Replies(ctx, held, raw, me, status)
+	byServer := calErr == nil && other == nil && strings.TrimSpace(note) == "" && strings.EqualFold(me, acc.Email) && client.Replies(ctx, held, raw, me, status)
 	if byServer {
 		if err := client.TakeInto(ctx, cals, held, raw, me, name, status); err != nil {
 			return calError(ctx, err)
@@ -1025,7 +1029,7 @@ func (m *MailAccounts) Rooms(ctx context.Context, userID int64, calendar string)
 // AnswerEvent answers an invitation already in my calendar, as Outlook's
 // Accept, Tentative and Decline do: the organizer gets my answer by mail
 // and the event keeps it.
-func (m *MailAccounts) AnswerEvent(ctx context.Context, userID int64, id, status string, other *Proposal) error {
+func (m *MailAccounts) AnswerEvent(ctx context.Context, userID int64, id, status, note string, other *Proposal) error {
 	status = strings.ToUpper(status)
 	if !cal.Answers[status] {
 		return kit.Error(http.StatusBadRequest, tr(ctx, "e.calAnswer"))
@@ -1070,8 +1074,8 @@ func (m *MailAccounts) AnswerEvent(ctx context.Context, userID int64, id, status
 		return kit.Error(http.StatusBadRequest, tr(ctx, "e.calNotInvite"))
 	}
 	// The calendar's server may tell the organizer when it is changed there.
-	if !organizing && (other != nil || !strings.EqualFold(me, acc.Email) || !client.RepliesTo(ctx, href, raw, me, status)) {
-		msg, err := inviteAnswer(ctx, raw, ev, me, name, &status, other)
+	if !organizing && (other != nil || strings.TrimSpace(note) != "" || !strings.EqualFold(me, acc.Email) || !client.RepliesTo(ctx, href, raw, me, status)) {
+		msg, err := inviteAnswer(ctx, raw, ev, me, name, &status, strings.TrimSpace(note), other)
 		if err != nil {
 			return err
 		}

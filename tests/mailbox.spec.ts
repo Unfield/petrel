@@ -128,6 +128,22 @@ test('a signature with a link, a colour and a logo stays as made', async () => {
 	await page.getByRole('button', { name: 'Compose' }).first().click();
 	await expect(page.locator('.compose')).toContainText('Sam Taylor');
 	await expect(page.locator('.compose [data-signature] img')).toHaveCount(1);
+	// Begun before the mailboxes are there, it gets sender and signature later.
+	let let_go = () => {};
+	const held = new Promise<void>((r) => (let_go = r));
+	await page.route('**/api/mail/accounts', async (r) => (await held, r.continue()));
+	await page.goto('/mail');
+	await page.getByRole('button', { name: 'Compose' }).first().click();
+	await page.locator('.compose .c-body').click({ position: { x: 30, y: 12 } });
+	await page.keyboard.type('Written early');
+	await expect(page.locator('.compose [data-signature]')).toHaveCount(0);
+	let_go();
+	await expect(page.locator('.compose [data-signature]')).toContainText('Sam Taylor');
+	await expect(page.locator('.compose')).toContainText('sam@petrel.test');
+	await page.keyboard.type(', and on');
+	expect(await page.locator('.compose .c-body').innerText()).toMatch(/^Written early, and on\s+Sam Taylor/);
+	await page.unrouteAll({ behavior: 'wait' });
+	await page.locator('.compose').getByRole('button', { name: 'Discard draft' }).click();
 });
 
 test('replies end with a signature of their own, or none', async () => {
@@ -238,6 +254,8 @@ test('several signatures, one picked while writing', async () => {
 	await menu.getByRole('menuitemradio', { name: 'Brief' }).click();
 	await expect(sig).toHaveText('Cheers, S.');
 	await page.setViewportSize({ width: 1440, height: 860 });
+	// On a phone writing covers the list, a step of its own to go back from: it is gone first.
+	await page.waitForFunction(() => !history.state?.petrelCover);
 
 	await page.goto('/settings/mailboxes');
 	await page.getByRole('link', { name: 'sam@petrel.test' }).first().click();

@@ -1192,7 +1192,7 @@
 		return ed.attendees.find((a) => mine.has(a.email.toLowerCase()));
 	}
 	let answering = $state(false);
-	async function answer(e: CalEvent, status: 'accepted' | 'tentative' | 'declined', other?: Proposal) {
+	async function answer(e: CalEvent, status: 'accepted' | 'tentative' | 'declined', other?: Proposal, note = '') {
 		answering = true;
 		// Where this event shows now: another may be open once it's answered.
 		const mine = [peek && toEdit(peek.e), editing].flatMap((ed) => (ed && ed.id === e.id && (ed.occurrence ?? '') === (e.occurrence ?? '') ? (myAttendee(ed) ?? []) : []));
@@ -1202,7 +1202,7 @@
 		const was = mine.map((me) => me.status);
 		const show = (to: (string | undefined)[]) => mine.forEach((me, i) => (me.status = to[i]));
 		if (!other) show(mine.map(() => status.toUpperCase()));
-		const ok = await store.answerEvent(e.id, status, other);
+		const ok = await store.answerEvent(e.id, status, other, note);
 		if (ok) {
 			show(mine.map(() => status.toUpperCase()));
 			load();
@@ -1644,7 +1644,7 @@
 		mine={mayInvite(toEdit(e))}
 		me={myAttendee(toEdit(e))}
 		{answering}
-		onanswer={(s, other) => answer(e, s, other)}
+		onanswer={(s, other, note) => answer(e, s, other, note)}
 		onedit={editPeeked}
 		onduplicate={() => duplicate(toEdit(e))}
 		ondelete={() => remove(e)}

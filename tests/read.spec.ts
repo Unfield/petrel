@@ -256,6 +256,8 @@ test('on a phone an answer fills the screen', async () => {
 
 test('keys and menus go on working after a click into the text of a message', async () => {
 	await page.setViewportSize({ width: 1440, height: 860 });
+	// On a phone writing is a step of its own to go back from: it is gone first.
+	await page.waitForFunction(() => !history.state?.petrelCover);
 	await roadmap();
 	const text = page.locator('.msg:not(.collapsed)').last().frameLocator('iframe.mbody').locator('body');
 	const inText = () => text.click({ position: { x: 40, y: 8 } });

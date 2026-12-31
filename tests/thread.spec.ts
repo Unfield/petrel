@@ -304,6 +304,85 @@ test('a message dragged to another tab takes its sender along', async () => {
 	await expect(row(`Deal two ${tag}`)).toBeVisible();
 });
 
+test('what is changed while the list is refreshed stays changed', async () => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	const send = (n: string) => deliver({ From: 'Mia Chen <mia@northwind.test>', To: 'sam@petrel.test', Subject: `Late list ${n} ${tag}`, 'Message-ID': `<late-${n}-${tag}@northwind.test>`, Date: new Date().toUTCString(), 'Content-Type': 'text/plain; charset=utf-8' }, 'Hi');
+	await send('star');
+	await send('gone');
+	await page.goto('/mail');
+	const row = (n: string) => page.locator('.list .row', { hasText: `Late list ${n} ${tag}` });
+	await expect(row('gone')).toBeVisible();
+	await expect(row('star')).toBeVisible();
+	await page.waitForTimeout(500);
+	// The server has answered, but the answer takes a while to arrive.
+	let let_go = () => {}, there = () => {};
+	const held = new Promise<void>((r) => (let_go = r)), answered = new Promise<void>((r) => (there = r));
+	await page.route('**/api/mail/messages?*', async (r) => {
+		const res = await r.fetch();
+		there();
+		await held;
+		await r.fulfill({ response: res });
+	}, { times: 1 });
+	const landed = page.waitForResponse((r) => r.url().includes('/api/mail/messages?'));
+	await page.getByRole('button', { name: 'Refresh' }).click();
+	await answered;
+	const saved = () => page.waitForResponse((r) => r.url().includes('/api/mail/actions'));
+	let done = saved();
+	await row('star').getByRole('button', { name: 'Star' }).click();
+	await done;
+	done = saved();
+	await row('gone').hover();
+	await row('gone').getByRole('button', { name: /^Delete/ }).click();
+	await done;
+	await expect(row('gone')).toHaveCount(0);
+	// No later list puts it right: only this one arrives.
+	await page.route('**/api/mail/messages?*', () => {});
+	let_go();
+	await landed;
+	await page.waitForTimeout(300);
+	await expect(row('star').getByRole('button', { name: 'Star' })).toHaveClass(/on/);
+	await expect(row('gone')).toHaveCount(0);
+	await page.unrouteAll({ behavior: 'ignoreErrors' });
+	await page.reload();
+	await expect(row('star')).toBeVisible();
+	await expect(row('gone')).toHaveCount(0);
+});
+
+test('a link asks before the pictures are there', async () => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	const subject = `Slow pictures ${tag}`;
+	// A picture that takes its time, as a sender may well arrange.
+	let let_go = () => {};
+	const held = new Promise<void>((r) => (let_go = r));
+	await page.route('**/api/mail/attachment?*slow*', async (r) => (await held, r.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="300" height="80"><rect width="300" height="80" fill="#38f"/></svg>' })));
+	await deliver({ From: 'Bank <info@bank.test>', To: 'sam@petrel.test', Subject: subject, 'Message-ID': `<${Math.random()}@bank.test>`, Date: new Date().toUTCString(), 'MIME-Version': '1.0', 'Content-Type': 'text/html; charset=utf-8' }, '<p><a href="http://127.0.0.1:1180/fake?next=signin">www.paypal.com</a></p><p><img src="cid:slow@bank.test"></p><p>On Monday Sam wrote:</p><blockquote type="cite">What was said before</blockquote>');
+	await page.goto('/mail');
+	const row = page.locator('.list .row', { hasText: subject });
+	for (const tab of ['primary', 'notifications']) {
+		await page.getByTestId(`tab-${tab}`).click();
+		if (await row.first().waitFor({ timeout: 3000 }).then(() => true, () => false)) break;
+	}
+	await row.click();
+	const body = page.frameLocator('iframe.mbody');
+	await body.getByText('www.paypal.com').click();
+	const box = page.getByTestId('ask');
+	await expect(box).toContainText('This link goes somewhere else');
+	await page.keyboard.press('Escape');
+	expect(page.context().pages()).toHaveLength(1);
+	// The quote is folded by then, and once.
+	await expect(body.getByText('What was said before')).toBeHidden();
+	const small = (await page.locator('iframe.mbody').boundingBox())!.height;
+	let_go();
+	await expect.poll(async () => (await page.locator('iframe.mbody').boundingBox())!.height).toBeGreaterThan(small + 40);
+	await expect(body.locator('.petrel-dots')).toHaveCount(1);
+	await expect(body.locator('img.petrel-large')).toHaveCount(1);
+	await body.getByText('www.paypal.com').click();
+	await expect(box).toHaveCount(1);
+	await page.keyboard.press('Escape');
+	await expect(box).toHaveCount(0);
+	await page.unrouteAll({ behavior: 'wait' });
+});
+
 test('a code is copied with a click, and hidden pictures look tidy', async () => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	const send = (subject: string, html: string) =>

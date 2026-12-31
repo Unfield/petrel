@@ -606,6 +606,7 @@ export class MailStore {
 		if (more) this.loadingMore = true;
 		if (!silent) this.loading = true;
 		const offset = more ? this.messages.length - this.#pinnedExtra + this.#passed : 0;
+		const asked = ++this.#clock;
 		try {
 			const res = await api<{ messages: Summary[]; pinned?: Summary[]; total: number; next: number; errors: string[] }>(
 				'/api/mail/messages?' + this.query(offset, limit)
@@ -615,13 +616,17 @@ export class MailStore {
 				again = more && query === this.#listQuery;
 				return;
 			}
+			const wide = !!this.shown || this.folder === 'all';
+			const served = res.messages.map((m) => m.id);
+			res.messages = this.#current(res.messages, asked, wide);
+			if (res.pinned) res.pinned = this.#current(res.pinned, asked, wide);
 			if (more) {
 				const have = new Set(this.messages.map((m) => m.id));
 				const fresh = res.messages.filter((m) => !have.has(m.id));
 				// Nothing further: the list stays as it is, so its end doesn't ask again.
 				if (fresh.length || res.next > offset) this.messages = this.#inOrder([...this.messages, ...fresh]);
 				this.#passed = res.next - (this.messages.length - this.#pinnedExtra);
-				this.#served = [...new Set([...this.#served, ...res.messages.map((m) => m.id)])];
+				this.#served = [...new Set([...this.#served, ...served])];
 				this.hasMore = res.next < res.total && res.next > offset;
 			} else {
 				// Pinned messages older than the first page come along on top.
@@ -629,12 +634,12 @@ export class MailStore {
 				this.#pinnedExtra = extra.length;
 				// A refresh in the background keeps the older messages already
 				// scrolled to, instead of cutting the list back to one page.
-				const end = res.messages.at(-1);
+				const end = served.at(-1);
 				const first = new Set([...extra, ...res.messages].map((m) => m.id));
-				const at = (silent || back) && same && end && res.total > res.next ? this.#served.indexOf(end.id) : -1;
+				const at = (silent || back) && same && end && res.total > res.next ? this.#served.indexOf(end) : -1;
 				const after = new Set(at < 0 ? [] : this.#served.slice(at + 1).filter((id) => !first.has(id)));
 				const older = this.messages.filter((m) => after.has(m.id));
-				this.#served = [...res.messages.map((m) => m.id), ...after];
+				this.#served = [...served, ...after];
 				this.messages = this.#inOrder([...extra, ...res.messages, ...older]);
 				if (!older.length) this.#passed = res.next - res.messages.length;
 				const reached = this.messages.length - extra.length + this.#passed;
@@ -892,11 +897,12 @@ export class MailStore {
 	async #loadThread(it: Item) {
 		if (!this.prefs.threads) return;
 		try {
+			const asked = ++this.#clock;
 			const res = await api<{ messages: Summary[] }>('/api/mail/thread?id=' + encodeURIComponent(it.latest.id));
 			if (this.openId !== it.id) return;
 			// What's being read stays open when something newer joins it.
 			this.expanded.add(it.latest.id);
-			this.#threads.set(it.id, res.messages ?? []);
+			this.#threads.set(it.id, this.#current(res.messages ?? [], asked, true));
 			const last = this.conversation(it.id)?.msgs.at(-1);
 			if (last) void this.load(last.id);
 		} catch {
@@ -1368,7 +1374,9 @@ export class MailStore {
 		if (query === this.#listQuery || this.#lists.has(query)) return;
 		this.#next(async () => {
 			if (query === this.#listQuery || this.#lists.has(query)) return;
+			const asked = ++this.#clock;
 			const res = await api<{ messages: Summary[]; pinned?: Summary[]; total: number; next: number; errors: string[] }>('/api/mail/messages?' + query);
+			res.messages = this.#current(res.messages, asked);
 			if (query === this.#listQuery || this.#lists.has(query) || res.errors.length) return;
 			const extra = (res.pinned ?? []).filter((p) => !res.messages.some((m) => m.id === p.id));
 			this.#keepList(query, { messages: [...extra, ...res.messages], total: res.total, passed: res.next - res.messages.length, extra: extra.length, hasMore: res.next < res.total && res.next > 0, served: res.messages.map((m) => m.id) });
@@ -1655,10 +1663,10 @@ export class MailStore {
 	}
 
 	/** Answers an invitation in my calendar; the organizer hears by mail. */
-	async answerEvent(id: string, status: 'accepted' | 'tentative' | 'declined', other?: Proposal): Promise<boolean> {
+	async answerEvent(id: string, status: 'accepted' | 'tentative' | 'declined', other?: Proposal, note = ''): Promise<boolean> {
 		try {
-			await post('/api/cal/answer', { id, status, other });
-			this.notify(other ? t('cal.proposeSent') : t(`cal.sent.${status}`));
+			await post('/api/cal/answer', { id, status, note, other });
+			this.notify(other ? t('cal.proposeSent') : note ? t('cal.note.sent') : t(`cal.sent.${status}`));
 			return true;
 		} catch (err) {
 			this.#failed(err);
@@ -1879,26 +1887,26 @@ export class MailStore {
 	#answering = new Map<string, { status: string; stands?: string }>();
 	/** Answers an invitation in a message, or proposes another time. An answer
 	 * shows at once, and goes back if it can't be sent. */
-	async respond(id: string, part: string, status: 'accepted' | 'tentative' | 'declined', other?: Proposal): Promise<boolean> {
+	async respond(id: string, part: string, status: 'accepted' | 'tentative' | 'declined', other?: Proposal, note = ''): Promise<boolean> {
 		const set = (x: Partial<Invite>) => {
 			const m = this.full.get(id);
 			if (m?.invite) this.full.set(id, { ...m, invite: { ...m.invite, ...x } });
 		};
 		const before = this.#answering.get(id);
-		if (!other && before?.status === status) return true; // a double click
+		if (!other && !note && before?.status === status) return true; // a double click
 		const mine = { status, stands: before ? before.stands : this.full.get(id)?.invite?.status };
 		this.#answering.set(id, mine);
 		const last = () => this.#answering.get(id) === mine;
 		if (!other) set({ status: status.toUpperCase() });
 		try {
-			const sent = this.#answers.then(() => post('/api/cal/respond', { id, part, status, other }));
+			const sent = this.#answers.then(() => post('/api/cal/respond', { id, part, status, note, other }));
 			this.#answers = sent.catch(() => {});
 			await sent;
 			this.calendarTurn++;
 			const now = this.#answering.get(id);
 			if (now) now.stands = status.toUpperCase();
 			if (last()) {
-				this.notify(other ? t('cal.proposeSent') : t(`cal.sent.${status}`));
+				this.notify(other ? t('cal.proposeSent') : note ? t('cal.note.sent') : t(`cal.sent.${status}`));
 				set({ status: status.toUpperCase() });
 			}
 			const inv = this.full.get(id)?.invite;
@@ -2074,7 +2082,63 @@ export class MailStore {
 		}
 	}
 
+	/** Changes on their way to the server or just there. A list asked for
+	 * before they were through still has things as they were: it gets them too,
+	 * or a star just set would go out again. */
+	#changes: { ids: Map<string, string | undefined>; fix: (m: Summary) => Summary | null; over: number }[] = [];
+	#clock = 0;
+	/** The folder each message came in: by the time it moves, it has left the
+	 * lists. */
+	#boxOf = new Map<string, string>();
+	#change(ids: string[], action: string, extra: Record<string, unknown>) {
+		const k = String(extra.label ?? '');
+		const fixes: Record<string, (m: Summary) => Summary> = {
+			read: (m) => ({ ...m, seen: true }),
+			unread: (m) => ({ ...m, seen: false }),
+			flag: (m) => ({ ...m, flagged: true }),
+			unflag: (m) => ({ ...m, flagged: false }),
+			label: (m) => ({ ...m, keywords: [...new Set([...m.keywords, k])] }),
+			unlabel: (m) => ({ ...m, keywords: m.keywords.filter((x) => x !== k) }),
+			pin: (m) => ({ ...m, pinned: true }),
+			unpin: (m) => ({ ...m, pinned: false })
+		};
+		const c = { ids: new Map<string, string | undefined>(), fix: fixes[action] ?? (() => null), over: Infinity };
+		for (const id of ids) c.ids.set(id, this.#boxOf.get(id));
+		if (!fixes[action]) for (const o of this.#changes) if (o.fix({ keywords: [] } as unknown as Summary) === null) for (const id of ids) o.ids.delete(id);
+		this.#changes.push(c);
+		return c;
+	}
+	/** An answer asked for at a time, with the changes made since. */
+	#current(list: Summary[], asked: number, everywhere = false): Summary[] {
+		for (const m of list) this.#boxOf.set(m.id, m.mailboxId);
+		const since = this.#changes.filter((c) => c.over > asked);
+		if (!since.length) return list;
+		return list.flatMap((m) => {
+			let now: Summary = m;
+			for (const c of since) {
+				if (!c.ids.has(m.id)) continue;
+				const next = c.fix(now);
+				if (next) now = next;
+				else if (!everywhere && (c.ids.get(m.id) ?? m.mailboxId) === m.mailboxId) return [];
+			}
+			return [now];
+		});
+	}
+
 	async #act(ids: string[], action: string, mailbox?: string, extra: Record<string, unknown> = {}, answer?: (r: Answer) => void): Promise<Record<string, string>> {
+		const change = this.#change(ids, action, extra);
+		const drop = () => (this.#changes = this.#changes.filter((c) => c !== change));
+		try {
+			const moved = await this.#send(ids, action, mailbox, extra, answer);
+			change.over = ++this.#clock;
+			setTimeout(drop, 60_000);
+			return moved;
+		} catch (e) {
+			drop();
+			throw e;
+		}
+	}
+	async #send(ids: string[], action: string, mailbox?: string, extra: Record<string, unknown> = {}, answer?: (r: Answer) => void): Promise<Record<string, string>> {
 		// What moves leaves the lists kept for later, too.
 		if (['archive', 'trash', 'junk', 'inbox', 'delete', 'move', 'snooze', 'report'].includes(action)) {
 			const gone = new Set(ids);

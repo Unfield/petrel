@@ -3,6 +3,7 @@
 	// another time for, someone's answer or proposal, or an event to keep.
 	import { t } from '@ternkit/tern';
 	import type { MessageKey } from '@ternkit/tern';
+	import AnswerNote from './AnswerNote.svelte';
 	import EventFiles from './EventFiles.svelte';
 	import GuestAnswers from './GuestAnswers.svelte';
 	import Icon from './Icon.svelte';
@@ -64,6 +65,16 @@
 	}
 
 	let proposing = $state(false);
+	let noting = $state(false);
+	let note = $state('');
+	/** Sends my answer, with the note if there is one. */
+	async function answer(s: (typeof ANSWERS)[number][0]) {
+		const said = noting ? note.trim() : '';
+		noting = false;
+		if (await store.respond(id, inv.part, s, undefined, said)) note = '';
+		else noting = !!said;
+	}
+	const given = $derived(ANSWERS.find((a) => a[2] === inv.status)?.[0]);
 	let busy = $state(false);
 	async function run(what: () => Promise<unknown>) {
 		busy = true;
@@ -99,13 +110,15 @@
 			<div class="actions">
 				<div class="answer" role="group" aria-label={kind}>
 					{#each ANSWERS as [s, label, code] (s)}
-						<button class={{ on: inv.status === code }} aria-pressed={inv.status === code} onclick={() => store.respond(id, inv.part, s)}>{#if inv.status === code}<Icon name="check" size={14} />{/if}{t(label)}</button>
+						<button class={{ on: inv.status === code }} aria-pressed={inv.status === code} onclick={() => answer(s)}>{#if inv.status === code}<Icon name="check" size={14} />{/if}{t(label)}</button>
 					{/each}
 				</div>
 				{@render join()}
 			</div>
+			{#if noting}<AnswerNote bind:note answered={!!given} onsend={() => given && answer(given)} onclose={() => (noting = false)} />{/if}
 			<div class="actions besides">
-				{#if !ev.allDay && !ev.repeat}<button class="btn sm" aria-expanded={proposing} onclick={() => (proposing = !proposing)} data-testid="invite-propose"><Icon name="clock" size={14} />{t('cal.propose')}</button>{/if}
+				<button class="btn sm" aria-expanded={noting} onclick={() => ((noting = !noting), (proposing = false))} data-testid="invite-note"><Icon name="edit" size={14} />{t('cal.note.add')}</button>
+				{#if !ev.allDay && !ev.repeat}<button class="btn sm" aria-expanded={proposing} onclick={() => ((proposing = !proposing), (noting = false))} data-testid="invite-propose"><Icon name="clock" size={14} />{t('cal.propose')}</button>{/if}
 				{@render day()}
 			</div>
 			{#if proposing}

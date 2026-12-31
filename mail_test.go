@@ -1802,6 +1802,34 @@ func TestOneAnswer(t *testing.T) {
 		t.Fatalf("answer: %d", s)
 	}
 	expect("answered in a shared calendar", 5, "TENTATIVE", "DECLINED", "ACCEPTED")
+	// A note goes by mail, once: the server couldn't pass it on.
+	noted := func(note string) (n int) {
+		t.Helper()
+		var in list
+		api(t, c, "GET", "/api/mail/messages?mailbox=inbox", nil, &in)
+		for _, m := range in.Messages {
+			if raw := strings.ReplaceAll(c.Get("/api/mail/raw?id="+url.QueryEscape(m.ID)).Body, "=\r\n", ""); strings.Contains(raw, "\n"+note) && strings.Contains(raw, "COMMENT:"+note) {
+				n++
+			}
+		}
+		return n
+	}
+	respond(id, map[string]any{"status": "declined", "note": " On holiday that week. "})
+	expect("declined with a note", 6, "TENTATIVE", "DECLINED", "ACCEPTED")
+	if n := noted("On holiday that week."); n != 1 {
+		t.Errorf("%d answers with the note", n)
+	}
+	i = slices.IndexFunc(events, func(e app.EventView) bool { return e.UID == "one-1@example.com" })
+	if s := api(t, c, "POST", "/api/cal/answer", map[string]any{"id": events[i].ID, "status": "accepted", "note": "I can come after all."}, nil); s != 200 {
+		t.Fatalf("answer with a note: %d", s)
+	}
+	expect("accepted in the calendar with a note", 7, "TENTATIVE", "DECLINED", "ACCEPTED")
+	if n := noted("I can come after all."); n != 1 {
+		t.Errorf("%d answers with the note", n)
+	}
+	// One of spaces is none.
+	respond(id, map[string]any{"status": "tentative", "note": "  "})
+	expect("an empty note", 7, "TENTATIVE", "DECLINED", "ACCEPTED", "TENTATIVE")
 }
 
 // TestSendLater: a message kept to send at a time, listed, cancelled back

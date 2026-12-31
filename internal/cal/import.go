@@ -192,7 +192,7 @@ func Counter(inv *ical.Calendar, me, name string, start, end time.Time, note str
 	if master == nil || len(exceptions) > 0 || master.Props.Get(ical.PropRecurrenceRule) != nil {
 		return nil, ErrSeries
 	}
-	out, err := Reply(inv, me, name, "TENTATIVE")
+	out, err := Reply(inv, me, name, "TENTATIVE", note)
 	if err != nil {
 		return nil, err
 	}
@@ -200,7 +200,6 @@ func Counter(inv *ical.Calendar, me, name string, start, end time.Time, note str
 	for _, ev := range out.Children {
 		ev.Props.SetDateTime(ical.PropDateTimeStart, start.UTC())
 		ev.Props.SetDateTime(ical.PropDateTimeEnd, end.UTC())
-		setOptional(ev, ical.PropComment, note)
 	}
 	return out, nil
 }

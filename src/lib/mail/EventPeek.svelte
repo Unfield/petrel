@@ -3,6 +3,7 @@
 	// whom, my answer; editing it is one more click, as in Gmail and Outlook.
 	import { t, type MessageKey } from '@ternkit/tern';
 	import { formatAddresses } from './addresses';
+	import AnswerNote from './AnswerNote.svelte';
 	import { modal } from './focus';
 	import EventFiles from './EventFiles.svelte';
 	import GuestAnswers from './GuestAnswers.svelte';
@@ -39,7 +40,7 @@
 		mine: boolean;
 		me?: { status?: string };
 		answering?: boolean;
-		onanswer: (s: Answer, other?: Proposal) => Promise<boolean>;
+		onanswer: (s: Answer, other?: Proposal, note?: string) => Promise<boolean>;
 		onedit: () => void;
 		onduplicate: () => void;
 		ondelete: () => void;
@@ -47,6 +48,16 @@
 	} = $props();
 
 	let proposing = $state(false);
+	let noting = $state(false);
+	let note = $state('');
+	const ANSWERS = [['accepted', 'cal.accept', 'ACCEPTED'], ['tentative', 'cal.maybe', 'TENTATIVE'], ['declined', 'cal.decline', 'DECLINED']] as const;
+	const given = $derived(ANSWERS.find((a) => a[2] === me?.status)?.[0]);
+	async function answer(s: Answer) {
+		if (await onanswer(s, undefined, noting ? note.trim() : '')) {
+			note = '';
+			noting = false;
+		}
+	}
 	const since = performance.now();
 	const fmt = (o: Intl.DateTimeFormatOptions, d: Date) => new Intl.DateTimeFormat(locale(), o).format(d);
 	const when = $derived.by(() => {
@@ -123,11 +134,13 @@
 		{#if !mine && me}
 			<div class="answer" data-testid="ev-answer">
 				<span>{t('cal.going')}</span>
-				{#each [['accepted', 'cal.accept', 'ACCEPTED'], ['tentative', 'cal.maybe', 'TENTATIVE'], ['declined', 'cal.decline', 'DECLINED']] as const as [s, label, code] (s)}
-					<button class={['btn sm', { primary: me.status === code }]} disabled={answering} onclick={() => onanswer(s)}>{t(label)}</button>
+				{#each ANSWERS as [s, label, code] (s)}
+					<button class={['btn sm', { primary: me.status === code }]} disabled={answering} onclick={() => answer(s)}>{t(label)}</button>
 				{/each}
 			</div>
-			{#if !e.allDay && !e.repeat && !e.occurrence}
+			{#if noting}<AnswerNote bind:note answered={!!given} busy={answering} onsend={() => given && answer(given)} onclose={() => (noting = false)} />
+			{:else if !proposing}<button class="btn sm propose" onclick={() => (noting = true)} data-testid="peek-note"><Icon name="edit" size={14} />{t('cal.note.add')}</button>{/if}
+			{#if !noting && !e.allDay && !e.repeat && !e.occurrence}
 				{#if proposing}<ProposeForm {store} event={e} send={async (p) => (await onanswer('tentative', p)) && (proposing = false)} />
 				{:else}<button class="btn sm propose" onclick={() => (proposing = true)} data-testid="peek-propose"><Icon name="clock" size={14} />{t('cal.propose')}</button>{/if}
 			{/if}

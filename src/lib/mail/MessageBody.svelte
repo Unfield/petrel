@@ -56,7 +56,7 @@
 			   img.petrel-large{cursor:zoom-in}
 			   .petrel-dots{display:flex;width:fit-content;align-items:center;justify-content:center;margin:8px 0;padding:0 8px;height:16px;border:0;border-radius:8px;background:var(--line,#e6e8eb);color:var(--muted,#57606a);font:700 13px/1 system-ui,sans-serif;letter-spacing:1px;cursor:pointer}
 			   .petrel-dots:hover{filter:brightness(.93)}`;
-		return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>${base}${quote}::highlight(petrel-found){background:#ffd666;color:#1f2328}::highlight(petrel-now){background:#ff9632;color:#1f2328}</style></head><body>${body}</body></html>`;
+		return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><base target="_blank"><style>${base}${quote}html:not([data-guarded]) a{pointer-events:none}::highlight(petrel-found){background:#ffd666;color:#1f2328}::highlight(petrel-now){background:#ff9632;color:#1f2328}</style></head><body>${body}</body></html>`;
 	});
 
 	// Mail laid out for a wider page is made smaller until it fits, as Outlook
@@ -283,6 +283,7 @@
 	 * parts: turned around they'd glare. A light part inside one is turned. */
 	function keepDark(d: Document) {
 		if (plain || !dark) return;
+		for (const el of d.querySelectorAll('.petrel-flip, .petrel-keep')) el.classList.remove('petrel-flip', 'petrel-keep');
 		const width = d.body.clientWidth;
 		const light = (c: string) => {
 			const m = /^rgba?\(([\d.]+), ([\d.]+), ([\d.]+)(?:, ([\d.]+))?\)$/.exec(c);
@@ -308,9 +309,35 @@
 		for (const c of d.body.children) walk(c as HTMLElement, true);
 	}
 
-	function setup() {
+	// A page counts as loaded once all its pictures are, and a sender can make
+	// one take as long as they like. So it is set up as soon as its text is
+	// there; until then its links do nothing.
+	let done: Document | undefined;
+	$effect(() => {
+		void doc;
+		let turn = 0;
+		const look = () => {
+			const d = frame?.contentDocument;
+			if (d && d !== done && d.URL === 'about:srcdoc' && d.readyState !== 'loading') setup(d);
+			else turn = requestAnimationFrame(look);
+		};
+		turn = requestAnimationFrame(look);
+		return () => cancelAnimationFrame(turn);
+	});
+	function loaded() {
 		const d = frame?.contentDocument;
 		if (!d) return;
+		if (d !== done) return setup(d);
+		// Pictures have their size now.
+		keepDark(d);
+		for (const img of d.images) img.classList.toggle('petrel-blank', !img.naturalWidth);
+		pictures(d);
+		fit(true);
+		measure();
+	}
+
+	function setup(d: Document) {
+		done = d;
 		paint();
 
 		for (const a of d.querySelectorAll('a[href]')) a.setAttribute('rel', 'noopener noreferrer');
@@ -333,6 +360,7 @@
 		for (const w of ['wheel', 'touchmove']) d.addEventListener(w, () => frame?.dispatchEvent(new WheelEvent('wheel', { bubbles: true })), { passive: true });
 		d.addEventListener('click', follow);
 		d.addEventListener('auxclick', follow);
+		d.documentElement.dataset.guarded = '';
 		d.addEventListener('selectionchange', marked);
 		d.addEventListener('pointerdown', () => ((pressed = true), (mark = null)));
 		d.addEventListener('pointerup', () => ((pressed = false), marked()));
@@ -385,7 +413,7 @@
 	sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
 	referrerpolicy="no-referrer"
 	style:height="{height}px"
-	onload={setup}
+	onload={loaded}
 ></iframe>
 {#if mark}
 	<button class="btn sm mquote" style:left="{mark.x}px" style:top="{mark.y}px" onmousedown={(e) => e.preventDefault()} onclick={quote} title={t('m.r.quoteHint')} data-testid="quote-marked"><Icon name="reply" size={14} />{t('m.r.quote')}</button>

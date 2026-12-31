@@ -2539,6 +2539,13 @@
 			"remove": "Entfernen",
 			"saved": "Arbeitsort gespeichert",
 			"removed": "Arbeitsort entfernt"
+		},
+		"note": {
+			"add": "Notiz hinzufügen",
+			"hint": "Notiz an den Organisator",
+			"how": "Sie geht mit deiner Antwort raus.",
+			"send": "Notiz senden",
+			"sent": "Antwort mit deiner Notiz gesendet"
 		}
 	},
 	"native": {

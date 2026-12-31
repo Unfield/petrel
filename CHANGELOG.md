@@ -6,9 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.49.0] - 2026-12-31
+
 ### Added
 
 - Find something in the open conversation with Ctrl+F or ⌘F, or from the More menu: every message is searched, folded ones too, and quotes when it is nowhere else. Enter and Shift+Enter go through what was found, and accents don't matter. Ctrl+F once more opens the browser's own search.
+- Add a note to your answer to an invitation, in the message or in the calendar: “Ten minutes late” goes to the organizer along with your Yes, Maybe or No. If you answered already, the note can follow on its own.
+
+### Changed
+
+- Earlier messages are folded away and dark mode fits as soon as a message's text is there, not only once all its pictures have loaded.
+
+### Fixed
+
+- What you star, label, mark as read, archive or delete while the list is being refreshed stays that way. Before, the star could go out again, or the message come back, until the next refresh.
+- A message begun right after Petrel opens gets its sender and signature. Before, both were missing if the mailboxes hadn't loaded yet.
+
+### Security
+
+- A link that pretends to lead somewhere else, and any link in spam, asks before it opens from the first moment. Until now it opened without asking while the message's pictures were still loading, and a sender can make that take long.
 
 ## [0.48.1] - 2026-12-31
 
@@ -1271,7 +1287,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.48.1...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.49.0...HEAD
+[0.49.0]: https://github.com/Unfield/petrel/compare/v0.48.1...v0.49.0
 [0.48.1]: https://github.com/Unfield/petrel/compare/v0.48.0...v0.48.1
 [0.48.0]: https://github.com/Unfield/petrel/compare/v0.47.1...v0.48.0
 [0.47.1]: https://github.com/Unfield/petrel/compare/v0.47.0...v0.47.1

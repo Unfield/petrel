@@ -64,7 +64,7 @@ func setMe(ev *ical.Component, me, name, status string) {
 }
 
 // Reply is the answer to an invitation, from me, for the organizer.
-func Reply(inv *ical.Calendar, me, name, status string) (*ical.Calendar, error) {
+func Reply(inv *ical.Calendar, me, name, status, note string) (*ical.Calendar, error) {
 	out := ical.NewCalendar()
 	out.Props.SetText(ical.PropVersion, "2.0")
 	out.Props.SetText(ical.PropProductID, "-//Petrel//Petrel//EN")
@@ -89,6 +89,9 @@ func Reply(inv *ical.Calendar, me, name, status string) (*ical.Calendar, error) 
 			}
 		}
 		ev.Props[ical.PropAttendee] = mine
+		if note != "" {
+			ev.Props.SetText(ical.PropComment, note)
+		}
 		out.Children = append(out.Children, ev)
 	}
 	if len(out.Children) == 0 {

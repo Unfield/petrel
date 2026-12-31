@@ -102,15 +102,19 @@ test('the next message is fetched ahead, and counts as read only when opened', a
 });
 
 test('a pointer resting on a folder fetches its list, one passing by does not', async () => {
-	await page.reload();
-	await expect(rows().first()).toBeVisible();
-	await page.waitForTimeout(500);
-	const asked: string[] = [];
+	let asked: string[] = [];
 	page.on('request', (r) => r.url().includes('/api/mail/messages?') && asked.push(new URL(r.url()).searchParams.get('mailbox')!));
-	await nav('Drafts').hover();
-	await nav('Spam').hover();
-	await expect.poll(() => asked).toContain('junk');
-	expect(asked).not.toContain('drafts');
+	// On a busy computer the pointer may rest longer than it should: again then.
+	await expect(async () => {
+		await page.reload();
+		await expect(rows().first()).toBeVisible();
+		await page.waitForTimeout(500);
+		asked = [];
+		await nav('Drafts').hover();
+		await nav('Spam').hover();
+		await expect.poll(() => asked).toContain('junk');
+		expect(asked).not.toContain('drafts');
+	}).toPass({ timeout: 25_000 });
 });
 
 test('filters and searches replace the list only once they have an answer', async () => {

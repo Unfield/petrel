@@ -88,8 +88,9 @@ test('a proposed time is taken with one click', async () => {
 	await shot('proposed');
 	await card().getByRole('button', { name: 'Use this time' }).click();
 	await expect(card()).toContainText('In use');
-	const list = (await events(day(3, 0), day(7, 0))).filter((e) => e.uid === `kick-${tag}`);
-	expect(list.map((e) => [new Date(e.start).toISOString(), new Date(e.end).toISOString()])).toEqual([[next.toISOString(), day(5, 15).toISOString()]]);
+	// It says so at once, and the calendar follows.
+	const list = async () => (await events(day(3, 0), day(7, 0))).filter((e) => e.uid === `kick-${tag}`);
+	await expect.poll(async () => (await list()).map((e) => [new Date(e.start).toISOString(), new Date(e.end).toISOString()])).toEqual([[next.toISOString(), day(5, 15).toISOString()]]);
 	await page.reload();
 	await expect(card()).toContainText('In use');
 });
@@ -155,6 +156,50 @@ test('another time is proposed from the calendar', async () => {
 	await expect(form).toHaveCount(0);
 	// It stays where it was until Mia decides.
 	expect((await events(day(4, 0), day(5, 0))).find((e) => e.title === `Review ${tag}`)!.start).toContain(at.toISOString().slice(0, 16));
+});
+
+test('a note goes to the organizer with the answer', async () => {
+	const at = day(4, 18);
+	await page.goto('/mail');
+	await arrive(`Dinner ${tag}`, 'REQUEST', ics('REQUEST', [`UID:dinner-${tag}`, `DTSTART:${utc(at)}`, `DTEND:${utc(day(4, 19))}`, `SUMMARY:Dinner ${tag}`, 'ORGANIZER;CN=Mia Winter:mailto:mia@example.com', 'ATTENDEE;PARTSTAT=NEEDS-ACTION:mailto:empty@petrel.test']));
+	const add = card().getByTestId('invite-note'), field = card().getByLabel('Note to the organizer');
+	// Escape closes it, and keeps what was written.
+	await add.click();
+	await field.fill('Ten minutes late.');
+	await page.keyboard.press('Escape');
+	await expect(field).toHaveCount(0);
+	await add.click();
+	await expect(field).toHaveValue('Ten minutes late.');
+	await shot('answer-note');
+	let sent = page.waitForRequest('**/api/cal/respond');
+	await card().getByRole('button', { name: 'Yes' }).click();
+	expect((await sent).postDataJSON()).toMatchObject({ status: 'accepted', note: 'Ten minutes late.' });
+	await expect(page.getByText('Answer sent with your note')).toBeVisible();
+	await expect(field).toHaveCount(0);
+	// Later, a note alone: the answer stays.
+	await add.click();
+	await expect(card().getByRole('button', { name: 'Send note' })).toBeDisabled();
+	await field.fill('On time after all.');
+	await shot('answer-note-later');
+	sent = page.waitForRequest('**/api/cal/respond');
+	await page.keyboard.press('ControlOrMeta+Enter');
+	expect((await sent).postDataJSON()).toMatchObject({ status: 'accepted', note: 'On time after all.' });
+	await expect(card().getByRole('button', { name: 'Yes' })).toHaveAttribute('aria-pressed', 'true');
+	// And from the calendar.
+	await expect.poll(async () => (await events(day(4, 0), day(5, 0))).some((e) => e.title === `Dinner ${tag}`)).toBe(true);
+	await page.goto('/mail?view=calendar');
+	await expect(page.locator('.cal-item').first()).toBeVisible();
+	await page.keyboard.press('a');
+	await page.locator('.aev', { hasText: `Dinner ${tag}` }).click();
+	await page.getByTestId('peek-note').click();
+	await page.getByLabel('Note to the organizer').fill('Something came up.');
+	await shot('answer-note-peek');
+	const done = page.waitForResponse('**/api/cal/answer');
+	await page.getByTestId('ev-answer').getByRole('button', { name: 'No', exact: true }).click();
+	const res = await done;
+	expect(res.ok(), await res.text()).toBe(true);
+	expect(res.request().postDataJSON()).toMatchObject({ status: 'declined', note: 'Something came up.' });
+	await expect(page.getByTestId('answer-note')).toHaveCount(0);
 });
 
 test('the calendar on paper has everything, and only the calendar', async () => {

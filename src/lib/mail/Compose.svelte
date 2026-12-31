@@ -617,6 +617,30 @@
 		changed();
 	}
 
+	// Opened before the mailboxes were there with their senders: who it is from,
+	// the signature and the copy to me come then, around what is written by now.
+	let early = untrack(() => c.identityId === undefined && !store.identities.length);
+	const reopened = untrack(() => !!c.draftId); // it has all that already
+	$effect(() => {
+		if (!early || !store.identities.length) return;
+		early = false;
+		untrack(() => {
+			const accountId = store.accounts.some((a) => a.id === c.accountId) ? c.accountId : store.defaultAccount();
+			const id = store.identity(accountId, c.identityId);
+			const sig = reopened || body?.querySelector('[data-signature]') ? '' : signatureOf(id, answer);
+			if (sig && body) {
+				const tmp = document.createElement('div');
+				tmp.innerHTML = signatureBlock(sig);
+				const before = body.querySelector(':scope > blockquote');
+				body.insertBefore(document.createElement('br'), before);
+				body.insertBefore(tmp.firstChild!, before);
+			}
+			const mine = !reopened && store.prefs.copyMe ? id?.email.toLowerCase() : undefined;
+			update({ accountId, identityId: id?.id, ...(mine && !everyone.includes(mine) ? withCopy(c, store.prefs.copyMe!, mine) : {}), html: html() });
+			checkSig();
+		});
+	});
+
 	// ─── Formatting ────────────────────────────────────────
 
 	let fmtOpen = $state(false);
