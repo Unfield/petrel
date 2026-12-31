@@ -4,7 +4,7 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
 import { word } from './searchQuery';
 import type { Invite, BookingPage, Signature, Vip, Contact, Account, Attachment, Busy, ProfileCard, CalEvent, EventFile, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, WorkPlace, StandingSweep, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule, Proposal, Feed } from './types';
-import { cidIn, dataURL, inText, display, escapeHTML, quoteHeader, signatureBlock, signatureOf, dressed, locale, writeStyle, ymd, folderTree, keywordOf, type OwnFolder } from './util';
+import { cidIn, dataURL, emlName, inText, display, escapeHTML, quoteHeader, signatureBlock, signatureOf, dressed, locale, writeStyle, ymd, folderTree, keywordOf, type OwnFolder } from './util';
 import { unnamed } from './held';
 import { findWhen } from './when';
 import { desk, leave, openDesk, pickUp, type Fate, type Handed } from './apart';
@@ -580,7 +580,7 @@ export class MailStore {
 		}
 		if (more && this.loadingMore) return;
 		// Being emptied: what is still there on the server isn't shown again.
-		if (silent && !more && this.#emptying && this.#emptying === this.query()) return;
+		if ((silent || more) && this.#emptying && this.#emptying === this.query()) return;
 		// More of the same list doesn't cancel a refresh on its way.
 		const token = more ? this.#listToken : ++this.#listToken;
 		if (!more && this.tabbed) void this.loadTabs();
@@ -2434,6 +2434,9 @@ export class MailStore {
 		if (shown) {
 			this.checked.clear();
 			if (this.openId) this.close(false);
+			// A refresh on its way still has what is being deleted.
+			this.#listToken++;
+			this.loading = false;
 			clear();
 		}
 		let failed = false;
@@ -2651,6 +2654,12 @@ export class MailStore {
 	dropOn(itemIds: string[], target: string) {
 		itemIds = itemIds.filter((id) => this.item(id));
 		if (!itemIds.length || target === this.folder) return;
+		if (target === 'tasks') return void this.addTasks(itemIds);
+		if (target === 'calendar') {
+			// Its whole text says when, and goes into the notes.
+			const m = this.item(itemIds[0])!.latest;
+			return void this.fetchMessage(m.id).catch(() => {}).then(() => this.eventFrom(m));
+		}
 		if (target === 'starred') {
 			this.setFlag(this.idsOf(itemIds).map((m) => m.id), true);
 			return this.notify(t('m.dnd.starred', { n: itemIds.length }));
@@ -3172,13 +3181,24 @@ export class MailStore {
 		requestAnimationFrame(() => dispatchEvent(new CustomEvent('petrel:quote', { detail: { key: c.key, html: box(head) } })));
 	}
 
+	#asFile = (m: Summary) => ({ key: ++this.#seq, name: emlName(m.subject || ''), size: 0, type: 'message/rfc822', message: m.id, part: 'raw' });
+	/** Attaches conversations dragged from the list to a message being
+	 * written, each by its newest message; those it has already stay once. */
+	attachItems(key: number, itemIds: string[]): boolean {
+		const c = this.composes.find((x) => x.key === key);
+		const ms = itemIds.flatMap((id) => this.item(id)?.latest ?? []).filter((m) => m.mailboxRole !== 'drafts' && !c?.attachments.some((a) => a.message === m.id && a.part === 'raw'));
+		if (!c || !ms.length) return false;
+		this.updateCompose(key, { attachments: [...c.attachments, ...ms.map((m) => this.#asFile(m))] });
+		return true;
+	}
+
 	/** Forwards messages as attachments (.eml), as Outlook and Gmail do:
 	 * the recipient gets them whole, with their own attachments and headers. */
 	forwardAsAttachment(ms: Summary[]) {
 		if (!ms.length) return;
 		const strip = (s: string) => (s || '').replace(/^((re|fwd?|aw|wg)\s*:\s*)+/i, '');
 		const subject = ms.length === 1 ? 'Fwd: ' + strip(ms[0].subject) : t('m.fwdAtt.subject', { n: ms.length });
-		const attachments = ms.map((m) => ({ key: ++this.#seq, name: ((strip(m.subject).replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim() || t('m.noSubject')).slice(0, 120)) + '.eml', size: 0, type: 'message/rfc822', message: m.id, part: 'raw' }));
+		const attachments = ms.map((m) => this.#asFile(m));
 		this.compose({ accountId: ms[0].accountId, subject, html: '', attachments });
 	}
 

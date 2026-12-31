@@ -2,6 +2,7 @@
 // Outlook: rows drag their conversation (or the selection), sidebar items
 // take them.
 import type { MailStore } from './store.svelte';
+import { emlName } from './util';
 
 export const DRAG_TYPE = 'application/x-petrel-items';
 
@@ -17,8 +18,11 @@ export function startDrag(e: DragEvent, store: MailStore, id: string) {
 	const ids = store.checked.has(id) ? [...store.checked] : [id];
 	const dt = e.dataTransfer;
 	if (!dt) return;
-	dt.effectAllowed = 'move';
+	dt.effectAllowed = 'copyMove';
 	dt.setData(DRAG_TYPE, JSON.stringify(ids));
+	// Onto the desktop, one goes as a file (Chrome and Edge).
+	const m = ids.length === 1 ? store.item(ids[0])?.latest : undefined;
+	if (m) dt.setData('DownloadURL', `message/rfc822:${emlName(m.subject)}:${new URL(`/api/mail/raw?id=${encodeURIComponent(m.id)}&download=1`, location.href)}`);
 	dt.setData('text/plain', ids.length === 1 ? (store.item(ids[0])?.latest.subject ?? '') : String(ids.length));
 	// A small badge follows the pointer instead of the whole row.
 	const badge = document.createElement('div');

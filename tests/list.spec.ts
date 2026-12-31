@@ -254,8 +254,24 @@ test('emptying the trash shows at once, comes back if it fails, and leaves other
 		await page.getByTestId('ask').getByRole('button', { name: 'Delete for good', exact: true }).click();
 		await expect(rows()).toHaveCount(0);
 	};
+	// A refresh is on its way with what was in there, and arrives after.
+	let arrive: (() => void) | undefined;
+	const list = (url: URL) => url.pathname === '/api/mail/messages';
+	await page.route(list, async (route) => {
+		const response = await route.fetch();
+		if (!arrive) await new Promise<void>((done) => (arrive = done));
+		await route.fulfill({ response });
+	});
+	await page.evaluate(() => (dispatchEvent(new Event('offline')), dispatchEvent(new Event('online'))));
+	await expect.poll(() => !!arrive).toBe(true);
 	await empty();
 	await expect.poll(() => waiting.length).toBe(1);
+	const late = page.waitForResponse((r) => list(new URL(r.url())));
+	arrive!();
+	await late;
+	await page.waitForTimeout(200);
+	await expect(rows()).toHaveCount(0);
+	await page.unroute(list);
 	waiting[0](false);
 	await expect(rows().first()).toBeVisible();
 	await empty();
@@ -318,7 +334,9 @@ test('the list can be sorted, and keeps that for the folder', async () => {
 
 test('mail in files is dropped on a folder, or into the list', async () => {
 	const tag = randomUUID().slice(0, 6);
-	const eml = (n: string) => `From: Ada <ada@example.com>\r\nTo: sam@petrel.test\r\nSubject: Filed ${n} ${tag}\r\nDate: ${new Date().toUTCString()}\r\nMessage-ID: <${n}.${tag}@example.com>\r\nContent-Type: text/plain\r\n\r\nKept in a file.\r\n`;
+	// A minute apart, or their order would be anyone's guess, here and in what follows.
+	let minute = 0;
+	const eml = (n: string) => `From: Ada <ada@example.com>\r\nTo: sam@petrel.test\r\nSubject: Filed ${n} ${tag}\r\nDate: ${new Date(Date.now() - 60e3 * minute++).toUTCString()}\r\nMessage-ID: <${n}.${tag}@example.com>\r\nContent-Type: text/plain\r\n\r\nKept in a file.\r\n`;
 	const files = (list: [string, string, string][]) => page.evaluateHandle((l) => { const d = new DataTransfer(); for (const [n, x, type] of l) d.items.add(new File([x], n, { type })); return d; }, list);
 	const toast = page.locator('.toast');
 	const nav = (name: string) => page.locator('.sidebar .nav-item', { hasText: name }).first();

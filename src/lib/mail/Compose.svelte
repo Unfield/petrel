@@ -35,6 +35,7 @@
 	import { afterDelete, nestLists } from './tidy';
 	import type { Attachment, Compose, OutFile, DraggedPart } from './types';
 	import { PART_TYPE } from './types';
+	import { DRAG_TYPE } from './drag';
 	import { FONTS as FONT_CSS, writeStyle, escapeHTML, fmtSize, isMac, isPicture, locale, pictureURL, smallerPicture, signatureBlock, signatureOf, fileExt, inText } from './util';
 
 	let { store, c, inline = false }: { store: MailStore; c: Compose; inline?: boolean } = $props();
@@ -1204,7 +1205,7 @@
 	}
 
 	/** Files dropped on the window: pictures on the text go in it. */
-	const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.some((x) => x === 'Files' || x === PART_TYPE);
+	const hasFiles = (e: DragEvent) => !!e.dataTransfer?.types.some((x) => x === 'Files' || x === PART_TYPE || x === DRAG_TYPE);
 	function dropped(e: DragEvent) {
 		dragging = false;
 		if (!hasFiles(e)) return; // text moved within the message
@@ -1214,6 +1215,8 @@
 			store.attachPart(me, JSON.parse(part) as DraggedPart);
 			return changed();
 		}
+		const mail = e.dataTransfer?.getData(DRAG_TYPE);
+		if (mail) return void (store.attachItems(me, JSON.parse(mail) as string[]) && changed());
 		const files = [...(e.dataTransfer?.files ?? [])];
 		const onText = !!body && e.target instanceof Node && body.contains(e.target);
 		if (!onText) return attach(files);
@@ -1459,7 +1462,7 @@
 	class={['compose', { min, max: c.max && !inline, shake, inline }]}
 	data-testid={inline ? 'inline-reply' : undefined}
 	onkeydown={keydown}
-	ondragover={(e) => hasFiles(e) && (e.preventDefault(), (dragging = true))}
+	ondragover={(e) => hasFiles(e) && (e.preventDefault(), e.dataTransfer!.dropEffect = 'copy', (dragging = true))}
 	ondragleave={(e) => e.currentTarget === e.target && (dragging = false)}
 	ondrop={dropped}
 	aria-label={c.subject || t('m.c.new')}

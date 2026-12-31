@@ -1192,6 +1192,62 @@ test('a message is written in a window of its own, and handed back', async () =>
 	expect(sent.messages.filter((m) => m.subject === subject)).toHaveLength(2);
 });
 
+test('messages are dragged from the list into a message, onto the calendar and the tasks', async () => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	// One of its own: the mailbox is shared with the other tests.
+	const name = `Ferry ${randomUUID().slice(0, 6)}`;
+	const [acc] = (await (await page.request.get('/api/mail/accounts')).json()) as { id: number; mailboxes: { id: string; role: string }[] }[];
+	const eml = `From: "Skyline Travel" <bookings@skyline-travel.test>\r\nTo: sam@petrel.test\r\nSubject: ${name}, Dec 12\r\nDate: ${new Date().toUTCString()}\r\nMessage-ID: <${randomUUID()}@skyline-travel.test>\r\nContent-Type: text/plain\r\n\r\nYour ferry leaves on Dec 12.\r\n`;
+	const put = await page.request.post(`/api/mail/import?account=${acc.id}&mailbox=${encodeURIComponent(acc.mailboxes.find((x) => x.role === 'inbox')!.id)}`, { multipart: { file: { name: 'm.eml', mimeType: 'message/rfc822', buffer: Buffer.from(eml) } } });
+	expect(await put.json()).toMatchObject({ imported: 1 });
+	await compose();
+	const row = (text: string) => page.locator('.list .row', { hasText: text }).first();
+	const lift = async (text: string) => {
+		const d = await page.evaluateHandle(() => new DataTransfer());
+		await row(text).dispatchEvent('dragstart', { dataTransfer: d });
+		return d;
+	};
+	const files = page.locator('.compose:not(.min) .c-file');
+	const one = await lift(name);
+	expect(await one.evaluate((d) => d.getData('DownloadURL'))).toMatch(new RegExp(`^message/rfc822:${name}, Dec 12\\.eml:http.*/api/mail/raw\\?id=.*download=1$`));
+	await body().dispatchEvent('dragover', { dataTransfer: one });
+	await expect(page.locator('.c-drop')).toBeVisible();
+	await shot('drop-mail');
+	await body().dispatchEvent('drop', { dataTransfer: one });
+	await expect(page.locator('.c-drop')).toHaveCount(0);
+	await expect(files).toHaveText([new RegExp(`${name}, Dec 12\\.eml`)]);
+	expect((await body().innerText()).trim(), 'its subject is not typed in').toBe('');
+	// Twice is once.
+	await body().dispatchEvent('drop', { dataTransfer: one });
+	await expect(files).toHaveCount(1);
+	// It arrives whole.
+	const subject = `Carried ${randomUUID().slice(0, 6)}`;
+	await line('to').locator('input').fill('anna@firma.de,');
+	await page.getByPlaceholder('Subject').fill(subject);
+	const saved = page.waitForResponse((r) => r.url().endsWith('/api/mail/draft'));
+	await body().click();
+	await page.keyboard.type('See what I dragged here');
+	const { id } = (await (await saved).json()) as { id: string };
+	const raw = await (await page.request.get('/api/mail/raw?id=' + encodeURIComponent(id))).text();
+	expect(raw).toContain('message/rfc822');
+	expect(raw).toMatch(new RegExp(`From: "Skyline Travel"[\\s\\S]*Subject: ${name}[\\s\\S]*Your ferry leaves`));
+	await page.locator('.compose:not(.min)').getByRole('button', { name: 'Discard draft' }).click();
+	// The tasks take one from the sidebar, closed as they are.
+	const nav = (name: string) => page.locator('.sidebar .nav-item', { hasText: name }).first();
+	const task = await lift(name);
+	await nav('Tasks').dispatchEvent('dragenter', { dataTransfer: task });
+	await expect(nav('Tasks')).toHaveClass(/drop-hover/);
+	await nav('Tasks').dispatchEvent('drop', { dataTransfer: task });
+	await expect(page.locator('.toast')).toContainText(/task/i);
+	// The calendar opens a new event with who wrote and what.
+	await nav('Calendar').dispatchEvent('drop', { dataTransfer: await lift(name) });
+	const event = page.locator('.ev-dialog:not(.ask)');
+	await expect(event.locator('.ev-title')).toHaveValue(new RegExp(name));
+	await shot('drop-event');
+	await page.keyboard.press('Escape');
+	await page.goto('/mail');
+});
+
 test('on a phone, recipients fold up, but not a wrong address', async () => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/mail');

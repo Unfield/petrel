@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Drag messages from the list further than to a folder, as in Outlook: into a message you're writing, and they are attached whole; onto Calendar, for an event with the message's people, text and date; onto Tasks; or onto the desktop, to keep one as a file (Chrome and Edge).
+
+### Fixed
+
+- Emptying Trash or Spam no longer brings the messages back for a moment when the list was just being refreshed.
+
 ## [0.50.0] - 2026-12-31
 
 ### Added

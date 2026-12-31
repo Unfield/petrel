@@ -374,7 +374,7 @@
 	{/if}
 	{#if store.tasks.length || store.canTask}
 		{const open = $derived(store.tasks.filter((x) => !x.done && !store.stepOf(x) && !store.isRemoved(x)).length)}
-		<button class={['nav-item', { active: store.ui.tasks }]} aria-pressed={store.ui.tasks} title={t('m.tk.title')} onclick={() => ((store.ui.tasks = !store.ui.tasks), (store.ui.drawer = false))} data-testid="tasks-nav">
+		<button {@attach dropTarget({ store, target: 'tasks' })} class={['nav-item', { active: store.ui.tasks }]} aria-pressed={store.ui.tasks} title={t('m.tk.title')} onclick={() => ((store.ui.tasks = !store.ui.tasks), (store.ui.drawer = false))} data-testid="tasks-nav">
 			<Icon name="checkSquare" /><span class="label">{t('m.tk.title')}</span>{#if open}<span class="count">{open}</span>{/if}
 		</button>
 	{/if}
@@ -390,7 +390,7 @@
 	<button class={['nav-item', { active: store.view === 'contacts' }]} title={t('nav.contacts')} onclick={() => store.showContacts()} data-testid="nav-contacts">
 		<Icon name="contacts" /><span class="label">{t('nav.contacts')}</span>
 	</button>
-	<button class={['nav-item', { active: store.view === 'calendar' }]} title={t('cal.title')} onclick={() => store.showCalendar()}>
+	<button {@attach dropTarget({ store, target: 'calendar' })} class={['nav-item', { active: store.view === 'calendar' }]} title={t('cal.title')} onclick={() => store.showCalendar()}>
 		<Icon name="calendar" /><span class="label">{t('cal.title')}</span>
 	</button>
 	{#if store.view === 'calendar'}<MiniMonth {store} />{/if}

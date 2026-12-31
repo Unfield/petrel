@@ -295,6 +295,10 @@ export const linkParts = (s: string) => s.split(/(https?:\/\/[^\s<>"]+)/).map((x
 /** Whether an event's link is a video call. */
 export const isCall = (url: string) => /^https?:\/\/(chat\.|meet\.|teams\.(microsoft|live)\.com|([\w-]+\.)*(zoom\.us|webex\.com|whereby\.com|jitsi\.\w+)\/)/i.test(url);
 
+/** What a message is called as a file. */
+export const emlName = (subject: string) =>
+	(subject.replace(/^((re|fwd?|aw|wg)\s*:\s*)+/i, '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim() || t('m.noSubject')).slice(0, 120) + '.eml';
+
 /** Files let go where nothing takes them: without this the browser leaves
  * Petrel to show them. */
 export function keepFiles(e: DragEvent) {
