@@ -2048,3 +2048,57 @@ test('an event is moved and deleted while it is still being saved', async () => 
 	page.off('pageerror', note);
 	expect(errors).toEqual([]);
 });
+
+test('the calendar has keys of its own, which can be changed', async () => {
+	await page.goto('/mail?view=calendar');
+	await expect(cols()).toHaveCount(7);
+	const help = page.locator('.help');
+	const key = (id: string) => help.locator(`[data-key="${id}"]`);
+	await press('?');
+	// All of it can be reached.
+	await help.locator('.help-ops .hk').last().scrollIntoViewIfNeeded();
+	await expect(help.locator('.help-ops .hk').last()).toBeInViewport({ ratio: 1 });
+	await key('calDay').click();
+	await page.keyboard.press('w');
+	await expect(key('calDay')).toHaveText('W');
+	await expect(key('calWeek')).toHaveText('D');
+	await expect(help).toContainText('“Week” is now D.');
+	// The same key may do something else in mail.
+	await key('calNew').click();
+	await page.keyboard.press('r');
+	await expect(key('calNew')).toHaveText('R');
+	await expect(key('reply')).toHaveText('R');
+	await shot('own-keys');
+	// The window closes while they are on their way: they're kept.
+	// (What a closing page sends goes past this route, to the server.)
+	await page.route('**/api/mail/prefs', (r) => (r.request().method() === 'PATCH' ? new Promise<void>(() => {}) : r.continue()));
+	await page.waitForRequest((r) => r.url().endsWith('/api/mail/prefs') && r.method() === 'PATCH');
+	await page.reload();
+	await page.unroute('**/api/mail/prefs');
+	await expect(async () => {
+		await page.context().clearCookies({ name: 'petrel_prefs' }); // what the server has
+		await page.reload();
+		await expect(cols()).toHaveCount(7);
+		await press('?');
+		await expect(key('calNew')).toHaveText('R', { timeout: 500 });
+	}).toPass({ timeout: 6000 });
+	await page.keyboard.press('Escape');
+	await expect(help).toHaveCount(0);
+	await press('w');
+	await expect(cols()).toHaveCount(1);
+	await press('d');
+	await expect(cols()).toHaveCount(7);
+	await press('c');
+	await expect(dialog()).toHaveCount(0);
+	await press('r');
+	await expect(dialog()).toBeVisible();
+	await page.keyboard.press('Escape');
+	await expect(dialog()).toHaveCount(0);
+	await press('?');
+	await page.getByTestId('keys-reset').click();
+	await expect(key('calDay')).toHaveText('D');
+	await page.waitForResponse('**/api/mail/prefs');
+	await page.keyboard.press('Escape');
+	await press('w');
+	await expect(cols()).toHaveCount(7);
+});

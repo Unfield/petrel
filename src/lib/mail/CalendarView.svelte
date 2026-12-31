@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { plainKey } from './keymap';
 	import { timeList } from './timelist';
 	import { flushSync, onMount, untrack } from 'svelte';
 	import { i18n, t, type MessageKey } from '@ternkit/tern';
@@ -1307,10 +1308,11 @@
 		};
 		if (at) Object.assign(map, { e: editPeeked, Delete: () => remove(at.e), Backspace: () => remove(at.e) });
 		else if (picked.length) Object.assign(map, { Delete: () => removeAll(picked), Backspace: () => removeAll(picked) });
-		const fn = map[e.key];
+		const key = plainKey(store.prefs.keys, e.key, 'calendar');
+		const fn = map[key];
 		if (!fn) return;
 		e.preventDefault();
-		if (e.key !== 'e' && e.key !== 'Delete' && e.key !== 'Backspace') peek = null;
+		if (key !== 'e' && e.key !== 'Delete' && e.key !== 'Backspace') peek = null;
 		fn();
 	}
 	onMount(() => {

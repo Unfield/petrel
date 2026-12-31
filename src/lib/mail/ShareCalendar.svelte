@@ -91,8 +91,13 @@
 <style>
 	.share-cal {
 		width: min(520px, 100%);
+		max-height: 100%;
+		display: flex;
+		flex-direction: column;
 	}
 	.share-body {
+		min-height: 0;
+		overflow-y: auto;
 		padding: 16px 22px 20px;
 		display: flex;
 		flex-direction: column;

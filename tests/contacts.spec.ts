@@ -122,10 +122,17 @@ test('several are put in a group and removed, and come back', async () => {
 	await open('Charles Babbage');
 	await page.keyboard.press('Delete');
 	await expect(who('Charles Babbage')).toHaveCount(0);
-	// Closing the page doesn't bring them back.
+	// Closing the page doesn't bring them back, also when the new page is
+	// told of them once more, by a list read before they were gone.
+	const old = await (await page.request.get('/api/contacts/list?q=')).text();
+	expect(old).toContain('Charles Babbage');
+	let early = true;
+	await page.route('**/api/contacts/list?q=', (r) => (early ? ((early = false), r.fulfill({ contentType: 'application/json', body: old })) : r.continue()));
 	await page.reload();
 	await expect(who('Ada Lovelace')).toBeVisible();
 	await expect(who('Charles Babbage')).toHaveCount(0);
+	expect(early).toBe(false);
+	await page.unroute('**/api/contacts/list?q=');
 });
 
 test('search, keys and the way to a message and back', async () => {

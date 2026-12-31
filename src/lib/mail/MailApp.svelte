@@ -177,6 +177,7 @@
 		let events: EventSource | undefined;
 		const unwatch = store.watchNet();
 		store.loadPgp();
+		store.afterClosing();
 		if (accounts.length) {
 			// /mail?to=… opens a message to someone, as from the address book.
 			const q = new URLSearchParams(location.search);

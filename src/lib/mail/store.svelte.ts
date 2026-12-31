@@ -1322,6 +1322,20 @@ export class MailStore {
 		this.fromURL(new URL(location.href));
 	}
 
+	/** After a reload: what the page before did as it closed may have reached
+	 * the server only after the lists shown now were read. */
+	afterClosing() {
+		const at = Number(sessionStorage.getItem('petrel-closing'));
+		sessionStorage.removeItem('petrel-closing');
+		if (Date.now() - at > 10_000) return;
+		setTimeout(() => {
+			if (this.peopleLoaded) void this.loadPeople();
+			if (!this.accounts.length) return;
+			this.eventsChanged++;
+			void this.loadTasks();
+		}, 1500);
+	}
+
 	/** Does something once the time to undo it has passed, or the page closes. */
 	#later(said: string, run: () => Promise<unknown>, undo: () => void) {
 		let settled = false;
@@ -1329,7 +1343,7 @@ export class MailStore {
 			if (settled) return;
 			settled = true;
 			clearTimeout(timer);
-			removeEventListener('pagehide', go);
+			removeEventListener('pagehide', closing);
 			try {
 				await run();
 			} catch (err) {
@@ -1337,13 +1351,17 @@ export class MailStore {
 				this.#failed(err);
 			}
 		};
+		const closing = () => {
+			sessionStorage.setItem('petrel-closing', String(Date.now()));
+			void go();
+		};
 		const timer = setTimeout(go, 6500);
-		addEventListener('pagehide', go);
+		addEventListener('pagehide', closing);
 		this.notify(said, () => {
 			if (settled) return;
 			settled = true;
 			clearTimeout(timer);
-			removeEventListener('pagehide', go);
+			removeEventListener('pagehide', closing);
 			undo();
 		});
 	}
