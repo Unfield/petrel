@@ -1,0 +1,107 @@
+To: sam@petrel.test
+From: Mia Winter <mia@example.com>
+Subject: Files
+MIME-Version: 1.0
+Content-Type: multipart/signed; protocol="application/pkcs7-signature"; micalg="sha-256"; boundary="----02830366FB1D1BBB93D2128AA914A929"
+
+This is an S/MIME signed message
+
+------02830366FB1D1BBB93D2128AA914A929
+MIME-Version: 1.0
+Content-Type: multipart/mixed; boundary="===============2415889849700185557=="
+
+--===============2415889849700185557==
+Content-Type: multipart/alternative;
+ boundary="===============7110572984764751063=="
+
+--===============7110572984764751063==
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: 8bit
+
+Grüße,
+
+die Zahlen für Q3 sind da.  
+Mia
+
+--===============7110572984764751063==
+MIME-Version: 1.0
+Content-Type: multipart/related;
+ boundary="===============1509122444850822026=="
+
+--===============1509122444850822026==
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: 8bit
+
+<html><body><p>Grüße,</p>
+<p>die Zahlen für <b>Q3</b> sind da. <img src="cid:logo@x"></p></body></html>
+
+--===============1509122444850822026==
+Content-Type: image/png
+Content-Transfer-Encoding: base64
+Content-Disposition: inline; filename="logo.png"
+Content-ID: <logo@x>
+MIME-Version: 1.0
+
+iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9
+awAAAABJRU5ErkJggg==
+
+--===============1509122444850822026==--
+
+--===============7110572984764751063==--
+
+--===============2415889849700185557==
+Content-Type: text/csv; charset="iso-8859-15"
+Content-Transfer-Encoding: 8bit
+Content-Disposition: attachment; filename*=utf-8''Ums%C3%A4tze%20Q3.csv
+MIME-Version: 1.0
+
+Monat;Umsatz
+Juli;10 �
+
+--===============2415889849700185557==
+Content-Type: application/pdf
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename*=utf-8''%C3%9Cbersicht.pdf
+MIME-Version: 1.0
+
+JVBERi0xLjQgdGVzdAoAAQ==
+
+--===============2415889849700185557==--
+
+------02830366FB1D1BBB93D2128AA914A929
+Content-Type: application/pkcs7-signature; name="smime.p7s"
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="smime.p7s"
+
+MIIFUwYJKoZIhvcNAQcCoIIFRDCCBUACAQExDTALBglghkgBZQMEAgEwCwYJKoZI
+hvcNAQcBoIIDDjCCAwowggHyoAMCAQICFC95kLbmF19Z+hdxMqEtaOApkSPeMA0G
+CSqGSIb3DQEBCwUAMBoxGDAWBgNVBAMMD1BldHJlbCBGaWxlcyBDQTAgFw0yNjEy
+MzEyMDUyNTVaGA8yMTI2MTIwNzIwNTI1NVowFTETMBEGA1UEAwwKTWlhIFdpbnRl
+cjCCASIwDQYJKoZIhvcNAQEBBQADggEPADCCAQoCggEBAJP2WOzKooJ6F54VwEN4
+PS5QQ29IZlNujUE57Vaj1tuv0AFSnE/sWpGtiOIT46UacZOrsuC0kiFlY9mYJvNQ
+NFCnJVXve2z9PTF64N0dFOXtMKPx+1Fhyd/vKciYL5NnpnPy592PyfcEU13bVWp8
+UTCHQZ4V/h3wxYUtJw03IPZeollg6CZztAlk31OjLh5Gie/+IX4KT3nsnQY7Zntd
+ZxO7id1jlKCuMNSZ8kVky1P4Cd4/8DjaDMNB5x6VKUMjhtAZuSQ84skhaC0GVlXM
+QOM1ifpN7F7qNnqHPQFuzCgT0VWrf2dyGdT1mzv6QlikudfNKVCHml9m7LjCdlFm
+wL0CAwEAAaNLMEkwCQYDVR0TBAIwADALBgNVHQ8EBAMCB4AwEwYDVR0lBAwwCgYI
+KwYBBQUHAwQwGgYDVR0RBBMwEYEPbWlhQGV4YW1wbGUuY29tMA0GCSqGSIb3DQEB
+CwUAA4IBAQCo0AfFSYUtOWT0relEooVQYgdoevPl6BJgxeT/tQ3drgovjsh1vOoR
+fZGyAaTZTzjD1zR71UtNWJ2qqShpi4TDRf0/FDDZPF25DgZkjsup/H43jKC5MvqG
+QxSgEAvP0YrltsvVs29L9e6WGHt+gNYGBoaGbXu5RWS/sD0AF2OhO28r2TBbsbEX
+UyjSrboccBvAN1SjePCeAEgI4xLWqDlZobkDtKbLNaUWJ4ejiLwZKWqtTbX6eNAo
+uUk8r/KWqH2mqqkkkT7jEpYrLdUq8ex1stMEIqw3BGUL5zE54A24j9KuLC22PE00
+nfEOYNlVxjs7vWJSj44fN3kFW8YpgxfNMYICCzCCAgcCAQEwMjAaMRgwFgYDVQQD
+DA9QZXRyZWwgRmlsZXMgQ0ECFC95kLbmF19Z+hdxMqEtaOApkSPeMAsGCWCGSAFl
+AwQCAaCBrTAYBgkqhkiG9w0BCQMxCwYJKoZIhvcNAQcBMBwGCSqGSIb3DQEJBTEP
+Fw0yNjEyMzEyMDUyNTVaMC8GCSqGSIb3DQEJBDEiBCAL8K72sPmUqUSqA05XvaeV
+5r+jSxW7H51AbSAO7cKHgzBCBgkqhkiG9w0BCQ8xNTAzMAsGCWCGSAFlAwQBKjAL
+BglghkgBZQMEARYwCwYJYIZIAWUDBAECMAoGCCqGSIb3DQMHMA0GCSqGSIb3DQEB
+AQUABIIBAFjyr/UH5NfkUEhRm48BTmg2FK82PXeCEdTbstb7FpOcWz7226UIk7AR
+jQ5HPEuRjUzQzBdRPf8GbVJLgFOgGzQ4oumhu106nYX5Gg1MPvL4zmF2r0DrPbnn
+KoH1sPuvIuufleR6hbiOUwvgTZeB048hv0kSGL5wJsD8/4cJ9polwUQZAsAzEUyj
+FT4I2DYDjZ10ionTHAkXpH1l1tLWQh/JzO+6PuBZykOpBCN2+oNRH9g03oklqNEq
+UhB+ADDkg7V1HQOt6hqwDePf2e+QBwSOdpYrTcOrRQVSkYb8r1lJRQt9Y5flFC9H
+37PEmM5IHPLtITShFnTFoXmKICU+92M=
+
+------02830366FB1D1BBB93D2128AA914A929--
+

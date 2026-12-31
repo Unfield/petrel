@@ -533,5 +533,5 @@ func checkSMIME(ctx context.Context, p mail.Provider, id string, msg *mail.Messa
 	if err != nil || len(raw) > maxSigned {
 		return &mail.SMIMESignature{Status: "unknown"}
 	}
-	return mail.CheckSMIME(raw, msg.From, msg.Date, nil)
+	return mail.SMIMEOf(raw, msg, nil)
 }

@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.55.1] - 2026-12-31
+
+### Security
+
+- A forged text could show as signed: put into a genuinely signed message with bare line feeds, some mail servers read it, while Petrel checked the original. Such messages no longer count as signed, and a signature only holds when the text and files shown are the ones it was made for. Only 0.55.0 had this.
+- A signature with an oversized RSA key could keep the server busy for half a minute each time the message was opened. Keys above 8192 bits aren’t checked.
+
 ## [0.55.0] - 2026-12-31
 
 ### Added
@@ -1394,7 +1401,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.55.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.55.1...HEAD
+[0.55.1]: https://github.com/Unfield/petrel/compare/v0.55.0...v0.55.1
 [0.55.0]: https://github.com/Unfield/petrel/compare/v0.54.0...v0.55.0
 [0.54.0]: https://github.com/Unfield/petrel/compare/v0.53.0...v0.54.0
 [0.53.0]: https://github.com/Unfield/petrel/compare/v0.52.1...v0.53.0

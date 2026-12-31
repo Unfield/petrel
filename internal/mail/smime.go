@@ -17,9 +17,11 @@ import (
 	"mime"
 	"mime/quotedprintable"
 	"net/textproto"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // SMIMESignature is what an S/MIME signature (RFC 8551) says about a message.
@@ -39,6 +41,77 @@ var (
 	errSMIMEBad     = errors.New("mail: the S/MIME signature doesn't fit")
 	errSMIMEUnknown = errors.New("mail: the S/MIME signature can't be checked")
 )
+
+// SMIMEOf is what a message's S/MIME signature says about it as it is shown.
+// The provider, or a mail server, took the message apart, CheckSMIME reads
+// its original: where the two don't see the same, the signature is for
+// something else than what is read, and vouches for nothing.
+func SMIMEOf(raw []byte, m *Message, roots *x509.CertPool) *SMIMESignature {
+	s := CheckSMIME(raw, m.From, m.Date, roots)
+	if s == nil || s.Status == "bad" || s.Status == "unknown" || showsSigned(raw, m) {
+		return s
+	}
+	return &SMIMESignature{Status: "unknown"}
+}
+
+// showsSigned reports whether all that is shown of a message is in what its
+// signature is over.
+func showsSigned(raw []byte, m *Message) bool {
+	content, sig, ok := smimeParts(raw)
+	if ok && content == nil {
+		content, _ = signedContent(sig)
+	}
+	if !ok || content == nil {
+		return false
+	}
+	pr, err := parse(bytes.NewReader(content), true)
+	if err != nil {
+		return false
+	}
+	in := &Message{HTML: pr.html, Text: pr.text, Attachments: pr.attachments}
+	unpack(in, pr.open)
+	if len(m.Vote) > 0 {
+		in.HTML = StripVoteLinks(in.HTML)
+	}
+	// As Clean picks it. Servers differ in the line ends and spaces they give.
+	if strings.TrimSpace(m.HTML) != "" {
+		if !sameWords(m.HTML, in.HTML) {
+			return false
+		}
+	} else if !sameWords(m.Text, in.Text) {
+		return false
+	}
+	left := slices.Clone(in.Attachments)
+	for _, a := range m.Attachments {
+		i := slices.IndexFunc(left, func(b Attachment) bool {
+			// Text is counted before or after it is decoded.
+			t := strings.ToLower(a.Type)
+			text := strings.HasPrefix(t, "text/") || strings.HasPrefix(t, "message/")
+			return strings.EqualFold(a.Type, b.Type) && a.Name == b.Name && (text || a.Size == b.Size)
+		})
+		if i < 0 {
+			return false
+		}
+		left = slices.Delete(left, i, i+1)
+	}
+	return true
+}
+
+// rePackedCID is where a picture's ID got its container's before it.
+var rePackedCID = regexp.MustCompile(`(?i)\bcid:[^"'\s>)]*` + packSep)
+
+func sameWords(a, b string) bool {
+	words := func(s string) string {
+		s = rePackedCID.ReplaceAllString(s, "cid:")
+		return strings.Map(func(r rune) rune {
+			if unicode.IsSpace(r) || unicode.IsControl(r) {
+				return -1
+			}
+			return r
+		}, s)
+	}
+	return words(a) == words(b)
+}
 
 // CheckSMIME checks the signature over a whole message, from its original;
 // nil when there is none. Part of a message being signed, as in one passed
@@ -109,6 +182,9 @@ func certEmails(c *x509.Certificate) []string {
 // has to be what is shown: anything a mail server could read in another way
 // counts as not signed.
 func smimeParts(raw []byte) (content, sig []byte, ok bool) {
+	if !cleanLines(raw) {
+		return nil, nil, false
+	}
 	head, body, found := bytes.Cut(raw, []byte("\r\n\r\n"))
 	if !found {
 		return nil, nil, false
@@ -125,8 +201,13 @@ func smimeParts(raw []byte) (content, sig []byte, ok bool) {
 		inner, _ := signedContent(sig)
 		return nil, sig, inner != nil
 	}
-	if typ != "multipart/signed" || params["boundary"] == "" || !isSMIMESignature(params["protocol"]) {
+	if typ != "multipart/signed" || !plainBoundary(params["boundary"]) || !isSMIMESignature(params["protocol"]) {
 		return nil, nil, false
+	}
+	switch enc {
+	case "", "7bit", "8bit", "binary":
+	default:
+		return nil, nil, false // no other is allowed, and some would decode it
 	}
 	// The lines "--boundary", "--boundary" and "--boundary--", and no others.
 	delim := []byte("--" + params["boundary"])
@@ -168,11 +249,43 @@ func smimeParts(raw []byte) (content, sig []byte, ok bool) {
 	return content, sig, ok
 }
 
+// cleanLines reports whether every line ends in CRLF, as mail's do. Most
+// programs take a lone LF, and some a lone CR, for a line's end too: with one
+// a message can have a boundary or a header that only they see.
+func cleanLines(raw []byte) bool {
+	for i, c := range raw {
+		switch c {
+		case 0:
+			return false
+		case '\r':
+			if i+1 == len(raw) || raw[i+1] != '\n' {
+				return false
+			}
+		case '\n':
+			if i == 0 || raw[i-1] != '\r' {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// plainBoundary reports whether a boundary has only the characters RFC 2046
+// allows, and no space, which programs trim or not.
+func plainBoundary(b string) bool {
+	return b != "" && len(b) <= 70 && !strings.ContainsFunc(b, func(r rune) bool {
+		return !strings.ContainsRune("0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'()+_,-./:=?", r)
+	})
+}
+
 // entityType reads the type and encoding of an entity's head; not when a
-// field is there twice.
+// field is there twice, or a line isn't one of a header.
 func entityType(head []byte) (typ string, params map[string]string, enc string, ok bool) {
 	var fields []string
 	for line := range strings.SplitSeq(string(head), "\r\n") {
+		if strings.TrimSpace(line) == "" && len(head) > 0 {
+			return "", nil, "", false // the header's end, to some
+		}
 		if (strings.HasPrefix(line, " ") || strings.HasPrefix(line, "\t")) && len(fields) > 0 {
 			fields[len(fields)-1] += line
 			continue
@@ -181,7 +294,11 @@ func entityType(head []byte) (typ string, params map[string]string, enc string, 
 	}
 	seen := map[string]string{}
 	for _, f := range fields {
-		k, v, _ := strings.Cut(f, ":")
+		k, v, colon := strings.Cut(f, ":")
+		plain := !strings.ContainsFunc(k, func(r rune) bool { return r <= ' ' || r > '~' })
+		if (!colon || k == "" || !plain || strings.ContainsFunc(v, isBreak)) && len(head) > 0 {
+			return "", nil, "", false
+		}
 		k = textproto.CanonicalMIMEHeaderKey(strings.TrimSpace(k))
 		if k != "Content-Type" && k != "Content-Transfer-Encoding" {
 			continue
@@ -190,10 +307,16 @@ func entityType(head []byte) (typ string, params map[string]string, enc string, 
 			return "", nil, "", false
 		}
 		seen[k] = strings.TrimSpace(v)
+		if strings.Contains(strings.ToLower(v), "boundary*") {
+			return "", nil, "", false // not every program knows RFC 2231
+		}
 	}
 	typ, params, err := mime.ParseMediaType(seen["Content-Type"])
 	return typ, params, strings.ToLower(seen["Content-Transfer-Encoding"]), err == nil
 }
+
+// isBreak: a control character, which some take for a line's end.
+func isBreak(r rune) bool { return r != '\t' && unicode.IsControl(r) || r == '\u2028' || r == '\u2029' }
 
 func decodeBody(enc string, b []byte) ([]byte, bool) {
 	switch enc {
@@ -315,7 +438,7 @@ func verifyCMS(b, content []byte) (*x509.Certificate, []*x509.Certificate, error
 			return nil, nil, errSMIMEUnknown
 		}
 		for _, c := range list {
-			if cert, err := x509.ParseCertificate(c.raw); err == nil {
+			if cert, err := x509.ParseCertificate(c.raw); err == nil && !hugeKey(cert) {
 				certs = append(certs, cert)
 			}
 		}
@@ -341,6 +464,13 @@ func verifyCMS(b, content []byte) (*x509.Certificate, []*x509.Certificate, error
 		return nil, nil, errSMIMEUnknown
 	}
 	return first, certs, nil
+}
+
+// hugeKey: checking a signature with an RSA key of a million bits takes
+// half a minute. crypto/tls has the same limit.
+func hugeKey(c *x509.Certificate) bool {
+	k, ok := c.PublicKey.(*rsa.PublicKey)
+	return ok && k.N.BitLen() > 8192
 }
 
 func verifySigner(info, content []byte, certs []*x509.Certificate) (*x509.Certificate, error) {
@@ -437,8 +567,8 @@ func checkSignature(cert *x509.Certificate, digest crypto.Hash, alg algorithm, s
 	fits := false
 	switch key := cert.PublicKey.(type) {
 	case *rsa.PublicKey:
-		if key.N.BitLen() < 2048 {
-			return errSMIMEUnknown // too short to rely on
+		if key.N.BitLen() < 2048 || hugeKey(cert) {
+			return errSMIMEUnknown // too short to rely on, or too long to wait for
 		}
 		switch {
 		case alg.OID.Equal(oidRSAPSS):
