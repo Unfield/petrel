@@ -26,6 +26,7 @@
 	import { cellAt, putCursor, step, tableHTML } from './table';
 	import TableMenu from './TableMenu.svelte';
 	import Recipients from './Recipients.svelte';
+	import WhenField from './WhenField.svelte';
 	import Lightbox from './Lightbox.svelte';
 	import { shownAs, viewable } from './viewer';
 	import type { MailStore } from './store.svelte';
@@ -514,9 +515,13 @@
 		};
 		place();
 		const away = (e: MouseEvent) => !pop.contains(e.target as Node) && !btn.contains(e.target as Node) && (laterOpen = false);
+		// It stands above its button, also as it grows.
+		const grown = new ResizeObserver(place);
+		grown.observe(pop);
 		addEventListener('resize', place);
 		addEventListener('mousedown', away, true);
 		return () => {
+			grown.disconnect();
 			removeEventListener('resize', place);
 			removeEventListener('mousedown', away, true);
 			if (pop.isConnected) pop.hidePopover?.();
@@ -1646,6 +1651,7 @@
 					<button role="menuitem" onclick={sendArchive} data-testid="send-archive"><Icon name="archive" size={16} /><span class="grow">{t('m.c.sendArchive')}</span><span class="when">{mod}+Shift+Enter</span></button>
 				{/if}
 				<div class="pop-title">{t('m.sl.menu')}</div>
+				<WhenField onpick={later} />
 				{#each times as p (p.label)}
 					<button role="menuitem" onclick={() => later(p.at)}><Icon name="clock" size={16} /><span class="grow">{t(p.label)}</span><span class="when">{p.at.toLocaleString(locale(), { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span></button>
 				{/each}

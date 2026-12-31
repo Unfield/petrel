@@ -103,3 +103,61 @@ export function takeWhen(title: string, now = new Date()): { date: Date; rest: s
 	const rest = (before.trimEnd() + ' ' + s.slice(w.to).trimStart()).trim().replace(/^[,;:–-]\s*|\s*[,;:–-]$/g, '');
 	return rest ? { date: w.start, rest } : null;
 }
+
+const SHORT: Record<string, string> = {
+	mo: 'monday', mon: 'monday', di: 'tuesday', tue: 'tuesday', tues: 'tuesday', mi: 'wednesday', wed: 'wednesday', do: 'thursday', thu: 'thursday', thur: 'thursday', thurs: 'thursday',
+	fr: 'friday', fri: 'friday', sa: 'saturday', sat: 'saturday', so: 'sunday', sun: 'sunday', tmrw: 'tomorrow', tmr: 'tomorrow'
+};
+const PARTS: [RegExp, number][] = [
+	[/(?:heute |this )?(?:abend|evening)|tonight/, 18],
+	[/nachmittag|afternoon/, 14],
+	[/mittag|noon/, 12],
+	[/früh|vormittag|morning/, 8]
+];
+
+/** A time typed on its own, to snooze until or to send at: "Fr 9 Uhr",
+ * "tomorrow 14:30", "in 2 hours", "3 Tage", "17:00". Without a time of day
+ * it's 8 in the morning. Null when there's none, or it's past. */
+export function typedWhen(text: string, now = new Date()): Date | null {
+	let s = text.toLowerCase().replace(/\s+/g, ' ').trim();
+	const after = (d: Date) => (d > now ? d : null);
+	const day = (n: number, h = 8, min = 0) => new Date(now.getFullYear(), now.getMonth(), now.getDate() + n, h, min);
+	// "in 2 hours", "3 Tage", "90 min"
+	const span = /^(?:in )?(\d{1,3}|an?|one|eine[rmn]?|ein) ?(min(?:ute[ns]?|s)?|h|hours?|hrs?|std|stunden?|d|days?|tag(?:en?)?|w|weeks?|wochen?|months?|monat(?:en?)?)\.?$/.exec(s);
+	if (span) {
+		const n = Number(span[1]) || (span[1] === '0' ? 0 : 1), u = span[2];
+		if (/^min/.test(u)) return after(new Date(+now + n * 60e3));
+		if (/^(h|std|stu)/.test(u)) return after(new Date(+now + n * 3600e3));
+		if (/^mon/.test(u)) {
+			// A month from the 31st is the last day of a shorter one.
+			const d = new Date(now.getFullYear(), now.getMonth() + n + 1, 0, 8);
+			d.setDate(Math.min(d.getDate(), now.getDate()));
+			return after(d);
+		}
+		return after(day(/^w/.test(u) ? n * 7 : n));
+	}
+	if (/^(next week|nächste woche)$/.test(s)) return day((8 - now.getDay()) % 7 || 7);
+	if (/^(this |am |next )?(weekend|wochenende)$/.test(s)) return day((6 - now.getDay() + 7) % 7 || 7, 9);
+	s = s.replace(/^(?:(am|on|next|nächsten) )?([a-zü]+)\b\.?/, (all, _, w: string) => (Object.hasOwn(SHORT, w) ? SHORT[w] : all));
+	// The part of the day comes off, unless a time says it better.
+	let hour = 8, part = false;
+	for (const [re, h] of PARTS) {
+		const cut = s.replace(new RegExp(`(?<![a-zäöü])(?:${re.source})(?![a-zäöü])`), '');
+		if (cut === s) continue;
+		[s, hour, part] = [cut.replace(/\s+/g, ' ').trim(), h, true];
+		break;
+	}
+	const found = findWhen(s, now);
+	if (found) {
+		if (found.timed) return after(found.start);
+		// Here a bare number after the day is a time: "Fri 9".
+		const bare = /^,? ?(\d{1,2})$/.exec(s.slice(found.to));
+		if (bare && +bare[1] < 24) return after(new Date(found.start.getFullYear(), found.start.getMonth(), found.start.getDate(), +bare[1]));
+		if (s.slice(found.to).trim()) return null;
+		return after(new Date(found.start.getFullYear(), found.start.getMonth(), found.start.getDate(), hour));
+	}
+	// Only a time, or a part of the day: today, or tomorrow once it's past.
+	const hm = s ? time(s) : part ? ([hour, 0] as [number, number]) : null;
+	if (!hm || (s && s.replace(TIME, '').trim())) return null;
+	return after(day(0, ...hm)) ?? day(1, ...hm);
+}

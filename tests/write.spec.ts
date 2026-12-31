@@ -698,7 +698,11 @@ test('a message waiting to be sent gets another time, and is written on', async 
 	await body().click();
 	await page.keyboard.type('See you then');
 	await page.locator('.compose .btn.later').click();
-	await page.locator('.later-pop button[role=menuitem]').first().click();
+	await expect(page.getByTestId('when-field')).toBeFocused();
+	await page.keyboard.type('tomorrow 8:00');
+	await expect(page.locator('.later-pop .typed')).toContainText('8:00');
+	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/write-later-typed.png` });
+	await page.keyboard.press('Enter');
 	const toast = page.locator('.toast.show:not(.news)');
 	await expect(toast).toContainText('Will be sent tomorrow');
 	await page.locator('.nav-item', { hasText: 'Scheduled' }).click();
@@ -713,7 +717,9 @@ test('a message waiting to be sent gets another time, and is written on', async 
 	await expect(times).toHaveCount(0);
 	await expect(list).toBeVisible();
 	await li.getByRole('button', { name: 'Change time' }).click();
-	await times.getByRole('menuitem', { name: 'Tomorrow afternoon' }).click();
+	await expect(times.getByTestId('when-field')).toBeFocused();
+	await page.keyboard.type('tomorrow 1pm');
+	await page.keyboard.press('Enter');
 	await expect(li).toContainText(/tomorrow, 0?1:00/);
 	await toast.getByRole('button', { name: 'Undo' }).click();
 	await expect(li).toContainText(/tomorrow, 0?8:00/);

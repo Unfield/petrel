@@ -41,6 +41,18 @@ function hold(el: HTMLElement) {
 	};
 }
 
+/** For the field on top of a menu: with a mouse, typing can start at once; on
+ * a phone the keyboard would cover the menu. Once the menu closes, the focus
+ * goes back to what opened it. */
+export const typing = (el: HTMLElement) => untrack(() => {
+	if (!matchMedia('(hover: hover)').matches) return;
+	const before = document.activeElement as HTMLElement | null;
+	el.focus({ preventScroll: true });
+	// In a popover not open yet.
+	if (document.activeElement !== el) setTimeout(() => el.focus({ preventScroll: true }));
+	return () => setTimeout(() => document.activeElement === document.body && before?.isConnected && before.focus({ preventScroll: true }));
+});
+
 let menu: HTMLElement | null = null;
 let opener: HTMLElement | null = null;
 

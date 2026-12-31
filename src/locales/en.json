@@ -164,7 +164,10 @@
 			"editAsNew": "Edit as new message",
 			"mailFrom": "Find emails from {x}",
 			"cleanUp": "Clean up conversation",
-			"cleanUpHint": "Puts earlier messages in the trash that a later one quotes completely. Unread, starred and labeled ones stay, and those with files."
+			"cleanUpHint": "Puts earlier messages in the trash that a later one quotes completely. Unread, starred and labeled ones stay, and those with files.",
+			"typeWhen": "Type a day or time",
+			"typeWhenEx": "“Fri 9 am” or “3 days”",
+			"noWhen": "No time found in this"
 		},
 		"dnd": {
 			"starred": "{n, plural, one {Starred} other {# starred}}",

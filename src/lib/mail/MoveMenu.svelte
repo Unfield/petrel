@@ -3,6 +3,7 @@
 	// few letters, Enter moves.
 	import { t, type MessageKey } from '@ternkit/tern';
 	import Icon from './Icon.svelte';
+	import { typing } from './focus';
 	import type { MailStore } from './store.svelte';
 	import { folderTree } from './util';
 
@@ -48,14 +49,11 @@
 			go(found[pick]);
 		}
 	}
-
-	// With a mouse, typing can start at once; on a phone the keyboard would cover the list.
-	const focus = (el: HTMLInputElement) => matchMedia('(hover: hover)').matches && el.focus({ preventScroll: true });
 </script>
 
 <div class="pop" role="menu" data-testid="move-menu">
 	<div class="pop-title">{t('m.a.moveTo')}</div>
-	<input class="newlabel" {@attach (el) => void focus(el)} bind:value={q} oninput={() => (at = 0)} onkeydown={key} placeholder={t('m.a.findFolder')} aria-label={t('m.a.findFolder')} autocomplete="off" spellcheck="false" />
+	<input class="newlabel" {@attach typing} bind:value={q} oninput={() => (at = 0)} onkeydown={key} placeholder={t('m.a.findFolder')} aria-label={t('m.a.findFolder')} autocomplete="off" spellcheck="false" />
 	{#each found as f, i (f.id)}
 		{#if f.id.startsWith('tab:') && !found[i - 1]?.id.startsWith('tab:')}<div class="pop-title">{t('m.cat.always')}</div>{/if}
 		<button class={['lbl', { at: i === pick }]} role="menuitem" onclick={() => go(f)}><Icon name={f.icon} size={16} />{f.name}</button>

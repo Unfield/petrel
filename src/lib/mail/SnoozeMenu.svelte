@@ -2,6 +2,7 @@
 	import { untrack } from 'svelte';
 	import { t } from '@ternkit/tern';
 	import Icon from './Icon.svelte';
+	import WhenField from './WhenField.svelte';
 	import type { MailStore } from './store.svelte';
 	import { locale } from './util';
 
@@ -37,6 +38,7 @@
 
 <div class="pop snooze" role="menu">
 	<div class="pop-title">{t('m.a.snooze')}</div>
+	<WhenField onpick={go} />
 	{#each options as o (o.label)}
 		<button class="lbl" role="menuitem" onclick={() => go(o.when)}><Icon name="clock" size={16} />{o.label}<span class="when">{fmt(o.when)}</span></button>
 	{/each}

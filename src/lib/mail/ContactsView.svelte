@@ -482,6 +482,10 @@
 						{#if !q}<span>{t('acc.c.none')}</span>{/if}
 						<button class="btn" onclick={add}><Icon name="userPlus" size={16} />{t('acc.c.add')}</button>
 					</div>
+				{:else}
+					{#each Array(8) as _, i (i)}
+						<div class="row skeleton"><span class="av"></span><div class="r-main"><i style:width="{35 + ((i * 17) % 30)}%"></i><i style:width="{50 + ((i * 13) % 35)}%"></i></div></div>
+					{/each}
 				{/if}
 			{/each}
 		</div>

@@ -164,7 +164,10 @@
 			"editAsNew": "Als neue Nachricht bearbeiten",
 			"mailFrom": "E-Mails von {x} finden",
 			"cleanUp": "Unterhaltung aufräumen",
-			"cleanUpHint": "Legt ältere E-Mails in den Papierkorb, die eine spätere vollständig zitiert. Ungelesene, markierte und solche mit Label oder Anhang bleiben."
+			"cleanUpHint": "Legt ältere E-Mails in den Papierkorb, die eine spätere vollständig zitiert. Ungelesene, markierte und solche mit Label oder Anhang bleiben.",
+			"typeWhen": "Tag oder Uhrzeit eintippen",
+			"typeWhenEx": "„Fr 9 Uhr“ oder „3 Tage“",
+			"noWhen": "Keine Zeitangabe erkannt"
 		},
 		"dnd": {
 			"starred": "{n, plural, one {Markiert} other {# markiert}}",

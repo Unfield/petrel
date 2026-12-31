@@ -8,11 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Snooze and Send later take a time as you type it: “Fri 9 am”, “in 2 hours”, “3 days”, and the same in German.
 - ⌘ Shift C and ⌘ Shift B, with Ctrl on Windows, open Cc and Bcc while writing.
 
 ### Changed
 
 - A new or changed event stands in the calendar at once, without waiting for the server. If it can't be saved, it opens again as it was typed. A new task is in the list at once, too.
+- Contacts show that they are loading. The list was blank until then.
 
 ### Fixed
 

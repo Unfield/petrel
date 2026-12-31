@@ -3,6 +3,7 @@
 	// as in Gmail (L): type a few letters, Enter sets it.
 	import { t } from '@ternkit/tern';
 	import Icon from './Icon.svelte';
+	import { typing } from './focus';
 	import { keywordOf, type MailStore } from './store.svelte';
 
 	let { store, items, onclose }: { store: MailStore; items: string[]; onclose: () => void } = $props();
@@ -45,14 +46,11 @@
 			} else if (fresh) create();
 		}
 	}
-
-	// With a mouse, typing can start at once; on a phone the keyboard would cover the list.
-	const focus = (el: HTMLInputElement) => matchMedia('(hover: hover)').matches && el.focus({ preventScroll: true });
 </script>
 
 <div class="pop" role="menu" data-testid="label-menu">
 	<div class="pop-title">{t('m.a.label')}</div>
-	<input class="newlabel" {@attach (el) => void focus(el)} bind:value={q} oninput={() => (at = -1)} onkeydown={key} placeholder={t('m.a.findLabel')} aria-label={t('m.a.findLabel')} maxlength="60" autocomplete="off" spellcheck="false" />
+	<input class="newlabel" {@attach typing} bind:value={q} oninput={() => (at = -1)} onkeydown={key} placeholder={t('m.a.findLabel')} aria-label={t('m.a.findLabel')} maxlength="60" autocomplete="off" spellcheck="false" />
 	{#each found as l, i (l.name)}
 		{const on = $derived(has(keywordOf(l.name)))}
 		<button class={['lbl', { at: i === pick }]} role="menuitemcheckbox" aria-checked={on} onclick={() => toggle(l)}>

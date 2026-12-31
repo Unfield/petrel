@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { typedWhen } from '../src/lib/mail/when';
 
 // Needs `go run ./cmd/devmail`: PETREL_DEVMAIL=1 npm run test:e2e
 test.skip(!process.env.PETREL_DEVMAIL, 'needs cmd/devmail');
@@ -408,4 +409,19 @@ test('a new task is there at once, and its words come back if it fails', async (
 	await page.unroute('**/api/cal/tasks');
 	await expect(panel().locator('li[inert]')).toHaveCount(0);
 	await expect(task(t)).toHaveCount(1);
+});
+
+test('a time in words is understood in both languages', () => {
+	const now = new Date(2026, 11, 30, 16, 20); // a Wednesday
+	const at = (x: string) => {
+		const d = typedWhen(x, now);
+		return d && [d.getMonth() + 1, d.getDate(), d.getHours(), d.getMinutes()].join(' ');
+	};
+	for (const [x, want] of [
+		['Fri 9 am', '1 1 9 0'], ['Fr 9 Uhr', '1 1 9 0'], ['fr 9', '1 1 9 0'], ['Friday', '1 1 8 0'], ['next monday 14:30', '1 4 14 30'], ['Mo. 10 Uhr', '1 4 10 0'], ['mi', '1 6 8 0'],
+		['in 2 hours', '12 30 18 20'], ['2h', '12 30 18 20'], ['30 min', '12 30 16 50'], ['eine Stunde', '12 30 17 20'], ['3 days', '1 2 8 0'], ['3 Tage', '1 2 8 0'], ['2 Wochen', '1 13 8 0'], ['1 month', '1 30 8 0'], ['2 months', '2 28 8 0'],
+		['tomorrow', '12 31 8 0'], ['morgen früh', '12 31 8 0'], ['morgen Nachmittag', '12 31 14 0'], ['tomorrow evening', '12 31 18 0'], ['heute Abend', '12 30 18 0'], ['tonight', '12 30 18 0'],
+		['17:30', '12 30 17 30'], ['9:00', '12 31 9 0'], ['5pm', '12 30 17 0'], ['um 9', '12 31 9 0'], ['7.1. 15 Uhr', '1 7 15 0'], ['Jan 7 at 3pm', '1 7 15 0'], ['nächste Woche', '1 4 8 0'], ['weekend', '1 2 9 0'],
+		['today 3pm', null], ['heute', null], ['hello', null], ['12', null], ['friday lunch', null], ['0 min', null], ['', null]
+	] as [string, string | null][]) expect(at(x), x).toBe(want);
 });

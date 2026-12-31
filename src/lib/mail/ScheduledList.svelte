@@ -6,6 +6,7 @@
 	import { anchored } from './anchored';
 	import { modal } from './focus';
 	import Icon from './Icon.svelte';
+	import WhenField from './WhenField.svelte';
 	import { localInput, sendTimes } from './later';
 	import type { MailStore } from './store.svelte';
 	import type { Scheduled } from './types';
@@ -82,6 +83,7 @@
 			{const from = $derived(moving.button)}
 			<div class="pop later-pop" popover="manual" role="menu" tabindex="-1" data-testid="sl-times" {@attach anchored(() => from, () => (moving = null))}>
 				<div class="pop-title">{t('m.sl.move')}</div>
+				<WhenField onpick={reschedule} />
 				{#each sendTimes() as p (p.label)}
 					<button role="menuitem" onclick={() => reschedule(p.at)}><Icon name="clock" size={16} /><span class="grow">{t(p.label)}</span><span class="when">{p.at.toLocaleString(locale(), { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span></button>
 				{/each}

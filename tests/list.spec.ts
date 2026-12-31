@@ -431,6 +431,13 @@ test('the keyboard stays in dialogs and menus, and comes back', async () => {
 	expect(await on()).toBe(first);
 	await page.keyboard.press('Shift+Tab');
 	expect(await inside('.pop.snooze')).toBe(true);
+	// A time can be typed.
+	const words = page.getByTestId('when-field');
+	await words.fill('whenever');
+	await expect(menu).toContainText('No time found');
+	await words.fill('in 3 days');
+	await expect(menu.locator('.typed')).toContainText('8:00');
+	await shot('snooze-typed');
 	await page.keyboard.press('Escape');
 	await expect(menu).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Snooze (B)' })).toBeFocused();
