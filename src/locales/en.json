@@ -1170,8 +1170,10 @@
 			"export": "Export as .mbox",
 			"import": "Import .mbox or .eml…",
 			"importing": "Importing…",
-			"done": "Imported {n, plural, one {# message} other {# messages}}{failed, plural, =0 {} other {, # failed}}.",
-			"failed": "The import failed: {x}"
+			"failed": "The import failed: {x}",
+			"doneTo": "Imported {n, plural, one {# message} other {# messages}} into {x}{failed, plural, =0 {} other {, # failed}}.",
+			"notMail": "Only mail in .eml or .mbox files can be put in a folder.",
+			"drop": "Drop to put the mail in {x}"
 		},
 		"hl": {
 			"title": "Conditional formatting",

@@ -341,7 +341,7 @@
 					ondrop={(e) => drop(e, at)}
 					ondragend={() => ((dragging = null), (dropAt = -1))}
 				>
-					<button {@attach dropTarget({ store, target: v.f })} {@attach rest(() => store.warmList({ folder: v.f, account: v.a }))} class={['nav-item', { active: store.view === 'mail' && here === v.f && store.account === v.a, 'has-unread': v.n > 0 }]} title={v.sub ? `${v.name} · ${v.sub}` : v.name} onclick={() => store.go(v.f, v.a)}>
+					<button {@attach dropTarget({ store, target: v.f, account: v.a })} {@attach rest(() => store.warmList({ folder: v.f, account: v.a }))} class={['nav-item', { active: store.view === 'mail' && here === v.f && store.account === v.a, 'has-unread': v.n > 0 }]} title={v.sub ? `${v.name} · ${v.sub}` : v.name} onclick={() => store.go(v.f, v.a)}>
 						{#if v.color}<span class="ldot" style:background={v.color} style:margin-inline="4px"></span>{:else}<Icon name={v.icon} />{/if}
 						<span class="label">{v.name}{#if v.sub}<span class="sub">{v.sub}</span>{/if}</span>{#if v.n}<span class="count">{v.n}</span>{/if}
 					</button>

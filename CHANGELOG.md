@@ -6,11 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.50.0] - 2026-12-31
+
 ### Added
 
 - Drag an event from the hours of the calendar up to the all-day row, and it takes the whole day; drag it down again, and it gets a time.
 - Make an event of whole days longer or shorter by dragging either end of its bar, in the week and in the month. In the hours, the upper edge now changes when an event begins, as the lower one changes when it ends.
 - Write a message in a window of its own, as in Gmail and Outlook: with the new button in the compose window, with Shift and a click on Compose, or with Shift+C. Sending or closing it hands the message back, so Undo stands where the rest of your mail is; another button brings it back while you write.
+- Drag mail kept in files (.eml or .mbox) from your desktop onto a folder, or into the list of the folder shown, and it is put there, as in Outlook. Until now that took the settings.
+
+### Fixed
+
+- Undo after moving an event shows at once. The calendar kept the event where it was for a moment, and dragging it then went by the wrong times.
+- What you typed in the last moment before a tab is closed is kept in the browser, too.
 
 ## [0.49.1] - 2026-12-31
 
@@ -1301,7 +1309,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.49.1...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.50.0...HEAD
+[0.50.0]: https://github.com/Unfield/petrel/compare/v0.49.1...v0.50.0
 [0.49.1]: https://github.com/Unfield/petrel/compare/v0.49.0...v0.49.1
 [0.49.0]: https://github.com/Unfield/petrel/compare/v0.48.1...v0.49.0
 [0.48.1]: https://github.com/Unfield/petrel/compare/v0.48.0...v0.48.1

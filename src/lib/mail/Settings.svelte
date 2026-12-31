@@ -29,17 +29,9 @@
 	let ioFile = $state<HTMLInputElement>();
 	async function importFiles(files: FileList | null) {
 		if (!files?.length || !ioBox) return;
-		const form = new FormData();
-		for (const f of files) form.append('file', f);
 		importing = true;
 		try {
-			const res = await fetch(`/api/mail/import?account=${ioAccount}&mailbox=${encodeURIComponent(ioBox)}`, { method: 'POST', body: form });
-			const out = await res.json();
-			if (!res.ok) throw new Error(out.message ?? res.statusText);
-			store.notify(t('m.io.done', { n: out.imported, failed: out.failed }), undefined, out.failed > 0);
-			void store.loadAccounts();
-		} catch (e) {
-			store.notify(t('m.io.failed', { x: (e as Error).message }), undefined, true);
+			await store.importMail([...files], ioBox, ioAccount, true);
 		} finally {
 			importing = false;
 			if (ioFile) ioFile.value = '';

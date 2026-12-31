@@ -29,15 +29,23 @@ export function startDrag(e: DragEvent, store: MailStore, id: string) {
 	setTimeout(() => badge.remove());
 }
 
-/** A sidebar item that takes dropped messages. */
-export const dropTarget = (opts: { store: MailStore; target: string }) => (node: HTMLElement) => {
+/** Whether what is dragged from the desktop may be mail: until it's let go
+ * the browser tells only the kinds of the files, and not even of all. */
+export function mailFiles(e: DragEvent): boolean {
+	const files = [...(e.dataTransfer?.items ?? [])].filter((i) => i.kind === 'file');
+	return files.length > 0 ? files.some((i) => ['', 'message/rfc822', 'application/mbox', 'application/octet-stream'].includes(i.type)) : !!e.dataTransfer?.types.includes('Files');
+}
+
+/** A sidebar item that takes dropped messages, and mail kept in files. */
+export const dropTarget = (opts: { store: MailStore; target: string; account?: 'all' | number }) => (node: HTMLElement) => {
 	let depth = 0;
-	const ours = (e: DragEvent) => !!e.dataTransfer?.types.includes(DRAG_TYPE) && canDrop(opts.target);
+	const files = (e: DragEvent) => mailFiles(e) && !!opts.store.importBox(opts.target, opts.account);
+	const ours = (e: DragEvent) => (!!e.dataTransfer?.types.includes(DRAG_TYPE) && canDrop(opts.target)) || files(e);
 	const over = (e: DragEvent) => {
 		if (!ours(e)) return;
 		e.preventDefault();
 		e.stopPropagation();
-		if (e.dataTransfer) e.dataTransfer.dropEffect = 'move';
+		if (e.dataTransfer) e.dataTransfer.dropEffect = files(e) ? 'copy' : 'move';
 	};
 	const enter = (e: DragEvent) => {
 		if (!ours(e)) return;
@@ -53,6 +61,7 @@ export const dropTarget = (opts: { store: MailStore; target: string }) => (node:
 		e.stopPropagation();
 		depth = 0;
 		node.classList.remove('drop-hover');
+		if (files(e)) return void opts.store.importMail([...(e.dataTransfer?.files ?? [])], opts.target, opts.account);
 		try {
 			const ids = JSON.parse(e.dataTransfer?.getData(DRAG_TYPE) || '[]');
 			if (Array.isArray(ids) && ids.length) opts.store.dropOn(ids, opts.target);

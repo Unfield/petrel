@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { dropTarget, startDrag } from './drag';
+	import { dropTarget, mailFiles, startDrag } from './drag';
 	import { t, type MessageKey } from '@ternkit/tern';
 	import AwayBanner from './AwayBanner.svelte';
 	import Avatar from './Avatar.svelte';
@@ -29,6 +29,9 @@
 	const empty = $derived((['starred', 'snoozed', 'drafts', 'sent', 'archive', 'all', 'junk', 'trash'] as const).find((f) => f === store.folder));
 	const filtered = $derived(!!store.search.trim() || store.filters.size > 0);
 	// What I sent alone is named by who it went to.
+	// Mail from the desktop goes into the folder shown.
+	const into = $derived(store.searching ? undefined : store.importBox(store.folder));
+	let dropping = $state(false);
 	const outgoing = (it: Item) => store.folder === 'sent' || store.folder === 'drafts' || it.msgs.every((m) => m.mailboxRole === 'sent');
 	let spinning = $state(false);
 	let bulkMenu = $state<'' | 'move' | 'label' | 'snooze' | 'sort' | 'save'>('');
@@ -166,7 +169,20 @@
 
 {#snippet found(text: string)}{#if words.length}{#each marked(text, words) as p, i (i)}{#if p.hit}<mark class="hit">{p.text}</mark>{:else}{p.text}{/if}{/each}{:else}{text}{/if}{/snippet}
 
-<section class="pane list-pane" aria-label={store.folderName()}>
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+<section
+	class="pane list-pane"
+	aria-label={store.folderName()}
+	ondragover={(e) => into && !e.defaultPrevented && mailFiles(e) && (e.preventDefault(), (dropping = true))}
+	ondragleave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && (dropping = false)}
+	ondrop={(e) => {
+		dropping = false;
+		if (!into || e.defaultPrevented || !mailFiles(e)) return;
+		e.preventDefault();
+		void store.importMail([...(e.dataTransfer?.files ?? [])], into.id, into.account);
+	}}
+>
+	{#if dropping && into}<div class="drop"><Icon name="mail" size={28} /><b>{t('m.io.drop', { x: into.name })}</b></div>{/if}
 	<AwayBanner {store} />
 	{#if store.focusUntil}
 		<div class="focus-line" role="status" data-testid="focus-line"><Icon name="moon" size={15} /><span>{t('m.focus.until', { x: new Date(store.focusUntil).toLocaleTimeString(locale(), { hour: 'numeric', minute: '2-digit' }) })}</span></div>

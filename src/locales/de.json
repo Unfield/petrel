@@ -1170,8 +1170,10 @@
 			"export": "Als .mbox exportieren",
 			"import": ".mbox oder .eml importieren …",
 			"importing": "Importiere …",
-			"done": "{n, plural, one {# Nachricht} other {# Nachrichten}} importiert{failed, plural, =0 {} other {, # fehlgeschlagen}}.",
-			"failed": "Der Import ist fehlgeschlagen: {x}"
+			"failed": "Der Import ist fehlgeschlagen: {x}",
+			"doneTo": "{n, plural, one {# Nachricht} other {# Nachrichten}} in {x} importiert{failed, plural, =0 {} other {, # fehlgeschlagen}}.",
+			"notMail": "In einen Ordner lassen sich nur Mails als .eml- oder .mbox-Datei legen.",
+			"drop": "Loslassen, um die Mail in {x} abzulegen"
 		},
 		"hl": {
 			"title": "Bedingte Formatierung",

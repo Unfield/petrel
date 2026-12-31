@@ -2615,6 +2615,38 @@ export class MailStore {
 		else say();
 	}
 
+	/** The folder that mail from files goes to, for one named by its role or
+	 * ID; none for drafts, labels and views that aren't a folder. */
+	importBox(target: string, account: 'all' | number = this.account): { account: number; id: string; name: string } | undefined {
+		if (['inbox', 'archive', 'sent', 'junk', 'trash'].includes(target)) {
+			const home = this.home();
+			const id = account !== 'all' ? account : home !== 'all' ? home : this.defaultAccount();
+			const b = this.accountById(id)?.mailboxes.find((x) => x.role === target);
+			return b && { account: id, id: b.id, name: t(`m.${target}` as 'm.inbox') };
+		}
+		for (const a of this.accounts) for (const b of a.mailboxes) if (b.id === target) return { account: a.id, id: b.id, name: b.role ? t(`m.${b.role}` as 'm.inbox') : b.name };
+	}
+	/** Puts the messages of .eml and .mbox files into a folder. Those picked
+	 * for it may be named otherwise, as Thunderbird's are. */
+	async importMail(files: File[], target: string, account?: 'all' | number, picked = false) {
+		const box = this.importBox(target, account);
+		const mail = picked ? files : files.filter((f) => /\.(eml|mbox|mbx)$/i.test(f.name) || ['message/rfc822', 'application/mbox'].includes(f.type));
+		if (!box || !mail.length) return this.notify(t('m.io.notMail'), undefined, true);
+		const form = new FormData();
+		for (const f of mail) form.append('file', f);
+		this.notify(t('m.io.importing'), undefined, false, 600_000);
+		try {
+			const res = await fetch(`/api/mail/import?account=${box.account}&mailbox=${encodeURIComponent(box.id)}`, { method: 'POST', body: form });
+			const out = (await res.json().catch(() => ({}))) as { imported: number; failed: number; message?: string };
+			if (!res.ok) throw new Error(serverSaid(res.status, out.message ?? res.statusText));
+			this.notify(t('m.io.doneTo', { n: out.imported, failed: out.failed, x: box.name }), undefined, out.failed > 0);
+			void this.loadAccounts();
+			void this.loadList({ silent: true });
+		} catch (e) {
+			this.notify(t('m.io.failed', { x: e instanceof TypeError ? t('m.net.offline') : (e as Error).message }), undefined, true);
+		}
+	}
+
 	/** Messages dropped on a sidebar item: a folder, Starred or a label. */
 	dropOn(itemIds: string[], target: string) {
 		itemIds = itemIds.filter((id) => this.item(id));

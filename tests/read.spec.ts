@@ -92,7 +92,11 @@ test('an answer is written under the conversation', async () => {
 	await expect(page.locator('.compose')).toHaveCount(1);
 	await expect(inline().locator('.c-body')).toBeFocused();
 	await page.keyboard.type('!');
-	await page.getByTestId('pop-out').click();
+	// With Shift into a window of its own, and back as a small one.
+	const [win] = await Promise.all([page.waitForEvent('popup'), page.getByTestId('pop-out').click({ modifiers: ['Shift'] })]);
+	await expect(win.locator('.c-body')).toContainText('Sounds good to me!');
+	await expect(page.locator('.compose')).toHaveCount(0);
+	await Promise.all([win.waitForEvent('close'), win.getByTestId('dock').click().catch(() => {})]);
 	await expect(inline()).toHaveCount(0);
 	await expect(page.locator('.composes .c-body')).toContainText('Sounds good to me!');
 	await shot('popped');

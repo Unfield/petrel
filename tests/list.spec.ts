@@ -316,6 +316,42 @@ test('the list can be sorted, and keeps that for the folder', async () => {
 	await expect(rows().first()).toContainText('Status report 0001');
 });
 
+test('mail in files is dropped on a folder, or into the list', async () => {
+	const tag = randomUUID().slice(0, 6);
+	const eml = (n: string) => `From: Ada <ada@example.com>\r\nTo: sam@petrel.test\r\nSubject: Filed ${n} ${tag}\r\nDate: ${new Date().toUTCString()}\r\nMessage-ID: <${n}.${tag}@example.com>\r\nContent-Type: text/plain\r\n\r\nKept in a file.\r\n`;
+	const files = (list: [string, string, string][]) => page.evaluateHandle((l) => { const d = new DataTransfer(); for (const [n, x, type] of l) d.items.add(new File([x], n, { type })); return d; }, list);
+	const toast = page.locator('.toast');
+	const nav = (name: string) => page.locator('.sidebar .nav-item', { hasText: name }).first();
+	await page.goto('/mail?folder=archive');
+	await expect(rows().first()).toBeVisible();
+	const two = await files([['one.eml', eml('one'), 'message/rfc822'], ['two.eml', eml('two'), 'message/rfc822'], ['photo.png', 'x', 'image/png']]);
+	await page.locator('.list-pane .list').dispatchEvent('dragover', { dataTransfer: two });
+	await expect(page.locator('.list-pane > .drop')).toHaveText('Drop to put the mail in Archive');
+	await shot('list-drop');
+	await page.locator('.list-pane .list').dispatchEvent('drop', { dataTransfer: two });
+	await expect(page.locator('.list-pane > .drop')).toHaveCount(0);
+	await expect(toast).toContainText('Imported 2 messages into Archive.');
+	await expect(rows().filter({ hasText: tag })).toHaveCount(2);
+	// It keeps being read, and no new mail is told of.
+	await expect(rows().filter({ hasText: `Filed one ${tag}` })).not.toHaveClass(/unread/);
+	// A folder in the sidebar takes them too; one for drafts doesn't.
+	const three = await files([['three.eml', eml('three'), 'message/rfc822']]);
+	await nav('Drafts').dispatchEvent('dragenter', { dataTransfer: three });
+	await expect(nav('Drafts')).not.toHaveClass(/drop-hover/);
+	await nav('Trash').dispatchEvent('dragenter', { dataTransfer: three });
+	await expect(nav('Trash')).toHaveClass(/drop-hover/);
+	await nav('Trash').dispatchEvent('drop', { dataTransfer: three });
+	await expect(nav('Trash')).not.toHaveClass(/drop-hover/);
+	await expect(toast).toContainText('Imported 1 message into Trash.');
+	await nav('Trash').click();
+	await expect(rows().filter({ hasText: `Filed three ${tag}` })).toHaveCount(1);
+	// What isn't mail is not made into some.
+	await nav('Archive').dispatchEvent('drop', { dataTransfer: await files([['notes.txt', 'Hello', '']]) });
+	await expect(toast).toContainText('Only mail in .eml or .mbox files');
+	await nav('Archive').dispatchEvent('dragenter', { dataTransfer: await files([['photo.png', 'x', 'image/png']]) });
+	await expect(nav('Archive')).not.toHaveClass(/drop-hover/);
+});
+
 test('a double click opens a conversation in its own window', async () => {
 	await archive();
 	const subject = 'Status report 0004';
