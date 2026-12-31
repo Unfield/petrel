@@ -4123,15 +4123,42 @@ export class MailStore {
 
 	async #addTasks(list: Summary[]) {
 		if (!list.length) return;
-		this.#supersede();
-		try {
-			for (const m of list) {
-				const title = m.subject.replace(/^((re|fwd?|aw|wg)\s*:\s*)+/i, '').trim() || t('m.noSubject');
-				await post('/api/cal/tasks', { account: m.accountId, title, message: m.id, note: '' });
+		// Shown and said at once, until the server has them.
+		const soon: Task[] = list.map((m) => {
+			const id = 'new:' + crypto.randomUUID();
+			const title = m.subject.replace(/^((re|fwd?|aw|wg)\s*:\s*)+/i, '').trim() || t('m.noSubject');
+			return { id, uid: id, calendar: '', account: m.accountId, title, message: m.id, done: false, created: new Date().toISOString() };
+		});
+		const ids = new Set(soon.map((x) => x.id));
+		const hide = () => (this.tasks = this.tasks.filter((x) => !ids.has(x.id)));
+		const made: string[] = [];
+		let undone = false;
+		this.#taskTurn++;
+		this.tasks = [...soon, ...this.tasks];
+		const save = this.#taskSaves.then(async () => {
+			for (const [back, x] of soon.entries()) {
+				if (undone) return;
+				const { id } = await post<{ id: string }>('/api/cal/tasks', { account: x.account, title: x.title, message: x.message, note: '', back });
+				made.push(id);
+				ids.add(id);
 			}
-			this.notify(t('m.tk.added'));
+		});
+		this.#taskSaves = save.catch(() => {});
+		this.notify(t('m.tk.added'), () => {
+			undone = true;
+			this.#taskTurn++;
+			hide();
+			const gone = this.#taskSaves.then(async () => {
+				for (const id of made) await post('/api/cal/delete', { id });
+			});
+			this.#taskSaves = gone.catch((e) => this.#failed(e));
+			void this.#taskSaves.then(() => this.loadTasks());
+		});
+		try {
+			await save;
 		} catch (e) {
-			this.#failed(e);
+			hide();
+			if (!undone) this.#failed(e);
 		}
 		await this.loadTasks();
 	}

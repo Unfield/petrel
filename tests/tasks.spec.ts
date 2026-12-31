@@ -78,6 +78,44 @@ test('messages become tasks by dragging and with Shift+T', async () => {
 	await expect(panel()).toBeVisible();
 });
 
+test('a message is a task at once, and Undo takes it away again', async () => {
+	const mails = panel().getByRole('button', { name: 'Email' });
+	await expect(mails).toHaveCount(2);
+	await rows().nth(3).click();
+	await expect(page.locator('.reader-head')).toBeVisible();
+	const toast = page.locator('.toast.show:not(.news)');
+	const held: ((ok: boolean) => void)[] = [];
+	const answer = async (ok: boolean) => {
+		await expect.poll(() => held.length).toBeGreaterThan(0);
+		held.shift()!(ok);
+	};
+	await page.route('**/api/cal/tasks', async (r) => (r.request().method() !== 'POST' || (await new Promise<boolean>((done) => held.push(done))) ? r.continue() : r.abort()));
+	// It fails: gone again, and said.
+	await page.keyboard.press('Shift+T');
+	await expect(mails).toHaveCount(3);
+	await expect(toast).toContainText('Added to Tasks');
+	await answer(false);
+	await expect(mails).toHaveCount(2);
+	await expect(page.locator('.toast.show.error')).toHaveCount(1);
+	// Undone before the server has it, and after.
+	for (const early of [true, false]) {
+		await page.keyboard.press('Shift+T');
+		await expect(mails).toHaveCount(3);
+		if (!early) {
+			await answer(true);
+			await expect(panel().locator('li[inert]')).toHaveCount(0);
+		}
+		await toast.getByRole('button', { name: 'Undo' }).click();
+		await expect(mails).toHaveCount(2);
+		const gone = page.waitForResponse('**/api/cal/delete');
+		if (early) await answer(true);
+		expect((await gone).ok()).toBe(true);
+	}
+	await page.unroute('**/api/cal/tasks');
+	await page.reload();
+	await expect(mails).toHaveCount(2);
+});
+
 test('ticking off and deleting can be undone', async () => {
 	const t = `Plan tomorrow ${tag}`;
 	await task(t).getByRole('checkbox').click();

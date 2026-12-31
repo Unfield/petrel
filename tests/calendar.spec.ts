@@ -1839,3 +1839,75 @@ test('a new event stands in the calendar at once, and is not lost if it cannot b
 	await page.reload();
 	await expect(ev(`${t} moved`)).toHaveCount(1);
 });
+
+test('a series changes on every day at once, and is as before if it cannot be saved', async () => {
+	await page.goto('/mail?view=calendar&date=2027-07-07');
+	await expect(page.locator('.cal-head .spinner')).toBeHidden();
+	const t = `Stand-up ${tag}`;
+	await draw(1, 9, 10);
+	await dialog().locator('.ev-title').fill(t);
+	await dialog().getByLabel('Repeat').selectOption('daily');
+	await dialog().getByRole('button', { name: 'Save' }).click();
+	await expect.poll(() => where(t)).toBe('1,2,3,4,5,6');
+	await expect(page.locator('.cal-head .spinner')).toBeHidden();
+	const on = (day: number, title = t) => cols().nth(day).locator('.ev', { hasText: title });
+	let waiting: ((ok: boolean) => void) | undefined;
+	const answer = async (ok: boolean) => {
+		await expect.poll(() => !!waiting).toBe(true);
+		waiting!(ok);
+		waiting = undefined;
+	};
+	await page.route('**/api/cal/event', async (r) => ((await new Promise<boolean>((done) => (waiting = done))) ? r.continue() : r.abort()));
+	const change = async (day: number, title: string, which: string) => {
+		await on(day).click();
+		await page.keyboard.press('e');
+		await dialog().locator('.ev-title').fill(title);
+		await dialog().getByRole('button', { name: 'Save' }).click();
+		await scope(which).click();
+	};
+	// All of them, which fails: the form is back, and so are the days.
+	await change(3, `Sync ${tag}`, 'All events');
+	await expect(dialog()).toBeHidden();
+	expect(await where(`Sync ${tag}`)).toBe('1,2,3,4,5,6');
+	expect(await where(t)).toBe('');
+	await answer(false);
+	await expect(dialog().locator('.ev-title')).toHaveValue(`Sync ${tag}`);
+	await expect.poll(() => where(t)).toBe('1,2,3,4,5,6');
+	await page.keyboard.press('Escape');
+	await page.getByRole('button', { name: 'Discard' }).click();
+	await expect(dialog()).toBeHidden();
+	// One, then the ones after another.
+	await change(2, `Once ${tag}`, 'Only this event');
+	await expect.poll(() => where(t)).toBe('1,3,4,5,6');
+	expect(await where(`Once ${tag}`)).toBe('2');
+	await answer(true);
+	await expect(page.locator('.soon')).toHaveCount(0);
+	await change(4, `Later ${tag}`, 'This and all following');
+	await expect.poll(() => where(`Later ${tag}`)).toBe('4,5,6');
+	expect(await where(t)).toBe('1,3');
+	// Clicked meanwhile, that day opens once it is saved, beside it.
+	const spot = (await on(5, `Later ${tag}`).boundingBox())!;
+	await on(5, `Later ${tag}`).click();
+	await expect(peek()).toBeHidden();
+	await answer(true);
+	await expect(peek()).toContainText('July 9');
+	const card = (await peek().boundingBox())!;
+	expect(card.x + card.width <= spot.x + 2 || card.x >= spot.x + spot.width - 2).toBe(true);
+	await page.keyboard.press('Escape');
+	await expect(page.locator('.soon')).toHaveCount(0);
+	expect([await where(t), await where(`Once ${tag}`), await where(`Later ${tag}`)]).toEqual(['1,3', '2', '4,5,6']);
+	// Dragged, the others go along; not the one changed on its own.
+	const from = (await on(1).boundingBox())!;
+	await page.mouse.move(from.x + 15, from.y + 12);
+	await page.mouse.down();
+	await page.mouse.move(from.x + 15, from.y + 12 + 2 * HOUR, { steps: 5 });
+	await page.mouse.up();
+	await scope('All events').click();
+	await expect(on(3)).toContainText('11:00 AM');
+	await expect(on(1)).toContainText('11:00 AM');
+	await expect(on(2, `Once ${tag}`)).toContainText('9:00 AM');
+	await answer(false);
+	await expect(on(3)).toContainText('9:00 AM');
+	await expect(on(1)).toContainText('9:00 AM');
+	await page.unroute('**/api/cal/event');
+});

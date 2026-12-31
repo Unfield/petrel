@@ -170,10 +170,11 @@
 	// Reading a time from its text is slow for the thousands a year can have:
 	// once for each event, not each time two are compared.
 	/** Events being saved, as they will be: shown at once, in place of the
-	 * one they change. */
+	 * one they change (was, by keyOf). */
 	let soon = $state.raw<{ e: CalEvent; was: string; saved: Promise<unknown> }[]>([]);
+	const waiting = $derived(new Set(soon.map((s) => s.was)));
 	const shown = $derived(
-		[...(soon.length ? events.filter((e) => !soon.some((s) => s.was === e.id)) : events), ...soon.map((s) => s.e), ...feedEvents]
+		[...(soon.length ? events.filter((e) => !waiting.has(keyOf(e))) : events), ...soon.map((s) => s.e), ...feedEvents]
 			.filter((e) => (view === 'agenda' || !isPlace(e)) && !store.hiddenCalendars.has(e.calendar) && !store.isRemoved(e))
 			.map((e) => ({ e, at: +new Date(e.start) }))
 			.sort((a, b) => a.at - b.at || (a.e.title < b.e.title ? -1 : a.e.title > b.e.title ? 1 : 0))
@@ -496,7 +497,9 @@
 		if (!making) return void (peek = { e, at });
 		// Not on the server yet: it opens as soon as it is.
 		void making.saved.then(() => {
-			const real = events.find((x) => x.uid === e.uid);
+			// From one on, a series is a new one, with a UID of its own.
+			const then = events.filter((x) => x.calendar === e.calendar && +new Date(x.start) === +new Date(e.start));
+			const real = then.find((x) => x.uid === e.uid) ?? then.find((x) => x.title === e.title) ?? events.find((x) => x.uid === e.uid);
 			if (real && !peek && !editing) peek = { e: real, at };
 		});
 	}
@@ -714,7 +717,8 @@
 		const scope = await scopeFor(e);
 		if (scope === null) return;
 		const back = !e.occurrence || scope === 'this' ? () => void persist({ ...was, rule: undefined }, scope, undefined, true).then(load) : undefined;
-		await persist({ ...was, tint, rule: undefined }, scope, back, true);
+		const undo = ahead(touched(e, scope), (x) => ({ tint, color: tint || calOf(x.calendar)?.color || x.color }));
+		if (!(await persist({ ...was, tint, rule: undefined }, scope, back, true))) undo();
 		load();
 	}
 
@@ -764,23 +768,29 @@
 			: !was.occurrence || scope === 'this'
 				? () => void persist(was.occurrence ? { ...was, rule: undefined } : was, scope).then(load)
 				: undefined;
-		// A series changes on many days: that takes the server.
-		if (series) {
+		// On which days it repeats, only the server knows.
+		if (series && repeats) {
 			saving = true;
-			if (await persist(repeats ? editing : { ...editing, rule: undefined }, scope, back)) editing = null;
+			if (await persist(editing, scope, back)) editing = null;
 			saving = false;
 			return void load();
 		}
 		const ed = $state.snapshot(editing) as Edit, mine = before;
 		editing = null;
-		const saved = persist(ed, scope, back).then(async (ok) => {
+		const saved = persist(series ? { ...ed, rule: undefined } : ed, scope, back).then(async (ok) => {
 			// Not lost: it opens again, as it was typed.
 			if (!ok) return void (store.unsavedEvents = [...store.unsavedEvents, { ed, before: mine }]);
 			await load();
 			for (let i = 0; i < 100 && loading; i++) await new Promise((done) => setTimeout(done, 50));
 		});
-		const e = { ...asEvent(ed), id: 'soon:' + ed.uid };
-		soon = [...soon, { e, was: ed.id, saved }];
+		const will = asEvent(ed);
+		const olds = ed.id ? touched(ed, scope) : [];
+		soon = [
+			...soon,
+			...(olds.length
+				? olds.map((x) => ({ e: { ...x, ...will, ...shifted(x, span(was), span(ed), ed.allDay), id: 'soon:' + x.id }, was: keyOf(x), saved }))
+				: [{ e: { ...will, id: 'soon:' + ed.uid }, was: '', saved }])
+		];
 		void saved.finally(() => (soon = soon.filter((s) => s.saved !== saved)));
 	}
 	$effect(() => {
@@ -799,6 +809,34 @@
 		let end = ed.allDay ? addDays(new Date(`${ed.endDate}T00:00`), 1) : new Date(`${ed.endDate}T${ed.end}`);
 		if (end <= start) end = ed.allDay ? addDays(start, 1) : new Date(+start + 3600e3);
 		return [start, end];
+	}
+	/** The events on screen a change is for: one, or those of its series.
+	 * Days changed on their own stay as they are. */
+	function touched(e: { id: string; occurrence?: string }, scope: SeriesScope): CalEvent[] {
+		const at = e.occurrence ? +new Date(e.occurrence) : 0;
+		return events.filter((x) => {
+			if (x.id !== e.id) return false;
+			const on = x.occurrence ? +new Date(x.occurrence) : 0;
+			return on === at || (at > 0 && scope !== 'this' && !x.exception && (scope !== 'following' || on > at));
+		});
+	}
+	/** When another of the series is, once one went from a time to a time. */
+	function shifted(x: CalEvent, from: [Date, Date], to: [Date, Date], allDay: boolean): { start: string; end: string } {
+		const days = (a: Date, b: Date) => Math.round((+startOfDay(b) - +startOfDay(a)) / 864e5);
+		const start = addDays(startOfDay(new Date(x.start)), days(from[0], to[0]));
+		const end = addDays(start, days(to[0], to[1]));
+		if (!allDay) {
+			start.setHours(to[0].getHours(), to[0].getMinutes());
+			end.setHours(to[1].getHours(), to[1].getMinutes());
+		}
+		return { start: start.toISOString(), end: end.toISOString() };
+	}
+	/** Changes events on screen before they are saved; the function given back
+	 * takes that back. */
+	function ahead(list: CalEvent[], change: (x: CalEvent) => Partial<CalEvent>): () => void {
+		const old = new Map(list.map((x) => [keyOf(x), x]));
+		events = events.map((x) => (old.has(keyOf(x)) ? { ...x, ...change(x) } : x));
+		return () => (events = events.map((x) => old.get(keyOf(x)) ?? x));
 	}
 	/** How an event as edited will look in the calendar. */
 	function asEvent(ed: Edit): CalEvent {
@@ -1035,13 +1073,13 @@
 	async function move(e: CalEvent, start: Date, end: Date, allDay = e.allDay) {
 		const scope = await scopeFor(e);
 		if (scope === null) return;
-		put(e, start, end, allDay);
+		const undo = ahead(touched(e, scope), (x) => ({ allDay, ...shifted(x, [new Date(e.start), new Date(e.end)], [start, end], allDay) }));
 		const back = async () => {
 			put(e, new Date(e.start), new Date(e.end), e.allDay);
 			await persist({ ...toEdit(e), rule: undefined }, scope);
 			load();
 		};
-		if (!(await persist(toEdit({ ...e, rule: undefined, allDay, focus: e.focus && !allDay, start: start.toISOString(), end: end.toISOString() }), scope, !e.occurrence || scope === 'this' ? () => void back() : undefined))) put(e, new Date(e.start), new Date(e.end), e.allDay);
+		if (!(await persist(toEdit({ ...e, rule: undefined, allDay, focus: e.focus && !allDay, start: start.toISOString(), end: end.toISOString() }), scope, !e.occurrence || scope === 'this' ? () => void back() : undefined))) undo();
 		load();
 	}
 	/** Shows an event at another time, before it is saved there. */
