@@ -18,6 +18,16 @@ const packSep = "~"
 
 const maxPacked = 4 // containers in containers
 
+// What is unpacked of one message, all its containers together. A small file
+// can claim to hold very many; what is beyond stays in the container.
+const (
+	maxFiles      = 200
+	maxContainers = 20
+	maxUnpacked   = 2 * maxPart
+)
+
+type allowance struct{ files, containers, bytes int }
+
 type openFunc func(id string) (Attachment, io.ReadCloser, error)
 
 // pack is what a container held.
@@ -74,8 +84,12 @@ func openPack(a Attachment, open openFunc) (*pack, error) {
 	if err != nil || (pr.html == "" && pr.text == "" && len(pr.attachments) == 0) {
 		return nil, nil
 	}
-	pk := &pack{html: pr.html, text: pr.text, whole: true}
+	pk := &pack{html: pr.html, text: pr.text, whole: true, partial: pr.partial}
 	for _, x := range pr.attachments {
+		if len(pk.files) == maxFiles {
+			pk.partial = true
+			break
+		}
 		pk.files = append(pk.files, *pr.parts[x.ID])
 	}
 	return pk, nil
@@ -94,27 +108,39 @@ func (pk *pack) open(id string) (Attachment, io.ReadCloser, error) {
 var reCID = regexp.MustCompile(`(?i)(["'(=\s])cid:([^"'\s>)]+)`)
 
 // unpack puts what a message's containers hold in their place.
-func unpack(m *Message, open openFunc) { unpackIn(m, open, 0) }
+func unpack(m *Message, open openFunc) {
+	unpackIn(m, open, 0, &allowance{maxFiles, maxContainers, maxUnpacked})
+}
 
-func unpackIn(m *Message, open openFunc, depth int) {
+func unpackIn(m *Message, open openFunc, depth int, left *allowance) {
 	out := make([]Attachment, 0, len(m.Attachments))
 	for _, a := range m.Attachments {
 		if isSMIMESignature(a.Type) {
 			continue
 		}
+		if (!isTNEF(a) && !isSMIME(a)) || depth >= maxPacked || left.files <= 0 || left.containers <= 0 || int(a.Size) > left.bytes {
+			out = append(out, a)
+			continue
+		}
+		left.containers--
+		left.bytes -= int(a.Size)
 		pk, err := openPack(a, open)
 		if errors.Is(err, errEncrypted) {
 			m.SMIMEEncrypted = true
 		}
-		if pk == nil || depth >= maxPacked {
+		if pk == nil {
 			out = append(out, a)
 			continue
 		}
+		if len(pk.files) > left.files {
+			pk.files, pk.partial = pk.files[:left.files], true
+		}
+		left.files -= len(pk.files)
 		inner := &Message{HTML: pk.html, Text: pk.text}
 		for _, f := range pk.files {
 			inner.Attachments = append(inner.Attachments, f.att)
 		}
-		unpackIn(inner, pk.open, depth+1)
+		unpackIn(inner, pk.open, depth+1, left)
 		m.SMIMEEncrypted = m.SMIMEEncrypted || inner.SMIMEEncrypted
 		if empty := strings.TrimSpace(m.Text) == "" && strings.TrimSpace(m.HTML) == ""; pk.whole || empty {
 			if inner.HTML != "" {

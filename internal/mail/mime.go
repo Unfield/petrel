@@ -6,6 +6,7 @@ import (
 	"crypto/sha1"
 	"encoding/base64"
 	"encoding/hex"
+	"errors"
 	"github.com/emersion/go-message/textproto"
 	"html"
 	"io"
@@ -26,6 +27,7 @@ type parsed struct {
 	header      gomail.Header
 	text, html  string
 	reaction    string  // the emoji, if it is an emoji reaction
+	partial     bool    // it has more parts than are read
 	receipt     bool    // a read receipt: it says the message was displayed
 	bounce      *Bounce // a delivery report: whom a message didn't reach
 	attachments []Attachment
@@ -38,6 +40,14 @@ type partRef struct {
 }
 
 const maxPart = 25 << 20 // the largest part read into memory
+
+// Beyond these a message was made to be slow to read: the rest is left out.
+const (
+	maxParts = 1000
+	maxDepth = 50 // parts in parts
+)
+
+var errTooMany = errors.New("mail: too many parts")
 
 // parse reads a raw message. A truncated message (a preview's first few
 // kilobytes) parses as far as it goes.
@@ -53,7 +63,13 @@ func parse(r io.Reader, keepBodies bool) (*parsed, error) {
 	// of it is read, not only up to the photo.
 	var either [][]int // the multipart/alternative parts
 	var pieces []piece
+	var texts []string
+	seen := 0
 	_ = e.Walk(func(path []int, part *message.Entity, err error) error {
+		if seen++; seen > maxParts || len(path) > maxDepth {
+			p.partial = true
+			return errTooMany
+		}
 		if part == nil || (err != nil && !message.IsUnknownCharset(err) && !message.IsUnknownEncoding(err)) {
 			return nil
 		}
@@ -97,7 +113,7 @@ func parse(r io.Reader, keepBodies bool) (*parsed, error) {
 				return nil
 			}
 			s = flowed(s, params)
-			p.text = joinText(p.text, s)
+			texts = append(texts, s)
 			// In an alternative, the HTML says the same.
 			if !inEither {
 				pieces = append(pieces, piece{s, false})
@@ -143,7 +159,7 @@ func parse(r io.Reader, keepBodies bool) (*parsed, error) {
 		}
 		return nil
 	})
-	p.html = joinHTML(pieces)
+	p.html, p.text = joinHTML(pieces), joinText(texts...)
 	return p, nil
 }
 
@@ -175,11 +191,20 @@ func joinHTML(pieces []piece) string {
 	return b.String()
 }
 
-func joinText(a, b string) string {
-	if a != "" && b != "" && !strings.HasSuffix(a, "\n") {
-		a += "\n"
+func joinText(texts ...string) string {
+	var b strings.Builder
+	last := ""
+	for _, s := range texts {
+		if s == "" {
+			continue
+		}
+		if last != "" && !strings.HasSuffix(last, "\n") {
+			b.WriteByte('\n')
+		}
+		b.WriteString(s)
+		last = s
 	}
-	return a + b
+	return b.String()
 }
 
 // inText reports whether a part is taken for something the text shows,

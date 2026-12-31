@@ -447,9 +447,12 @@ test('Ctrl+A selects the conversations, and a search hands over the keys', async
 	const all = page.locator('.list .row:not(.skeleton)');
 	await page.goto('/mail');
 	await expect(all.first()).toBeVisible();
-	const n = await all.count();
+	// Other tests' mail comes in meanwhile: no fixed number of rows.
+	const other = all.filter({ hasText: 'Wochenende in Hamburg' });
+	await expect(other).toHaveCount(1);
 	await page.keyboard.press('ControlOrMeta+a');
-	await expect(page.locator('.row.checked')).toHaveCount(n);
+	await expect(other).toHaveClass(/checked/);
+	expect(await page.locator('.row.checked').count()).toBeGreaterThan(3);
 	await page.keyboard.press('Escape');
 	await page.keyboard.press('/');
 	await page.keyboard.type('flight');
@@ -463,10 +466,11 @@ test('Ctrl+A selects the conversations, and a search hands over the keys', async
 	await page.keyboard.press('j');
 	await expect(page.locator('.reader-inner h1')).toContainText('Flight');
 	await expect(page.locator('.msearch input')).toHaveValue('flight');
+	await expect(other).toHaveCount(0);
 	await page.unrouteAll({ behavior: 'wait' });
 	await page.keyboard.press('Escape');
 	await expect(page.locator('.msearch input')).toHaveValue('');
-	await expect(all).toHaveCount(n);
+	await expect(other).toHaveCount(1);
 });
 
 test('the keyboard stays in dialogs and menus, and comes back', async () => {

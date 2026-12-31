@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.48.1] - 2026-12-31
+
+### Security
+
+- A message made to be slow, with a winmail.dat of very many files or with very many or deeply nested parts, could keep the server busy for minutes. What is read of one message is limited now: 200 files unpacked and 1,000 parts. Beyond that, winmail.dat and smime.p7m stay there as files to download.
+
 ## [0.48.0] - 2026-12-31
 
 ### Added
@@ -1261,7 +1267,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.48.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.48.1...HEAD
+[0.48.1]: https://github.com/Unfield/petrel/compare/v0.48.0...v0.48.1
 [0.48.0]: https://github.com/Unfield/petrel/compare/v0.47.1...v0.48.0
 [0.47.1]: https://github.com/Unfield/petrel/compare/v0.47.0...v0.47.1
 [0.47.0]: https://github.com/Unfield/petrel/compare/v0.46.0...v0.47.0

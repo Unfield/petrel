@@ -80,6 +80,10 @@ func readTNEFIn(b []byte, depth int) *pack {
 		}
 		data := b[:n]
 		b = b[min(n+2, len(b)):] // and its checksum
+		if id == attRendData && len(files) == maxFiles {
+			pk.partial = true
+			break
+		}
 		var f *file
 		if len(files) > 0 {
 			f = files[len(files)-1]
@@ -153,12 +157,16 @@ func readTNEFIn(b []byte, depth int) *pack {
 		pk.files = append(pk.files, partRef{att: a, body: body})
 	}
 	for _, f := range files {
+		if len(pk.files) >= maxFiles {
+			pk.partial = true
+			break
+		}
 		if f.message {
 			// A message in the message: its files, and the rest stays inside.
 			pk.partial = true
 			if depth < maxPacked {
 				if in := readTNEFIn(f.data, depth+1); in != nil {
-					for _, x := range in.files {
+					for _, x := range in.files[:min(len(in.files), maxFiles-len(pk.files))] {
 						add(x.att, x.body)
 					}
 				}
@@ -189,6 +197,9 @@ func readTNEFIn(b []byte, depth int) *pack {
 	return pk
 }
 
+// maxProps: Outlook writes a hundred or so.
+const maxProps = 5000
+
 // mapiProps reads a list of MAPI properties as far as it goes.
 func mapiProps(b []byte) []mapiProp {
 	r := bytes.NewReader(b)
@@ -214,7 +225,7 @@ func mapiProps(b []byte) []mapiProp {
 	}
 	var out []mapiProp
 	count, ok := u32()
-	for i := 0; ok && i < count; i++ {
+	for i := 0; ok && i < min(count, maxProps); i++ {
 		head, more := take(4)
 		if !more {
 			break

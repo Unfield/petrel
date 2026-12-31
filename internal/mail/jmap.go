@@ -753,26 +753,36 @@ func (p *jmapProvider) packed(ctx context.Context, id string) (*Message, error) 
 	if len(e.InReplyTo) > 0 {
 		m.InReplyTo = e.InReplyTo[0]
 	}
+	// Parts fetched one by one: a message made of very many isn't waited for.
+	left := maxFetches
+	fetch := func() bool { left--; return left >= 0 }
 	texts := map[string]string{}
 	value := func(part jmapPart) string {
 		s, ok := texts[part.PartID]
 		if !ok {
-			s = p.textOf(ctx, part, e.BodyValues[part.PartID])
+			v := e.BodyValues[part.PartID]
+			v.Problem = v.Problem && strings.Contains(v.Value, "�") && fetch()
+			s = p.textOf(ctx, part, v)
 			texts[part.PartID] = s
 		}
 		return s
 	}
 	var pieces []piece
-	for _, part := range e.HTMLBody {
+	for _, part := range e.HTMLBody[:min(len(e.HTMLBody), maxParts)] {
 		pieces = append(pieces, piece{value(part), part.Type == "text/html"})
 	}
 	m.HTML = joinHTML(pieces)
-	for _, part := range e.TextBody {
-		m.Text = joinText(m.Text, value(part))
+	var plain []string
+	for _, part := range e.TextBody[:min(len(e.TextBody), maxParts)] {
+		plain = append(plain, value(part))
 	}
+	m.Text = joinText(plain...)
 	none := unnamed{}
 	for _, a := range e.files() {
 		if (a.Type == "message/disposition-notification" || a.Type == "message/global-disposition-notification") && a.Size < 16384 {
+			if !fetch() {
+				continue
+			}
 			if rc, err := p.download(ctx, a.BlobID, a.Type, "mdn.txt"); err == nil {
 				b, _ := io.ReadAll(io.LimitReader(rc, 16384))
 				rc.Close()
@@ -781,18 +791,24 @@ func (p *jmapProvider) packed(ctx context.Context, id string) (*Message, error) 
 			continue
 		}
 		if isDeliveryStatus(a.Type) {
+			if !fetch() {
+				continue
+			}
 			if b := p.head(ctx, a.BlobID, a.Type, maxReport); b != nil {
 				m.Bounce = bounceOf(b)
 			}
 			continue
 		}
-		if m.Bounce != nil && isReturned(a.Type) && m.Bounce.Original == "" {
+		if m.Bounce != nil && isReturned(a.Type) && m.Bounce.Original == "" && fetch() {
 			m.Bounce.Original = returnedID(p.head(ctx, a.BlobID, a.Type, maxOriginal))
 		}
 		if m.Bounce != nil && onlyHeaders(a.Type) {
 			continue
 		}
 		if strings.HasPrefix(a.Type, ReactionType) && a.Size < 4096 {
+			if !fetch() {
+				continue
+			}
 			if rc, err := p.download(ctx, a.BlobID, a.Type, "reaction.json"); err == nil {
 				b, _ := io.ReadAll(io.LimitReader(rc, 4096))
 				rc.Close()
@@ -834,6 +850,9 @@ func (p *jmapProvider) head(ctx context.Context, blob, ct string, n int64) []byt
 
 // textOf is the text of a part. Where the server couldn't make characters of
 // it, its bytes are read here: they are often text whose charset wasn't named.
+// maxFetches is how many small parts reading one message fetches.
+const maxFetches = 20
+
 func (p *jmapProvider) textOf(ctx context.Context, part jmapPart, v bodyValue) string {
 	s := v.Value
 	if v.Problem && strings.Contains(s, "�") && part.BlobID != "" && part.Size < 4<<20 {
