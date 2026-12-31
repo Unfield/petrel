@@ -575,6 +575,21 @@ test('times that suit everyone are suggested', async () => {
 	await expect(form.getByLabel('Start time')).toHaveValue('12:00');
 	await expect(form.getByLabel('End time')).toHaveValue('13:00');
 	await expect(form.locator('.ps.clash')).toHaveCount(0);
+	// Nobody can be asked: that is said, and no time is called good.
+	await page.unroute('**/api/cal/freebusy');
+	let down = true;
+	await page.route('**/api/cal/freebusy', (route) => {
+		const { emails, from, to } = route.request().postDataJSON() as { emails: string[]; from: string; to: string };
+		if (down && +new Date(to) - +new Date(from) > 2 * 864e5) return route.fulfill({ status: 502, contentType: 'application/json', body: '{"message":"down"}' });
+		return route.fulfill({ json: emails.includes('mia@northwind.test') ? { 'mia@northwind.test': [] } : {} });
+	});
+	await form.getByLabel('Start time').fill('15:00');
+	await form.getByLabel('Start time').blur();
+	await expect(times).toContainText('couldn’t be checked');
+	await expect(times.getByRole('button')).toHaveCount(1);
+	down = false;
+	await times.getByRole('button', { name: 'Try again' }).click();
+	await expect(times).toContainText('Works for everyone');
 	await page.setViewportSize({ width: 390, height: 844 });
 	await shot('times-phone');
 	await page.keyboard.press('Escape');

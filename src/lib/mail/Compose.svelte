@@ -35,7 +35,7 @@
 	import { afterDelete, nestLists } from './tidy';
 	import type { Attachment, Compose, OutFile, DraggedPart } from './types';
 	import { PART_TYPE } from './types';
-	import { FONTS as FONT_CSS, writeStyle, escapeHTML, fmtSize, isMac, isPicture, locale, pictureURL, smallerPicture, signatureBlock, signatureOf, fileExt } from './util';
+	import { FONTS as FONT_CSS, writeStyle, escapeHTML, fmtSize, isMac, isPicture, locale, pictureURL, smallerPicture, signatureBlock, signatureOf, fileExt, inText } from './util';
 
 	let { store, c, inline = false }: { store: MailStore; c: Compose; inline?: boolean } = $props();
 	// Under a conversation c goes with it, or is another's: what still runs
@@ -1021,7 +1021,7 @@
 	// offered then; the menu has them any time.
 
 	const answered = $derived(c.replyTo && c.mode !== 'forward' ? store.full.get(c.replyTo) : undefined);
-	const originals = $derived((answered?.attachments ?? []).filter((a) => (!a.inline || !a.cid) && !c.attachments.some((x) => x.message === c.replyTo && x.part === a.id)));
+	const originals = $derived((answered?.attachments ?? []).filter((a) => !inText(answered?.body.html ?? '', a) && !c.attachments.some((x) => x.message === c.replyTo && x.part === a.id)));
 	const newcomer = $derived.by(() => {
 		if (!answered) return '';
 		const had = new Set([...answered.from, ...answered.to, ...answered.cc, ...answered.replyTo].map((a) => a.email.toLowerCase()));

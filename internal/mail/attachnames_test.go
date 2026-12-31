@@ -30,9 +30,11 @@ func TestAttachmentNames(t *testing.T) {
 		part("text", "calendar", "", "attachment", ""),
 		part("image", "jpeg", "", "attachment", ""),
 		part("image", "jpeg", "", "attachment", ""),
+		part("image", "jpeg", "IMG_1.jpeg", "inline", ""),
+		part("application", "pdf", "Plan.pdf", "inline", "<plan@x>"),
 	}}
 	got := attachmentNames(bs)
-	want := []string{"Rechnung.pdf", "photo.jpg", "attachment.ics", "attachment.jpg", "attachment-2.jpg"}
+	want := []string{"Rechnung.pdf", "photo.jpg", "attachment.ics", "attachment.jpg", "attachment-2.jpg", "IMG_1.jpeg", "Plan.pdf"}
 	if !slices.Equal(got, want) {
 		t.Fatalf("got %q, want %q", got, want)
 	}

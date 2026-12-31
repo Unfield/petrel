@@ -47,8 +47,9 @@
 		const c = calendar;
 		const d = day;
 		if (!list.length) return void (busy = {});
-		const h = setTimeout(async () => (busy = others(await store.freeBusy(c, list, d, new Date(+d + 864e5)))), 250);
-		return () => clearTimeout(h);
+		let stale = false;
+		const h = setTimeout(() => store.freeBusy(c, list, d, new Date(+d + 864e5)).then((b) => stale || (busy = others(b)), () => stale || (busy = {})), 250);
+		return () => ((stale = true), clearTimeout(h));
 	});
 
 	/** Busy times without those of this very meeting. */
@@ -59,6 +60,8 @@
 	// chosen one doesn't, or on request.
 	let asked = $state(false);
 	let times = $state<Date[] | null>(null);
+	let unchecked = $state(false); // nobody's times could be had: none are suggested
+	let again = $state(0);
 	const minutes = $derived(Math.round((+end - +start) / 60000));
 	const guests = $derived(attendees.map((a) => a.email).join());
 	const knownGuests = $derived(attendees.filter((a) => known(a.email)));
@@ -68,6 +71,7 @@
 		if (!suggest) return void (times = null);
 		const c = calendar, list = guests.split(',').slice(0, 50), at = new Date(wanted), min = minutes, from = new Date(Math.max(Date.now(), +day));
 		const { workStart = 9, workEnd = 17, workDays, holidays } = store.prefs;
+		void again;
 		let stale = false;
 		const h = setTimeout(async () => {
 			const to = new Date(+from + 15 * 864e5);
@@ -77,8 +81,9 @@
 				const taken = Object.values(others(all)).flat().map((b) => ({ ...b, allDay: false }));
 				const own = mine.filter((e) => !was || +new Date(e.start) !== +was.start || +new Date(e.end) !== +was.end);
 				times = suggestTimes(freeTimes([...own, ...taken], from, 4, min, workStart, workEnd, workDays, (d) => dayOff(holidays, d)), at, min);
+				unchecked = false;
 			} catch {
-				if (!stale) times = [];
+				if (!stale) (times = []), (unchecked = true);
 			}
 		}, 300);
 		return () => ((stale = true), clearTimeout(h));
@@ -197,7 +202,8 @@
 		{/each}
 		{#if suggest && times}
 			<div class="times" role="group" aria-label={t('cal.ft.title')} data-testid="ev-times">
-				<span>{times.length ? t('cal.ft.title') : t('cal.ft.none')}</span>
+				<span>{unchecked ? t('cal.ft.failed') : times.length ? t('cal.ft.title') : t('cal.ft.none')}</span>
+				{#if unchecked}<button type="button" onclick={() => again++}>{t('m.net.retry')}</button>{/if}
 				{#each times as s (+s)}
 					<button type="button" onclick={() => ((asked = true), onpick(s))}>{dayLabel(s, locale())} · {rangeLabel({ start: s, end: new Date(+s + minutes * 60000) }, locale())}</button>
 				{/each}

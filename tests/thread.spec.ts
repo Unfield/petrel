@@ -1334,3 +1334,33 @@ test('blocking a sender takes their message, not the one opened since, and Undo 
 	await page.unrouteAll({ behavior: 'wait' });
 	await page.goto('/mail');
 });
+
+test('a file marked as part of the text is listed, and a picture that cannot be had is attached', async () => {
+	const px = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+	const part = (cid: string, name: string, type: string) => `--p\nContent-Type: ${type}; name="${name}"\nContent-Disposition: inline; filename="${name}"\nContent-ID: <${cid}>\nContent-Transfer-Encoding: base64\n\n${px}\n`;
+	await deliver(
+		{ From: 'Mira Vogel <mira@office.test>', To: 'sam@petrel.test', Subject: `Beach ${tag}`, 'Message-ID': `<beach-${tag}@office.test>`, Date: new Date().toUTCString(), 'MIME-Version': '1.0', 'Content-Type': 'multipart/mixed; boundary=p' },
+		`--p\nContent-Type: text/html; charset=utf-8\n\n<p>Look <img src="cid:in10@x" width="40"></p>\n${part('in10@x', 'shown.png', 'image/png')}${part('in1@x', 'beach.png', 'image/png')}${part('plan@x', 'plan.pdf', 'application/pdf')}--p\nContent-Type: text/html; charset=utf-8\n\n<p>See you soon</p>\n--p--\n`
+	);
+	await page.goto('/mail');
+	await rows().filter({ hasText: `Beach ${tag}` }).click();
+	const text = page.frameLocator('iframe.mbody').last();
+	await expect(text.locator('body')).toContainText('See you soon');
+	const files = page.locator('.reader-inner [data-att]');
+	await expect(files).toHaveCount(2);
+	await expect(page.locator('.reader-inner')).toContainText('beach.png');
+	await expect(page.locator('.reader-inner')).toContainText('plan.pdf');
+	await shot('inline-files');
+	// Forwarded while the picture in the text can't be loaded.
+	await page.route(/api\/mail\/attachment\?.*cid/, (r) => r.fulfill({ status: 502, body: '' }));
+	await page.keyboard.press('f');
+	const box = page.locator('.compose').last();
+	await expect(box.locator('.c-file')).toHaveCount(3);
+	await expect(box).toContainText('shown.png');
+	await expect(page.locator('.toast.show:not(.news)')).toContainText('attached instead');
+	await expect(box.locator('img[src^="cid:"]')).toHaveCount(0);
+	await shot('inline-forward');
+	await page.unrouteAll({ behavior: 'wait' });
+	await box.getByRole('button', { name: /discard/i }).first().click();
+	await expect(page.locator('.compose')).toHaveCount(0);
+});

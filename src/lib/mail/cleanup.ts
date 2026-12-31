@@ -1,6 +1,7 @@
 // Outlook's "Clean Up Conversation": earlier messages that a later one
 // quotes from the first word to the last say nothing it doesn't.
 import type { Message } from './types';
+import { inText } from './util';
 
 /** The words of a text, run together: how a mail program breaks and marks
  * the lines it quotes doesn't matter then. */
@@ -27,7 +28,7 @@ export function redundant(msgs: Message[]): Message[] {
 	return msgs.filter((m, i) => {
 		const text = texts[i];
 		if (text.length < SHORTEST || !m.seen || m.flagged || m.pinned || m.keywords.some((k) => !k.startsWith('$'))) return false;
-		if (m.attachments.some((a) => !a.inline) || m.invite || m.poll || m.vote || m.pgp || m.bounce) return false;
+		if (m.attachments.some((a) => !inText(m.body.html, a)) || m.invite || m.poll || m.vote || m.pgp || m.bounce) return false;
 		const who = m.from.flatMap((a) => [words(a.email), words(a.name ?? '')]).filter(Boolean);
 		return msgs.some((later, j) => {
 			if (j <= i || later.pgp || pictures(later) < pictures(m)) return false;

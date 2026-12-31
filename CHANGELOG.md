@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.47.1] - 2026-12-31
+
+### Fixed
+
+- Photos sent within the text of a message, as phones do, weren't shown anywhere on JMAP mailboxes such as keel's. They are listed below the message, and in the list.
+- Text below a photo or a document in the middle of a message was missing on IMAP and POP3 mailboxes.
+- Files marked as part of the text by the sender's program, but not shown in it, were hidden. They are listed below the message now.
+- When a picture in the text couldn't be loaded while forwarding a message or opening a draft, it was lost without a word. It is attached instead, and Petrel says so.
+- When free times couldn't be checked, the calendar still suggested times as suiting everyone. It says so now, with a button to try again.
+- Petrel says so when a discarded draft couldn't be deleted on the server.
+
 ## [0.47.0] - 2026-12-31
 
 ### Added
@@ -1226,7 +1237,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.47.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.47.1...HEAD
+[0.47.1]: https://github.com/Unfield/petrel/compare/v0.47.0...v0.47.1
 [0.47.0]: https://github.com/Unfield/petrel/compare/v0.46.0...v0.47.0
 [0.46.0]: https://github.com/Unfield/petrel/compare/v0.45.0...v0.46.0
 [0.45.0]: https://github.com/Unfield/petrel/compare/v0.44.0...v0.45.0

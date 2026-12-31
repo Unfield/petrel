@@ -4,7 +4,7 @@ import { SvelteMap, SvelteSet } from 'svelte/reactivity';
 import { goto, t, type MessageKey } from '@ternkit/tern';
 import { word } from './searchQuery';
 import type { Invite, BookingPage, Signature, Vip, Contact, Account, Attachment, Busy, ProfileCard, CalEvent, EventFile, CalendarInfo, CalendarShare, Compose, Favorite, FollowUp, Identity, Item, Message, Person, Prefs, Room, SavedSearch, Scheduled, SeriesScope, WorkPlace, StandingSweep, Summary, Task, Template, Toast, Category, Subscription, QuickStep, SettingsSection, DraggedPart, RepeatRule, Proposal, Feed } from './types';
-import { dataURL, display, escapeHTML, quoteHeader, signatureBlock, signatureOf, dressed, locale, writeStyle, ymd, folderTree, keywordOf, type OwnFolder } from './util';
+import { cidIn, dataURL, inText, display, escapeHTML, quoteHeader, signatureBlock, signatureOf, dressed, locale, writeStyle, ymd, folderTree, keywordOf, type OwnFolder } from './util';
 import { unnamed } from './held';
 import { findWhen } from './when';
 import { holdTab, keep, takeOver, unkeep, TAB, type Kept } from './kept';
@@ -1556,7 +1556,7 @@ export class MailStore {
 
 	/** When colleagues and rooms are busy (keel and other servers with RFC 6638). */
 	freeBusy(calendar: string, emails: string[], from: Date, to: Date) {
-		return post<Record<string, Busy[]>>('/api/cal/freebusy', { calendar, emails, from: from.toISOString(), to: to.toISOString() }).catch(() => ({}) as Record<string, Busy[]>);
+		return post<Record<string, Busy[]>>('/api/cal/freebusy', { calendar, emails, from: from.toISOString(), to: to.toISOString() });
 	}
 
 	/** What takes up my own time: not what others share with me, nor what I
@@ -2966,7 +2966,8 @@ export class MailStore {
 		// Forwarded, it needs all of it: the preview is not the message.
 		const full = mode === 'forward' ? await this.#whole(m.id) : (await this.load(m.id), this.full.get(m.id));
 		if (!full && mode === 'forward') return;
-		const body = full ? unnamed(await this.#withImages(m.id, full.body.html, full.attachments)) : escapeHTML(m.preview);
+		const shown = full && (await this.#withImages(m.id, full.body.html, full.attachments));
+		const body = shown ? unnamed(shown.html) : escapeHTML(m.preview);
 		const images = this.shownImages.has(m.id) || this.prefs.images.includes(m.from[0]?.email ?? '');
 		const subj = (m.subject || '').replace(/^((re|fwd?|aw|wg)\s*:\s*)+/i, '');
 		const from = m.from[0];
@@ -2980,7 +2981,7 @@ export class MailStore {
 				...(m.to.length ? [`${escapeHTML(t('m.c.to'))}: ${people(m.to)}`] : []),
 				...(m.cc.length ? [`${escapeHTML(t('m.c.cc'))}: ${people(m.cc)}`] : [])
 			].join('<br>');
-			const attachments = (full?.attachments ?? []).filter((a) => !a.inline || !a.cid).map((a) => ({ key: ++this.#seq, name: a.name, size: a.size, type: a.type, message: m.id, part: a.id }));
+			const attachments = this.#filesOf(full!, shown!.left);
 			this.compose({ at, mode, images, accountId: m.accountId, identityId: this.answersAs(m), subject: 'Fwd: ' + subj, html: `${EMPTY_LINES}<div>${head}<br><br>${body}</div>`, attachments });
 			return;
 		}
@@ -3353,7 +3354,7 @@ export class MailStore {
 		this.release(c.key);
 		const id = await this.#settled(c);
 		this.#saved.delete(c.key);
-		if (id) await this.#act([id], 'delete').catch(() => {});
+		if (id) await this.#act([id], 'delete').catch((e) => this.#failed(e));
 		this.refreshSoon(800);
 	}
 
@@ -3367,8 +3368,7 @@ export class MailStore {
 	async #asNew(m: Pick<Summary, 'id' | 'accountId'>, only?: { email: string; why?: string }[]) {
 		const full = await this.#whole(m.id);
 		if (!full) return;
-		const shown = (a: Attachment) => a.inline && a.cid && full.body.html.includes('cid:' + a.cid);
-		const html = await this.#withImages(m.id, full.body.html, full.attachments);
+		const { html, left } = await this.#withImages(m.id, full.body.html, full.attachments);
 		const everyone = [...full.to, ...full.cc, ...full.bcc];
 		const people = only
 			? { to: formatAddresses(only.map(({ email, why }) => (why !== 'unknown' && why !== 'domain' && everyone.find((p) => p.email.toLowerCase() === email.toLowerCase())) || { email, name: '' })), cc: '', bcc: '', showCc: false }
@@ -3378,7 +3378,7 @@ export class MailStore {
 				accountId: m.accountId, ...people,
 				subject: full.subject, html: full.body.plain ? html.replace(/^<div class="petrel-plain">|<\/div>$/g, '') : html, important: !!full.important,
 				identityId: this.accountById(m.accountId)?.identities?.find((i) => i.email === full.from[0]?.email.toLowerCase())?.id,
-				attachments: full.attachments.filter((a) => !shown(a)).map((a) => ({ key: ++this.#seq, name: a.name, size: a.size, type: a.type, message: m.id, part: a.id }))
+				attachments: this.#filesOf(full, left)
 			},
 			'',
 			true
@@ -3418,31 +3418,49 @@ export class MailStore {
 		const full = await this.#whole(m.id);
 		if (!full) return;
 		// Its images in the text stay there, not as attachments.
-		const shown = (a: Attachment) => a.inline && a.cid && full.body.html.includes('cid:' + a.cid);
-		const html = await this.#withImages(m.id, full.body.html, full.attachments);
+		const { html, left } = await this.#withImages(m.id, full.body.html, full.attachments);
 		this.compose({
 			accountId: m.accountId, to: formatAddresses(full.to), cc: formatAddresses(full.cc), bcc: formatAddresses(full.bcc), showCc: full.cc.length + full.bcc.length > 0,
 			subject: full.subject, html: full.body.plain ? html.replace(/^<div class="petrel-plain">|<\/div>$/g, '') : html, draftId: m.id,
 			important: !!full.important,
 			identityId: this.accountById(m.accountId)?.identities?.find((i) => i.email === full.from[0]?.email.toLowerCase())?.id,
-			attachments: full.attachments.filter((a) => !shown(a)).map((a) => ({ key: ++this.#seq, name: a.name, size: a.size, type: a.type, message: m.id, part: a.id }))
+			attachments: this.#filesOf(full, left)
 		});
 	}
 
 	/** A message's HTML with its images (cid:) as data: URLs, so a reply,
-	 * forward or reopened draft shows them, and sending takes them along. */
-	async #withImages(id: string, html: string, atts: Attachment[]): Promise<string> {
-		for (const a of atts) {
-			if (!a.cid || !a.type.startsWith('image/') || !html.includes('cid:' + a.cid)) continue;
-			try {
-				const res = await fetch(`/api/mail/attachment?id=${encodeURIComponent(id)}&part=${encodeURIComponent('cid:' + a.cid)}`);
-				if (!res.ok) continue;
-				html = html.split('cid:' + a.cid).join(await dataURL(await res.blob()));
-			} catch {
-				/* the image stays a reference */
-			}
+	 * forward or reopened draft shows them, and sending takes them along.
+	 * Left are those that couldn't be had. */
+	async #withImages(id: string, html: string, atts: Attachment[]): Promise<{ html: string; left: Set<string> }> {
+		const left = new Set<string>();
+		const got = await Promise.all(
+			atts.map(async (a) => {
+				if (!a.cid || !cidIn(a.cid).test(html)) return;
+				try {
+					if (!a.type.startsWith('image/')) throw new Error(a.type);
+					const res = await fetch(`/api/mail/attachment?id=${encodeURIComponent(id)}&part=${encodeURIComponent('cid:' + a.cid)}`);
+					if (!res.ok) throw new Error(res.statusText);
+					return { a, url: await dataURL(await res.blob()) };
+				} catch {
+					left.add(a.id);
+					return { a, url: '' };
+				}
+			})
+		);
+		for (const x of got) {
+			if (!x) continue;
+			// Its place in the text would only show a broken picture.
+			if (!x.url) html = html.replace(/<img\b[^>]*>/gi, (tag) => (cidIn(x.a.cid!).test(tag) ? '' : tag));
+			else html = html.replace(cidIn(x.a.cid!), () => x.url);
 		}
-		return html;
+		return { html, left };
+	}
+	/** The files of a message to send on, or of a draft. A picture that
+	 * couldn't be put in the text goes along as one, rather than be lost. */
+	#filesOf(m: Message, left: Set<string>) {
+		const files = m.attachments.filter((a) => !inText(m.body.html, a) || left.has(a.id));
+		if (left.size) this.notify(t('m.t.picturesAttached'), undefined, true);
+		return files.map((a) => ({ key: ++this.#seq, name: a.name, size: a.size, type: a.type, message: m.id, part: a.id }));
 	}
 
 	/** Messages waiting out their Undo time: each sends now when called. */

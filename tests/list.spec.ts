@@ -474,15 +474,18 @@ test('the keyboard stays in dialogs and menus, and comes back', async () => {
 	// A menu: arrows go through it and around, Tab stays.
 	await page.keyboard.press('j');
 	await expect(page.locator('.reader-inner h1')).toBeVisible();
-	// Behind a dialog, shortcuts do nothing.
-	const n = await rows().count();
+	// Behind a dialog, shortcuts do nothing: the open message stays. (Others arrive
+	// meanwhile, so counting tells nothing.)
+	const open = page.locator(`.list .row[data-id="${await rows().first().getAttribute('data-id')}"]`);
+	const title = await page.locator('.reader-inner h1').textContent();
 	await page.keyboard.press('ControlOrMeta+k');
 	await page.keyboard.type('subscriptions');
 	await page.keyboard.press('Enter');
 	await expect(page.getByTestId('subscriptions')).toBeVisible();
 	await page.keyboard.press('#');
 	await page.waitForTimeout(300);
-	await expect(rows()).toHaveCount(n);
+	await expect(page.locator('.reader-inner h1')).toHaveText(title!);
+	await expect(open).toHaveCount(1);
 	await page.keyboard.press('Escape');
 	await expect(page.getByTestId('subscriptions')).toHaveCount(0);
 	await page.getByRole('button', { name: 'Snooze (B)' }).focus();

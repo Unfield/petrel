@@ -215,7 +215,8 @@
 			"sweptGoesOn": "Petrel keeps doing this.",
 			"sweepOff": "Mail from {email} is no longer swept",
 			"notLoaded": "The message couldn’t be loaded: {x}",
-			"undone": "Undone: {x}"
+			"undone": "Undone: {x}",
+			"picturesAttached": "Some pictures couldn’t be put in the text. They are attached instead."
 		},
 		"undo": "Undo",
 		"empty": {
@@ -2060,7 +2061,8 @@
 			"title": "Works for everyone",
 			"none": "No time in the next workdays works for everyone.",
 			"find": "Find a time for everyone",
-			"unknown": "Free times not known for: {x}"
+			"unknown": "Free times not known for: {x}",
+			"failed": "Free times couldn’t be checked."
 		},
 		"map": "Map",
 		"writeGuests": "Email everyone",

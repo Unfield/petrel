@@ -10,6 +10,7 @@ import (
 	"html"
 	"io"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -47,12 +48,22 @@ func parse(r io.Reader, keepBodies bool) (*parsed, error) {
 	}
 	p := &parsed{header: gomail.Header{Header: e.Header}, parts: map[string]*partRef{}}
 	n, none := 0, unnamed{}
+	// A message can come in pieces, such as text, a photo and more text: all
+	// of it is read, not only up to the photo.
+	var either [][]int // the multipart/alternative parts
+	var pieces []piece
 	_ = e.Walk(func(path []int, part *message.Entity, err error) error {
 		if err != nil {
 			return nil
 		}
 		ct, params, _ := part.Header.ContentType()
 		if strings.HasPrefix(ct, "multipart/") {
+			if ct == "multipart/alternative" {
+				either = append(either, slices.Clone(path))
+			}
+			return nil
+		}
+		if ct == ampType {
 			return nil
 		}
 		disp, dparams, _ := part.Header.ContentDisposition()
@@ -67,10 +78,14 @@ func parse(r io.Reader, keepBodies bool) (*parsed, error) {
 			if !utf8.ValidString(s) {
 				s = strings.ToValidUTF8(s, "�")
 			}
-			if ct == "text/html" && p.html == "" {
-				p.html = s
-			} else if ct != "text/html" && p.text == "" {
-				p.text = s
+			if ct == "text/html" {
+				pieces = append(pieces, piece{s, true})
+				return nil
+			}
+			p.text = joinText(p.text, s)
+			// In an alternative, the HTML says the same.
+			if !slices.ContainsFunc(either, func(a []int) bool { return len(a) <= len(path) && slices.Equal(a, path[:len(a)]) }) {
+				pieces = append(pieces, piece{s, false})
 			}
 			return nil
 		}
@@ -113,7 +128,52 @@ func parse(r io.Reader, keepBodies bool) (*parsed, error) {
 		}
 		return nil
 	})
+	p.html = joinHTML(pieces)
 	return p, nil
+}
+
+// ampType is a copy of the message for AMP readers: no text to show, and no
+// file either.
+const ampType = "text/x-amp-html"
+
+// piece is a part of a message's text.
+type piece struct {
+	s    string
+	html bool
+}
+
+// joinHTML puts the pieces of a message with HTML in it together; without
+// any it is "".
+func joinHTML(pieces []piece) string {
+	if !slices.ContainsFunc(pieces, func(p piece) bool { return p.html }) {
+		return ""
+	}
+	var b strings.Builder
+	for _, p := range pieces {
+		switch {
+		case p.html:
+			b.WriteString(p.s)
+		case strings.TrimSpace(p.s) != "":
+			b.WriteString("<div>" + strings.ReplaceAll(html.EscapeString(strings.TrimSpace(p.s)), "\n", "<br>") + "</div>")
+		}
+	}
+	return b.String()
+}
+
+func joinText(a, b string) string {
+	if a != "" && b != "" && !strings.HasSuffix(a, "\n") {
+		a += "\n"
+	}
+	return a + b
+}
+
+// inText reports whether a part is taken for something the text shows,
+// rather than a file. Only a picture with a Content-ID can be: other
+// programs mark photos and documents as inline too, and nothing in the text
+// tells of those.
+func inText(typ, name, cid, disposition string) bool {
+	inline := strings.EqualFold(disposition, "inline") || (cid != "" && disposition == "")
+	return inline && (name == "" || (cid != "" && strings.HasPrefix(strings.ToLower(typ), "image/")))
 }
 
 func addresses(h gomail.Header, key string) []Address {

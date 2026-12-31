@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -378,6 +379,29 @@ func addrs(list []jmapAddr) []Address {
 	return out
 }
 
+// files lists the parts that aren't text. A photo between two pieces of text
+// counts as part of the text, and isn't among the attachments.
+func (e *jmapEmail) files() []jmapPart {
+	var out []jmapPart
+	seen := map[string]bool{}
+	for _, a := range e.Attachments {
+		seen[a.PartID] = true
+	}
+	for _, a := range slices.Concat(e.HTMLBody, e.TextBody) {
+		if strings.HasPrefix(a.Type, "text/") || a.PartID == "" || seen[a.PartID] {
+			continue
+		}
+		seen[a.PartID] = true
+		out = append(out, a)
+	}
+	for _, a := range e.Attachments {
+		if a.Type != ampType {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
 func (e *jmapEmail) summary() Summary {
 	s := Summary{
 		ID: e.ID, ThreadID: e.ThreadID, Subject: e.Subject, Preview: e.Preview, Date: e.ReceivedAt,
@@ -388,9 +412,8 @@ func (e *jmapEmail) summary() Summary {
 		s.Date = *e.SentAt
 	}
 	none := unnamed{}
-	for _, a := range e.Attachments {
-		inline := a.Disposition == "inline" || (a.CID != "" && a.Disposition != "attachment")
-		if inline || isDeliveryStatus(a.Type) || onlyHeaders(a.Type) || strings.HasPrefix(a.Type, "message/disposition-notification") || strings.HasPrefix(a.Type, "message/global-disposition-notification") || strings.HasPrefix(a.Type, ReactionType) {
+	for _, a := range e.files() {
+		if inText(a.Type, strings.TrimSpace(a.Name), a.CID, a.Disposition) || isDeliveryStatus(a.Type) || onlyHeaders(a.Type) || strings.HasPrefix(a.Type, "message/disposition-notification") || strings.HasPrefix(a.Type, "message/global-disposition-notification") || strings.HasPrefix(a.Type, ReactionType) {
 			continue
 		}
 		name := strings.TrimSpace(a.Name)
@@ -401,6 +424,7 @@ func (e *jmapEmail) summary() Summary {
 			s.Files = append(s.Files, name)
 		}
 	}
+	s.HasAttachment = s.HasAttachment || len(s.Files) > 0
 	str := func(p *string) string {
 		if p == nil {
 			return ""
@@ -600,9 +624,9 @@ func (p *jmapProvider) query(ctx context.Context, q Query) (Page, error) {
 	res, err := p.call(ctx, nil,
 		invocation{"Email/query", args, "q"},
 		invocation{"Email/get", map[string]any{
-			"accountId": acc, "properties": append(append([]string{}, summaryProps...), "attachments"),
+			"accountId": acc, "properties": append(append([]string{}, summaryProps...), "textBody", "htmlBody", "attachments"),
 			// Only what the list's file chips need of each attachment.
-			"bodyProperties": []string{"name", "type", "disposition", "cid"},
+			"bodyProperties": []string{"partId", "name", "type", "disposition", "cid"},
 			"#ids":           map[string]any{"resultOf": "q", "name": "Email/query", "path": "/ids"},
 		}, "g"},
 	)
@@ -708,23 +732,16 @@ func (p *jmapProvider) Get(ctx context.Context, id string) (*Message, error) {
 	if len(e.InReplyTo) > 0 {
 		m.InReplyTo = e.InReplyTo[0]
 	}
-	var html, text strings.Builder
-	hasHTML := false
+	var pieces []piece
 	for _, part := range e.HTMLBody {
-		if part.Type == "text/html" {
-			hasHTML = true
-		}
-		html.WriteString(e.BodyValues[part.PartID].Value)
+		pieces = append(pieces, piece{e.BodyValues[part.PartID].Value, part.Type == "text/html"})
 	}
+	m.HTML = joinHTML(pieces)
 	for _, part := range e.TextBody {
-		text.WriteString(e.BodyValues[part.PartID].Value)
+		m.Text = joinText(m.Text, e.BodyValues[part.PartID].Value)
 	}
-	if hasHTML {
-		m.HTML = html.String()
-	}
-	m.Text = text.String()
 	none := unnamed{}
-	for _, a := range e.Attachments {
+	for _, a := range e.files() {
 		if (a.Type == "message/disposition-notification" || a.Type == "message/global-disposition-notification") && a.Size < 16384 {
 			if rc, err := p.download(ctx, a.BlobID, a.Type, "mdn.txt"); err == nil {
 				b, _ := io.ReadAll(io.LimitReader(rc, 16384))

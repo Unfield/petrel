@@ -1089,7 +1089,7 @@ func attachmentNames(bs imap.BodyStructure) []string {
 			if name == "" {
 				name = none.name(sp.MediaType())
 			}
-		case d != nil && strings.EqualFold(d.Value, "inline"), name == "", sp.ID != "", strings.EqualFold(sp.Type, "text"):
+		case name == "", d == nil && sp.ID == "" && strings.EqualFold(sp.Type, "text"), inText(sp.MediaType(), name, sp.ID, ""):
 			return true
 		}
 		if len(out) < 20 {

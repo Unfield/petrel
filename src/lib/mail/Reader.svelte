@@ -24,7 +24,7 @@
 	import type { MailStore } from './store.svelte';
 	import type { Attachment, Message, Summary, DraggedPart } from './types';
 	import { PART_TYPE } from './types';
-	import { display, escapeHTML, fmtAgo, fmtDay, fmtShort, fmtSize, locale, fileExt, readSize } from './util';
+	import { display, escapeHTML, fmtAgo, fmtDay, fmtShort, fmtSize, locale, fileExt, readSize, inText } from './util';
 
 	// Messages shown with their own light colors in dark mode.
 	const original = new SvelteSet<string>();
@@ -158,7 +158,7 @@
 		for (const m of [...it.msgs].reverse()) {
 			const full = store.full.get(m.id);
 			if (!full) continue;
-			const files = full.attachments.filter((x) => !x.inline || !x.cid);
+			const files = full.attachments.filter((x) => !inText(full.body.html, x));
 			const a = files.find((x) => x.name === want);
 			if (!a) continue;
 			store.wantFile = null;
@@ -659,7 +659,7 @@
 								</dl>
 							{/if}
 							{#if full}
-								{const files = $derived(full.attachments.filter((a) => (!a.inline || !a.cid) && !(full.invite && a.type.startsWith('text/calendar'))))}
+								{const files = $derived(full.attachments.filter((a) => !inText(full.body.html, a) && !(full.invite && a.type.startsWith('text/calendar'))))}
 								{#if full.spoofed}
 									<div class="img-banner spoofed" role="alert" data-testid="spoofed">
 										<Icon name="alert" size={16} />

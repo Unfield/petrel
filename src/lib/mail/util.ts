@@ -1,7 +1,7 @@
 import { i18n, t } from '@ternkit/tern';
 import type { Holiday } from './holidays';
 import { region } from './region.svelte';
-import type { Address, Identity, Mailbox, Prefs } from './types';
+import type { Address, Attachment, Identity, Mailbox, Prefs } from './types';
 
 /** The first day of a week, 0 Sunday to 6 Saturday, as the settings say;
  * else Monday, as in most of the world, or Sunday, as in the US. */
@@ -342,5 +342,21 @@ export function holidayName(h: Holiday): string {
 	const name = t(`cal.hol.${h.name}`);
 	return h.part ? t('cal.hol.part', { x: name }) : h.instead ? t('cal.hol.instead', { x: name }) : name;
 }
+
+const literal = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+/** Where the HTML of a message shows one of its files, as cid:…, which some
+ * programs write encoded. */
+export const cidIn = (cid: string) => new RegExp(`cid:(?:${literal(cid)}|${literal(encodeURIComponent(cid))})(?=["'\\s>)&]|$)`, 'gi');
+/** The ID in a cid: address of a message's HTML. */
+export function plainCid(s: string): string {
+	try {
+		return decodeURIComponent(s);
+	} catch {
+		return s;
+	}
+}
+/** A file that the text itself shows. Others are listed below it, also those
+ * their sender's program marked as part of the text. */
+export const inText = (html: string, a: Pick<Attachment, 'inline' | 'cid'>): boolean => a.inline && !!a.cid && cidIn(a.cid).test(html);
 
 export const readSize = (p: Pick<Prefs, 'readSize'>): number => (p.readSize ? (READ_SIZES[p.readSize] ?? 1) : 1);

@@ -7,7 +7,7 @@
 	import Icon from './Icon.svelte';
 	import { ask } from './question.svelte';
 	import { foundIn } from './searchQuery';
-	import { deceptiveLink, escapeHTML, keepFiles } from './util';
+	import { deceptiveLink, escapeHTML, keepFiles, plainCid } from './util';
 
 	let { html, plain, images, messageId, dark = false, junk = false, size = 1, words = [], onquote, onpicture }: { html: string; plain: boolean; images: boolean; messageId: string; dark?: boolean; /** From the spam folder: every link asks. */ junk?: boolean; /** How much larger than it is, from the settings. */ size?: number; words?: string[]; onquote?: (html: string) => void; /** Shows its pictures large: their Content-IDs, and which. */ onpicture?: (cids: string[], index: number) => void } = $props();
 
@@ -28,7 +28,7 @@
 		// Inline images (cid:) come from Petrel's attachment endpoint.
 		const body = html.replace(
 			/(src\s*=\s*["']?)cid:([^"'\s>]+)/gi,
-			(_, pre, cid) => `${pre}${origin}/api/mail/attachment?id=${encodeURIComponent(messageId)}&part=${encodeURIComponent('cid:' + cid)}`
+			(_, pre, cid) => `${pre}${origin}/api/mail/attachment?id=${encodeURIComponent(messageId)}&part=${encodeURIComponent('cid:' + plainCid(cid))}`
 		)
 			// The frame is as high as its content: a part as high as the window
 			// would grow with it, so it gets the height of a usual one.
