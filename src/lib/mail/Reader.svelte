@@ -472,7 +472,7 @@
 	 * signed or sealed, and the original needs a trash to go to. */
 	function removable(m: Sum): Att[] {
 		const full = store.full.get(m.id);
-		if (!full || full.pgp || full.smime || m.mailboxRole === 'trash' || m.mailboxRole === 'drafts' || store.accountById(m.accountId)?.protocol === 'pop3') return [];
+		if (!full || full.pgp || full.smime || full.signed || m.mailboxRole === 'trash' || m.mailboxRole === 'drafts' || store.accountById(m.accountId)?.protocol === 'pop3') return [];
 		return full.attachments.filter((a) => !a.inline && !inText(full.body.html, a) && !(full.invite && a.type.startsWith('text/calendar')));
 	}
 	/** The rest of the conversation is being asked for again. */
@@ -792,6 +792,11 @@
 									</div>
 								{/if}
 								{#if full.smime}<div class="pgp" data-testid="smime"><Icon name="lock" size={15} /><span class="pgp-text">{t('m.r.smime')}</span></div>{/if}
+								{#if full.signed}
+									{const s = $derived(full.signed)}
+									{const how = $derived(s.status === 'other' && !s.email ? 'otherNone' : (s.status === 'untrusted' && !s.issuer) ? 'untrustedNone' : s.status)}
+									<div class={['pgp', { bad: s.status === 'bad' || s.status === 'other', plain: s.status !== 'good' }]} data-testid="signed"><Icon name={s.status === 'good' ? 'seal' : s.status === 'bad' || s.status === 'other' ? 'alert' : 'shield'} size={15} /><span class="pgp-text">{t(`m.signed.${how}`, { email: s.email ?? '', issuer: s.issuer || (s.email ?? '') })}</span></div>
+								{/if}
 								{#if full.pgp}
 									{const g = $derived(full.pgp)}
 									<div class={['pgp', { bad: g.signature?.status === 'bad' || g.error }]}>
@@ -1029,6 +1034,9 @@
 	.pgp-text {
 		flex: 1;
 		min-width: 0;
+	}
+	.pgp.plain {
+		background: var(--surface-2);
 	}
 	.pgp.bad {
 		background: color-mix(in oklab, var(--danger) 12%, transparent);

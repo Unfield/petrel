@@ -119,6 +119,7 @@ func unpackIn(m *Message, open openFunc, depth int, left *allowance) {
 	out := make([]Attachment, 0, len(m.Attachments))
 	for _, a := range m.Attachments {
 		if isSMIMESignature(a.Type) {
+			m.SMIMESigned = true
 			continue
 		}
 		if (!isTNEF(a) && !isSMIME(a)) || depth >= maxPacked || left.files <= 0 || left.containers <= 0 || int(a.Size) > left.bytes {
@@ -138,6 +139,7 @@ func unpackIn(m *Message, open openFunc, depth int, left *allowance) {
 		if len(pk.files) > left.files {
 			pk.files, pk.partial = pk.files[:left.files], true
 		}
+		m.SMIMESigned = m.SMIMESigned || isSMIME(a)
 		left.files -= len(pk.files)
 		inner := &Message{HTML: pk.html, Text: pk.text}
 		for _, f := range pk.files {
@@ -274,7 +276,7 @@ var (
 )
 
 // signedContent takes the message out of S/MIME signed data (RFC 5652). The
-// signature isn't checked, and nothing says that it was.
+// signature isn't checked here: CheckSMIME does that.
 func signedContent(b []byte) (content []byte, encrypted bool) {
 	_, seq, _, ok := asn1Element(b, 0)
 	if !ok {

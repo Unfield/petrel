@@ -175,6 +175,9 @@ type Message struct {
 	// SMIMEEncrypted: the message, or part of it, is encrypted with S/MIME,
 	// which Petrel can't open.
 	SMIMEEncrypted bool `json:"-"`
+	// SMIMESigned: there is an S/MIME signature on it, or on part of it. What
+	// it is worth, CheckSMIME says.
+	SMIMESigned bool `json:"-"`
 	// Reaction is the emoji, if the message is an emoji reaction to the
 	// one it answers (see ReactionType).
 	Reaction string `json:"reaction,omitempty"`

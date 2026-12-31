@@ -1331,6 +1331,16 @@
 			"note": "Die Nachricht bleibt ohne Anhang erhalten. Das Original kommt in den Papierkorb und belegt Platz, bis er geleert wird.",
 			"yes": "Entfernen",
 			"done": "{n, plural, one {Anhang entfernt} other {# Anhänge entfernt}}"
+		},
+		"signed": {
+			"good": "Von {email} signiert und unverändert. {issuer} bestätigt die Adresse.",
+			"untrusted": "Signiert und unverändert. Laut {issuer} stammt sie von {email}, aber Petrel kennt diesen Aussteller nicht.",
+			"untrustedNone": "Signiert und unverändert, mit einem Zertifikat für {email} von einem unbekannten Aussteller.",
+			"other": "Signiert, aber nicht vom Absender: Das Zertifikat gehört zu {email}.",
+			"otherNone": "Signiert, aber das Zertifikat nennt den Absender nicht.",
+			"expired": "Von {email} signiert und unverändert, aber das Zertifikat war zu dieser Zeit nicht gültig.",
+			"bad": "Die Signatur passt nicht: Die Nachricht wurde unterwegs verändert oder ist gefälscht.",
+			"unknown": "Diese Nachricht ist signiert, aber Petrel kann die Signatur nicht prüfen."
 		}
 	},
 	"e": {

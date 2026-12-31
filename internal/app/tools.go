@@ -483,6 +483,8 @@ func (m *MailAccounts) message(ctx context.Context, userID int64, message string
 	}
 	if msg.SMIMEEncrypted {
 		v.SMIME = "encrypted"
+	} else if msg.SMIMESigned {
+		v.Signed = checkSMIME(ctx, p, id, msg)
 	}
 	m.openPGP(ctx, userID, p, id, msg, v, message)
 	me := []string{}
@@ -511,4 +513,25 @@ func (m *MailAccounts) message(ctx context.Context, userID int64, message string
 		}
 	}
 	return v, nil
+}
+
+// maxSigned is the largest message whose S/MIME signature is checked.
+const maxSigned = 50 << 20
+
+// checkSMIME checks a message's S/MIME signature, which takes its original.
+func checkSMIME(ctx context.Context, p mail.Provider, id string, msg *mail.Message) *mail.SMIMESignature {
+	rp, ok := p.(mail.RawProvider)
+	if !ok {
+		return nil
+	}
+	r, err := rp.Raw(ctx, id)
+	if err != nil {
+		return &mail.SMIMESignature{Status: "unknown"}
+	}
+	raw, err := io.ReadAll(io.LimitReader(r, maxSigned+1))
+	r.Close()
+	if err != nil || len(raw) > maxSigned {
+		return &mail.SMIMESignature{Status: "unknown"}
+	}
+	return mail.CheckSMIME(raw, msg.From, msg.Date, nil)
 }

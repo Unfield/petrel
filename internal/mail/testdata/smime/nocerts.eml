@@ -1,0 +1,36 @@
+To: sam@petrel.test
+From: mia@example.com
+Subject: Signed nocerts
+MIME-Version: 1.0
+Content-Type: multipart/signed; protocol="application/pkcs7-signature"; micalg="sha-256"; boundary="----92387A375183EEEB9875AB77E857D4A3"
+
+This is an S/MIME signed message
+
+------92387A375183EEEB9875AB77E857D4A3
+Content-Type: text/plain; charset=utf-8
+Content-Transfer-Encoding: 8bit
+
+The contract is attached.
+Grüße, Mia
+
+------92387A375183EEEB9875AB77E857D4A3
+Content-Type: application/pkcs7-signature; name="smime.p7s"
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment; filename="smime.p7s"
+
+MIICQAYJKoZIhvcNAQcCoIICMTCCAi0CAQExDTALBglghkgBZQMEAgEwCwYJKoZI
+hvcNAQcBMYICCjCCAgYCAQEwMTAZMRcwFQYDVQQDDA5QZXRyZWwgVGVzdCBDQQIU
+BX+zDAv8AeaIzKQhrv4REUIYL+EwCwYJYIZIAWUDBAIBoIGtMBgGCSqGSIb3DQEJ
+AzELBgkqhkiG9w0BBwEwHAYJKoZIhvcNAQkFMQ8XDTI2MTIzMTE5MTgxNFowLwYJ
+KoZIhvcNAQkEMSIEIF5dUgPBvGCC87wicEJ93Y9SonLLjSwhOnxUX9xYoAc/MEIG
+CSqGSIb3DQEJDzE1MDMwCwYJYIZIAWUDBAEqMAsGCWCGSAFlAwQBFjALBglghkgB
+ZQMEAQIwCgYIKoZIhvcNAwcwDQYJKoZIhvcNAQEBBQAEggEAQIFnIGWTOz3bEDrX
+jmZSGS+16iAc5wFjYZDdQ+1OUH5RehF4nYVZiuCoN9p/kkSjHM5+7IWI7dIQGrNg
+EHQwTOZX01wFh4PsVWXlXyrNz3hkLqkGdg9E1eybZc+vvUmnia23FIus7LPKyh22
+ECxgduc4RKi0D64DI1zrY58HePW9RsdbDYcAdI4xU4O5RdnQFakOq14mGvoWnE2u
+T2Ryy5V1w9Xo4qPrRGONE7jm2r79Y0BZqb0AintgvLQZ0sAfWh0aAk5YuvvprxI0
+I9KXQ67H1mwMjNGlV2dwHB0uDfDQ0xT/FTC0Jq8hHnNZ9hEF4V8dUBq/ABE7C4IL
+tvzVWw==
+
+------92387A375183EEEB9875AB77E857D4A3--
+

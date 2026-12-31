@@ -1331,6 +1331,16 @@
 			"note": "The message stays without it. The original goes to Trash, where it takes up space until Trash is emptied.",
 			"yes": "Remove",
 			"done": "{n, plural, one {Attachment removed} other {# attachments removed}}"
+		},
+		"signed": {
+			"good": "Signed by {email}, and unchanged. {issuer} confirms the address.",
+			"untrusted": "Signed, and unchanged. {issuer} says it is from {email}, but Petrel doesn’t know this issuer.",
+			"untrustedNone": "Signed, and unchanged, with a certificate for {email} from an unknown issuer.",
+			"other": "Signed, but not by the sender: the certificate is for {email}.",
+			"otherNone": "Signed, but the certificate doesn’t name the sender.",
+			"expired": "Signed by {email}, and unchanged, but the certificate wasn’t valid at the time.",
+			"bad": "The signature doesn’t fit: the message was changed on its way, or is forged.",
+			"unknown": "This message is signed, but Petrel can’t check the signature."
 		}
 	},
 	"e": {

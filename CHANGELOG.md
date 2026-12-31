@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Messages signed with S/MIME, as many companies and authorities send them, say whether the signature fits: signed by the sender and unchanged, changed on the way, signed by someone else, or from an issuer Petrel doesn’t know. Whether a certificate was revoked isn’t looked up.
+
 ## [0.54.0] - 2026-12-31
 
 ### Changed

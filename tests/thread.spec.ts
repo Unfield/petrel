@@ -1,6 +1,7 @@
 import { deflateRawSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { connect } from 'node:net';
 
 // Needs `go run ./cmd/devmail`: PETREL_DEVMAIL=1 npm run test:e2e
@@ -1740,4 +1741,22 @@ test('in a conversation a tap on a name shows the card and leaves the message op
 	const chip = (await p.locator('.fchip').first().boundingBox())!;
 	expect(chip.height).toBeGreaterThanOrEqual(28);
 	await ctx.close();
+});
+
+test('an S/MIME signature says what it is worth', async () => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	// Signed with OpenSSL, by an issuer nobody knows.
+	const [head, ...rest] = readFileSync('internal/mail/testdata/smime/rsa.eml', 'utf8').split('\r\n\r\n');
+	const type = /Content-Type: (.*)/.exec(head)![1].trim();
+	const text = rest.join('\r\n\r\n');
+	const send = (n: string, from: string, body: string) => deliver({ From: from, To: 'sam@petrel.test', Subject: `${n} ${tag}`, Date: new Date().toUTCString(), 'Message-ID': `<${n}-${tag}@example.com>`, 'MIME-Version': '1.0', 'Content-Type': type }, body);
+	await send('Sealed', 'Mia Winter <mia@example.com>', text);
+	await send('Tampered', 'Mia Winter <mia@example.com>', text.replace('contract', 'invoice'));
+	await send('Borrowed', 'The Boss <boss@example.com>', text);
+	for (const [n, says] of [['Sealed', 'Petrel Test CA says it is from mia@example.com'], ['Tampered', 'The signature doesn’t fit'], ['Borrowed', 'not by the sender: the certificate is for mia@example.com']]) {
+		await page.goto(`/mail?q=${encodeURIComponent(`subject:"${n} ${tag}"`)}`);
+		await page.locator('.list .row', { hasText: n }).first().click();
+		await expect(page.getByTestId('signed')).toContainText(says);
+		await shot(`signed-${n.toLowerCase()}`);
+	}
 });
