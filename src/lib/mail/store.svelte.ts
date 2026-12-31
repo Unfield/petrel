@@ -4308,7 +4308,7 @@ export class MailStore {
 	/** Keeps preferences in a cookie (for the first paint) and on the server
 	 * (to follow the user to other browsers). */
 	savePrefs() {
-		const { images: _images, labels: _labels, lastAccount: _account, lastCalendar: _calendar, primary: _primary, favorites: _favorites, vips: _vips, vipOnly: _vipOnly, recentSearches: _searches, searches: _saved, unsubscribed: _left, apart: _apart, calendars: _calendars, highlights: _highlights, senderTabs: _senders, ...look } = this.prefs;
+		const { images: _images, labels: _labels, lastAccount: _account, lastCalendar: _calendar, primary: _primary, favorites: _favorites, vips: _vips, vipOnly: _vipOnly, recentSearches: _searches, searches: _saved, unsubscribed: _left, apart: _apart, calendars: _calendars, highlights: _highlights, senderTabs: _senders, keys: _keys, ...look } = this.prefs;
 		document.cookie = `petrel_prefs=${encodeURIComponent(JSON.stringify(look))}; path=/; max-age=31536000; samesite=lax`;
 		this.#prefsSoon(800);
 	}

@@ -1,6 +1,7 @@
 <script lang="ts">
 	// The search box in the top bar. While typing it suggests people, past
 	// and saved searches and search words, as Gmail's does.
+	import { keyOf, shown } from './keymap';
 	import { t } from '@ternkit/tern';
 	import Avatar from './Avatar.svelte';
 	import Icon from './Icon.svelte';
@@ -163,7 +164,7 @@
 		</div>
 	{/if}
 	{#if store.search}<button class="icon-btn sm" onclick={() => search('')} aria-label={t('m.a.clear')}><Icon name="x" /></button>{/if}
-	<kbd class="kbd">/</kbd>
+	<kbd class="kbd">{shown(keyOf(store.prefs.keys, 'search')).join(' ')}</kbd>
 	{#if !disabled}<SearchOptions {store} query={store.search} onsearch={search} />{/if}
 </div>
 

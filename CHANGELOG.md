@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Keyboard shortcuts of your own, as in Gmail: press ?, click a key and press another. If something else had that key, the two change places, so nothing is left without one. Backspace brings back a single one, a button all of them.
+
 ### Fixed
 
 - Removing attachments is quick for messages with many parts inside each other, too.

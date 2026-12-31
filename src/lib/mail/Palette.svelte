@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { keyOf, shown } from './keymap';
 	import { i18n, t } from '@ternkit/tern';
 	import { chooseLocale } from '$lib/shared.svelte';
 	import { onMount } from 'svelte';
@@ -31,8 +32,8 @@
 	const commands = $derived.by<Cmd[]>(() => {
 		const c: Cmd[] = [];
 		const A = t('m.p.actions'), G = t('m.p.goto'), AP = t('m.p.appearance'), L = t('m.p.layout'), LG = t('m.p.language');
-		c.push({ g: A, icon: 'pencil', label: t('m.compose'), kbd: 'C', run: () => store.compose() });
-		c.push({ g: A, icon: 'external', label: t('m.h.composeApart'), kbd: 'Shift C', run: () => store.composeApart() });
+		c.push({ g: A, icon: 'pencil', label: t('m.compose'), kbd: shown(keyOf(store.prefs.keys, 'compose')).join(' '), run: () => store.compose() });
+		c.push({ g: A, icon: 'external', label: t('m.h.composeApart'), kbd: shown(keyOf(store.prefs.keys, 'composeApart')).join(' '), run: () => store.composeApart() });
 		c.push({ g: A, icon: 'calendar', label: t('cal.new'), run: () => { store.newEvent = { title: '', attendees: [], room: '' }; if (store.view !== 'calendar') store.showCalendar(); } });
 		if (store.calendars.length) c.push({ g: A, icon: 'link', label: t('book.title'), run: () => (store.ui.booking = true) });
 		c.push({ g: A, icon: 'checkSquare', label: t('m.p.newTask'), run: () => ((store.ui.tasks = true), requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector<HTMLInputElement>('.tk-new input')?.focus()))) });

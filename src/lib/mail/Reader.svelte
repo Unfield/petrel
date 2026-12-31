@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { keyOf, shown } from './keymap';
 	import { t, type MessageKey } from '@ternkit/tern';
 	import { tick, untrack } from 'svelte';
 	import { SvelteMap, SvelteSet } from 'svelte/reactivity';
@@ -512,7 +513,7 @@
 					/></svg
 				>
 			</div>
-			<b>{t('m.reader.empty')}</b><span>{t('m.reader.emptySub')}</span>
+			<b>{t('m.reader.empty')}</b><span>{t('m.reader.emptySub', { next: shown(keyOf(store.prefs.keys, 'next')).join(' '), prev: shown(keyOf(store.prefs.keys, 'prev')).join(' ') })}</span>
 		</div>
 	{:else}
 		<div class="reader-head">
@@ -569,8 +570,8 @@
 							<button role="menuitem" class="narrow" onclick={() => ((moreOpen = false), store.junk(items))} data-testid="more-junk"><Icon name="spam" size={16} />{role === 'junk' ? t('m.a.notJunk') : t('m.a.junk')}</button>
 							<button role="menuitem" onclick={() => ((moreOpen = false), store.addTask(answer ?? last))} data-testid="add-task"><Icon name="checkSquare" size={16} />{t('m.tk.add')}</button>
 							{#if it.msgs.length > 1}
-								<button role="menuitem" onclick={() => ((moreOpen = false), store.expandAll())} data-testid="expand-all"><Icon name="down" size={16} />{t('m.a.expandAll')}<span class="kbd" style="margin-inline-start:auto">;</span></button>
-								<button role="menuitem" onclick={() => ((moreOpen = false), store.collapseAll())} data-testid="collapse-all"><Icon name="up" size={16} />{t('m.a.collapseAll')}<span class="kbd" style="margin-inline-start:auto">:</span></button>
+								<button role="menuitem" onclick={() => ((moreOpen = false), store.expandAll())} data-testid="expand-all"><Icon name="down" size={16} />{t('m.a.expandAll')}<span class="kbd" style="margin-inline-start:auto">{shown(keyOf(store.prefs.keys, 'expandAll')).join(' ')}</span></button>
+								<button role="menuitem" onclick={() => ((moreOpen = false), store.collapseAll())} data-testid="collapse-all"><Icon name="up" size={16} />{t('m.a.collapseAll')}<span class="kbd" style="margin-inline-start:auto">{shown(keyOf(store.prefs.keys, 'collapseAll')).join(' ')}</span></button>
 							{/if}
 							<button role="menuitem" onclick={() => ((moreOpen = false), void startFind())} data-testid="find-open"><Icon name="search" size={16} />{t('m.find.title')}<span class="kbd" style="margin-inline-start:auto">{isMac() ? '⌘F' : 'Ctrl+F'}</span></button>
 							{#if !store.solo}<button role="menuitem" onclick={() => ((moreOpen = false), store.openWindow(it.id))} data-testid="open-window"><Icon name="external" size={16} />{t('m.a.window')}</button>{/if}
@@ -604,7 +605,7 @@
 							{#if store.isMuted(it)}
 								<button role="menuitem" onclick={() => ((moreOpen = false), store.unmute(items))}><Icon name="bell" size={16} />{t('m.a.unmute')}</button>
 							{:else}
-								<button role="menuitem" onclick={() => ((moreOpen = false), store.mute(items))}><Icon name="bellOff" size={16} />{t('m.a.mute')}<span class="kbd" style="margin-inline-start:auto">M</span></button>
+								<button role="menuitem" onclick={() => ((moreOpen = false), store.mute(items))}><Icon name="bellOff" size={16} />{t('m.a.mute')}<span class="kbd" style="margin-inline-start:auto">{shown(keyOf(store.prefs.keys, 'mute')).join(' ')}</span></button>
 							{/if}
 							{#if last.from[0] && !isMe(last.from[0].email)}
 								{const who = $derived(last.from[0].name || last.from[0].email)}

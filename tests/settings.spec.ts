@@ -54,6 +54,71 @@ test('settings by category, and what a search finds', async () => {
 	await expect(dialog()).toHaveCount(0);
 });
 
+test('keys of one’s own: changed, swapped, kept and reset', async () => {
+	await page.goto('/mail');
+	await expect(rows().first()).toBeVisible();
+	const help = page.getByRole('dialog', { name: 'Keyboard shortcuts' });
+	const key = (id: string) => help.locator(`[data-key="${id}"]`);
+	const active = () => page.locator('.list .row.cursor, .list .row[aria-selected=true]').count();
+	await page.keyboard.press('?');
+	await expect(key('next')).toHaveText('J');
+	await shot('keys');
+	// Next takes a free key: J does nothing any more.
+	await key('next').click();
+	await expect(key('next')).toHaveText('Press a key …');
+	await page.keyboard.press('g');
+	await expect(help).toContainText('This key can’t be used here.');
+	await page.keyboard.press('w');
+	await expect(key('next')).toHaveText('W');
+	// Archive takes Reply's: they change places.
+	await key('archive').click();
+	await shot('keys-press');
+	await page.keyboard.press('r');
+	await expect(key('archive')).toHaveText('R');
+	await expect(key('reply')).toHaveText('E');
+	await expect(help).toContainText('“Reply” is now E.');
+	// Shift and a letter, and Esc leaves it as it is, with the help open.
+	await key('star').click();
+	await page.keyboard.press('Shift+S');
+	await expect(key('star')).toHaveText(/Shift\s*S/);
+	await key('mute').click();
+	await page.keyboard.press('Escape');
+	await expect(key('mute')).toHaveText('M');
+	await expect(help).toBeVisible();
+	await page.waitForTimeout(700);
+	await shot('keys-own');
+	await page.keyboard.press('Escape');
+	await expect(help).toHaveCount(0);
+	// They work, also after a reload.
+	await page.waitForTimeout(800);
+	await page.reload();
+	await expect(rows().first()).toBeVisible();
+	await expect(page.locator('.reader-empty, .pm').first()).toContainText('press W and K');
+	await page.keyboard.press('j');
+	await page.waitForTimeout(150);
+	expect(await active()).toBe(0);
+	await page.keyboard.press('w');
+	await expect.poll(active).toBeGreaterThan(0);
+	await page.keyboard.press('Enter');
+	await expect(page.locator('.reader-inner h1')).toBeVisible();
+	const n = await rows().count();
+	await page.keyboard.press('e');
+	await expect(page.locator('.compose').first()).toBeVisible();
+	expect(await rows().count()).toBe(n);
+	await page.goto('/mail');
+	await expect(rows().first()).toBeVisible();
+	// One by one, then all.
+	await page.keyboard.press('?');
+	await key('next').click();
+	await page.keyboard.press('Backspace');
+	await expect(key('next')).toHaveText('J');
+	await page.getByTestId('keys-reset').click();
+	await expect(key('archive')).toHaveText('E');
+	await expect(key('star')).toHaveText('S');
+	await expect(page.getByTestId('keys-reset')).toHaveCount(0);
+	await page.keyboard.press('Escape');
+});
+
 test('mail shortcuts rest while the settings are open', async () => {
 	await expect(rows().first()).toBeVisible();
 	const n = await rows().count();

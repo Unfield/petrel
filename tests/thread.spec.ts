@@ -1441,21 +1441,25 @@ test('the note about new mail says whose it is, and opens it', async () => {
 	const tag = randomUUID().slice(0, 4);
 	const send = (n: string) => deliver({ From: `Nora ${tag} <nora@example.test>`, To: 'sam@petrel.test', Subject: `Lunch ${n} ${tag}`, Date: new Date().toUTCString(), 'Message-ID': `<${randomUUID()}@example.test>` }, 'At noon?');
 	const note = page.locator('.toast.show.news');
+	// Tests running beside this one get mail in the same mailbox: when theirs
+	// comes at the same moment the note counts both, so ours is sent again.
+	const alone = (n: string) => expect(async () => {
+		await send(n);
+		await expect(note).toContainText(`Lunch ${n} ${tag}`, { timeout: 5000 });
+	}).toPass({ timeout: 20_000 });
 	await page.setViewportSize({ width: 390, height: 780 });
 	// From another folder: the inbox isn't what is loaded.
 	await page.goto('/mail?folder=archive');
 	await expect(page.locator('.list .row:not(.skeleton)').first()).toBeVisible();
 	await page.waitForTimeout(1000);
-	await send('one');
-	await expect(note).toContainText(`Nora ${tag}`, { timeout: 8000 });
-	await expect(note).toContainText(`Lunch one ${tag}`);
+	await alone('one');
+	await expect(note).toContainText(`Nora ${tag}`);
 	if (process.env.SHOTS) await (await page.waitForTimeout(300), page.screenshot({ path: `${process.env.SHOTS}/thread-news-phone.png` }));
 	const b = (await note.boundingBox())!;
 	expect(b.y + b.height).toBeLessThan(120);
 	expect([b.x >= 0, b.x + b.width <= 390]).toEqual([true, true]);
 	// The next one takes its place.
-	await send('next');
-	await expect(note).toContainText(`Lunch next ${tag}`, { timeout: 5000 });
+	await alone('next');
 	await note.getByRole('button', { name: 'Open' }).click();
 	await expect(page.locator('.subject-line')).toContainText(`Lunch next ${tag}`);
 	await expect(note).toHaveCount(0);
@@ -1464,9 +1468,9 @@ test('the note about new mail says whose it is, and opens it', async () => {
 	await expect(page.locator('.list .row:not(.skeleton)').first()).toBeVisible();
 	await page.waitForTimeout(1000);
 	await Promise.all([send('two'), send('three')]);
-	await expect(note).toContainText(/2 new emails|Lunch (two|three)/, { timeout: 8000 });
+	await expect(note).toContainText(/\d new emails|Lunch (two|three)/, { timeout: 8000 });
 	// Several, and the inbox is on screen: there is nothing to open.
-	await expect(note.getByRole('button', { name: 'Open' })).toHaveCount((await note.innerText()).includes('2 new emails') ? 0 : 1);
+	await expect(note.getByRole('button', { name: 'Open' })).toHaveCount(/\d new emails/.test(await note.innerText()) ? 0 : 1);
 	if (process.env.SHOTS) await (await page.waitForTimeout(300), page.screenshot({ path: `${process.env.SHOTS}/thread-news.png` }));
 });
 

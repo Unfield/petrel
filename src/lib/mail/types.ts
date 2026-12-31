@@ -1,5 +1,6 @@
 // The shapes the mail API sends (internal/app/views.go).
 
+import type { OwnKeys } from './keymap';
 import type { HolidayRegion } from './holidays';
 
 export type Address = { name?: string; email: string };
@@ -138,6 +139,7 @@ export type Prefs = {
 	holidays?: HolidayRegion; // whose public holidays the calendar shows (default none)
 	clock?: '12' | '24'; // hours of a day, 12 with AM and PM or 24 (default as the language has it)
 	weekStart?: 0 | 1 | 6; // the first day of a week: Sunday, Monday or Saturday (default as the language has it)
+	keys?: OwnKeys; // keys of one's own for what single keys do, as Gmail's custom shortcuts
 	keysOff?: boolean; // single keys such as E and R do nothing, as Gmail and Outlook offer
 	zone2?: string; // a second time zone beside the calendar's hours, as Outlook shows (IANA name)
 };

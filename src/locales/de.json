@@ -270,7 +270,7 @@
 		},
 		"reader": {
 			"empty": "Wähle eine Konversation zum Lesen",
-			"emptySub": "Tipp: Mit J und K bewegst du dich durch deine E-Mails.",
+			"emptySub": "Tipp: Mit {next} und {prev} bewegst du dich durch deine E-Mails.",
 			"loading": "Wird geladen…"
 		},
 		"imgBlocked": "Externe Bilder sind zum Schutz deiner Privatsphäre ausgeblendet.",
@@ -678,7 +678,14 @@
 			"click": "Klick",
 			"ccBcc": "Cc, Bcc",
 			"find": "In der Unterhaltung suchen",
-			"composeApart": "In eigenem Fenster schreiben"
+			"composeApart": "In eigenem Fenster schreiben",
+			"change": "Taste ändern",
+			"press": "Taste drücken …",
+			"pressHint": "Drücke die neue Taste. Rücktaste für die übliche, Esc zum Abbrechen.",
+			"hint": "Klicke auf eine Taste, um sie zu ändern.",
+			"reset": "Tasten zurücksetzen",
+			"notThis": "Diese Taste geht hier nicht.",
+			"swapped": "„{name}“ liegt jetzt auf {key}."
 		},
 		"snoozed": "Zurückgestellt",
 		"labels": "Labels",

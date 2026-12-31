@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { plainKey } from './keymap';
 	import { brand as brandName } from '$lib/brand.svelte';
 	import { fromMailto } from './mailto';
 	import { goto, i18n, t } from '@ternkit/tern';
@@ -581,10 +582,12 @@
 		// Turned off in the settings: letters and signs do nothing, while
 		// arrows, Enter, Delete and Space still work.
 		if (store.prefs.keysOff && e.key.length === 1 && e.key !== ' ') return;
+		// By the user's own keys, what Petrel calls it.
+		const key = plainKey(store.prefs.keys, e.key);
 		// The calendar has its own; g and ? work everywhere.
 		if (store.view === 'calendar' && !prefix && e.key !== 'g' && e.key !== '?') return store.calKeys?.(e);
 		// Contacts have theirs, and files none for a message out of sight.
-		if ((store.view === 'contacts' || store.view === 'files') && !prefix && e.key !== 'g' && (store.viewKeys?.(e) || !['c', 'z', '/', '?'].includes(e.key))) return;
+		if ((store.view === 'contacts' || store.view === 'files') && !prefix && e.key !== 'g' && (store.viewKeys?.(e) || !['c', 'z', '/', '?'].includes(key))) return;
 		// Enter on a button presses it.
 		if (e.key === 'Enter' && el.closest?.('button, a, summary, [role=button]')) return;
 		if (!prefix && page(e)) return;
@@ -674,7 +677,7 @@
 			prefixTimer = setTimeout(() => (prefix = ''), 1500);
 			return;
 		}
-		const fn = keys[e.key];
+		const fn = keys[key];
 		if (fn) {
 			e.preventDefault();
 			fn();

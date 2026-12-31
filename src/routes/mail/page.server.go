@@ -3,10 +3,12 @@ package mailapp
 
 import (
 	"encoding/json"
+	"maps"
 	"net/url"
 	"regexp"
 	"slices"
 	"time"
+	"unicode/utf8"
 
 	"github.com/Unfield/Tern/accounts"
 	"github.com/Unfield/Tern/kit"
@@ -103,6 +105,8 @@ type Prefs struct {
 	WeekStart *int   `json:"weekStart,omitempty"`
 	// Single keys such as E and R do nothing.
 	KeysOff bool `json:"keysOff,omitempty"`
+	// Keys of the user's own for what single keys do, by their names in keymap.ts.
+	Keys map[string]string `json:"keys,omitempty"`
 	// A second time zone beside the calendar's hours, as Outlook shows (IANA name).
 	Zone2 string `json:"zone2,omitempty"`
 	// What swiping a row does on a phone: archive, trash, read, star or none.
@@ -205,6 +209,7 @@ func readPrefs(ctx *kit.Ctx, userID int64) Prefs {
 	}
 	p.ListW = min(max(p.ListW, 300), 900)
 	p.ListH = min(max(p.ListH, 22), 75)
+	maps.DeleteFunc(p.Keys, func(name, key string) bool { return len(name) > 20 || utf8.RuneCountInString(key) != 1 })
 	if p.Images == nil {
 		p.Images = []string{}
 	}

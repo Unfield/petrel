@@ -270,7 +270,7 @@
 		},
 		"reader": {
 			"empty": "Select a conversation to read it",
-			"emptySub": "Tip: press J and K to move through your mail.",
+			"emptySub": "Tip: press {next} and {prev} to move through your mail.",
 			"loading": "Loading…"
 		},
 		"imgBlocked": "Remote images are hidden to protect your privacy.",
@@ -678,7 +678,14 @@
 			"click": "Click",
 			"ccBcc": "Cc, Bcc",
 			"find": "Find in conversation",
-			"composeApart": "Compose in its own window"
+			"composeApart": "Compose in its own window",
+			"change": "Change key",
+			"press": "Press a key …",
+			"pressHint": "Press the new key. Backspace for the usual one, Esc to cancel.",
+			"hint": "Click a key to change it.",
+			"reset": "Reset keys",
+			"notThis": "This key can’t be used here.",
+			"swapped": "“{name}” is now {key}."
 		},
 		"snoozed": "Snoozed",
 		"labels": "Labels",
