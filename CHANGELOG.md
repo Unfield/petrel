@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- On a phone, Back closes what covers the page: a message being written, which is kept as a draft, the settings or the menu. It left the page below instead, unseen.
 - Tab goes from To to the subject. It stopped at Cc/Bcc, and the subject typed blind opened those fields instead.
 
 ## [0.45.0] - 2026-12-31

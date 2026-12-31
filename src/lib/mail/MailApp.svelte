@@ -5,7 +5,7 @@
 	import { AppBar, type AppBarApp } from '@ternkit/tern/ui';
 	import type { MenuItem } from '@ternkit/tern/ui';
 	import { icon } from './iconSnippet';
-	import { onMount, untrack } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { pushState, signOut } from '$lib/push';
 	import CalendarView from './CalendarView.svelte';
 	import ContactsView from './ContactsView.svelte';
@@ -110,6 +110,41 @@
 	$effect(() => {
 		store.dark = dark;
 	});
+	// On a phone, Back closes what covers the page, as in an app: writing (it
+	// is kept as a draft), the settings or the menu. Those get a step of their
+	// own in the history, taken back when they're closed another way.
+	const covered = $derived(mobile && (store.ui.settings || store.ui.drawer || store.composes.some((c) => !c.min)));
+	let uncover: ReturnType<typeof setTimeout> | undefined;
+	let returning = false;
+	const cover = () => history.state?.petrelCover || history.pushState({ ...history.state, petrelCover: true }, '', location.href);
+	$effect(() => {
+		if (!covered) return;
+		clearTimeout(uncover);
+		untrack(cover);
+		// A new page may have taken the step over by then.
+		return () => (uncover = setTimeout(() => {
+			if (location.pathname !== '/mail' || !history.state?.petrelCover) return;
+			returning = true;
+			history.back();
+		}));
+	});
+	/** Takes Back for what covers the page; false when nothing does. */
+	function closeCover(): boolean {
+		if (returning) {
+			// Closed already. What it changed meanwhile stays, such as an
+			// answered conversation now archived.
+			returning = false;
+			history.replaceState(history.state, '', store.href());
+			return true;
+		}
+		if (!covered || history.state?.petrelCover) return false;
+		if (store.ui.settings) store.ui.settings = false;
+		else if (store.ui.drawer) store.ui.drawer = false;
+		else window.dispatchEvent(new CustomEvent('petrel:closecompose', { detail: store.composes.findLast((c) => !c.min)?.key }));
+		// Another window below.
+		void tick().then(() => covered && cover());
+		return true;
+	}
 	const mod = isMac() ? '⌘' : 'Ctrl';
 	const hasAccounts = $derived(store.accounts.length > 0);
 
@@ -208,6 +243,7 @@
 		const onPop = (e: PopStateEvent) => {
 			if (location.pathname !== '/mail') return;
 			e.stopImmediatePropagation();
+			if (closeCover()) return;
 			store.fromURL(new URL(location.href));
 		};
 		addEventListener('popstate', onPop, true);

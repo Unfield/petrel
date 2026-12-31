@@ -789,8 +789,10 @@ export class MailStore {
 		// Only the address changes: the router would load the page again for
 		// each folder and message, and leave for the browser's error page
 		// without a connection. MailApp takes Back and Forward itself.
-		const state = { ...history.state };
-		if (push) history.pushState(state, '', href);
+		// The step for what covered the page (MailApp) becomes the new page's.
+		const { petrelCover, ...state } = history.state ?? {};
+		if (push && !petrelCover) history.pushState(state, '', href);
+		else if (!push && petrelCover) history.replaceState({ ...state, petrelCover }, '', href);
 		else history.replaceState(state, '', href);
 	}
 

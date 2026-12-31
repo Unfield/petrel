@@ -60,6 +60,55 @@ for (const width of [320, 390]) {
 	});
 }
 
+test('Back closes what covers the page, not the page below', async () => {
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.goto('/mail');
+	const reader = page.locator('.reader-head');
+	const compose = page.locator('.compose');
+	await page.getByText('Lena Fischer').first().click();
+	await expect(reader).toBeVisible();
+	const at = page.url();
+	expect(at).toContain('open=');
+	// Writing is kept as a draft, and the conversation is still there.
+	await page.getByRole('button', { name: 'Reply', exact: true }).last().click();
+	await expect(compose).toBeVisible();
+	await page.locator('.c-body').click();
+	await page.keyboard.type('On my way back');
+	await page.goBack();
+	await expect(compose).toHaveCount(0);
+	await expect(page.locator('.toast.show')).toContainText('Draft saved');
+	await expect(reader).toBeVisible();
+	expect(page.url()).toBe(at);
+	// Closed by its button, no step is left over: Back goes to the list.
+	await page.locator('.toast.show').getByRole('button', { name: 'Undo' }).click();
+	await expect(compose).toBeVisible();
+	await compose.getByRole('button', { name: 'Discard draft' }).click();
+	await expect(compose).toHaveCount(0);
+	await expect.poll(() => page.evaluate(() => !!history.state?.petrelCover)).toBe(false);
+	await expect(reader).toBeVisible();
+	await page.goBack();
+	await expect(reader).toHaveCount(0);
+	await expect(page.locator('.list .row:not(.skeleton)').first()).toBeVisible();
+	// The menu and the settings, too.
+	const menu = page.locator('.drawer-open');
+	await page.getByRole('button', { name: 'Open navigation' }).first().click();
+	await expect(menu).toHaveCount(1);
+	await page.goBack();
+	await expect(menu).toHaveCount(0);
+	await page.locator('button[title*="ettings"]').first().click();
+	await expect(page.locator('.settings')).toBeVisible();
+	await page.goBack();
+	await expect(page.locator('.settings')).toHaveCount(0);
+	// A folder chosen in the menu takes one step back, not two.
+	await page.getByRole('button', { name: 'Open navigation' }).first().click();
+	await page.locator('.sidebar').getByText('Sent', { exact: true }).first().click();
+	await expect(page).toHaveURL(/folder=sent/);
+	await expect(menu).toHaveCount(0);
+	await page.goBack();
+	await expect(page).toHaveURL(/\/mail$/);
+	await expect(page.locator('.list-head')).toContainText('Inbox');
+});
+
 test('writing on a wide screen: nothing is cut off', async () => {
 	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.goto('/mail');

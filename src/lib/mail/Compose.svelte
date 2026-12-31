@@ -84,6 +84,8 @@
 		if (store.unsaved.delete(me)) changed();
 		const focus = (e: Event) => (e as CustomEvent<number>).detail === me && (writeOn(), root?.scrollIntoView({ block: 'nearest' }));
 		addEventListener('petrel:focuscompose', focus);
+		const back = (e: Event) => (e as CustomEvent<number>).detail === me && void close();
+		addEventListener('petrel:closecompose', back);
 		const elsewhere = (e: Event) => (e as CustomEvent<number>).detail === me && changed();
 		addEventListener('petrel:draftchanged', elsewhere);
 		const quote = (e: Event) => {
@@ -99,6 +101,7 @@
 		if (inline) requestAnimationFrame(() => root?.scrollIntoView({ block: 'nearest' }));
 		if (!min) start();
 		return () => {
+			removeEventListener('petrel:closecompose', back);
 			removeEventListener('petrel:focuscompose', focus);
 			removeEventListener('petrel:draftchanged', elsewhere);
 			removeEventListener('petrel:quote', quote);
