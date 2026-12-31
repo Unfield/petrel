@@ -1263,6 +1263,62 @@ test('PowerPoint files open in Petrel, slide by slide', async () => {
 	await page.keyboard.press('Escape');
 });
 
+test('attachments are taken out of a message, and come back', async () => {
+	const part = (name: string, data: string) => `--p\nContent-Type: text/csv; name="${name}"\nContent-Disposition: attachment; filename="${name}"\n\n${data}\n`;
+	const subject = `Heavy ${tag}`;
+	const text = 'All the numbers are in the files.';
+	await deliver(
+		{ From: PEOPLE[0], To: 'sam@petrel.test', Subject: subject, 'Message-ID': `<heavy-${tag}@office.test>`, Date: new Date().toUTCString(), 'MIME-Version': '1.0', 'Content-Type': 'multipart/mixed; boundary=p' },
+		`--p\nContent-Type: text/plain\n\n${text}\n${part('one.csv', '1;1')}${part('two.csv', '2;2')}${part('three.csv', '3;3')}--p--\n`
+	);
+	await page.goto('/mail');
+	await rows().filter({ hasText: subject }).click();
+	const files = page.locator('.att .att-name');
+	const read = () => page.frameLocator('.msg-body iframe').first().locator('body');
+	const toast = page.locator('.toast.show:not(.news)');
+	const yes = () => page.getByTestId('ask').getByRole('button', { name: 'Remove', exact: true }).click();
+	await expect(files).toHaveText(['one.csv', 'two.csv', 'three.csv']);
+	// One of them, by its bin.
+	await page.locator('.att-box', { hasText: 'two.csv' }).hover();
+	await shot('strip-tile');
+	await page.getByRole('button', { name: 'Remove two.csv from the Message' }).click();
+	await expect(page.getByTestId('ask')).toContainText('Remove “two.csv” from this message?');
+	await shot('strip-ask');
+	await yes();
+	await expect(files).toHaveText(['one.csv', 'three.csv']);
+	await expect(toast).toContainText('Attachment removed');
+	await expect(read()).toContainText(text);
+	await expect(rows().filter({ hasText: subject })).toHaveCount(1);
+	// What is left still opens.
+	const url = await page.locator('.att', { hasText: 'three.csv' }).getAttribute('href');
+	expect((await (await page.request.get(url!)).text()).trim()).toBe('3;3');
+	// The original waits in the trash; Undo takes it out again, and the copy goes.
+	const inTrash = async () => ((await (await page.request.get('/api/mail/messages?account=all&mailbox=trash&limit=50')).json()) as { messages: { subject: string }[] }).messages.filter((m) => m.subject === subject).length;
+	expect(await inTrash()).toBe(1);
+	await toast.getByRole('button', { name: 'Undo' }).click();
+	await expect(files).toHaveText(['one.csv', 'two.csv', 'three.csv']);
+	await expect.poll(inTrash).toBe(0);
+	await page.waitForTimeout(900);
+	await expect(rows().filter({ hasText: subject })).toHaveCount(1);
+	// All of them, from the menu.
+	await page.getByRole('region', { name: 'Reading pane' }).getByTestId('message-menu').last().click();
+	await shot('strip-menu');
+	await page.getByTestId('strip-all').click();
+	await expect(page.getByTestId('ask')).toContainText('Remove all 3 attachments from this message?');
+	await yes();
+	await expect(files).toHaveCount(0);
+	await expect(read()).toContainText(text);
+	await page.waitForTimeout(900);
+	await expect(rows().filter({ hasText: subject })).toHaveCount(1);
+	await shot('strip-done');
+	// Also after a reload: it is so on the server.
+	await page.reload();
+	await expect(read()).toContainText(text);
+	await expect(files).toHaveCount(0);
+	const { messages } = await (await page.request.get('/api/mail/messages?account=all&mailbox=trash&limit=50')).json();
+	await page.request.post('/api/mail/actions', { headers: { origin: new URL(page.url()).origin }, data: { action: 'delete', ids: messages.filter((m: { subject: string }) => m.subject === subject).map((m: { id: string }) => m.id) } });
+});
+
 test('files go to the provider’s picker from wherever they are shown', async () => {
 	const part = (name: string, type: string, data: string) => `--p\nContent-Type: ${type}; name="${name}"\nContent-Disposition: attachment; filename="${name}"\n\n${data}\n`;
 	const inner = `From: Tom Becker <tom@office.test>\nTo: mira@office.test\nSubject: Inside ${tag}\nMIME-Version: 1.0\nContent-Type: multipart/mixed; boundary=q\n\n--q\nContent-Type: text/plain\n\nInner text.\n--q\nContent-Type: text/csv; name="innen.csv"\nContent-Disposition: attachment; filename="innen.csv"\n\na;b\n--q\nContent-Type: application/pdf; name="innen.pdf"\nContent-Disposition: attachment; filename="innen.pdf"\n\n%PDF-1.4\n--q--\n`;

@@ -1305,6 +1305,15 @@
 			"next": "Next",
 			"prev": "Previous",
 			"close": "Close"
+		},
+		"st": {
+			"menu": "Remove Attachments",
+			"one": "Remove {name} from the Message",
+			"ask": "Remove “{name}” from this message?",
+			"askAll": "Remove {n, plural, one {# attachment} other {all # attachments}} from this message?",
+			"note": "The message stays without it. The original goes to Trash, where it takes up space until Trash is emptied.",
+			"yes": "Remove",
+			"done": "{n, plural, one {Attachment removed} other {# attachments removed}}"
 		}
 	},
 	"e": {
@@ -1442,7 +1451,8 @@
 		"bookOff": "This booking has already been cancelled.",
 		"bookPast": "This booking has already started.",
 		"sweepDays": "Choose after how many days the mail goes.",
-		"sweepMany": "That’s as many senders as Petrel can keep sweeping. Stop one first, in Settings › Mailboxes."
+		"sweepMany": "That’s as many senders as Petrel can keep sweeping. Stop one first, in Settings › Mailboxes.",
+		"cantStrip": "The attachments can’t be removed from this message."
 	},
 	"acc": {
 		"settings": {

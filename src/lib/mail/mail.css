@@ -401,6 +401,12 @@ body:has(.drag-badge) .cat-tab, .cat-tab.drop-hover { transition: background .1s
 .atts { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px 20px; padding-inline-start: 68px; }
 .att { display: flex; align-items: center; gap: 10px; border: 1px solid var(--border); border-radius: 12px; padding: 8px 14px 8px 8px; min-width: 210px; max-width: 280px; cursor: pointer; background: var(--surface); color: inherit; text-decoration: none; }
 .att:hover { background: var(--surface-2); }
+/* Taking a file out: shown on its tile when that is pointed at. */
+.att-box { position: relative; display: flex; max-width: 100%; }
+.att-x { position: absolute; inset-block-start: 50%; inset-inline-end: 8px; translate: 0 -50%; width: 28px; height: 28px; border-radius: 8px; background: var(--surface); border: 1px solid var(--border); color: var(--text-2); opacity: 0; transition: opacity .12s; }
+.att-x:hover { color: var(--danger); }
+.att-box:hover .att-x, .att-x:focus-visible { opacity: 1; }
+@media (hover: none) { .att-x { display: none; } }
 .att-ic { width: 36px; height: 36px; border-radius: 9px; display: grid; place-items: center; font-size: 9.5px; font-weight: 800; color: #fff; background: #d0353b; flex: none; letter-spacing: .03em; }
 .att-ic.img { background: #8e4ec6; } .att-ic.doc { background: #3565ee; }
 .att-name { font-weight: 600; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

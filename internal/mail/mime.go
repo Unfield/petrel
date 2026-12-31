@@ -32,6 +32,7 @@ type parsed struct {
 	bounce      *Bounce // a delivery report: whom a message didn't reach
 	attachments []Attachment
 	parts       map[string]*partRef
+	paths       map[string][]int // where each attachment is in the message
 }
 
 type partRef struct {
@@ -57,7 +58,7 @@ func parse(r io.Reader, keepBodies bool) (*parsed, error) {
 		return nil, err
 	}
 	e = repaired(e)
-	p := &parsed{header: gomail.Header{Header: e.Header}, parts: map[string]*partRef{}}
+	p := &parsed{header: gomail.Header{Header: e.Header}, parts: map[string]*partRef{}, paths: map[string][]int{}}
 	n, none := 0, unnamed{}
 	// A message can come in pieces, such as text, a photo and more text: all
 	// of it is read, not only up to the photo.
@@ -154,6 +155,7 @@ func parse(r io.Reader, keepBodies bool) (*parsed, error) {
 		}
 		a := Attachment{ID: id, Name: name, Type: ct, Size: int64(len(body)), CID: cid, Inline: inline}
 		p.attachments = append(p.attachments, a)
+		p.paths[id] = slices.Clone(path)
 		if keepBodies {
 			p.parts[id] = &partRef{att: a, body: body}
 		}

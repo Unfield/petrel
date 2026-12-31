@@ -2878,6 +2878,57 @@ export class MailStore {
 		else this.notify(t(toast), undo);
 	}
 
+	/** Takes files out of a message, as Outlook's "Remove attachment": a copy
+	 * without them takes its place, and the original goes to the trash. */
+	async strip(m: Summary, files: Attachment[]) {
+		if (!files.length || this.stripping) return;
+		if (!(await ask(files.length === 1 ? t('m.st.ask', { name: files[0].name }) : t('m.st.askAll', { n: files.length }), { note: t('m.st.note'), yes: t('m.st.yes'), danger: true }))) return;
+		this.stripping = m.id;
+		const change = this.#change([m.id], 'trash', {});
+		const drop = () => (this.#changes = this.#changes.filter((c) => c !== change));
+		try {
+			const res = await post<{ id: string; original: string }>('/api/mail/strip', { id: m.id, files: files.map((f) => f.id) });
+			change.over = ++this.#clock;
+			setTimeout(drop, 60_000);
+			await this.load(res.id);
+			this.#swap(m.id, { ...m, ...this.full.get(res.id), id: res.id });
+			this.notify(t('m.st.done', { n: files.length }), async () => {
+				try {
+					const moved = await this.#act([res.original], 'move', m.mailboxId);
+					const id = moved[res.original] ?? res.original;
+					await this.load(id);
+					this.#swap(res.id, { ...m, id });
+					await this.#act([res.id], 'delete');
+				} catch (e) {
+					this.#failed(e);
+				}
+				this.refreshSoon(400);
+			});
+		} catch (e) {
+			drop();
+			this.#failed(e);
+		} finally {
+			this.stripping = '';
+			this.refreshSoon(400);
+		}
+	}
+	/** The message whose files are being taken out. */
+	stripping = $state('');
+	/** One message takes the place of another, also in what is open. */
+	#swap(old: string, now: Summary) {
+		const put = (l: Summary[]) => l.filter((x) => x.id !== now.id).map((x) => (x.id === old ? now : x));
+		const has = (l: Summary[]) => l.some((x) => x.id === old);
+		if (this.expanded.has(old)) this.expanded.add(now.id);
+		if (has(this.messages)) this.messages = put(this.messages);
+		for (const l of this.#lists.values()) if (has(l.messages)) l.messages = put(l.messages);
+		for (const [k, l] of [...this.#threads]) if (has(l)) this.#threads.set(k, put(l));
+		if (this.opened && has(this.opened.msgs)) {
+			const msgs = put(this.opened.msgs);
+			this.opened = { id: this.opened.id === old ? now.id : this.opened.id, msgs, latest: this.opened.latest.id === old ? now : this.opened.latest };
+		}
+		if (this.openId === old) this.openId = now.id; // no conversations: one is its message
+	}
+
 	/** My votes, by message, as sent from here. */
 	votes = new SvelteMap<string, string>();
 

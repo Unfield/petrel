@@ -25,7 +25,7 @@
 	import SnoozeMenu from './SnoozeMenu.svelte';
 	import type { MailStore } from './store.svelte';
 	import type { Attachment, Message, Summary, DraggedPart } from './types';
-	import { PART_TYPE } from './types';
+	import { PART_TYPE, type Attachment as Att, type Summary as Sum } from './types';
 	import { display, escapeHTML, fmtAgo, fmtDay, fmtShort, fmtSize, locale, fileExt, readSize, inText, isMac } from './util';
 
 	// Messages shown with their own light colors in dark mode.
@@ -467,6 +467,13 @@
 
 	/** An attachment dragged out: to the desktop it's saved (in Chrome and
 	 * Edge), onto a message being written it's attached. */
+	/** The files that can be taken out of a message: not out of one that is
+	 * signed or sealed, and the original needs a trash to go to. */
+	function removable(m: Sum): Att[] {
+		const full = store.full.get(m.id);
+		if (!full || full.pgp || full.smime || m.mailboxRole === 'trash' || m.mailboxRole === 'drafts' || store.accountById(m.accountId)?.protocol === 'pop3') return [];
+		return full.attachments.filter((a) => !a.inline && !inText(full.body.html, a) && !(full.invite && a.type.startsWith('text/calendar')));
+	}
 	function dragPart(e: DragEvent, message: string, a: Attachment) {
 		if (!e.dataTransfer) return;
 		const type = a.type || 'application/octet-stream';
@@ -697,6 +704,7 @@
 											<hr />
 											{#if it.msgs.slice(i).some((x) => x.mailboxRole !== 'sent')}<button role="menuitem" onclick={() => unreadFrom(i)} data-testid="unread-from"><Icon name="mail" size={16} />{it.msgs.length > 1 ? t('m.r.unreadFrom') : t('m.a.unread')}</button>{/if}
 											{#if it.msgs.length > 1 && m.mailboxRole !== 'trash'}<button role="menuitem" onclick={() => ((menuFor = ''), store.trashMessage(m))} data-testid="trash-message"><Icon name="trash" size={16} />{t('m.r.trashMessage')}</button>{/if}
+											{#if removable(m).length}<button role="menuitem" onclick={() => ((menuFor = ''), store.strip(m, removable(m)))} data-testid="strip-all"><Icon name="clip" size={16} />{t('m.st.menu')}</button>{/if}
 											{#if store.reportable(m) && !isMe(m.from[0]?.email)}<button role="menuitem" onclick={() => ((menuFor = ''), store.report(m))} data-testid="report-message"><Icon name="alert" size={16} />{t('m.rp.report')}</button>{/if}
 											<hr />
 											<a role="menuitem" href="/mail/print?id={id}{imagesOn(m) ? '&images=1' : ''}" target="_blank" rel="noopener" onclick={() => (menuFor = '')}><Icon name="printer" size={16} />{t('m.r.print')}</a>
@@ -846,13 +854,15 @@
 											{/if}
 										</div>
 									{/if}
+									{const canStrip = $derived(removable(m).length > 0)}
 									<div class="atts">
 										{#each files as a (a.id)}
 											{const ext = $derived(fileExt(a.name))}
-											<a class="att" href={a.url + '&download=1'} download={a.name} title={shownAs(a) || a.type === 'message/rfc822' ? a.name : `${t('m.a.download')} ${a.name}`} onclick={(e) => show(a, files, e)} ondragstart={(e) => dragPart(e, m.id, a)} data-att={a.id}>
+											<span class="att-box"><a class="att" href={a.url + '&download=1'} download={a.name} title={shownAs(a) || a.type === 'message/rfc822' ? a.name : `${t('m.a.download')} ${a.name}`} onclick={(e) => show(a, files, e)} ondragstart={(e) => dragPart(e, m.id, a)} data-att={a.id}>
 												<span class={['att-ic', { img: a.type.startsWith('image/'), doc: !a.type.startsWith('image/') && a.type !== 'application/pdf' }]}>{#if ext}{ext}{:else}<Icon name="file" size={16} />{/if}</span>
 												<span style="min-width:0"><div class="att-name">{a.name}</div><div class="att-size">{fmtSize(a.size)}</div></span>
 											</a>
+											{#if canStrip}<button class="icon-btn att-x" onclick={() => store.strip(m, [a])} disabled={!!store.stripping} title={t('m.st.one', { name: a.name })} aria-label={t('m.st.one', { name: a.name })} data-testid="strip-one"><Icon name="trash" size={15} /></button>{/if}</span>
 											{#if editable(a.name)}
 												<button class="btn sm" onclick={() => editCopy(store, a)} title={t('m.r.editCopyHint')} data-testid="edit-in-picker"><Icon name="edit" size={14} />{t('m.r.editCopy', { x: filePicker.name })}</button>
 											{/if}

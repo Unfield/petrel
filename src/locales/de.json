@@ -1305,6 +1305,15 @@
 			"next": "Weiter",
 			"prev": "Zurück",
 			"close": "Schließen"
+		},
+		"st": {
+			"menu": "Anhänge entfernen",
+			"one": "{name} aus der Nachricht entfernen",
+			"ask": "„{name}“ aus dieser Nachricht entfernen?",
+			"askAll": "{n, plural, one {# Anhang} other {Alle # Anhänge}} aus dieser Nachricht entfernen?",
+			"note": "Die Nachricht bleibt ohne Anhang erhalten. Das Original kommt in den Papierkorb und belegt Platz, bis er geleert wird.",
+			"yes": "Entfernen",
+			"done": "{n, plural, one {Anhang entfernt} other {# Anhänge entfernt}}"
 		}
 	},
 	"e": {
@@ -1442,7 +1451,8 @@
 		"bookOff": "Diese Buchung ist schon abgesagt.",
 		"bookPast": "Dieser Termin hat schon begonnen.",
 		"sweepDays": "Wähle, nach wie vielen Tagen die E-Mails verschwinden.",
-		"sweepMany": "Mehr Absender kann Petrel nicht aufräumen. Beende erst einen, unter Einstellungen › Postfächer."
+		"sweepMany": "Mehr Absender kann Petrel nicht aufräumen. Beende erst einen, unter Einstellungen › Postfächer.",
+		"cantStrip": "Aus dieser Nachricht lassen sich die Anhänge nicht entfernen."
 	},
 	"acc": {
 		"settings": {
