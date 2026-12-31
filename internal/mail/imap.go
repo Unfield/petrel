@@ -507,6 +507,9 @@ func (p *imapProvider) summaries(cl *imapclient.Client, name string, uids []imap
 		}
 		pr, _ := parse(bytes.NewReader(raw), false)
 		s := p.summary(name, m, pr)
+		if s.Preview == "" && pr != nil && slices.ContainsFunc(pr.attachments, isPacked) {
+			s.Preview = rawPreview(raw)
+		}
 		s.Size = m.RFC822Size
 		out = append(out, s)
 	}
@@ -515,7 +518,8 @@ func (p *imapProvider) summaries(cl *imapclient.Client, name string, uids []imap
 
 // longStarts gets more of those messages whose beginning says too little: a
 // header with a hundred recipients fills it alone, which hides what
-// conversation it belongs to, and a newsletter's styles hide its text.
+// conversation it belongs to, a newsletter's styles hide its text, and a
+// signed message can come whole in a file.
 func (p *imapProvider) longStarts(cl *imapclient.Client, msgs []*imapclient.FetchMessageBuffer) (map[imap.UID][]byte, error) {
 	var uids []imap.UID
 	for _, m := range msgs {
@@ -526,7 +530,8 @@ func (p *imapProvider) longStarts(cl *imapclient.Client, msgs []*imapclient.Fetc
 		whole := bytes.Contains(raw, []byte("\r\n\r\n"))
 		if whole {
 			pr, _ := parse(bytes.NewReader(raw), false)
-			if pr == nil || pr.html == "" || listPreview(pr.text, pr.html, 200) != "" {
+			packed := pr != nil && slices.ContainsFunc(pr.attachments, isPacked)
+			if pr == nil || (pr.html == "" && !packed) || listPreview(pr.text, pr.html, 200) != "" {
 				continue
 			}
 		}

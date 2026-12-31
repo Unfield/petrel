@@ -38,7 +38,7 @@ func (p *jmapProvider) Thread(ctx context.Context, id string) ([]Summary, error)
 		}, "t"},
 		invocation{"Email/get", map[string]any{
 			"accountId": acc, "properties": append(append([]string{}, summaryProps...), "attachments"),
-			"bodyProperties": []string{"name", "type", "disposition", "cid"},
+			"bodyProperties": []string{"name", "type", "disposition", "cid", "blobId"},
 			"#ids":           map[string]any{"resultOf": "t", "name": "Thread/get", "path": "/list/*/emailIds"},
 		}, "g"},
 	)
@@ -55,14 +55,17 @@ func (p *jmapProvider) Thread(ctx context.Context, id string) ([]Summary, error)
 	for _, b := range boxes {
 		hidden[b.ID] = b.Role == RoleTrash || b.Role == RoleJunk || b.Role == RoleDrafts
 	}
-	out := []Summary{}
+	out, byID := []Summary{}, map[string]*jmapEmail{}
 	for i := range gr.List {
+		byID[gr.List[i].ID] = &gr.List[i]
 		if s := gr.List[i].summary(); s.ID == id || !hidden[s.MailboxID] {
 			out = append(out, s)
 		}
 	}
 	SortSummaries(out, SortOldest)
-	return out[max(0, len(out)-maxThread):], nil
+	out = out[max(0, len(out)-maxThread):]
+	p.previews.fill(ctx, p, out, byID)
+	return out, nil
 }
 
 func (p *imapProvider) Thread(ctx context.Context, id string) ([]Summary, error) {

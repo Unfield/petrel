@@ -110,6 +110,9 @@ var reCID = regexp.MustCompile(`(?i)(["'(=\s])cid:([^"'\s>)]+)`)
 // unpack puts what a message's containers hold in their place.
 func unpack(m *Message, open openFunc) {
 	unpackIn(m, open, 0, &allowance{maxFiles, maxContainers, maxUnpacked})
+	if m.Preview == "" {
+		m.Preview = listPreview(m.Text, m.HTML, 200)
+	}
 }
 
 func unpackIn(m *Message, open openFunc, depth int, left *allowance) {

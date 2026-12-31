@@ -1911,3 +1911,38 @@ test('a series changes on every day at once, and is as before if it cannot be sa
 	await expect(on(1)).toContainText('9:00 AM');
 	await page.unroute('**/api/cal/event');
 });
+
+test('two events moved one after the other both stay where they were put', async () => {
+	const calendars = (await (await page.request.get('/api/cal/calendars')).json()) as { id: string }[];
+	const [a, b] = [`First ${tag}`, `Second ${tag}`];
+	for (const [title, day] of [[a, 3], [b, 5]] as const) expect((await page.request.post('/api/cal/event', { data: { id: '', calendar: calendars[0].id, title, start: new Date(2027, 7, day, 9), end: new Date(2027, 7, day, 10), allDay: false, location: '', description: '', repeat: '' } })).ok()).toBe(true);
+	await page.goto('/mail?view=calendar&date=2027-08-04');
+	await expect(page.locator('.cal-head .spinner')).toBeHidden();
+	const held: (() => void)[] = [];
+	await page.route('**/api/cal/event', async (r) => (await new Promise<void>((go) => held.push(go)), r.continue()));
+	const down = async (title: string) => {
+		const x = (await ev(title).boundingBox())!;
+		await page.mouse.move(x.x + 15, x.y + 12);
+		await page.mouse.down();
+		await page.mouse.move(x.x + 15, x.y + 12 + 2 * HOUR, { steps: 5 });
+		await page.mouse.up();
+		await expect(ev(title)).toContainText('11:00 AM');
+	};
+	await down(a);
+	await down(b);
+	await expect.poll(() => held.length).toBe(2);
+	// The first is saved, and the calendar read again: without the second.
+	const list = page.waitForResponse((x) => x.url().includes('/api/cal/events?'));
+	held[0]();
+	await (await list).finished();
+	await expect(page.locator('.cal-head .spinner')).toBeHidden();
+	await page.waitForTimeout(150);
+	expect(await ev(b).innerText()).toContain('11:00 AM');
+	await expect(ev(a)).toContainText('11:00 AM');
+	const last = page.waitForResponse('**/api/cal/event');
+	held[1]();
+	expect((await last).ok()).toBe(true);
+	await page.unrouteAll({ behavior: 'wait' });
+	await page.reload();
+	for (const x of [a, b]) await expect(ev(x)).toContainText('11:00 AM');
+});

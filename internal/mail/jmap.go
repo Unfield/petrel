@@ -29,6 +29,8 @@ type jmapProvider struct {
 
 	mu      sync.Mutex
 	session *jmapSession
+
+	previews previews
 }
 
 type jmapSession struct {
@@ -672,6 +674,7 @@ func (p *jmapProvider) query(ctx context.Context, q Query) (Page, error) {
 			page.Messages = append(page.Messages, s)
 		}
 	}
+	p.previews.fill(ctx, p, page.Messages, byID)
 	return page, nil
 }
 

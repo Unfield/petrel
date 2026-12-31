@@ -209,8 +209,11 @@ func (p *pop3Provider) Query(ctx context.Context, q Query) (Page, error) {
 			}
 			var raw bytes.Buffer
 			_ = e.WriteTo(&raw)
-			pr, _ := parse(&raw, false)
+			pr, _ := parse(bytes.NewReader(raw.Bytes()), false)
 			s := p.summary(id.UID, pr, f)
+			if s.Preview == "" && pr != nil && slices.ContainsFunc(pr.attachments, isPacked) {
+				s.Preview = rawPreview(raw.Bytes())
+			}
 			q.Tabs.sort(&s)
 			if !q.meets(s) {
 				continue

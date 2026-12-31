@@ -408,7 +408,7 @@ test('a sender’s mail is swept: all but the newest, the old, or all with what 
 	await shot('sweep-settings');
 	await kept30.getByRole('button', { name: 'Stop' }).click();
 	await expect(kept30).toHaveCount(0);
-	expect(await standing()).toHaveLength(0);
+	await expect.poll(standing).toHaveLength(0);
 	await page.goto('/mail');
 	await expect(all).toHaveCount(5);
 	// All of it, and what comes: a filter, gone again with Undo.

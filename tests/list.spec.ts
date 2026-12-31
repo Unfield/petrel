@@ -384,7 +384,8 @@ test('a double click opens a conversation in its own window', async () => {
 	await win.reload();
 	await expect(win.locator('h1')).toHaveText(subject);
 	const closed = win.waitForEvent('close');
-	await win.keyboard.press('#');
+	// It closes on the key going down, before Playwright lets go of it.
+	await win.keyboard.press('#').catch((e: Error) => { if (!/closed/.test(e.message)) throw e; });
 	await closed;
 	await page.goto('/mail?folder=trash');
 	await expect(rows().filter({ hasText: subject })).toHaveCount(1);

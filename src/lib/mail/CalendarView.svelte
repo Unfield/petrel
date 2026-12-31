@@ -402,7 +402,7 @@
 			const gone = store.removing.filter((r) => r.done);
 			const list = await store.loadEvents(range.from, range.to);
 			if (n !== seq) return;
-			events = list;
+			events = [...unsaved].reduce((l, apply) => apply(l), list);
 			// What was deleted before this isn't in the list any more.
 			if (gone.length) store.removing = store.removing.filter((r) => !gone.includes(r));
 		} catch (e) {
@@ -717,8 +717,8 @@
 		const scope = await scopeFor(e);
 		if (scope === null) return;
 		const back = !e.occurrence || scope === 'this' ? () => void persist({ ...was, rule: undefined }, scope, undefined, true).then(load) : undefined;
-		const undo = ahead(touched(e, scope), (x) => ({ tint, color: tint || calOf(x.calendar)?.color || x.color }));
-		if (!(await persist({ ...was, tint, rule: undefined }, scope, back, true))) undo();
+		const done = ahead(touched(e, scope), (x) => ({ tint, color: tint || calOf(x.calendar)?.color || x.color }));
+		done(await persist({ ...was, tint, rule: undefined }, scope, back, true));
 		load();
 	}
 
@@ -831,12 +831,25 @@
 		}
 		return { start: start.toISOString(), end: end.toISOString() };
 	}
-	/** Changes events on screen before they are saved; the function given back
-	 * takes that back. */
-	function ahead(list: CalEvent[], change: (x: CalEvent) => Partial<CalEvent>): () => void {
+	/** Changes on screen that aren't saved yet. A list that comes meanwhile,
+	 * after another change, doesn't know of them. */
+	const unsaved = new Set<(l: CalEvent[]) => CalEvent[]>();
+	/** Changes events on screen before they are saved. To be called once that
+	 * is done, or has failed: then they are as they were. */
+	function ahead(list: CalEvent[], change: (x: CalEvent) => Partial<CalEvent>): (ok: boolean) => void {
 		const old = new Map(list.map((x) => [keyOf(x), x]));
-		events = events.map((x) => (old.has(keyOf(x)) ? { ...x, ...change(x) } : x));
-		return () => (events = events.map((x) => old.get(keyOf(x)) ?? x));
+		const same = (a: CalEvent, b: CalEvent) => +new Date(a.start) === +new Date(b.start) && +new Date(a.end) === +new Date(b.end) && a.allDay === b.allDay && (a.tint ?? '') === (b.tint ?? '');
+		const apply = (l: CalEvent[]) =>
+			l.map((x) => {
+				const o = old.get(keyOf(x));
+				return o && same(o, x) ? { ...x, ...change(x) } : x;
+			});
+		events = apply(events);
+		unsaved.add(apply);
+		return (ok) => {
+			unsaved.delete(apply);
+			if (!ok) events = events.map((x) => old.get(keyOf(x)) ?? x);
+		};
 	}
 	/** How an event as edited will look in the calendar. */
 	function asEvent(ed: Edit): CalEvent {
@@ -1073,13 +1086,13 @@
 	async function move(e: CalEvent, start: Date, end: Date, allDay = e.allDay) {
 		const scope = await scopeFor(e);
 		if (scope === null) return;
-		const undo = ahead(touched(e, scope), (x) => ({ allDay, ...shifted(x, [new Date(e.start), new Date(e.end)], [start, end], allDay) }));
+		const done = ahead(touched(e, scope), (x) => ({ allDay, ...shifted(x, [new Date(e.start), new Date(e.end)], [start, end], allDay) }));
 		const back = async () => {
 			put(e, new Date(e.start), new Date(e.end), e.allDay);
 			await persist({ ...toEdit(e), rule: undefined }, scope);
 			load();
 		};
-		if (!(await persist(toEdit({ ...e, rule: undefined, allDay, focus: e.focus && !allDay, start: start.toISOString(), end: end.toISOString() }), scope, !e.occurrence || scope === 'this' ? () => void back() : undefined))) undo();
+		done(await persist(toEdit({ ...e, rule: undefined, allDay, focus: e.focus && !allDay, start: start.toISOString(), end: end.toISOString() }), scope, !e.occurrence || scope === 'this' ? () => void back() : undefined));
 		load();
 	}
 	/** Shows an event at another time, before it is saved there. */

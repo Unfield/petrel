@@ -1426,8 +1426,10 @@ test('files go to the provider’s picker from wherever they are shown', async (
 test('the card over a name shows what the contacts say', async () => {
 	const data = { was: '', email: 'bookings@skyline-travel.test', name: 'Skyline Bookings', phone: '+49 40 555', company: 'Skyline', notes: 'Ask for Jo', groups: [], more: { phones: ['+49 170 556'], title: 'Travel desk', address: 'Am Kai 3\n20457 Hamburg', website: '' } };
 	expect((await page.request.post('/api/contacts/list', { data })).ok()).toBe(true);
+	const subject = `Your seats ${tag}`;
+	await deliver({ From: 'Skyline Travel <bookings@skyline-travel.test>', To: 'sam@petrel.test', Subject: subject, Date: new Date().toUTCString(), 'Message-ID': `<${randomUUID()}@skyline-travel.test>` }, 'Row 12.');
 	await page.goto('/mail');
-	await page.locator('.row', { hasText: 'Skyline Travel' }).first().click();
+	await rows().filter({ hasText: subject }).click();
 	await page.locator('.pc-trigger').first().hover();
 	const card = page.getByTestId('person-card');
 	for (const x of ['Skyline Bookings', 'Travel desk', 'Skyline', '+49 40 555', '+49 170 556', '20457 Hamburg', 'Ask for Jo', 'Show in contacts']) await expect(card).toContainText(x);
