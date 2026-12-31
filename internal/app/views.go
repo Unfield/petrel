@@ -82,8 +82,10 @@ type MessageView struct {
 	Body        mail.Body         `json:"body"`
 	Unsubscribe *mail.Unsubscribe `json:"unsubscribe,omitempty"`
 	PGP         *PGPView          `json:"pgp,omitempty"`
-	Invite      *InviteView       `json:"invite,omitempty"`
-	Receipt     *ReceiptView      `json:"receipt,omitempty"`
+	// SMIME: "encrypted" when it is so with S/MIME, which Petrel can't open.
+	SMIME   string       `json:"smime,omitempty"`
+	Invite  *InviteView  `json:"invite,omitempty"`
+	Receipt *ReceiptView `json:"receipt,omitempty"`
 	// Reaction: the message is an emoji reaction, this one.
 	Reaction string `json:"reaction,omitempty"`
 	// ReadReceipt: the message says the one it answers was read.

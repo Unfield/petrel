@@ -481,6 +481,9 @@ func (m *MailAccounts) message(ctx context.Context, userID int64, message string
 	if !peek {
 		m.keepAutocrypt(ctx, userID, msg)
 	}
+	if msg.SMIMEEncrypted {
+		v.SMIME = "encrypted"
+	}
 	m.openPGP(ctx, userID, p, id, msg, v, message)
 	me := []string{}
 	if ids, err := m.Identities(ctx, userID); err == nil {

@@ -666,10 +666,17 @@ func (p *imapProvider) Get(ctx context.Context, id string) (*Message, error) {
 		}
 		return nil
 	})
+	if err == nil {
+		unpack(msg, func(part string) (Attachment, io.ReadCloser, error) { return p.part(ctx, id, part) })
+	}
 	return msg, err
 }
 
 func (p *imapProvider) Attachment(ctx context.Context, id, attID string) (Attachment, io.ReadCloser, error) {
+	return openPart(attID, func(part string) (Attachment, io.ReadCloser, error) { return p.part(ctx, id, part) })
+}
+
+func (p *imapProvider) part(ctx context.Context, id, attID string) (Attachment, io.ReadCloser, error) {
 	var part *partRef
 	err := p.do(ctx, func(cl *imapclient.Client) error {
 		_, _, raw, err := p.fetchRaw(cl, id)
@@ -1090,6 +1097,9 @@ func attachmentNames(bs imap.BodyStructure) []string {
 		name := strings.TrimSpace(decodeText(sp.Filename(), ""))
 		d := sp.Disposition()
 		switch {
+		// What is signed is the message, not a file.
+		case isSMIME(Attachment{Type: sp.MediaType(), Name: name}), isSMIMESignature(sp.MediaType()):
+			return true
 		case d != nil && strings.EqualFold(d.Value, "attachment"):
 			if name == "" {
 				name = none.name(sp.MediaType())

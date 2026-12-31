@@ -172,6 +172,9 @@ type Message struct {
 	// PGP: the message is PGP/MIME encrypted or signed, or holds inline
 	// PGP, so Petrel reads its original to open it.
 	PGP bool `json:"-"`
+	// SMIMEEncrypted: the message, or part of it, is encrypted with S/MIME,
+	// which Petrel can't open.
+	SMIMEEncrypted bool `json:"-"`
 	// Reaction is the emoji, if the message is an emoji reaction to the
 	// one it answers (see ReactionType).
 	Reaction string `json:"reaction,omitempty"`

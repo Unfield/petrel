@@ -76,6 +76,8 @@ export type Message = Summary & {
 	poll?: { choices: { name: string; voters: Person[] }[] };
 	caution?: { kind: 'impersonation' | 'nameEmail' | 'lookalike' | 'first'; known?: string };
 	invite?: Invite;
+	/** Encrypted with S/MIME, which Petrel can't open. */
+	smime?: 'encrypted';
 	pgp?: { encrypted: boolean; decrypted: boolean; locked: boolean; error?: string; signature?: { status: 'good' | 'bad' | 'unknown'; email?: string; fingerprint?: string } };
 };
 

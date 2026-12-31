@@ -759,7 +759,8 @@
 			"trackersSub": "Ein unsichtbares Bild hätte dem Absender verraten, wann und wo du diese E-Mail geöffnet hast.",
 			"sweep": "E-Mails von {x} aufräumen…",
 			"attachmentCount": "{n} Anhänge",
-			"attachmentOne": "1 Anhang"
+			"attachmentOne": "1 Anhang",
+			"smime": "Diese Nachricht ist mit S/MIME verschlüsselt. Petrel kann sie nicht öffnen: Lade smime.p7m herunter und öffne die Datei in einem Mailprogramm, das dein Zertifikat hat."
 		},
 		"fo": {
 			"new": "Neuer Ordner",

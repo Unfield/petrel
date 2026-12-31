@@ -424,7 +424,7 @@ func (e *jmapEmail) summary() Summary {
 	}
 	none := unnamed{}
 	for _, a := range e.files() {
-		if inText(a.Type, strings.TrimSpace(a.Name), a.CID, a.Disposition) || isDeliveryStatus(a.Type) || onlyHeaders(a.Type) || strings.HasPrefix(a.Type, "message/disposition-notification") || strings.HasPrefix(a.Type, "message/global-disposition-notification") || strings.HasPrefix(a.Type, ReactionType) {
+		if inText(a.Type, strings.TrimSpace(a.Name), a.CID, a.Disposition) || isSMIME(Attachment{Type: a.Type, Name: a.Name}) || isSMIMESignature(a.Type) || isDeliveryStatus(a.Type) || onlyHeaders(a.Type) || strings.HasPrefix(a.Type, "message/disposition-notification") || strings.HasPrefix(a.Type, "message/global-disposition-notification") || strings.HasPrefix(a.Type, ReactionType) {
 			continue
 		}
 		name := strings.TrimSpace(a.Name)
@@ -717,6 +717,15 @@ func (p *jmapProvider) getEmail(ctx context.Context, id string) (*jmapEmail, err
 }
 
 func (p *jmapProvider) Get(ctx context.Context, id string) (*Message, error) {
+	m, err := p.packed(ctx, id)
+	if err == nil {
+		unpack(m, p.opener(ctx, m))
+	}
+	return m, err
+}
+
+// packed is a message as it came, with containers such as winmail.dat closed.
+func (p *jmapProvider) packed(ctx context.Context, id string) (*Message, error) {
 	e, err := p.getEmail(ctx, id)
 	if err != nil {
 		return nil, err
@@ -849,24 +858,31 @@ func (p *jmapProvider) textOf(ctx context.Context, part jmapPart, v bodyValue) s
 }
 
 func (p *jmapProvider) Attachment(ctx context.Context, id, attID string) (Attachment, io.ReadCloser, error) {
-	m, err := p.Get(ctx, id)
+	m, err := p.packed(ctx, id)
 	if err != nil {
 		return Attachment{}, nil, err
 	}
-	var att *Attachment
-	for i, a := range m.Attachments {
-		if a.ID == attID || ("cid:"+a.CID == attID && a.CID != "") {
-			att = &m.Attachments[i]
+	return openPart(attID, p.opener(ctx, m))
+}
+
+func (p *jmapProvider) opener(ctx context.Context, m *Message) openFunc {
+	atts := slices.Clone(m.Attachments)
+	return func(attID string) (Attachment, io.ReadCloser, error) {
+		var att *Attachment
+		for i, a := range atts {
+			if a.ID == attID || ("cid:"+a.CID == attID && a.CID != "") {
+				att = &atts[i]
+			}
 		}
+		if att == nil {
+			return Attachment{}, nil, ErrNotFound
+		}
+		body, err := p.download(ctx, att.ID, att.Type, att.Name)
+		if err != nil {
+			return Attachment{}, nil, err
+		}
+		return *att, body, nil
 	}
-	if att == nil {
-		return Attachment{}, nil, ErrNotFound
-	}
-	body, err := p.download(ctx, att.ID, att.Type, att.Name)
-	if err != nil {
-		return Attachment{}, nil, err
-	}
-	return *att, body, nil
 }
 
 // download reads a blob.

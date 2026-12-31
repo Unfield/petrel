@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- The files in Outlook's winmail.dat are listed one by one, to open, save and send on.
+- Messages signed with S/MIME that came as nothing but a file smime.p7m are shown with their text, pictures and files. The signature itself isn't checked.
+- A message encrypted with S/MIME says so, and how to open it, rather than look empty.
+
 ### Fixed
 
 - Messages with a small mistake in their header looked empty, with a file called "attachment" in place of the text. They are read as other mail programs do.

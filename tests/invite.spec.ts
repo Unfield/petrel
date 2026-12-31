@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 
 // Events that come by mail or as a file, against cmd/devmail (see
 // calendar.spec.ts for how it is run).
@@ -440,4 +441,35 @@ test('a message that breaks the rules is read all the same', async () => {
 	await expect(page.locator('.reader-inner [data-att]')).toHaveCount(1);
 	await expect(page.locator('.reader-inner')).toContainText('Meine Rechnung.pdf');
 	await shot('loose');
+});
+
+test('a signed message packed in one file is opened, an encrypted one says so', async () => {
+	const [acc] = (await (await page.request.get('/api/mail/accounts')).json()) as { id: number; mailboxes: { id: string; role: string }[] }[];
+	const inbox = encodeURIComponent(acc.mailboxes.find((b) => b.role === 'inbox')!.id);
+	for (const [subject, file] of [[`Signed ${tag}`, 'signed'], [`Sealed ${tag}`, 'encrypted']]) {
+		const raw = ['From: Mia Winter <mia@example.com>', 'To: empty@petrel.test', `Subject: ${subject}`, `Date: ${new Date().toUTCString()}`, `Message-ID: <${file}-${tag}@example.com>`, 'MIME-Version: 1.0', 'Content-Type: application/pkcs7-mime; name=smime.p7m', 'Content-Disposition: attachment; filename=smime.p7m', 'Content-Transfer-Encoding: base64', '', readFileSync(`internal/mail/testdata/${file}.p7m`).toString('base64').replace(/.{76}/g, '$&\r\n'), ''].join('\r\n');
+		const res = await page.request.post(`/api/mail/import?account=${acc.id}&mailbox=${inbox}`, { multipart: { file: { name: 'm.eml', mimeType: 'message/rfc822', buffer: Buffer.from(raw) } } });
+		expect(res.ok(), await res.text()).toBe(true);
+	}
+	await page.goto('/mail');
+	await page.locator('.list .row', { hasText: `Signed ${tag}` }).first().click();
+	const text = page.frameLocator('iframe.mbody').last();
+	await expect(text.locator('body')).toContainText('Signierte Grüße');
+	await expect.poll(() => text.locator('img').evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBe(1);
+	const file = page.locator('.reader-inner [data-att]');
+	await expect(file).toHaveCount(1);
+	await expect(file).toContainText('Vertrag.pdf');
+	expect(await (await page.request.get((await file.getAttribute('href'))!)).text()).toBe('%PDF-1.4 signed');
+	await shot('signed');
+	// Sent on, its files go along.
+	await page.keyboard.press('f');
+	const box = page.locator('.compose').last();
+	await expect(box.locator('.c-file')).toHaveCount(1);
+	await expect(box.locator('.c-body img[src^="data:image/png"]')).toHaveCount(1);
+	await box.getByRole('button', { name: /discard/i }).first().click();
+	await expect(page.locator('.compose')).toHaveCount(0);
+	await page.locator('.list .row', { hasText: `Sealed ${tag}` }).first().click();
+	await expect(page.getByTestId('smime')).toContainText('encrypted with S/MIME');
+	await expect(file).toContainText('smime.p7m');
+	await shot('sealed');
 });

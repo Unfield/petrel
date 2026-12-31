@@ -330,9 +330,7 @@ func (p *pop3Provider) Get(ctx context.Context, id string) (*Message, error) {
 	m.PGP = hasPGP(m)
 	m.Spoofed = Spoofed(pr.header.Get("Authentication-Results"))
 	m.Proven = proven(fieldsOf(pr.header), m.From)
-	if m.Attachments == nil {
-		m.Attachments = []Attachment{}
-	}
+	unpack(m, func(part string) (Attachment, io.ReadCloser, error) { return pr.open(part) })
 	return m, nil
 }
 
@@ -341,7 +339,11 @@ func (p *pop3Provider) Attachment(ctx context.Context, id, attID string) (Attach
 	if err != nil {
 		return Attachment{}, nil, err
 	}
-	part := findPart(pr, attID)
+	return openPart(attID, pr.open)
+}
+
+func (p *parsed) open(id string) (Attachment, io.ReadCloser, error) {
+	part := findPart(p, id)
 	if part == nil {
 		return Attachment{}, nil, ErrNotFound
 	}

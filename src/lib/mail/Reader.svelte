@@ -172,6 +172,8 @@
 				});
 			return;
 		}
+		// Not a file of its own after all, as winmail.dat, once unpacked.
+		if (it.msgs.every((m) => store.full.has(m.id))) store.wantFile = null;
 	});
 
 	// Saves attachments to the provider's file picker (keel Office).
@@ -717,6 +719,7 @@
 										{/each}
 									</div>
 								{/if}
+								{#if full.smime}<div class="pgp" data-testid="smime"><Icon name="lock" size={15} /><span class="pgp-text">{t('m.r.smime')}</span></div>{/if}
 								{#if full.pgp}
 									{const g = $derived(full.pgp)}
 									<div class={['pgp', { bad: g.signature?.status === 'bad' || g.error }]}>
@@ -941,6 +944,10 @@
 		font-size: 13px;
 		color: var(--text-2);
 		background: color-mix(in oklab, var(--accent) 9%, transparent);
+	}
+	.pgp-text {
+		flex: 1;
+		min-width: 0;
 	}
 	.pgp.bad {
 		background: color-mix(in oklab, var(--danger) 12%, transparent);
