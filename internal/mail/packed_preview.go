@@ -143,11 +143,12 @@ func (c *previews) fill(ctx context.Context, p *jmapProvider, list []Summary, em
 		if s.Preview != "" || e == nil {
 			continue
 		}
-		at := slices.IndexFunc(e.Attachments, func(a jmapPart) bool { return a.BlobID != "" && isPacked(Attachment{Type: a.Type, Name: a.Name}) })
+		files := e.files()
+		at := slices.IndexFunc(files, func(a jmapPart) bool { return a.BlobID != "" && isPacked(Attachment{Type: a.Type, Name: a.Name}) })
 		if at < 0 {
 			continue
 		}
-		a := e.Attachments[at]
+		a := files[at]
 		c.mu.Lock()
 		known, ok := c.m[a.BlobID]
 		c.mu.Unlock()

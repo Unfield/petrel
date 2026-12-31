@@ -638,8 +638,9 @@ func (p *jmapProvider) query(ctx context.Context, q Query) (Page, error) {
 		invocation{"Email/query", args, "q"},
 		invocation{"Email/get", map[string]any{
 			"accountId": acc, "properties": append(append([]string{}, summaryProps...), "textBody", "htmlBody", "attachments"),
-			// Only what the list's file chips need of each attachment.
-			"bodyProperties": []string{"partId", "name", "type", "disposition", "cid"},
+			// Only what the list's file chips need of each attachment, and
+			// where it is: a preview can be inside.
+			"bodyProperties": []string{"partId", "blobId", "name", "type", "disposition", "cid"},
 			"#ids":           map[string]any{"resultOf": "q", "name": "Email/query", "path": "/ids"},
 		}, "g"},
 	)

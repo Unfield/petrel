@@ -1,7 +1,7 @@
 package mail
 
 import (
-	"context"
+	"encoding/json"
 	"fmt"
 	"net"
 	"net/http"
@@ -121,24 +121,75 @@ func TestJMAPPreviewOfPackedMessages(t *testing.T) {
 		asked.Add(100)
 		http.NotFound(w, nil)
 	})
-	list := `{"list":[
-		{"id":"a","attachments":[{"blobId":"one","type":"application/pkcs7-mime","name":"smime.p7m"}]},
-		{"id":"b","preview":"Known","attachments":[{"blobId":"two","type":"application/pkcs7-mime","name":"smime.p7m"}]},
-		{"id":"c","attachments":[{"blobId":"three","type":"application/pdf","name":"a.pdf"}]}]}`
-	mux.HandleFunc("/api", func(w http.ResponseWriter, _ *http.Request) {
-		fmt.Fprintf(w, `{"methodResponses":[["Mailbox/get",{"list":[]},"m"],["Email/query",{"ids":["a","b","c"],"total":3},"q"],["Email/get",%s,"g"]]}`, list)
-	})
-	p := newJMAP(Settings{JMAPURL: srv.URL + "/session"}, Credentials{}, Options{AllowPrivate: true})
-	for range 2 {
-		page, err := p.Query(context.Background(), Query{Limit: 10})
-		if err != nil || len(page.Messages) != 3 {
-			t.Fatalf("%+v %v", page, err)
+	list := []map[string]any{
+		{"id": "a", "attachments": []map[string]any{{"blobId": "one", "type": "application/pkcs7-mime", "name": "smime.p7m"}}},
+		{"id": "b", "preview": "Known", "attachments": []map[string]any{{"blobId": "two", "type": "application/pkcs7-mime", "name": "smime.p7m"}}},
+		{"id": "c", "attachments": []map[string]any{{"blobId": "three", "type": "application/pdf", "name": "a.pdf"}}},
+	}
+	// As a real server, it answers what is asked for and says nothing of the rest.
+	only := func(m map[string]any, asked any) map[string]any {
+		out := map[string]any{}
+		for _, k := range asked.([]any) {
+			if v, ok := m[k.(string)]; ok {
+				out[k.(string)] = v
+			}
 		}
-		if a, b, c := page.Messages[0].Preview, page.Messages[1].Preview, page.Messages[2].Preview; a != "Signed words" || b != "Known" || c != "" {
-			t.Errorf("%q, %q, %q", a, b, c)
+		return out
+	}
+	mux.HandleFunc("/api", func(w http.ResponseWriter, r *http.Request) {
+		var in struct{ MethodCalls [][]any }
+		if err := json.NewDecoder(r.Body).Decode(&in); err != nil {
+			t.Error(err)
+		}
+		out := [][]any{}
+		for _, c := range in.MethodCalls {
+			args, res := c[1].(map[string]any), map[string]any{"list": []any{}}
+			switch c[0] {
+			case "Email/query":
+				res = map[string]any{"ids": []string{"a", "b", "c"}, "total": 3}
+			case "Email/get":
+				got := []any{}
+				for _, m := range list {
+					e := only(m, args["properties"])
+					if parts, ok := e["attachments"].([]map[string]any); ok {
+						some := []any{}
+						for _, x := range parts {
+							some = append(some, only(x, args["bodyProperties"]))
+						}
+						e["attachments"] = some
+					}
+					got = append(got, e)
+				}
+				res = map[string]any{"list": got}
+			}
+			out = append(out, []any{c[0], res, c[2]})
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"methodResponses": out})
+	})
+	check := func(where string, list []Summary, err error) {
+		t.Helper()
+		got := map[string]string{}
+		for _, s := range list {
+			got[s.ID] = s.Preview
+		}
+		if err != nil || len(list) != 3 || got["a"] != "Signed words" || got["b"] != "Known" || got["c"] != "" {
+			t.Errorf("%s: %q %v", where, got, err)
 		}
 	}
-	if n := asked.Load(); n != 1 {
-		t.Errorf("asked for files: %d", n)
+	for _, conversation := range []bool{false, true} {
+		asked.Store(0)
+		p := newJMAP(Settings{JMAPURL: srv.URL + "/session"}, Credentials{}, Options{AllowPrivate: true})
+		for range 2 {
+			if conversation {
+				list, err := p.Thread(t.Context(), "a")
+				check("conversation", list, err)
+			} else {
+				page, err := p.Query(t.Context(), Query{Limit: 10})
+				check("list", page.Messages, err)
+			}
+		}
+		if n := asked.Load(); n != 1 {
+			t.Errorf("conversation %v: asked for files: %d", conversation, n)
+		}
 	}
 }
