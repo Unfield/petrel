@@ -6,6 +6,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.47.0] - 2026-12-31
+
 ### Added
 
 - Rename an attachment before sending it: the pencil on the file. Its ending stays, even if you leave it out.
@@ -22,6 +24,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Blocking a sender says so, and its Undo lets them through again: it only brought the message back.
 - Opening another message right after blocking a sender could move that one to the trash.
 - On a slow connection, a note's Undo stayed on offer while something newer was being saved, and undid the wrong thing.
+- Selecting a whole folder while it was still loading could freeze the page, and without a connection it asked the server over and over.
+- Emptying the trash or spam shows at once. If it fails, the messages come back instead of the folder looking empty, and a folder opened meanwhile keeps its list.
+- Answering an invitation in the calendar and opening another event right after showed the answer on that one.
 
 ## [0.46.0] - 2026-12-31
 
@@ -1221,7 +1226,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.46.0...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.47.0...HEAD
+[0.47.0]: https://github.com/Unfield/petrel/compare/v0.46.0...v0.47.0
 [0.46.0]: https://github.com/Unfield/petrel/compare/v0.45.0...v0.46.0
 [0.45.0]: https://github.com/Unfield/petrel/compare/v0.44.0...v0.45.0
 [0.44.0]: https://github.com/Unfield/petrel/compare/v0.43.0...v0.44.0

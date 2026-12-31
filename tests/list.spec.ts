@@ -185,6 +185,73 @@ test('a whole folder is selected and moved, and back', async () => {
 	await expect.poll(() => checked().count(), { timeout: 20_000 }).toBe(n);
 });
 
+test('everything is selected while more is loading, and not asked for forever', async () => {
+	// Scrolled to the end, with the next page held on its way.
+	let go: (() => void) | undefined;
+	let asked = 0;
+	const more = (url: URL) => url.pathname === '/api/mail/messages' && Number(url.searchParams.get('offset') ?? 0) > 0;
+	await page.route(more, async (route) => {
+		if (!asked++) await new Promise<void>((done) => (go = done));
+		await route.continue();
+	});
+	await archive();
+	await page.locator('.list').first().evaluate((el) => (el.scrollTop = el.scrollHeight));
+	await expect.poll(() => !!go).toBe(true);
+	await page.locator('.list-head > .icon-btn').click();
+	await page.getByTestId('select-everything').click();
+	// The page still answers.
+	expect(await page.evaluate(() => 1 + 1)).toBe(2);
+	go!();
+	await expect.poll(() => checked().count(), { timeout: 20_000 }).toBeGreaterThanOrEqual(700);
+	await page.unrouteAll({ behavior: 'wait' });
+	// The server can't be reached: what is there is selected.
+	asked = 0;
+	await archive();
+	await page.route(more, (route) => (asked++, route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"Down"}' })));
+	await page.locator('.list-head > .icon-btn').click();
+	await page.getByTestId('select-everything').click();
+	await page.waitForTimeout(700);
+	expect(asked).toBeLessThan(5);
+	await expect.poll(() => checked().count()).toBeGreaterThanOrEqual(50);
+	await page.unrouteAll({ behavior: 'wait' });
+});
+
+test('emptying the trash shows at once, comes back if it fails, and leaves other folders alone', async () => {
+	const waiting: ((ok: boolean) => void)[] = [];
+	await page.route('**/api/mail/folders', async (route) => {
+		const ok = await new Promise<boolean>((done) => waiting.push(done));
+		await route.fulfill({ status: ok ? 200 : 400, contentType: 'application/json', body: JSON.stringify(ok ? { changed: 1 } : { message: 'Not today' }) });
+	});
+	const act = async (ids: string[], action: string) => ((await (await page.request.post('/api/mail/actions', { data: { ids, action }, headers: { origin: new URL(page.url()).origin } })).json()).moved ?? {}) as Record<string, string>;
+	const { messages } = await (await page.request.get('/api/mail/messages?account=all&mailbox=archive&limit=1&offset=0')).json();
+	const id = messages[0].id as string;
+	const there = (await act([id], 'trash'))[id] ?? id;
+	await page.goto('/mail?folder=trash');
+	await expect(rows().first()).toBeVisible();
+	const empty = async () => {
+		await page.locator('.empty-btn').click();
+		await page.getByTestId('ask').getByRole('button', { name: 'Delete for good', exact: true }).click();
+		await expect(rows()).toHaveCount(0);
+	};
+	await empty();
+	await expect.poll(() => waiting.length).toBe(1);
+	waiting[0](false);
+	await expect(rows().first()).toBeVisible();
+	await empty();
+	await expect.poll(() => waiting.length).toBe(2);
+	await page.keyboard.press('g');
+	await page.keyboard.press('i');
+	await expect(rows().first()).toBeVisible();
+	const inbox = await rows().count();
+	waiting[1](true);
+	await expect(page.locator('.toast.show')).toBeVisible();
+	await page.waitForTimeout(150);
+	expect(await rows().count()).toBeGreaterThanOrEqual(Math.min(inbox, 5));
+	await page.unrouteAll({ behavior: 'wait' });
+	await act([there], 'archive');
+	await page.goto('/mail');
+});
+
 test('V finds a folder and moves the selection there', async () => {
 	await archive();
 	await rows().nth(0).locator('.av-btn').click();

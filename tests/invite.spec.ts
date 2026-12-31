@@ -218,6 +218,27 @@ test('the calendar shows how an invitation was answered', async () => {
 	await menu.getByRole('menuitem').first().click();
 	expect((await sent).ok()).toBe(true);
 	await expect(ev('NEEDS-ACTION')).not.toHaveClass(/open|maybe|declined/);
+	// Answered on its card, and another opened before that is through.
+	let go: (() => void) | undefined;
+	await page.route('**/api/cal/answer', async (route) => {
+		await new Promise<void>((done) => (go = done));
+		await route.continue();
+	});
+	const peek = page.getByTestId('event-peek');
+	const button = (name: string) => peek.getByRole('button', { name, exact: true });
+	await ev('TENTATIVE').click();
+	await button('Yes').click();
+	await expect(button('Yes')).toHaveClass(/primary/);
+	await expect.poll(() => !!go).toBe(true);
+	await page.keyboard.press('Escape');
+	await ev('DECLINED').click();
+	await expect(peek).toContainText('DECLINED');
+	go!();
+	await expect(ev('TENTATIVE')).not.toHaveClass(/maybe/);
+	await expect(button('No')).toHaveClass(/primary/);
+	await expect(button('Yes')).not.toHaveClass(/primary/);
+	await page.unrouteAll({ behavior: 'wait' });
+	await page.keyboard.press('Escape');
 });
 
 test('an invitation says all about the event, and leads to its day', async () => {

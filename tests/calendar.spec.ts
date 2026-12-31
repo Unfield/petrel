@@ -1188,6 +1188,7 @@ test('Alt while dragging copies an event, by week and by month', async () => {
 	await dialog().locator('.ev-title').fill(t);
 	await dialog().getByRole('button', { name: 'Save', exact: true }).click();
 	await expect(ev(t)).toHaveCount(1);
+	await expect(page.locator('.ev.soon')).toHaveCount(0); // saved
 	const day = await where(t);
 	await page.keyboard.down('Alt');
 	const b = (await ev(t).boundingBox())!;

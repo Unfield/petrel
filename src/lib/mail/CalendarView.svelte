@@ -1194,14 +1194,16 @@
 	let answering = $state(false);
 	async function answer(e: CalEvent, status: 'accepted' | 'tentative' | 'declined', other?: Proposal) {
 		answering = true;
+		// Where this event shows now: another may be open once it's answered.
+		const mine = [peek && toEdit(peek.e), editing].flatMap((ed) => (ed && ed.id === e.id && (ed.occurrence ?? '') === (e.occurrence ?? '') ? (myAttendee(ed) ?? []) : []));
+		const was = mine.map((me) => me.status);
+		const show = (to: (string | undefined)[]) => mine.forEach((me, i) => (me.status = to[i]));
+		if (!other) show(mine.map(() => status.toUpperCase()));
 		const ok = await store.answerEvent(e.id, status, other);
 		if (ok) {
-			for (const ed of [peek && toEdit(peek.e), editing]) {
-				const me = ed && myAttendee(ed);
-				if (me) me.status = status.toUpperCase();
-			}
+			show(mine.map(() => status.toUpperCase()));
 			load();
-		}
+		} else show(was);
 		answering = false;
 		return ok;
 	}

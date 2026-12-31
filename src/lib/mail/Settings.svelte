@@ -811,6 +811,10 @@
 		gap: 12px;
 		margin-bottom: 8px;
 	}
+	.swipe-pick select {
+		width: 200px;
+		flex: none;
+	}
 	.swipe-pick .s-label {
 		margin: 0;
 	}

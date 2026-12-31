@@ -574,6 +574,8 @@ export class MailStore {
 			return;
 		}
 		if (more && this.loadingMore) return;
+		// Being emptied: what is still there on the server isn't shown again.
+		if (silent && !more && this.#emptying && this.#emptying === this.query()) return;
 		// More of the same list doesn't cancel a refresh on its way.
 		const token = more ? this.#listToken : ++this.#listToken;
 		if (!more && this.tabbed) void this.loadTabs();
@@ -718,7 +720,14 @@ export class MailStore {
 		const query = this.query();
 		try {
 			while (this.hasMore && this.messages.length < MailStore.SELECT_MAX) {
-				await this.loadList({ more: true, silent: true, limit: 250 });
+				// More is on its way already, as from scrolling: that comes first.
+				if (this.loadingMore || (!this.#arrived && this.loading)) await new Promise((done) => setTimeout(done, 50));
+				else {
+					const got = this.messages.length + this.#passed;
+					await this.loadList({ more: true, silent: true, limit: 250 });
+					// Nothing came, as without a connection: what is there is selected.
+					if (query === this.query() && got === this.messages.length + this.#passed) break;
+				}
 				if (query !== this.query()) return; // went somewhere else
 			}
 			for (const i of this.items) this.checked.add(i.id);
@@ -2290,15 +2299,38 @@ export class MailStore {
 			.flatMap((a) => a.mailboxes.filter((b) => b.role === this.folder).map((b) => b.id));
 	}
 
+	/** The list on screen that is being emptied. */
+	#emptying = '';
 	/** Empties Trash or Spam, or marks a folder as read: the open one, or
 	 * those given. */
 	async folderHere(op: 'empty' | 'readAll', boxes = this.boxesHere()) {
 		const here = this.boxesHere();
-		for (const folder of boxes) await this.folderOp(op, { folder });
-		if (op === 'empty' && here.length && here.every((b) => boxes.includes(b))) this.items = [];
+		const query = this.query();
+		const shown = op === 'empty' && here.length > 0 && here.every((b) => boxes.includes(b));
+		const { messages, total, hasMore } = this;
+		const clear = () => {
+			this.messages = [];
+			this.total = 0;
+			this.hasMore = false;
+		};
+		if (shown) {
+			this.checked.clear();
+			if (this.openId) this.close(false);
+			clear();
+		}
+		let failed = false;
+		if (shown) this.#emptying = query;
+		for (const folder of boxes) if ((await this.folderOp(op, { folder })) === undefined) failed = true;
+		if (this.#emptying === query) this.#emptying = '';
+		// Another list may be on screen by now: that one stays.
+		if (!shown || query !== this.query()) return;
+		if (!failed) return clear();
+		Object.assign(this, { messages, total, hasMore });
+		void this.loadList({ silent: true });
 	}
 
-	/** Makes, renames, moves, deletes, empties or marks a folder as read. */
+	/** Makes, renames, moves, deletes, empties or marks a folder as read.
+	 * Answers the folder's ID, if it has a new one; undefined if it failed. */
 	async folderOp(op: 'create' | 'rename' | 'move' | 'delete' | 'empty' | 'readAll', args: { account?: number; folder?: string; parent?: string; name?: string }) {
 		// With another name or place, it and what's inside may have other IDs.
 		const boxes = this.accounts.find((a) => a.mailboxes.some((b) => b.id === args.folder))?.mailboxes ?? [];
@@ -2314,7 +2346,7 @@ export class MailStore {
 			else if (op === 'delete' && res.filters) this.notify(`${said}. ${t('m.fo.filtersOff', { n: res.filters })}`, undefined, false, 8000);
 			else this.notify(said);
 			this.refreshSoon(200);
-			return res.folder;
+			return res.folder ?? '';
 		} catch (e) {
 			this.#failed(e);
 		}

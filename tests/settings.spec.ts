@@ -125,6 +125,8 @@ test('from the command palette, and on a phone', async () => {
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 	await dialog().getByRole('button', { name: 'Close settings' }).first().click();
 	await expect(dialog()).toHaveCount(0);
+	// Closing it is a step back, which has to be through.
+	await expect.poll(() => page.evaluate(() => !!history.state?.petrelCover)).toBe(false);
 });
 
 test('one of several by the arrow keys, and Tab goes past the others', async () => {
@@ -153,6 +155,13 @@ test('messages can be shown larger', async () => {
 		await page.locator('button[title*="ettings"]').first().click();
 		await page.locator('.settings').getByRole('button', { name: 'Reading', exact: true }).click();
 		await page.getByTestId('read-size').getByRole('radio', { name, exact: true }).click();
+		if (process.env.SHOTS && name === 'Normal') {
+			await page.getByTestId('read-size').scrollIntoViewIfNeeded();
+			await page.screenshot({ path: `${process.env.SHOTS}/set-reading.png` });
+			await page.locator('.settings').getByRole('button', { name: 'Writing', exact: true }).click();
+			await page.getByTestId('text-style').scrollIntoViewIfNeeded();
+			await page.screenshot({ path: `${process.env.SHOTS}/set-writing.png` });
+		}
 		await page.keyboard.press('Escape');
 		await expect(page.locator('.settings')).toHaveCount(0);
 	};
@@ -160,14 +169,14 @@ test('messages can be shown larger', async () => {
 	const zoom = () => frame.evaluate((f: HTMLIFrameElement) => f.contentDocument!.body.style.zoom);
 	// Neither a text nor a laid out message is cut off.
 	const fits = () => frame.evaluate((f: HTMLIFrameElement) => f.contentDocument!.documentElement.scrollWidth <= f.clientWidth + 1 && f.contentDocument!.body.getBoundingClientRect().height <= f.clientHeight + 1);
-	for (const who of ['David Okafor', 'Cloudnest']) {
+	for (const who of ['Status report 0004 in:archive', 'INV-2048 from:billing@cloudnest.test']) {
 		await page.goto('/mail?q=' + encodeURIComponent(who));
 		await page.locator('.list .row:not(.skeleton)').first().click();
 		await expect(frame).toBeVisible();
 		await size('Very large');
 		await expect.poll(async () => Number(await zoom())).toBeGreaterThan(1);
 		await expect.poll(fits).toBe(true);
-		if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/set-huge-${who[0]}.png` });
+		if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/set-huge-${who[0] === 'S' ? 'D' : 'C'}.png` });
 		await size('Normal');
 		await expect.poll(fits).toBe(true);
 		expect(Number((await zoom()) || 1)).toBeLessThanOrEqual(1);
