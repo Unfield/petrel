@@ -414,7 +414,9 @@
 			"sigNone": "Keine Signatur",
 			"sigManage": "Signaturen verwalten",
 			"hidden": "Deine Adresse steht nicht in dieser E-Mail. Antwortest du allen, sehen alle, dass du sie bekommen hast.",
-			"recipients": "{n, plural, one {# Empfänger} other {# Empfänger}}"
+			"recipients": "{n, plural, one {# Empfänger} other {# Empfänger}}",
+			"fileName": "Dateiname",
+			"renameFile": "Umbenennen"
 		},
 		"s": {
 			"title": "Einstellungen",
@@ -558,7 +560,10 @@
 			"previewNone": "Keine",
 			"copyMe": "Kopie an mich",
 			"copyMeSub": "Setzt deine eigene Adresse in Cc oder Bcc, wenn du etwas schreibst. Du kannst sie bei jeder Nachricht wieder entfernen.",
-			"copyMeNone": "Nein"
+			"copyMeNone": "Nein",
+			"readSize": "Textgröße beim Lesen",
+			"readSizeSub": "Wie groß Nachrichten beim Lesen erscheinen. An dem, was du sendest, ändert das nichts.",
+			"readSize_huge": "Sehr groß"
 		},
 		"p": {
 			"placeholder": "Befehl, Ordner oder Name…",

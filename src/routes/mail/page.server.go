@@ -49,6 +49,8 @@ type Prefs struct {
 	ReplyAll  bool   `json:"replyAll,omitempty"`
 	WriteFont string `json:"writeFont,omitempty"`
 	WriteSize string `json:"writeSize,omitempty"`
+	// How large messages are shown: small, large or huge.
+	ReadSize string `json:"readSize,omitempty"`
 	// Seconds Undo can still stop a sent message; where the reader goes
 	// after a conversation is archived; the last searches.
 	UndoSend       *int     `json:"undoSend,omitempty"`
@@ -188,6 +190,9 @@ func readPrefs(ctx *kit.Ctx, userID int64) Prefs {
 	// The theme shared with other apps wins (PETREL_SHARED_THEME_COOKIE).
 	if v := app.Current.Shared.Theme(ctx); v != "" {
 		p.Mode = v
+	}
+	if p.ReadSize != "small" && p.ReadSize != "large" && p.ReadSize != "huge" {
+		p.ReadSize = ""
 	}
 	p.Mode = oneOf(p.Mode, "system", "light", "dark")
 	p.Preset = oneOf(p.Preset, "slate", "paper", "fjord", "contrast")

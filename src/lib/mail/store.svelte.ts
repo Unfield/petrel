@@ -2998,7 +2998,7 @@ export class MailStore {
 	#payload(c: Compose, html: string, text: string) {
 		return {
 			accountId: c.accountId, identityId: c.identityId ?? 0, followUp: c.followUp ?? 0, important: !!c.important, receipt: !!c.receipt, separately: !!c.separately, vote: (c.vote ?? '').split(';').map((x) => x.trim()).filter(Boolean), encrypt: !!c.encrypt, sign: !!c.sign, to: c.to, cc: c.cc, bcc: c.bcc, subject: c.subject, html, text, replyTo: c.replyTo ?? '', draftId: c.draftId ?? '',
-			attachments: c.attachments.filter((a) => a.upload || a.message).map((a) => ({ upload: a.upload, message: a.message, part: a.part }))
+			attachments: c.attachments.filter((a) => a.upload || a.message).map((a) => ({ upload: a.upload, message: a.message, part: a.part, name: a.renamed ? a.name : undefined }))
 		};
 	}
 
@@ -3660,7 +3660,11 @@ export class MailStore {
 	async checkTask(task: Task) {
 		const done = !task.done;
 		if (done && this.taskOpen === task.id) this.taskOpen = '';
-		await this.saveTask(task, { done });
+		const saving = this.saveTask(task, { done });
+		// Said at once: the note before it would offer to undo something else.
+		if (done && !task.repeat) this.notify(t('m.tk.checked'), () => void this.saveTask(this.tasks.find((x) => x.id === task.id) ?? task, { done: false }));
+		else if (done && this.toast?.undo) this.toast = null;
+		await saving;
 		const next = done && task.repeat ? this.tasks.find((x) => x.id === task.id && !x.done && x.due) : undefined;
 		if (next) {
 			const day = new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(next.due!));
@@ -3671,7 +3675,7 @@ export class MailStore {
 				void this.saveTask(next, { due: task.due });
 				for (const x of again) void this.saveTask({ ...x, done: false }, { done: true });
 			});
-		} else if (done) this.notify(t('m.tk.checked'), () => void this.saveTask(this.tasks.find((x) => x.id === task.id) ?? task, { done: false }));
+		} else if (done && task.repeat) this.notify(t('m.tk.checked'), () => void this.saveTask(this.tasks.find((x) => x.id === task.id) ?? task, { done: false }));
 	}
 
 	/** Counts the changes made here to tasks. */

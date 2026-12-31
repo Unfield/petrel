@@ -414,7 +414,9 @@
 			"sigNone": "No signature",
 			"sigManage": "Manage signatures",
 			"hidden": "Your address isn’t on this message. If you answer everyone, they all see that you got it.",
-			"recipients": "{n, plural, one {# recipient} other {# recipients}}"
+			"recipients": "{n, plural, one {# recipient} other {# recipients}}",
+			"fileName": "File name",
+			"renameFile": "Rename"
 		},
 		"s": {
 			"title": "Settings",
@@ -558,7 +560,10 @@
 			"previewNone": "None",
 			"copyMe": "Copy to myself",
 			"copyMeSub": "Puts your own address on Cc or Bcc of what you write. You can take it off any message.",
-			"copyMeNone": "No"
+			"copyMeNone": "No",
+			"readSize": "Text size of messages",
+			"readSizeSub": "How large the messages you read are shown. It changes nothing in what you send.",
+			"readSize_huge": "Very large"
 		},
 		"p": {
 			"placeholder": "Type a command, folder or name…",

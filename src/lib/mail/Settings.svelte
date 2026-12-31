@@ -50,7 +50,7 @@
 	// The settings by category, each with the texts a search looks in.
 	const ROWS: Record<SettingsSection, Record<string, MessageKey[]>> = {
 		look: { mode: ['m.s.mode', 'm.s.light', 'm.s.dark', 'm.s.system'], theme: ['m.s.theme', 'm.s.contrast'], accent: ['m.s.accent'], pane: ['m.s.pane', 'm.s.layout'], density: ['m.s.density', 'm.s.compact', 'm.s.spacious'], preview: ['m.s.preview', 'm.s.previewSub'], language: ['m.s.language'], clock: ['m.s.clock', 'm.s.clockSub'], rtl: ['m.s.rtl', 'm.s.rtlSub'] },
-		read: { threads: ['m.s.threads', 'm.s.threadsSub'], tabs: ['m.s.tabs', 'm.s.tabsSub'], markRead: ['m.s.markRead', 'm.s.markReadSub'], advance: ['m.s.advance', 'm.s.advanceSub'], nudges: ['m.s.nudges', 'm.s.nudgesSub'], keys: ['m.s.keys', 'm.s.keysSub'], swipes: ['m.s.swipeRight', 'm.s.swipeLeft', 'm.s.swipeSub'] },
+		read: { readSize: ['m.s.readSize', 'm.s.readSizeSub'], threads: ['m.s.threads', 'm.s.threadsSub'], tabs: ['m.s.tabs', 'm.s.tabsSub'], markRead: ['m.s.markRead', 'm.s.markReadSub'], advance: ['m.s.advance', 'm.s.advanceSub'], nudges: ['m.s.nudges', 'm.s.nudgesSub'], keys: ['m.s.keys', 'm.s.keysSub'], swipes: ['m.s.swipeRight', 'm.s.swipeLeft', 'm.s.swipeSub'] },
 		write: { replyAll: ['m.s.replyAll', 'm.s.replyAllSub', 'm.a.replyAll'], textStyle: ['m.s.textStyle', 'm.s.textStyleSub', 'm.c.font', 'm.c.size'], copyMe: ['m.s.copyMe', 'm.s.copyMeSub', 'm.c.cc', 'm.c.bcc'], undoSend: ['m.s.undoSend', 'm.s.undoSendSub'], mailto: ['m.s.mailto', 'm.s.mailtoSub'] },
 		notify: { notify: ['m.s.notify', 'm.s.notifySub'], push: ['m.s.push', 'm.s.pushSub'], vipOnly: ['m.vip.only', 'm.vip.onlySub'] },
 		calendar: { weekStart: ['m.s.weekStart', 'm.s.weekStartSub'], holidays: ['cal.hol.title', 'cal.hol.sub'], workDays: ['m.s.workDays', 'm.s.workDaysSub'], monthWorkDays: ['m.s.monthWork', 'm.s.monthWorkSub'], workHours: ['m.s.workHours', 'm.s.workHoursSub'], newEvents: ['m.s.newEvents', 'm.s.evLength', 'm.s.evReminder'], evEarly: ['m.s.evEarly', 'm.s.evEarlySub'], zone2: ['m.s.zone2', 'm.s.zone2Sub'] },
@@ -98,7 +98,7 @@
 			store.prefs = p;
 			store.setPref('mode', p.mode);
 		};
-		back({ ...before, mode, preset, accent, density, layout, threads, rtl, tabs: undefined, undoSend: undefined, markRead: undefined, nudges: undefined, vipOnly: undefined, advance: undefined, swipeRight: undefined, swipeLeft: undefined, workStart: undefined, workEnd: undefined, workDays: undefined, monthWorkDays: undefined, zone2: undefined, previewLines: undefined, copyMe: undefined, holidays: undefined, clock: undefined, weekStart: undefined, keysOff: undefined, eventMinutes: undefined, eventEarly: undefined, eventReminder: undefined });
+		back({ ...before, mode, preset, accent, density, layout, threads, rtl, tabs: undefined, undoSend: undefined, readSize: undefined, markRead: undefined, nudges: undefined, vipOnly: undefined, advance: undefined, swipeRight: undefined, swipeLeft: undefined, workStart: undefined, workEnd: undefined, workDays: undefined, monthWorkDays: undefined, zone2: undefined, previewLines: undefined, copyMe: undefined, holidays: undefined, clock: undefined, weekStart: undefined, keysOff: undefined, eventMinutes: undefined, eventEarly: undefined, eventReminder: undefined });
 		store.notify(t('m.s.resetDone'), () => back(before));
 	}
 
@@ -296,6 +296,17 @@
 				{#if secs.has('read')}
 					<section aria-label={title('read')}>
 						{#if words.length}<h3 class="st-sec">{title('read')}</h3>{/if}
+						{#if rows.has('readSize')}
+							<div class="s-row">
+								<div class="s-label">{t('m.s.readSize')}</div>
+								<div {@attach radios} class="seg" role="radiogroup" aria-label={t('m.s.readSize')} data-testid="read-size">
+									{#each [['small', 'small'], [undefined, 'normal'], ['large', 'large'], ['huge', 'huge']] as const as [v, k] (k)}
+										<button class={{ on: store.prefs.readSize === v }} role="radio" aria-checked={store.prefs.readSize === v} onclick={() => set('readSize', v)}>{k === 'huge' ? t('m.s.readSize_huge') : t(`m.c.sizes.${k}`)}</button>
+									{/each}
+								</div>
+								<div class="s-hint">{t('m.s.readSizeSub')}</div>
+							</div>
+						{/if}
 						{#if rows.has('threads')}
 							<div class="s-row">
 								<button class="switch-row" onclick={() => set('threads', !store.prefs.threads)} role="switch" aria-checked={store.prefs.threads}>

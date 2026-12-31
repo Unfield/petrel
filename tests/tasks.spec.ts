@@ -359,10 +359,19 @@ test('a pasted list, the keyboard and the menu of a right-click', async () => {
 	await page.keyboard.press('Escape');
 	await expect(oak).toBeFocused();
 	// Done, and the next one is on.
+	// Its Undo is there before the server has answered, not the one of the paste.
+	let answer: (() => void) | undefined;
+	await page.route('**/api/cal/tasks', async (route) => {
+		if (route.request().method() === 'POST' && !answer) await new Promise<void>((ok) => (answer = ok));
+		await route.continue();
+	});
 	await page.keyboard.press('x');
 	await expect(oak).toHaveCount(0);
 	expect(await on()).not.toBe('');
+	await expect.poll(() => !!answer).toBe(true);
 	await undo.click();
+	answer!();
+	await page.unrouteAll({ behavior: 'wait' });
 	await expect(oak).toHaveCount(1);
 	// Back in its place.
 	await expect.poll(async () => (await panel().locator('.tk-open').allTextContents()).map((x) => x.trim()).filter((x) => /^(Oak|Cedar)/.test(x))).toEqual([`Oak ${tag}`, `Cedar ${tag}`]);

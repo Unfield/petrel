@@ -16,6 +16,7 @@ import (
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 
 	"github.com/Unfield/Tern/kit"
 
@@ -65,6 +66,26 @@ type FileRef struct {
 	// CID makes the file an image in the HTML, which shows it as cid:CID:
 	// a quoted message's pictures, sent along with the quote.
 	CID string `json:"cid,omitempty"`
+	// Name is the file's name in this message, when it was renamed.
+	Name string `json:"name,omitempty"`
+}
+
+// fileName makes a name typed by the user one for a file: without paths and
+// control characters, and not too long.
+func fileName(s string) string {
+	s = strings.Map(func(r rune) rune {
+		switch {
+		case r == '/' || r == '\\':
+			return '_'
+		case unicode.IsControl(r) || unicode.Is(unicode.Bidi_Control, r):
+			return -1
+		}
+		return r
+	}, s)
+	if r := []rune(s); len(r) > 200 {
+		s = string(r[:200])
+	}
+	return strings.Trim(s, " .")
 }
 
 // Files reads the attachments to send.
@@ -115,6 +136,9 @@ func (m *MailAccounts) Files(ctx context.Context, userID int64, refs []FileRef) 
 			}
 		default:
 			continue
+		}
+		if name := fileName(r.Name); name != "" {
+			f.Name = name
 		}
 		if r.CID != "" && strings.HasPrefix(f.Type, "image/") {
 			f.CID = r.CID

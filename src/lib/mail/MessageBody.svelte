@@ -2,13 +2,14 @@
 	// A message's body, in a frame of its own: sandboxed (no scripts), with a
 	// Content-Security-Policy that loads no remote content until the reader
 	// allows images. Links open in a new tab, outside the sandbox.
+	import { untrack } from 'svelte';
 	import { t } from '@ternkit/tern';
 	import Icon from './Icon.svelte';
 	import { ask } from './question.svelte';
 	import { foundIn } from './searchQuery';
 	import { deceptiveLink, escapeHTML, keepFiles } from './util';
 
-	let { html, plain, images, messageId, dark = false, junk = false, words = [], onquote, onpicture }: { html: string; plain: boolean; images: boolean; messageId: string; dark?: boolean; /** From the spam folder: every link asks. */ junk?: boolean; words?: string[]; onquote?: (html: string) => void; /** Shows its pictures large: their Content-IDs, and which. */ onpicture?: (cids: string[], index: number) => void } = $props();
+	let { html, plain, images, messageId, dark = false, junk = false, size = 1, words = [], onquote, onpicture }: { html: string; plain: boolean; images: boolean; messageId: string; dark?: boolean; /** From the spam folder: every link asks. */ junk?: boolean; /** How much larger than it is, from the settings. */ size?: number; words?: string[]; onquote?: (html: string) => void; /** Shows its pictures large: their Content-IDs, and which. */ onpicture?: (cids: string[], index: number) => void } = $props();
 
 	let frame = $state<HTMLIFrameElement>();
 	let height = $state(60);
@@ -62,16 +63,22 @@
 	let fitted = 0;
 	function fit(again = false) {
 		const d = frame?.contentDocument;
-		if (plain || !d?.body || !frame!.clientWidth) return;
+		if (!d?.body || !frame!.clientWidth) return;
+		const own = size === 1 ? '' : String(size);
+		if (plain) return void (d.body.style.zoom = own);
 		if (!again && fitted === frame!.clientWidth) return;
 		fitted = frame!.clientWidth;
-		d.body.style.zoom = '';
+		d.body.style.zoom = own;
 		const wide = d.documentElement.scrollWidth;
 		// What runs over its edge doesn't count the room beyond: it stays as
 		// wide on the right as on the left.
 		const room = bare ? 0 : 16;
-		if (wide > fitted + 1) d.body.style.zoom = String(Math.max(0.5, Math.floor((fitted / (wide + room)) * 1000) / 1000));
+		if (wide > fitted + 1) d.body.style.zoom = String(Math.max(0.5, Math.floor(((size * fitted) / (wide + room)) * 1000) / 1000));
 	}
+	$effect(() => {
+		void size;
+		untrack(() => (fit(true), measure()));
+	});
 
 	function measure() {
 		fit();

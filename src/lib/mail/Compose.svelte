@@ -1098,6 +1098,26 @@
 		changed();
 	}
 
+	/** The attachment whose name is being changed. */
+	let naming = $state(0);
+	function rename(a: OutFile, to: string) {
+		if (naming !== a.key) return;
+		naming = 0;
+		let name = to.replace(/[/\\]/g, '_').trim();
+		// Its kind stays: without its ending nobody could open it.
+		const end = /\.[a-z0-9]{1,6}$/i.exec(a.name)?.[0] ?? '';
+		if (end && !/\.[a-z0-9]{1,6}$/i.test(name)) name = name.replace(/\.+$/, '') && name.replace(/\.+$/, '') + end;
+		if (!name || name === a.name) return;
+		patchFile(a.key, { name, renamed: true });
+		changed();
+	}
+	/** Marks the name without its ending, as file managers do. */
+	const nameField = (el: HTMLInputElement) => untrack(() => {
+		el.focus();
+		const dot = el.value.lastIndexOf('.');
+		el.setSelectionRange(0, dot > 0 ? dot : el.value.length);
+	});
+
 	function removeFile(key: number) {
 		sources.delete(key);
 		update({ attachments: c.attachments.filter((a) => a.key !== key) });
@@ -1563,9 +1583,15 @@
 						{#if url && shownAs(a) === 'picture' && a.size < 6 << 20}<img class="c-thumb" src={url} alt="" />{:else}<span class={['att-ic', { img: a.type.startsWith('image/'), doc: !a.type.startsWith('image/') && a.type !== 'application/pdf' }]}>{#if fileExt(a.name)}{fileExt(a.name)}{:else}<Icon name="file" size={16} />{/if}</span>{/if}
 						<span class="c-file-meta"><b>{a.name}</b><span>{a.error ?? (a.progress !== undefined ? `${Math.round(a.progress * 100)} %` : (a.type === 'message/rfc822' && !a.size ? t('m.fwdAtt.kind') : fmtSize(a.size)))}</span></span>
 					{/snippet}
-					{#if url}<a class="c-file-open" href={url + '&download=1'} download={a.name} draggable="false" title={viewable(a) ? a.name : `${t('m.a.download')} ${a.name}`} onclick={(e) => look(e, a)}>{@render inside()}</a>{:else}{@render inside()}{/if}
+					{#if naming === a.key}<input class="c-file-name" value={a.name} maxlength="200" spellcheck="false" autocomplete="off" aria-label={t('m.c.fileName')} {@attach nameField} onblur={(e) => rename(a, e.currentTarget.value)} onkeydown={(e) => {
+						if (e.isComposing) return;
+						if (e.key === 'Enter') (e.preventDefault(), e.stopPropagation(), rename(a, e.currentTarget.value));
+						else if (e.key === 'Escape') (e.stopPropagation(), (naming = 0));
+					}} />
+					{:else if url}<a class="c-file-open" href={url + '&download=1'} download={a.name} draggable="false" title={viewable(a) ? a.name : `${t('m.a.download')} ${a.name}`} onclick={(e) => look(e, a)}>{@render inside()}</a>{:else}{@render inside()}{/if}
 					{#if a.progress !== undefined}<i class="c-progress" style:width="{a.progress * 100}%"></i>{/if}
 					{#if a.error && sources.has(a.key)}<button class="tb" onclick={() => uploadAgain(a.key)} title={t('m.net.retry')} aria-label={t('m.net.retry')} data-testid="upload-again"><Icon name="refresh" size={14} /></button>{/if}
+					{#if naming !== a.key && !a.error && a.progress === undefined}<button class="tb c-file-edit" onclick={() => (naming = a.key)} title={t('m.c.renameFile')} aria-label={t('m.c.renameFile')}><Icon name="pencil" size={14} /></button>{/if}
 					<button class="tb" onclick={() => removeFile(a.key)} aria-label={t('m.s.remove')}><Icon name="x" size={14} /></button>
 				</div>
 			{/each}

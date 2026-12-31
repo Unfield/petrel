@@ -1232,8 +1232,11 @@ test('the note about new mail says whose it is, and opens it', async () => {
 	const b = (await note.boundingBox())!;
 	expect(b.y + b.height).toBeLessThan(120);
 	expect([b.x >= 0, b.x + b.width <= 390]).toEqual([true, true]);
+	// The next one takes its place.
+	await send('next');
+	await expect(note).toContainText(`Lunch next ${tag}`, { timeout: 5000 });
 	await note.getByRole('button', { name: 'Open' }).click();
-	await expect(page.locator('.subject-line')).toContainText(`Lunch one ${tag}`);
+	await expect(page.locator('.subject-line')).toContainText(`Lunch next ${tag}`);
 	await expect(note).toHaveCount(0);
 	await page.setViewportSize({ width: 1280, height: 860 });
 	await page.goto('/mail');

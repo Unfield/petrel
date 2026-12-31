@@ -228,9 +228,10 @@
 					if (n <= 0) n = fresh.length;
 					if (n > 0) {
 						// Not over a note that is showing: its Undo would be gone.
+						// One about earlier mail gives way.
 						// What just came first, whenever it was sent.
 						const news = [...fresh, ...list.filter((m) => !fresh.includes(m))];
-						if (!store.toast) store.notifyNews(n, news.slice(0, n));
+						if (!store.toast || store.toast.news) store.notifyNews(n, news.slice(0, n));
 						desktop(news);
 					}
 				}, 400);

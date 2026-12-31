@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Rename an attachment before sending it: the pencil on the file. Its ending stays, even if you leave it out.
+- Messages can be shown smaller or larger: Settings → Reading → Text size of messages.
+
+### Fixed
+
+- Undo right after ticking off a task undid what came before it on a slow connection.
+- When a second message came while the note about the first was showing, nothing was said about it.
+
 ## [0.46.0] - 2026-12-31
 
 ### Added

@@ -146,3 +146,30 @@ test('one of several by the arrow keys, and Tab goes past the others', async () 
 	expect(await group.evaluate((g) => g.contains(document.activeElement))).toBe(false);
 	await page.keyboard.press('Escape');
 });
+
+test('messages can be shown larger', async () => {
+	await page.setViewportSize({ width: 1280, height: 860 });
+	const size = async (name: string) => {
+		await page.locator('button[title*="ettings"]').first().click();
+		await page.locator('.settings').getByRole('button', { name: 'Reading', exact: true }).click();
+		await page.getByTestId('read-size').getByRole('radio', { name, exact: true }).click();
+		await page.keyboard.press('Escape');
+		await expect(page.locator('.settings')).toHaveCount(0);
+	};
+	const frame = page.locator('iframe.mbody').last();
+	const zoom = () => frame.evaluate((f: HTMLIFrameElement) => f.contentDocument!.body.style.zoom);
+	// Neither a text nor a laid out message is cut off.
+	const fits = () => frame.evaluate((f: HTMLIFrameElement) => f.contentDocument!.documentElement.scrollWidth <= f.clientWidth + 1 && f.contentDocument!.body.getBoundingClientRect().height <= f.clientHeight + 1);
+	for (const who of ['David Okafor', 'Cloudnest']) {
+		await page.goto('/mail?q=' + encodeURIComponent(who));
+		await page.locator('.list .row:not(.skeleton)').first().click();
+		await expect(frame).toBeVisible();
+		await size('Very large');
+		await expect.poll(async () => Number(await zoom())).toBeGreaterThan(1);
+		await expect.poll(fits).toBe(true);
+		if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/set-huge-${who[0]}.png` });
+		await size('Normal');
+		await expect.poll(fits).toBe(true);
+		expect(Number((await zoom()) || 1)).toBeLessThanOrEqual(1);
+	}
+});

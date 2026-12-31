@@ -24,7 +24,7 @@
 	import type { MailStore } from './store.svelte';
 	import type { Attachment, Message, Summary, DraggedPart } from './types';
 	import { PART_TYPE } from './types';
-	import { display, escapeHTML, fmtAgo, fmtDay, fmtShort, fmtSize, locale, fileExt } from './util';
+	import { display, escapeHTML, fmtAgo, fmtDay, fmtShort, fmtSize, locale, fileExt, readSize } from './util';
 
 	// Messages shown with their own light colors in dark mode.
 	const original = new SvelteSet<string>();
@@ -772,7 +772,7 @@
 								{#if tr}
 									<div class="msg-body tr-text">{tr.text}</div>
 								{:else}
-									<div class="msg-body"><MessageBody html={full.body.html} plain={full.body.plain} images={imagesOn(m)} messageId={m.id} junk={m.mailboxRole === 'junk'} dark={store.dark && !original.has(m.id)} {words} onquote={(html) => store.quote(m, html)} onpicture={(cids, i) => enlarge(full, cids, i)} /></div>
+									<div class="msg-body"><MessageBody html={full.body.html} plain={full.body.plain} images={imagesOn(m)} messageId={m.id} size={readSize(store.prefs)} junk={m.mailboxRole === 'junk'} dark={store.dark && !original.has(m.id)} {words} onquote={(html) => store.quote(m, html)} onpicture={(cids, i) => enlarge(full, cids, i)} /></div>
 								{/if}
 								{#if files.length}
 									{const zip = $derived(files.length > 1 && !full.pgp?.encrypted)}

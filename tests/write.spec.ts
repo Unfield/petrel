@@ -374,7 +374,7 @@ test('a sent message goes into a new one, and its file onto another', async () =
 	await expect(page.locator('.compose:not(.min) input[placeholder="Subject"]')).toHaveValue(subject);
 	await shot('as-new');
 	// Its file, dragged onto a message that has none.
-	await page.locator('.compose:not(.min) .c-file button').click();
+	await page.locator('.compose:not(.min) .c-file').getByRole('button', { name: 'Remove' }).click();
 	await expect(page.locator('.compose:not(.min) .c-file')).toHaveCount(0);
 	const data = await page.evaluateHandle(() => new DataTransfer());
 	await page.locator('[data-att]').first().dispatchEvent('dragstart', { dataTransfer: data });
@@ -813,7 +813,7 @@ test('someone new on a reply is offered the files it leaves out', async () => {
 	await expect(page.locator('.c-file')).toContainText('E-ticket-K7Q2XZ.pdf');
 	await expect(hint).toBeHidden();
 	// Taken off, the menu has them still.
-	await page.locator('.c-file .tb').click();
+	await page.locator('.c-file').getByRole('button', { name: 'Remove' }).click();
 	await page.getByTestId('compose-more').click();
 	await page.getByTestId('add-originals').click();
 	await expect(page.locator('.c-file')).toHaveCount(1);
@@ -1223,4 +1223,36 @@ test('Tab goes from To to the subject, and Cc and Bcc have keys', async () => {
 	await expect(box.locator('input[id^=cc]')).toBeFocused();
 	await box.getByRole('button', { name: 'Discard draft' }).click();
 	await expect(box).toHaveCount(0);
+});
+
+test('an attachment goes out under the name given to it', async () => {
+	await page.goto('/mail');
+	await expect(page.locator('.list .row:not(.skeleton)').first()).toBeVisible();
+	await page.locator('.compose-btn').click();
+	const box = page.locator('.compose');
+	const subject = `Renamed ${randomUUID().slice(0, 6)}`;
+	await box.locator('input[id^=to]').fill('sam@petrel.test,');
+	await box.getByPlaceholder('Subject').fill(subject);
+	await box.locator('input[type=file]').first().setInputFiles({ name: 'scan 0001.txt', mimeType: 'text/plain', buffer: Buffer.from('signed') });
+	const file = box.locator('.c-file');
+	await file.hover();
+	await file.getByRole('button', { name: 'Rename' }).click();
+	const field = box.getByRole('textbox', { name: 'File name' });
+	await expect(field).toBeFocused();
+	// Escape leaves the name, and the window open.
+	await page.keyboard.type('Wrong');
+	await page.keyboard.press('Escape');
+	await expect(file).toContainText('scan 0001.txt');
+	await file.hover();
+	await file.getByRole('button', { name: 'Rename' }).click();
+	await page.keyboard.type('Contract signed'); // over the name, not its ending
+	await shot('rename-file');
+	await page.keyboard.press('Enter');
+	await expect(file).toContainText('Contract signed.txt');
+	await box.getByRole('button', { name: 'Send', exact: true }).click();
+	await expect(box).toHaveCount(0);
+	await expect.poll(async () => ((await (await page.request.get(`/api/mail/messages?account=all&mailbox=inbox&q=${encodeURIComponent(subject)}`)).json()).messages ?? []).length, { timeout: 20_000 }).toBeGreaterThan(0);
+	await page.goto(`/mail?q=${encodeURIComponent(subject)}`);
+	await page.locator('.list .row:not(.skeleton)').first().click();
+	await expect(page.locator('.reader-scroll')).toContainText('Contract signed.txt');
 });

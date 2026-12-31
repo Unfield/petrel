@@ -12,7 +12,7 @@
 	import type { MailStore } from './store.svelte';
 	import { viewable } from './viewer';
 	import type { Address, Attachment } from './types';
-	import { fmtLong, fmtSize, fileExt } from './util';
+	import { fmtLong, fmtSize, fileExt, readSize } from './util';
 
 	type View = { subject: string; from: Address[]; to: Address[]; cc: Address[]; date: string; body: { html: string; plain: boolean; hasRemote: boolean }; attachments: Attachment[] };
 	let { messageId, part, name, store, dark = false, close }: { store: MailStore; messageId: string; part: string; name: string; dark?: boolean; close: () => void } = $props();
@@ -67,7 +67,7 @@
 					<button class="btn" onclick={() => (images = true)}>{t('m.showImages')}</button>
 				</div>
 			{/if}
-			<div class="am-body"><MessageBody html={v.body.html} plain={v.body.plain} {images} {messageId} {dark} /></div>
+			<div class="am-body"><MessageBody html={v.body.html} plain={v.body.plain} {images} {messageId} {dark} size={readSize(store.prefs)} /></div>
 			{#if v.attachments.length}
 				{#if filePicker.url}
 					<div class="atts-save am-atts"><button class="btn sm" onclick={() => keepFiles(store, v?.attachments ?? [])}><Icon name="folder" size={14} />{t(v.attachments.length > 1 ? 'm.r.saveAllTo' : 'm.r.saveTo', { x: filePicker.name })}</button></div>

@@ -106,6 +106,7 @@ export type Prefs = {
 	replyAll?: boolean; // the reply buttons answer everyone, as Gmail's default reply behavior (default the sender)
 	writeFont?: WriteFont; // the text style new messages are written in, as Gmail's and Outlook's (default the reader's own)
 	writeSize?: WriteSize;
+	readSize?: ReadSize; // how large messages are shown (default as they are)
 	undoSend?: number; // seconds a sent message waits, so Undo can still stop it (default 5)
 	advance?: 'older' | 'newer' | 'list'; // where the reader goes after a conversation is archived or deleted (default older)
 	recentSearches?: string[]; // the last searches, newest first, shown under an empty search box
@@ -147,6 +148,7 @@ export type SavedSearch = { name: string; q: string; a: 'all' | number };
 
 export type WriteFont = 'sans' | 'serif' | 'mono';
 export type WriteSize = 'small' | 'large';
+export type ReadSize = 'small' | 'large' | 'huge';
 
 export type SwipeAction = 'archive' | 'trash' | 'read' | 'star' | 'none';
 
@@ -173,7 +175,7 @@ export type Label = { name: string; color: string };
 
 /** An attachment in the compose window: uploading, uploaded, or a part of
  * another message (forwarding, or reopening a draft). */
-export type OutFile = { key: number; name: string; size: number; type: string; upload?: string; message?: string; part?: string; progress?: number; error?: string };
+export type OutFile = { key: number; name: string; size: number; type: string; upload?: string; message?: string; part?: string; progress?: number; error?: string; /** Given another name here. */ renamed?: boolean };
 
 /** An attachment dragged from a message, onto the desktop or a message
  * being written. */

@@ -124,6 +124,8 @@ export function accentFill(hex: string): string {
 /** The fonts to write in, as every mail program has them. */
 export const FONTS = { sans: 'Arial, Helvetica, sans-serif', serif: "Georgia, 'Times New Roman', serif", mono: "'Courier New', Courier, monospace" } as const;
 export const WRITE_SIZES = { small: 13, large: 18 } as const;
+/** How much larger messages are shown than they are. */
+export const READ_SIZES = { small: 0.9, large: 1.2, huge: 1.45 } as const;
 
 /** The style messages are written in, as CSS; empty for the reader's own. */
 export function writeStyle(p: Pick<Prefs, 'writeFont' | 'writeSize'>): string {
@@ -340,3 +342,5 @@ export function holidayName(h: Holiday): string {
 	const name = t(`cal.hol.${h.name}`);
 	return h.part ? t('cal.hol.part', { x: name }) : h.instead ? t('cal.hol.instead', { x: name }) : name;
 }
+
+export const readSize = (p: Pick<Prefs, 'readSize'>): number => (p.readSize ? (READ_SIZES[p.readSize] ?? 1) : 1);
