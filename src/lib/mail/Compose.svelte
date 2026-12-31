@@ -98,9 +98,13 @@
 			getSelection()?.anchorNode?.parentElement?.scrollIntoView({ block: 'nearest' });
 		};
 		addEventListener('petrel:quote', quote);
+		// The window closes: what was typed a moment ago is kept.
+		const hide = () => (dirty || saving) && void hold();
+		addEventListener('pagehide', hide);
 		if (inline) requestAnimationFrame(() => root?.scrollIntoView({ block: 'nearest' }));
 		if (!min) start();
 		return () => {
+			removeEventListener('pagehide', hide);
 			removeEventListener('petrel:closecompose', back);
 			removeEventListener('petrel:focuscompose', focus);
 			removeEventListener('petrel:draftchanged', elsewhere);
@@ -886,35 +890,15 @@
 
 	function discard() {
 		clearTimeout(saveTimer);
-		const keep = { ...c, html: html() }; // under a conversation, c goes with its window
-		store.closeCompose(keep.key);
-		store.discardDraft(keep);
-		store.notify(t('m.t.discarded'), () => (store.composes = [...store.composes, { ...keep, draftId: undefined, min: false }]));
+		store.throwAway({ ...c, html: html() });
 	}
 
 	async function close() {
 		clearTimeout(saveTimer);
 		update({ html: html() });
 		const hasContent = (c.to + c.subject).trim() || text() || c.attachments.length;
-		const last = { ...c, html: html() };
-		const [h, x] = [html(), plain()];
-		store.closeCompose(last.key);
-		if (!hasContent) return;
-		const held = store.keepDraft(last, h, x);
-		const how = await store.saveDraft(last, h, x);
-		if (how === 'saved') {
-			store.release(last.key);
-			store.notify(t('m.t.draftSaved'), () => (store.composes = [...store.composes, { ...last, min: false, at: undefined }]));
-			store.refreshSoon(600);
-		} else if (held) {
-			// No connection, or an account that can't keep drafts (POP3):
-			// it's on this device, and the bar says so.
-			store.onlyHere = [...store.onlyHere, held];
-			store.notify(t('m.t.saved'));
-		} else {
-			store.composes = [...store.composes, last];
-			store.notify(t('m.net.notKept'), undefined, true);
-		}
+		if (hasContent) return store.putAway({ ...c, html: html() }, html(), plain());
+		store.closeCompose(me);
 	}
 
 	// ─── Attachments ──────────────────────────────────────
@@ -1484,10 +1468,13 @@
 	<header class="c-head" onclick={() => min && update({ min: false, at: undefined })}>
 		<span class="c-title">{#if inline}<Icon name={c.mode ?? 'reply'} size={15} />{t(`m.a.${c.mode ?? 'reply'}`)}{:else}{c.subject || t('m.c.new')}{/if}</span>{#if unsaved}<span class="c-saved">{t('m.c.savedHere')}</span>{:else if savedAt}<span class="c-saved">{t('m.c.saved')}</span>{/if}
 		{#if inline}
-			<button class="tb" onclick={() => update({ at: undefined, min: false })} title={t('m.c.popOut')} data-testid="pop-out"><Icon name="external" size={16} /></button>
+			<button class="tb" onclick={(e) => (e.shiftKey ? store.popOut(me) : update({ at: undefined, min: false }))} title={t('m.c.popOut')} data-testid="pop-out"><Icon name="external" size={16} /></button>
+		{:else if store.apart}
+			{#if store.hasDesk()}<button class="tb" onclick={() => (clearTimeout(saveTimer), store.giveBack('back', c, html(), plain()))} title={t('m.c.dock')} aria-label={t('m.c.dock')} data-testid="dock"><Icon name="dock" size={17} /></button>{/if}
 		{:else}
 			<button class="tb" onclick={(e) => (e.stopPropagation(), update({ min: !min, max: false, at: undefined }))} title={t('m.c.min')}><Icon name="minus" /></button>
 			<button class="tb hide-m" onclick={(e) => (e.stopPropagation(), update({ max: !c.max, min: false, at: undefined }))} title={t('m.c.max')}><Icon name="expand" size={16} /></button>
+			<button class="tb hide-m" onclick={(e) => (e.stopPropagation(), store.popOut(me))} title={t('m.c.apart')} aria-label={t('m.c.apart')} data-testid="write-apart"><Icon name="external" size={16} /></button>
 		{/if}
 		<button class="tb" onclick={(e) => (e.stopPropagation(), close())} title={t('m.c.close')}><Icon name="x" /></button>
 	</header>

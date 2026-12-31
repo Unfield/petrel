@@ -10,6 +10,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Drag an event from the hours of the calendar up to the all-day row, and it takes the whole day; drag it down again, and it gets a time.
 - Make an event of whole days longer or shorter by dragging either end of its bar, in the week and in the month. In the hours, the upper edge now changes when an event begins, as the lower one changes when it ends.
+- Write a message in a window of its own, as in Gmail and Outlook: with the new button in the compose window, with Shift and a click on Compose, or with Shift+C. Sending or closing it hands the message back, so Undo stands where the rest of your mail is; another button brings it back while you write.
 
 ## [0.49.1] - 2026-12-31
 

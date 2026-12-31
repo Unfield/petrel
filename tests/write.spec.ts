@@ -1100,6 +1100,98 @@ test('Esc keeps the draft and closes the window, and Undo opens it again', async
 	await page.goto('/mail');
 });
 
+test('a message is written in a window of its own, and handed back', async () => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	await page.goto('/mail');
+	const subject = `Apart ${randomUUID().slice(0, 6)}`;
+	const opened = async (how: () => Promise<unknown>) => {
+		const [win] = await Promise.all([page.waitForEvent('popup'), how()]);
+		win.setDefaultTimeout(8000);
+		await expect(win.locator('.compose .c-body')).toBeVisible();
+		await expect(page.locator('.compose')).toHaveCount(0);
+		return win;
+	};
+	/** It closes on the key or click, before that is acknowledged. */
+	const closing = async (w: Page, act: Promise<unknown>) => void (await Promise.all([w.waitForEvent('close'), act.catch((e: Error) => { if (!/closed/.test(e.message)) throw e; })]));
+	const drafts = async () => ((await (await page.request.get('/api/mail/messages?account=all&mailbox=drafts&limit=50')).json()) as { messages: { subject: string }[] }).messages.filter((m) => m.subject === subject).length;
+	// Begun here, gone on with there, to the letter.
+	await page.locator('.compose-btn').click();
+	await line('to').locator('input').fill('apart@example.com,');
+	await page.getByPlaceholder('Subject').fill(subject);
+	await body().click();
+	await page.keyboard.type('Begun here');
+	let win = await opened(() => page.getByTestId('write-apart').click());
+	await expect(win.locator('.c-body')).toContainText('Begun here');
+	await expect(win.locator('.rcpt .who')).toHaveText('apart@example.com');
+	await expect(win).toHaveTitle(new RegExp(subject));
+	await expect(win.locator('.sidebar, .list-pane, .tern-appbar')).toHaveCount(0);
+	await win.locator('.c-body').click();
+	await win.keyboard.press('End');
+	await win.keyboard.type(', gone on with there');
+	if (process.env.SHOTS) await win.screenshot({ path: `${process.env.SHOTS}/write-apart.png` });
+	// Reloading at once loses nothing.
+	await win.reload();
+	await expect(win.locator('.c-body')).toContainText('Begun here, gone on with there');
+	await expect.poll(drafts, { timeout: 12_000 }).toBe(1);
+	// Back into the page, and out again by Shift and a click under it.
+	await closing(win, win.getByTestId('dock').click());
+	await expect(body()).toContainText('gone on with there');
+	await expect(page.getByPlaceholder('Subject')).toHaveValue(subject);
+	win = await opened(() => page.getByTestId('write-apart').click());
+	// Escape keeps the draft; the note and its Undo are on the page.
+	await win.locator('.c-body').click();
+	await closing(win, win.keyboard.press('Escape'));
+	await expect(page.locator('.toast')).toContainText('Draft saved');
+	await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+	await expect(body()).toContainText('gone on with there');
+	await expect.poll(drafts).toBe(1);
+	// The window's own X, just after typing.
+	win = await opened(() => page.getByTestId('write-apart').click());
+	await win.locator('.c-body').click();
+	await win.keyboard.press('End');
+	await win.keyboard.type(' LASTWORD');
+	await win.close({ runBeforeUnload: true });
+	await expect(page.locator('.toast')).toContainText(/draft/i);
+	await expect.poll(drafts).toBe(1);
+	await page.goto('/mail?folder=drafts');
+	await page.locator('.list .row', { hasText: subject }).click();
+	await expect(body()).toContainText('LASTWORD');
+	// Sent from there: Undo opens it here, and then it goes for good.
+	win = await opened(() => page.getByTestId('write-apart').click());
+	const send = (w: Page) => w.locator('.compose').getByRole('button', { name: 'Send', exact: true }).click();
+	await closing(win, send(win));
+	await page.locator('.toast').getByRole('button', { name: 'Undo' }).click();
+	await expect(body()).toContainText('LASTWORD');
+	win = await opened(() => page.getByTestId('write-apart').click());
+	await closing(win, send(win));
+	await expect(page.locator('.toast')).toContainText('Message sent', { timeout: 12_000 });
+	await expect.poll(drafts).toBe(0);
+	// Shift+C begins one there. Thrown away, it is gone.
+	await page.goto('/mail');
+	await expect(page.locator('.list .row').first()).toBeVisible();
+	win = await opened(() => page.keyboard.press('Shift+C'));
+	await win.getByPlaceholder('Subject').fill(subject);
+	await closing(win, win.getByRole('button', { name: 'Discard draft' }).click());
+	await expect(page.locator('.toast')).toContainText('Draft discarded');
+	expect(await drafts()).toBe(0);
+	// With that page gone, the window sends by itself, and closes after.
+	const other = await page.context().newPage();
+	await other.goto('/mail');
+	const [last] = await Promise.all([other.waitForEvent('popup'), other.locator('.compose-btn').click({ modifiers: ['Shift'] })]);
+	await expect(last.locator('.c-body')).toBeVisible();
+	await other.close();
+	await last.locator('.rcpts input').first().fill('apart@example.com,');
+	await last.getByPlaceholder('Subject').fill(subject);
+	await last.locator('.c-body').click();
+	await last.keyboard.type('Alone');
+	const closed = last.waitForEvent('close', { timeout: 25_000 });
+	await send(last);
+	await expect(last.locator('.toast')).toContainText('Undo');
+	await closed;
+	const sent = (await (await page.request.get('/api/mail/messages?account=all&mailbox=sent&limit=50')).json()) as { messages: { subject: string }[] };
+	expect(sent.messages.filter((m) => m.subject === subject)).toHaveLength(2);
+});
+
 test('on a phone, recipients fold up, but not a wrong address', async () => {
 	await page.setViewportSize({ width: 390, height: 844 });
 	await page.goto('/mail');

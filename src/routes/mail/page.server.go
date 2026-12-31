@@ -159,6 +159,8 @@ type Page struct {
 	Files *app.AppLink `json:"files,omitempty"`
 	// Solo: a window with one conversation (?window=1).
 	Solo bool `json:"solo"`
+	// Write: that window has a message being written instead (&write=…).
+	Write string `json:"write,omitempty"`
 }
 
 var holidayRegion = regexp.MustCompile(`^(at|ch|us|gb|de(-(bw|by|be|bb|hb|hh|he|mv|ni|nw|rp|sl|sn|st|sh|th))?)$`)
@@ -261,5 +263,5 @@ func Load(ctx *kit.Ctx) (Page, error) {
 		return Page{}, err
 	}
 	return Page{User: User{Name: u.Name, Email: u.Email}, Accounts: list, Prefs: readPrefs(ctx, u.ID), NewPrefs: app.Current.Mail.Prefs(ctx, u.ID) == "", Apps: app.Current.Apps, Files: app.Current.Files,
-		Solo: len(list) > 0 && ctx.Request.URL.Query().Get("window") == "1"}, nil
+		Solo: len(list) > 0 && ctx.Request.URL.Query().Get("window") == "1", Write: ctx.Request.URL.Query().Get("write")}, nil
 }

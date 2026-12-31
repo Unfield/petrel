@@ -7,6 +7,7 @@ import type { Invite, BookingPage, Signature, Vip, Contact, Account, Attachment,
 import { cidIn, dataURL, inText, display, escapeHTML, quoteHeader, signatureBlock, signatureOf, dressed, locale, writeStyle, ymd, folderTree, keywordOf, type OwnFolder } from './util';
 import { unnamed } from './held';
 import { findWhen } from './when';
+import { desk, leave, openDesk, pickUp, type Fate, type Handed } from './apart';
 import { holdTab, keep, takeOver, unkeep, TAB, type Kept } from './kept';
 import type { PushState } from '$lib/push';
 import { shareTheme } from '$lib/shared.svelte';
@@ -59,6 +60,8 @@ export function serverSaid(status: number, own = ''): string {
 	return status === 429 ? t('m.net.busy') : status >= 500 ? t('m.net.server') : own || t('m.net.server');
 }
 
+/** Changes on their way to the server: a window waits for them to close. */
+let underway = 0;
 async function api<T>(url: string, init?: RequestInit, again = true): Promise<T> {
 	const reads = (init?.method ?? 'GET') === 'GET';
 	let res: Response;
@@ -95,7 +98,7 @@ async function api<T>(url: string, init?: RequestInit, again = true): Promise<T>
 }
 
 /** keepalive: also goes through when the page is closing. */
-const post = <T>(url: string, body: unknown, keepalive = false) => api<T>(url, { method: 'POST', body: JSON.stringify(body), keepalive });
+const post = <T>(url: string, body: unknown, keepalive = false) => (underway++, api<T>(url, { method: 'POST', body: JSON.stringify(body), keepalive }).finally(() => underway--));
 
 /** The mail app's state: what's shown, and every action on it. */
 /** Whether I may send from a mailbox: mine, or shared with send rights. */
@@ -234,6 +237,8 @@ export class MailStore {
 
 	/** This window shows one conversation only, opened on its own. */
 	solo = $state(false);
+	/** A window to write one message in: what it was opened for. */
+	apart = $state('');
 
 	#seq = 0;
 	#listToken = 0;
@@ -3198,6 +3203,153 @@ export class MailStore {
 	/** Phones write on the whole screen. */
 	inline = $state(true);
 
+	// ─── A window of its own to write in ───────────────────
+
+	#handed = new Map<string, { ready: Promise<Handed>; key: number; c: Handed }>();
+
+	/** Moves a message being written to a window of its own. */
+	popOut(key: number) {
+		const c = this.composes.find((x) => x.key === key);
+		if (!c || this.apart) return;
+		if (c.attachments.some((a) => a.progress !== undefined)) return this.notify(t('m.c.uploading'));
+		const lost = c.attachments.find((a) => a.error);
+		if (lost) return this.notify(t('m.c.notUploaded', { x: lost.name }), undefined, true);
+		const id = crypto.randomUUID();
+		const width = Math.min(760, screen.availWidth), height = Math.min(760, screen.availHeight);
+		const w = window.open(`/mail?window=1&write=${id}`, '_blank', `popup,width=${width},height=${height},left=${Math.round((screen.availWidth - width) / 2)},top=${Math.round((screen.availHeight - height) / 3)}`);
+		if (!w) return this.notify(t('m.c.popupBlocked'), undefined, true);
+		const now = { c: { ...$state.snapshot(c), html: this.editors.get(key)?.() ?? c.html, at: undefined, min: false, max: false }, unsaved: this.unsaved.has(key) };
+		this.closeCompose(key);
+		// Its last save first, so the window goes on with that draft.
+		const ready = this.#settled(c).then((draftId) => ({ ...now, c: { ...now.c, draftId } }));
+		this.#handed.set(id, { ready, key, c: now });
+		const watch = setInterval(() => {
+			if (!w.closed) return;
+			clearInterval(watch);
+			const left = this.#handed.get(id);
+			this.#handed.delete(id);
+			// Closed before it was there: the message is here still.
+			if (left) this.#open(left.c);
+			// What it hadn't saved yet is kept in this browser.
+			else setTimeout(() => void this.recover(), 500);
+		}, 700);
+	}
+	/** Begins a message in a window of its own. */
+	composeApart() {
+		const others = this.composes;
+		this.compose();
+		const c = this.composes.at(-1)!;
+		this.composes = [...others, c];
+		this.popOut(c.key);
+	}
+	#open({ c, unsaved }: Handed) {
+		const key = ++this.#seq;
+		const files = c.attachments.map((a) => ({ ...a, key: ++this.#seq }));
+		if (unsaved) this.unsaved.add(key);
+		this.composes = [...this.composes, { ...c, key, attachments: files, identityId: c.identityId ?? this.identity(c.accountId)?.id }];
+		return this.composes.at(-1)!;
+	}
+
+	/** Lets windows opened from here take their message, and give it back. */
+	openDesk(): () => void {
+		return openDesk({
+			take: async (id) => {
+				const it = this.#handed.get(id);
+				if (!it) return null;
+				const out = JSON.stringify(await it.ready);
+				this.#handed.delete(id);
+				this.release(it.key);
+				return out;
+			},
+			give: (what, handed, text, at) => {
+				const back = JSON.parse(handed) as Handed;
+				if (!this.accountById(back.c.accountId)) return false;
+				const c = this.#open(back);
+				if (what === 'back') window.focus();
+				else if (what === 'draft') void this.putAway(c, c.html, text);
+				else if (what === 'discard') this.throwAway(c);
+				else if (what === 'schedule') void this.schedule(c, c.html, text, new Date(at!));
+				else this.send(c, c.html, text, what === 'archive');
+				return true;
+			}
+		});
+	}
+	/** Whether the page this window was opened from can have the message back. */
+	hasDesk = () => !!this.apart && !!desk();
+
+	/** In a window of its own: gives the message back to where it came from,
+	 * and closes. False when that page is gone, and this one has to do it. */
+	giveBack(what: Fate, c: Compose, html: string, text: string, at?: Date): boolean {
+		if (!this.hasDesk()) return false;
+		const unsaved = this.unsaved.has(c.key);
+		void this.#settled(c).then((draftId) => {
+			const was = { ...$state.snapshot(c), draftId, html };
+			this.release(c.key);
+			this.closeCompose(c.key);
+			let taken = false;
+			try {
+				taken = !!desk()?.give(what, JSON.stringify({ c: was, unsaved: unsaved || what === 'back' }), text, at?.toISOString());
+			} catch {
+				/* that page went just now */
+			}
+			if (taken) {
+				this.apart = '';
+				window.close();
+			} else this.#open({ c: was, unsaved: true });
+		});
+		return true;
+	}
+
+	/** Shows the message this window was opened for; false when it's gone. */
+	async takeApart(): Promise<boolean> {
+		const left = pickUp(this.apart);
+		if (left) unkeep(left.kept);
+		const handed = left ?? (JSON.parse((await desk()?.take(this.apart).catch(() => null)) ?? 'null') as Handed | null);
+		if (!handed) return false;
+		this.#open(handed);
+		// Reloading goes on with it.
+		addEventListener('pagehide', () => {
+			const c = this.composes[0];
+			if (c && this.apart) leave({ id: this.apart, kept: `${TAB}-${c.key}`, unsaved: this.unsaved.has(c.key), c: { ...$state.snapshot(c), draftId: this.#draftOf(c), html: this.editors.get(c.key)?.() ?? c.html } });
+		});
+		// Sent or put away from here: it closes once that is done.
+		let idle = 0;
+		setInterval(() => {
+			idle = this.composes.length || this.toast || this.sending || underway || this.waiting.length || this.onlyHere.length ? 0 : idle + 1;
+			if (idle > 1) window.close();
+		}, 400);
+		return true;
+	}
+
+	/** Closes a message being written, and keeps it as a draft. */
+	async putAway(c: Compose, html: string, text: string) {
+		if (this.giveBack('draft', c, html, text)) return;
+		this.closeCompose(c.key);
+		const again = { ...c, html, min: false, at: undefined };
+		const held = this.keepDraft(c, html, text);
+		const how = await this.saveDraft(c, html, text);
+		if (how === 'saved') {
+			this.release(c.key);
+			this.notify(t('m.t.draftSaved'), () => (this.composes = [...this.composes, again]));
+			this.refreshSoon(600);
+		} else if (held) {
+			// No connection, or an account that can't keep drafts (POP3):
+			// it's on this device, and the bar says so.
+			this.onlyHere = [...this.onlyHere, held];
+			this.notify(t('m.t.saved'));
+		} else {
+			this.composes = [...this.composes, { ...c, html }];
+			this.notify(t('m.net.notKept'), undefined, true);
+		}
+	}
+	/** Closes a message being written, and deletes its draft. */
+	throwAway(c: Compose) {
+		if (this.giveBack('discard', c, c.html, '')) return;
+		this.closeCompose(c.key);
+		void this.discardDraft(c);
+		this.notify(t('m.t.discarded'), () => (this.composes = [...this.composes, { ...c, draftId: undefined, min: false }]));
+	}
+
 	closeCompose(key: number) {
 		this.editors.delete(key);
 		this.unsaved.delete(key);
@@ -3596,6 +3748,7 @@ export class MailStore {
 
 	/** Sends after a few seconds (Settings: Undo send), so "Undo" can still stop it. */
 	send(c: Compose, html: string, text: string, archive = false) {
+		if (this.giveBack(archive ? 'archive' : 'send', c, html, text)) return;
 		this.closeCompose(c.key);
 		let cancelled = false;
 		const wait = Math.min(30, Math.max(5, this.prefs.undoSend ?? 5)) * 1000;
@@ -3725,6 +3878,7 @@ export class MailStore {
 
 	/** Keeps a message to send at a time; it waits on the server. */
 	async schedule(c: Compose, html: string, text: string, at: Date) {
+		if (this.giveBack('schedule', c, html, text, at)) return;
 		this.closeCompose(c.key);
 		this.#supersede();
 		try {

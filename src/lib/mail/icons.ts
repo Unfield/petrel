@@ -6,6 +6,7 @@ export const ICONS: Record<string, string> = {
   chart: '<path d="M4 4v16h16"/><path d="M7.5 15l3.5-4.5 3 2.5 4.5-6"/>',
   chat: '<path d="M20 11.5a7.5 7.5 0 0 1-11 6.6L4 19.5l1.4-4.3A7.5 7.5 0 1 1 20 11.5z"/>',
   apps: '<path d="M5 5h3v3H5zM10.5 5h3v3h-3zM16 5h3v3h-3zM5 10.5h3v3H5zM10.5 10.5h3v3h-3zM16 10.5h3v3h-3zM5 16h3v3H5zM10.5 16h3v3h-3zM16 16h3v3h-3z"/>',
+  dock: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 20v-7h9"/>',
   external: '<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>',
   bolt: '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6L13 3z"/>',
   cake: '<path d="M4 20h16M5.5 20v-7.5h13V20M5.5 16c1.1 0 1.1 1 2.2 1s1.1-1 2.15-1 1.1 1 2.15 1 1.1-1 2.15-1 1.1 1 2.15 1 1.1-1 2.2-1M8.5 12.5V9.5M12 12.5V9.5M15.5 12.5V9.5M8.5 6.5V6M12 6.5V6M15.5 6.5V6"/>',

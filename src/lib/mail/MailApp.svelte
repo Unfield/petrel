@@ -45,7 +45,8 @@
 		newPrefs = false,
 		apps = [],
 		files = null,
-		solo = false
+		solo = false,
+		write = ''
 	}: {
 		user: { name: string; email: string };
 		accounts: Omit<Account, 'mailboxes'>[];
@@ -55,6 +56,8 @@
 		files?: { name: string; url: string; invoices?: boolean } | null;
 		/** A window with one conversation (?window=1). */
 		solo?: boolean;
+		/** Of a message being written instead (&write=…). */
+		write?: string;
 	} = $props();
 
 	// The provider's file picker for Compose and the reader (PETREL_FILES).
@@ -68,6 +71,10 @@
 	const store = new MailStore(prefs, accounts.length);
 	// svelte-ignore state_referenced_locally
 	store.solo = solo;
+	// A window to write in (?window=1&write=…).
+	// svelte-ignore state_referenced_locally
+	store.apart = solo ? write : '';
+	const writing = untrack(() => !!store.apart);
 	// Before anything is drawn with a time in it.
 	$effect.pre(() => setRegion(store.prefs));
 	// svelte-ignore state_referenced_locally
@@ -113,7 +120,7 @@
 	// On a phone, Back closes what covers the page, as in an app: writing (it
 	// is kept as a draft), the settings or the menu. Those get a step of their
 	// own in the history, taken back when they're closed another way.
-	const covered = $derived(mobile && (store.ui.settings || store.ui.drawer || store.composes.some((c) => !c.min)));
+	const covered = $derived(mobile && !writing && (store.ui.settings || store.ui.drawer || store.composes.some((c) => !c.min)));
 	let uncover: ReturnType<typeof setTimeout> | undefined;
 	let returning = false;
 	const cover = () => history.state?.petrelCover || history.pushState({ ...history.state, petrelCover: true }, '', location.href);
@@ -186,7 +193,8 @@
 					store.compose(m, html);
 				} else if (to) store.compose({ to: to + ', ' });
 			});
-			if (solo) void store.openAlone(q.getAll('open')).then((ok) => ok || (gone = true));
+			if (writing) void store.loadAccounts().then(() => store.takeApart()).then((ok) => ok || (gone = true));
+			else if (solo) void store.openAlone(q.getAll('open')).then((ok) => ok || (gone = true));
 			else {
 				store.loadList();
 				store.fromURL(new URL(location.href));
@@ -236,8 +244,9 @@
 					}
 				}, 400);
 			};
-			listen();
-			void arrived().then((l) => l.forEach((m) => known.add(same(m))));
+			if (writing) reopen = () => {};
+			else listen();
+			if (!writing) void arrived().then((l) => l.forEach((m) => known.add(same(m))));
 		} else if (new URLSearchParams(location.search).get('view') === 'contacts') store.fromURL(new URL(location.href));
 		// Back and forward show what their address asks for.
 		// The router needn't load anything for them.
@@ -264,9 +273,11 @@
 			e.preventDefault();
 		};
 		addEventListener('beforeunload', onLeave);
+		const shut = store.openDesk();
 		const onHide = () => store.flushPrefs();
 		addEventListener('pagehide', onHide);
 		return () => {
+			shut();
 			removeEventListener('beforeunload', onLeave);
 			removeEventListener('pagehide', onHide);
 			store.flushPrefs();
@@ -293,7 +304,7 @@
 	// As Gmail: the inbox's unread count in the tab, and on the icon of
 	// the installed app.
 	const inboxUnread = $derived(hasAccounts ? store.unread('inbox', 'all') : 0);
-	const title = $derived(solo ? store.opened?.latest.subject || t('m.noSubject') : (inboxUnread ? `(${inboxUnread}) ` : '') + (store.view === 'calendar' ? t('cal.title') : store.view === 'files' ? t('m.files.title') : store.view === 'contacts' ? t('nav.contacts') : store.title));
+	const title = $derived(writing ? store.composes[0]?.subject || t('m.c.new') : solo ? store.opened?.latest.subject || t('m.noSubject') : (inboxUnread ? `(${inboxUnread}) ` : '') + (store.view === 'calendar' ? t('cal.title') : store.view === 'files' ? t('m.files.title') : store.view === 'contacts' ? t('nav.contacts') : store.title));
 	$effect(() => {
 		const n = navigator as Navigator & { setAppBadge?: (n: number) => Promise<void>; clearAppBadge?: () => Promise<void> };
 		if (inboxUnread) n.setAppBadge?.(inboxUnread).catch(() => {});
@@ -498,6 +509,7 @@
 	let prefixTimer: ReturnType<typeof setTimeout> | undefined;
 
 	function keydown(e: KeyboardEvent) {
+		if (writing) return; // there's only the message
 		const mod = e.metaKey || e.ctrlKey;
 		if (mod && e.key.toLowerCase() === 'k') {
 			e.preventDefault();
@@ -616,6 +628,7 @@
 			a: () => target && store.reply(target, 'replyAll'),
 			f: () => target && store.reply(target, 'forward'),
 			c: () => hasAccounts && store.compose(),
+			C: () => hasAccounts && store.composeApart(),
 			'/': () => searchInput?.focus(),
 			'?': () => (store.ui.help = true),
 			I: () => on.length && store.setSeen(store.idsOf(on).map((m) => m.id), true),
@@ -674,7 +687,7 @@
 <svelte:window ondragover={keepFiles} ondrop={keepFiles} onkeydowncapture={(e) => menuKeys(e) && e.stopPropagation()} onkeyup={menuDone} onkeydown={keydown} onclick={clicked} bind:innerWidth={width} />
 
 <div
-	class={['pm app', { solo, rail, 'tasks-on': store.ui.tasks && docked, 'drawer-open': store.ui.drawer, resizing: !!resizing, rows: resizing === 'rows' }]}
+	class={['pm app', { solo, writing, rail, 'tasks-on': store.ui.tasks && docked, 'drawer-open': store.ui.drawer, resizing: !!resizing, rows: resizing === 'rows' }]}
 	data-mode={store.prefs.mode}
 	data-preset={store.prefs.preset}
 	data-density={store.prefs.density}
@@ -762,11 +775,11 @@
 			{:else}
 				<main class={['main', { reading: !!store.openId && !!store.item(store.openId) }]} data-layout={layout} bind:this={main}>
 					{#if solo}
-						{#if gone}<section class="pane list-pane"><div class="empty"><b>{t('m.solo.gone')}</b></div></section>{/if}
+						{#if gone}<section class="pane list-pane"><div class="empty"><b>{t(writing ? 'm.solo.written' : 'm.solo.gone')}</b></div></section>{/if}
 					{:else}<MessageList {store} />{/if}
 					<!-- svelte-ignore a11y_no_static_element_interactions -->
 					<div class="divider" onpointerdown={startResize} ondblclick={() => (store.setPref('listW', 420), store.setPref('listH', 44))}></div>
-					<Reader {store} mobile={layout === 'off'} />
+					{#if !writing}<Reader {store} mobile={layout === 'off'} />{/if}
 				</main>
 			{/if}
 		{/if}

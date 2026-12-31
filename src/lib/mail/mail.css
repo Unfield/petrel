@@ -423,6 +423,8 @@ body:has(.drag-badge) .cat-tab, .cat-tab.drop-hover { transition: background .1s
 }
 @keyframes rise { from { transform: translateY(24px); opacity: 0; } }
 @keyframes pop { from { transform: scale(.97) translateY(6px); opacity: 0; } }
+.app.writing .composes { inset: 0; }
+.app.writing .compose { flex: 1; width: auto; height: 100%; max-height: none; border: 0; border-radius: 0; box-shadow: none; animation: none; }
 .compose.min { height: auto; width: 300px; }
 .compose.min > :not(.c-head) { display: none; }
 .compose.max { position: fixed; inset: 6vh 9vw; width: auto; height: auto; max-height: none; border-radius: 18px; border-bottom: 1px solid var(--border); box-shadow: 0 0 0 100vmax rgb(8 12 18/.4), 0 24px 80px rgb(0 0 0/.35); z-index: 60; animation: pop .2s var(--ease); }

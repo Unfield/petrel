@@ -276,7 +276,7 @@
 
 <!-- Right-click on a folder opens its ⋯ menu, the same items. -->
 <nav class="sidebar" aria-label={t('m.folders')} oncontextmenu={folderMenu}>
-	<button class="compose-btn" onclick={() => store.compose()} title={t('m.compose')} disabled={!store.accounts.length}>
+	<button class="compose-btn" onclick={(e) => (e.shiftKey ? store.composeApart() : store.compose())} title={t('m.compose')} disabled={!store.accounts.length}>
 		<Icon name="pencil" size={17} /><span>{t('m.compose')}</span>
 	</button>
 

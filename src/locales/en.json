@@ -80,7 +80,8 @@
 			"lastWeek": "Last week"
 		},
 		"solo": {
-			"gone": "This conversation is no longer here."
+			"gone": "This conversation is no longer here.",
+			"written": "This message is no longer open here. If it was saved, it is in Drafts."
 		},
 		"order": {
 			"title": "Sort",
@@ -376,7 +377,7 @@
 			"linkRemove": "Remove",
 			"linkApply": "Apply",
 			"more": "More options",
-			"popOut": "Write in its own window",
+			"popOut": "Write in a small window",
 			"showQuoted": "Show quoted text",
 			"savedHere": "Kept on this device",
 			"pic": {
@@ -417,7 +418,9 @@
 			"hidden": "Your address isn’t on this message. If you answer everyone, they all see that you got it.",
 			"recipients": "{n, plural, one {# recipient} other {# recipients}}",
 			"fileName": "File name",
-			"renameFile": "Rename"
+			"renameFile": "Rename",
+			"dock": "Back to the main window",
+			"apart": "Open in its own window"
 		},
 		"s": {
 			"title": "Settings",
@@ -674,7 +677,8 @@
 			"calPick": "Select several events",
 			"click": "Click",
 			"ccBcc": "Cc, Bcc",
-			"find": "Find in conversation"
+			"find": "Find in conversation",
+			"composeApart": "Compose in its own window"
 		},
 		"snoozed": "Snoozed",
 		"labels": "Labels",

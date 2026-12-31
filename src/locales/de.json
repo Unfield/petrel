@@ -80,7 +80,8 @@
 			"lastWeek": "Letzte Woche"
 		},
 		"solo": {
-			"gone": "Diese Konversation gibt es nicht mehr."
+			"gone": "Diese Konversation gibt es nicht mehr.",
+			"written": "Diese Nachricht ist hier nicht mehr geöffnet. Wurde sie gespeichert, liegt sie in den Entwürfen."
 		},
 		"order": {
 			"title": "Sortieren",
@@ -376,7 +377,7 @@
 			"linkRemove": "Entfernen",
 			"linkApply": "Übernehmen",
 			"more": "Weitere Optionen",
-			"popOut": "In eigenem Fenster schreiben",
+			"popOut": "In kleinem Fenster schreiben",
 			"showQuoted": "Zitierten Text zeigen",
 			"savedHere": "Auf diesem Gerät gesichert",
 			"pic": {
@@ -417,7 +418,9 @@
 			"hidden": "Deine Adresse steht nicht in dieser E-Mail. Antwortest du allen, sehen alle, dass du sie bekommen hast.",
 			"recipients": "{n, plural, one {# Empfänger} other {# Empfänger}}",
 			"fileName": "Dateiname",
-			"renameFile": "Umbenennen"
+			"renameFile": "Umbenennen",
+			"dock": "Zurück ins Hauptfenster",
+			"apart": "In eigenem Fenster öffnen"
 		},
 		"s": {
 			"title": "Einstellungen",
@@ -674,7 +677,8 @@
 			"calPick": "Mehrere Termine auswählen",
 			"click": "Klick",
 			"ccBcc": "Cc, Bcc",
-			"find": "In der Unterhaltung suchen"
+			"find": "In der Unterhaltung suchen",
+			"composeApart": "In eigenem Fenster schreiben"
 		},
 		"snoozed": "Zurückgestellt",
 		"labels": "Labels",
