@@ -61,9 +61,12 @@ func showsSigned(raw []byte, m *Message) bool {
 	if ok && content == nil {
 		content, _ = signedContent(sig)
 	}
-	if !ok || content == nil {
-		return false
-	}
+	return ok && content != nil && Shows(content, m)
+}
+
+// Shows reports whether all that is shown of a message is in content, the
+// MIME entity its signature is over.
+func Shows(content []byte, m *Message) bool {
 	pr, err := parse(bytes.NewReader(content), true)
 	if err != nil {
 		return false
@@ -83,6 +86,9 @@ func showsSigned(raw []byte, m *Message) bool {
 	}
 	left := slices.Clone(in.Attachments)
 	for _, a := range m.Attachments {
+		if strings.EqualFold(a.Type, "application/pgp-signature") {
+			continue
+		}
 		i := slices.IndexFunc(left, func(b Attachment) bool {
 			// Text is counted before or after it is decoded.
 			t := strings.ToLower(a.Type)

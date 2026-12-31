@@ -78,7 +78,7 @@ var Actions = kit.Actions{
 		return Done{Done: "deleted"}, app.Current.Mail.DeleteKey(ctx, app.UserID(ctx), in.ID)
 	}),
 	"public": kit.FormAction(func(ctx *kit.Ctx, in ImportPublic) (Done, error) {
-		emails, err := app.Current.Mail.AddPublic(ctx, app.UserID(ctx), in.Key, "import")
+		emails, err := app.Current.Mail.AddPublic(ctx, app.UserID(ctx), in.Key, "import", "")
 		if err != nil {
 			return Done{}, kit.FieldError("key", err.Error())
 		}

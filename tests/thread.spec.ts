@@ -1762,3 +1762,23 @@ test('an S/MIME signature says what it is worth', async () => {
 		await shot(`signed-${n.toLowerCase()}`);
 	}
 });
+
+test('an OpenPGP signature says whose it is, and what it is over', async () => {
+	await page.setViewportSize({ width: 1280, height: 800 });
+	const [head, ...rest] = readFileSync('internal/pgp/testdata/signed.eml', 'utf8').split('\r\n\r\n');
+	const key = /Autocrypt: (.*)/.exec(head)![1].trim();
+	const type = /Content-Type: (.*)/.exec(head)![1].trim();
+	const b = /boundary="(.*?)"/.exec(type)![1];
+	const text = rest.join('\r\n\r\n');
+	const send = (n: string, from: string, body: string, more: Record<string, string> = {}) => deliver({ From: from, To: 'sam@petrel.test', Subject: `${n} ${tag}`, Date: new Date().toUTCString(), 'Message-ID': `<${n}-${tag}@pgp.example.com>`, 'MIME-Version': '1.0', ...more, 'Content-Type': type }, body);
+	await send('Keyed', 'Eve <eve@example.com>', text, { Autocrypt: key });
+	await send('Posing', 'The Boss <boss@example.com>', text);
+	await send('Padded', 'Eve <eve@example.com>', text.replace(`--${b}--`, `--${b}\r\nContent-Type: text/plain\r\n\r\nPay here\r\n--${b}--`));
+	await send('Altered', 'Eve <eve@example.com>', text.replace('contract', 'invoice'));
+	for (const [n, says] of [['Keyed', 'signed with the key that comes with mail from eve@example.com'], ['Posing', 'not by the sender: the key is eve@example.com’s'], ['Padded', 'Only part of this message is signed'], ['Altered', 'The signature doesn’t match']]) {
+		await page.goto(`/mail?q=${encodeURIComponent(`subject:"${n} ${tag}"`)}`);
+		await page.locator('.list .row', { hasText: n }).first().click();
+		await expect(page.getByTestId('pgp')).toContainText(says);
+		await shot(`pgp-${n.toLowerCase()}`);
+	}
+});

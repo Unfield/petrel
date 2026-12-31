@@ -81,7 +81,7 @@ export type Message = Summary & {
 	smime?: 'encrypted';
 	/** What its S/MIME signature says; good only from the sender, by a known issuer. */
 	signed?: { status: 'good' | 'untrusted' | 'other' | 'expired' | 'bad' | 'unknown'; email?: string; name?: string; issuer?: string };
-	pgp?: { encrypted: boolean; decrypted: boolean; locked: boolean; error?: string; signature?: { status: 'good' | 'bad' | 'unknown'; email?: string; fingerprint?: string } };
+	pgp?: { encrypted: boolean; decrypted: boolean; locked: boolean; error?: string; signature?: { status: 'good' | 'bad' | 'unknown' | 'other' | 'part' | 'expired'; email?: string; fingerprint?: string; learned?: boolean } };
 };
 
 /** A to-do (VTODO) in one of the user's calendars, as keel keeps them. */

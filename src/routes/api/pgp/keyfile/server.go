@@ -36,6 +36,6 @@ func POST(ctx *kit.Ctx, in In) (Out, error) {
 	}
 	defer body.Close()
 	data, _ := io.ReadAll(io.LimitReader(body, 1<<20))
-	emails, err := app.Current.Mail.AddPublic(ctx, user, string(data), "import")
+	emails, err := app.Current.Mail.AddPublic(ctx, user, string(data), "import", "")
 	return Out{Emails: emails}, err
 }

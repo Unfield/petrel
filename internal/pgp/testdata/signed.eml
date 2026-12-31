@@ -1,0 +1,23 @@
+Autocrypt: addr=eve@example.com; keydata=xjMEazbH1xYJKwYBBAHaRw8BAQdA15AJ1g2v182kMlO4SrnXeXGIdr7apbxKYiBjt/KeSY3NFUV2ZSA8ZXZlQGV4YW1wbGUuY29tPsK9BBMWCABvBYJrNsfXAgsHCRBrBR2Sp5KA7DUUAAAAAAAcABBzYWx0QG5vdGF0aW9ucy5vcGVucGdwanMub3Jn5lghJEMocSjoDyjtxVC1GAIVCAIWAAIZAQKbAwIeARYhBD/jhnTIWYHonqcXxWsFHZKnkoDsAABtgAD/V1xG3V9301aWxMbY/DA8E5IFPBZtqA3GHyDX4AO8tDQBAKJ1o+6nFqZ/rDDVG/bsUfIj2GhnwBJfSXqZjRdbLl4CzjgEazbH1xIKKwYBBAGXVQEFAQEHQLhcgAl7L6hMrbomHk98jI29DZjDA+BR8YzJufROQ2gSAwEKCcKuBBgWCABgBYJrNsfXCRBrBR2Sp5KA7DUUAAAAAAAcABBzYWx0QG5vdGF0aW9ucy5vcGVucGdwanMub3JnbcBTHVsQhxtXRWSYhAujWgKbDBYhBD/jhnTIWYHonqcXxWsFHZKnkoDsAAAUcAD/TahCMb7bavcjiUuzNxxsBOzNg+EgsmqIEQkiTkgJkYcA/jX/ehWoo56n2m7UxpKMZe1CyQL4Wo8JmgfoxtJN75EL
+Content-Type: multipart/signed; micalg=pgp-sha256; protocol="application/pgp-signature"; boundary="petrel-a34e852d6fd498c029be0a4e"
+
+This is an OpenPGP/MIME signed message (RFC 4880 and 3156)
+--petrel-a34e852d6fd498c029be0a4e
+Content-Type: text/plain; charset=utf-8
+
+The contract is attached.
+
+--petrel-a34e852d6fd498c029be0a4e
+Content-Type: application/pgp-signature; name="signature.asc"
+Content-Description: OpenPGP digital signature
+Content-Disposition: attachment; filename="signature.asc"
+
+-----BEGIN PGP SIGNATURE-----
+
+wqoEABYIAF0Fgms2x9cJEGsFHZKnkoDsNRQAAAAAABwAEHNhbHRAbm90YXRpb25z
+Lm9wZW5wZ3Bqcy5vcmfPT4Ukpxdfyo8R2ROoLKnEFiEEP+OGdMhZgeiepxfFawUd
+kqeSgOwAAMhWAQDklRRGg3FAoAaT4umAKfuSlMgIQw3ocwHrZC48OvVjnAD4k/XQ
+LKEh4U+PhEo/YCxdRp5lO6n/HMYgikMWlFp2Dg==
+=QbnN
+-----END PGP SIGNATURE-----
+--petrel-a34e852d6fd498c029be0a4e--

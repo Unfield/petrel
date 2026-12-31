@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.55.2] - 2026-12-31
+
+### Security
+
+- OpenPGP keys that come with mail, or are looked up, are kept for their sender’s address only. Before, a key was kept for every address written in it, so that a stranger’s key could take the place of someone else’s, and mail encrypted to them could be read by the stranger. Keys learned this way so far are forgotten; they come back with the next message opened, or when writing to someone. Keys you imported or made stay.
+- A message that fails its domain’s checks brings no key.
+- “Signed by” names the sender only when the key is kept for their address. Before, it named an address written in the key, whoever sent the message.
+- Text and files added around an OpenPGP signature no longer pass as signed: Petrel says that only part of the message is.
+- Encrypted messages of more than 50 MB, or cut short, aren’t shown any more: their signature could show as good without having been checked.
+
+### Changed
+
+- An OpenPGP signature with a key that came along with mail says so, and one with an expired or revoked key no longer reads as forged.
+
 ## [0.55.1] - 2026-12-31
 
 ### Security
@@ -1401,7 +1415,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.55.1...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.55.2...HEAD
+[0.55.2]: https://github.com/Unfield/petrel/compare/v0.55.1...v0.55.2
 [0.55.1]: https://github.com/Unfield/petrel/compare/v0.55.0...v0.55.1
 [0.55.0]: https://github.com/Unfield/petrel/compare/v0.54.0...v0.55.0
 [0.54.0]: https://github.com/Unfield/petrel/compare/v0.53.0...v0.54.0

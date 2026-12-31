@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -231,9 +232,12 @@ func (m *MailAccounts) Publics(ctx context.Context, userID int64) ([]PublicKey, 
 	return out, rows.Err()
 }
 
-// AddPublic keeps someone's public key for each address in it. Autocrypt
-// keys don't replace keys the user chose.
-func (m *MailAccounts) AddPublic(ctx context.Context, userID int64, armored, source string) ([]string, error) {
+// AddPublic keeps someone's public key: one the user chose for each address
+// in it, and one that was found or came along (only is its address) for that
+// address alone. A key can name any address, also ones that aren't its
+// owner's, who could then read what is encrypted for them. Autocrypt keys
+// don't replace keys the user chose.
+func (m *MailAccounts) AddPublic(ctx context.Context, userID int64, armored, source, only string) ([]string, error) {
 	k, pub, err := pgp.Inspect(armored)
 	if err != nil {
 		return nil, kit.Error(http.StatusBadRequest, tr(ctx, "e.pgpBadKey"))
@@ -246,12 +250,19 @@ func (m *MailAccounts) AddPublic(ctx context.Context, userID int64, armored, sou
 	if source == "autocrypt" {
 		q += ` WHERE pgp_public.source = 'autocrypt'`
 	}
-	for _, e := range k.Emails {
+	emails := k.Emails
+	if only != "" {
+		if only = strings.ToLower(only); !slices.Contains(emails, only) {
+			return nil, kit.Error(http.StatusBadRequest, tr(ctx, "e.pgpBadKey"))
+		}
+		emails = []string{only}
+	}
+	for _, e := range emails {
 		if _, err := m.db.ExecContext(ctx, q, userID, e, k.Fingerprint, pub, source, time.Now().UnixMilli()); err != nil {
 			return nil, err
 		}
 	}
-	return k.Emails, nil
+	return emails, nil
 }
 
 // DeletePublic forgets someone's key.
@@ -349,7 +360,7 @@ func (m *MailAccounts) LookupWKD(ctx context.Context, userID int64, email string
 		if err != nil {
 			continue
 		}
-		if emails, err := m.AddPublic(ctx, userID, string(body), "wkd"); err == nil {
+		if emails, err := m.AddPublic(ctx, userID, string(body), "wkd", email); err == nil {
 			return emails, nil
 		}
 	}
@@ -366,12 +377,47 @@ type PGPView struct {
 	Signature *pgp.Signature `json:"signature,omitempty"`
 }
 
-// keepAutocrypt keeps the key a sender's message brings along.
+// keepAutocrypt keeps the key a sender's message brings along, unless the
+// message may not be the sender's.
 func (m *MailAccounts) keepAutocrypt(ctx context.Context, userID int64, msg *mail.Message) {
-	if msg.Autocrypt != "" && len(msg.From) > 0 {
+	if msg.Autocrypt != "" && len(msg.From) == 1 && !msg.Spoofed {
 		if email, pub, err := pgp.FromAutocrypt(msg.Autocrypt); err == nil && strings.EqualFold(email, msg.From[0].Email) {
-			_, _ = m.AddPublic(ctx, userID, pub, "autocrypt")
+			_, _ = m.AddPublic(ctx, userID, pub, "autocrypt", email)
 		}
+	}
+}
+
+// signer says whose key a good signature is by, going by the address it is
+// kept for, and whether that is the sender.
+func (m *MailAccounts) signer(ctx context.Context, userID int64, from []mail.Address, sig *pgp.Signature) {
+	if sig == nil || sig.Status != "good" {
+		return
+	}
+	learned := map[string]bool{}
+	var emails []string
+	if own, err := m.OwnKeys(ctx, userID); err == nil {
+		for _, k := range own {
+			if k.Key.Fingerprint == sig.Fingerprint {
+				emails = append(append(emails, strings.ToLower(k.Email)), k.Key.Emails...)
+			}
+		}
+	}
+	if pubs, err := m.Publics(ctx, userID); err == nil {
+		for _, k := range pubs {
+			if k.Key.Fingerprint == sig.Fingerprint {
+				learned[k.Email] = k.Source == "autocrypt" && !slices.Contains(emails, k.Email)
+				emails = append(emails, k.Email)
+			}
+		}
+	}
+	if len(from) == 1 && slices.Contains(emails, strings.ToLower(from[0].Email)) {
+		sig.Email = strings.ToLower(from[0].Email)
+		sig.Learned = learned[sig.Email]
+		return
+	}
+	sig.Status = "other"
+	if len(emails) > 0 {
+		sig.Email = emails[0]
 	}
 }
 
@@ -385,6 +431,13 @@ func (m *MailAccounts) openPGP(ctx context.Context, userID int64, p mail.Provide
 	private := Unlocked(userID)
 	view := &PGPView{}
 	v.PGP = view
+	part := false // there is more in the message than was signed
+	defer func() {
+		m.signer(ctx, userID, msg.From, view.Signature)
+		if part && view.Signature != nil && view.Signature.Status == "good" {
+			view.Signature.Status = "part"
+		}
+	}()
 
 	// Inline PGP in the text.
 	if strings.Contains(msg.Text, "-----BEGIN PGP MESSAGE-----") {
@@ -399,12 +452,14 @@ func (m *MailAccounts) openPGP(ctx context.Context, userID int64, p mail.Provide
 			return
 		}
 		view.Decrypted, view.Signature = true, sig
+		part = len(v.Attachments) > 0
 		v.Body = mail.Body{HTML: `<div class="petrel-plain">` + strings.ReplaceAll(html.EscapeString(string(plain)), "\n", "<br>") + `</div>`, Plain: true}
 		return
 	}
 	if strings.Contains(msg.Text, "-----BEGIN PGP SIGNED MESSAGE-----") {
 		if text, sig, ok := pgp.VerifyClearsigned([]byte(msg.Text), keyring); ok {
 			view.Signature = sig
+			part = len(v.Attachments) > 0
 			v.Body = mail.Body{HTML: `<div class="petrel-plain">` + strings.ReplaceAll(html.EscapeString(string(text)), "\n", "<br>") + `</div>`, Plain: true}
 		}
 		return
@@ -436,21 +491,21 @@ func (m *MailAccounts) openPGP(ctx context.Context, userID int64, p mail.Provide
 			v.Body = mail.Body{HTML: "", Plain: true}
 			return
 		}
-		view.Decrypted, view.Signature = true, o.Signature
-		html, text, atts, err := mail.ParseEntity(o.Inner)
-		if err != nil {
+		view.Decrypted, view.Signature, part = true, o.Signature, o.Part
+		if !showInner(v, o.Inner, global) {
 			view.Error = tr(ctx, "e.pgpCantRead")
 			return
 		}
-		inner := &mail.Message{HTML: html, Text: text, Attachments: atts}
-		v.Body = mail.Clean(inner)
-		v.Attachments = []AttachmentView{}
-		for _, a := range atts {
-			v.Attachments = append(v.Attachments, AttachmentView{Attachment: a,
-				URL: "/api/mail/attachment?pgp=1&id=" + url.QueryEscape(global) + "&part=" + url.QueryEscape(a.ID)})
-		}
 	case "signed":
-		view.Signature = o.Signature
+		view.Signature, part = o.Signature, o.Part
+		// The mail server took the message apart in another way than Petrel:
+		// what was signed is what is shown, and nothing else.
+		if !part && !mail.Shows(o.Inner, msg) {
+			if !showInner(v, o.Inner, global) {
+				part = true
+			}
+			msg.Attachments = nil
+		}
 	}
 	// The signature itself isn't for reading.
 	kept := v.Attachments[:0]
@@ -462,7 +517,22 @@ func (m *MailAccounts) openPGP(ctx context.Context, userID int64, p mail.Provide
 	v.Attachments = kept
 }
 
-// DecryptedPart reads an attachment inside an encrypted message.
+// showInner shows what was encrypted, or signed, as the message.
+func showInner(v *MessageView, entity []byte, global string) bool {
+	html, text, atts, err := mail.ParseEntity(entity)
+	if err != nil {
+		return false
+	}
+	v.Body = mail.Clean(&mail.Message{HTML: html, Text: text, Attachments: atts})
+	v.Attachments = []AttachmentView{}
+	for _, a := range atts {
+		v.Attachments = append(v.Attachments, AttachmentView{Attachment: a,
+			URL: "/api/mail/attachment?pgp=1&id=" + url.QueryEscape(global) + "&part=" + url.QueryEscape(a.ID)})
+	}
+	return true
+}
+
+// DecryptedPart reads an attachment inside an encrypted or signed message.
 func (m *MailAccounts) DecryptedPart(ctx context.Context, userID int64, message, part string) (mail.Attachment, []byte, error) {
 	r, err := m.Raw(ctx, userID, message)
 	if err != nil {

@@ -1514,7 +1514,7 @@ func TestFollowUps(t *testing.T) {
 // TestPGP: making a key, sending encrypted and signed mail, and reading it.
 func TestPGP(t *testing.T) {
 	t.Setenv("PETREL_ALLOW_PRIVATE_HOSTS", "true")
-	ip, sp, _ := mailServer(t)
+	ip, sp, u := mailServer(t)
 	c := newClient(t)
 	c.PostForm("/signup", url.Values{"name": {"Ada"}, "email": {"ada@petrel.test"}, "password": {"a long enough password"}})
 	c.PostForm("/settings/mailboxes?/connect", url.Values{
@@ -1609,6 +1609,7 @@ func TestPGP(t *testing.T) {
 	if !strings.Contains(raw.Body, "multipart/encrypted") || strings.Contains(raw.Body, "later</b> plan") {
 		t.Errorf("scheduled message not encrypted: %.600s", raw.Body)
 	}
+	t.Run("forged", func(t *testing.T) { pgpForged(t, c, u) })
 }
 
 // TestInvitation: an invitation shows in the message, and answering it

@@ -824,7 +824,11 @@
 			"unknownSig": "Signed with a key Petrel doesn’t have: it can’t be checked.",
 			"badSig": "The signature doesn’t match: the message changed, or it’s forged.",
 			"importKey": "Import key",
-			"imported": "Key imported for {emails}."
+			"imported": "Key imported for {emails}.",
+			"learnedSig": "Unchanged, and signed with the key that comes with mail from {email}.",
+			"otherSig": "Signed, but not by the sender: the key is {email}’s.",
+			"partSig": "Only part of this message is signed: the signature says nothing about the rest.",
+			"expiredSig": "Signed with a key that has expired or was revoked."
 		},
 		"fav": {
 			"title": "Favorites",

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/ProtonMail/go-crypto/openpgp"
 )
@@ -45,7 +46,7 @@ func TestRoundTrip(t *testing.T) {
 	if o.Kind != "encrypted" || o.Err != nil || !bytes.Equal(o.Inner, entity) {
 		t.Fatalf("decrypt: %+v %q", o, o.Inner)
 	}
-	if o.Signature == nil || o.Signature.Status != "good" || o.Signature.Email != "ada@example.test" {
+	if o.Signature == nil || o.Signature.Status != "good" || o.Signature.Fingerprint != describe(ada).Fingerprint {
 		t.Errorf("signature: %+v", o.Signature)
 	}
 	if o := Open(raw, nil, nil); o.Kind != "encrypted" || o.Err != ErrNoKey {
@@ -84,4 +85,52 @@ func TestRoundTrip(t *testing.T) {
 		t.Errorf("autocrypt: %q %v", email, err)
 	}
 	_ = bob
+}
+
+// A message is only as good as its end: that is where its signature is
+// checked. One too large to be read whole isn't shown as signed.
+func TestTooLarge(t *testing.T) {
+	ada, adaPub := keys(t, "Ada", "ada@example.test")
+	adaKey, _ := Read(adaPub)
+	for _, size := range []int{1000, maxSize + 1} {
+		var b bytes.Buffer
+		w, err := openpgp.Encrypt(&b, openpgp.EntityList{adaKey}, ada, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := w.Write(bytes.Repeat([]byte("a"), size)); err != nil {
+			t.Fatal(err)
+		}
+		w.Close()
+		plain, sig, err := Decrypt(b.Bytes(), openpgp.EntityList{ada}, openpgp.EntityList{adaKey})
+		if ok := size <= maxSize; ok != (err == nil) || ok && (len(plain) != size || sig.Status != "good") || !ok && sig != nil {
+			t.Errorf("%d bytes: %d, %+v, %v", size, len(plain), sig, err)
+		}
+		// Cut short, or changed: nothing of it is shown.
+		for _, broken := range [][]byte{b.Bytes()[:b.Len()-30], append(bytes.Clone(b.Bytes()[:b.Len()-5]), 1, 2, 3, 4, 5)} {
+			if plain, sig, err := Decrypt(broken, openpgp.EntityList{ada}, openpgp.EntityList{adaKey}); err == nil {
+				t.Errorf("broken: %d bytes, %+v", len(plain), sig)
+			}
+		}
+	}
+}
+
+func TestExpiredKey(t *testing.T) {
+	past := time.Now().AddDate(-2, 0, 0)
+	c := config()
+	c.Time, c.KeyLifetimeSecs = func() time.Time { return past }, 24*60*60
+	e, err := openpgp.NewEntity("Old", "", "old@example.test", c)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var sig bytes.Buffer
+	if err := openpgp.ArmoredDetachSign(&sig, e, strings.NewReader("Hi"), c); err != nil {
+		t.Fatal(err)
+	}
+	if s := VerifyDetached([]byte("Hi"), sig.Bytes(), openpgp.EntityList{e}); s.Status != "expired" {
+		t.Errorf("%+v", s)
+	}
+	if s := VerifyDetached([]byte("Ho"), sig.Bytes(), openpgp.EntityList{e}); s.Status == "good" || s.Status == "expired" {
+		t.Errorf("changed: %+v", s)
+	}
 }

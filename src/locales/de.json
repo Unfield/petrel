@@ -824,7 +824,11 @@
 			"unknownSig": "Mit einem Schlüssel signiert, den Petrel nicht hat: Das lässt sich nicht prüfen.",
 			"badSig": "Die Signatur passt nicht: Die Nachricht wurde verändert oder gefälscht.",
 			"importKey": "Schlüssel importieren",
-			"imported": "Schlüssel für {emails} importiert."
+			"imported": "Schlüssel für {emails} importiert.",
+			"learnedSig": "Unverändert und mit dem Schlüssel signiert, den Mails von {email} mitbringen.",
+			"otherSig": "Signiert, aber nicht vom Absender: Der Schlüssel gehört zu {email}.",
+			"partSig": "Nur ein Teil dieser Nachricht ist signiert: Über den Rest sagt die Signatur nichts.",
+			"expiredSig": "Mit einem Schlüssel signiert, der abgelaufen ist oder widerrufen wurde."
 		},
 		"fav": {
 			"title": "Favoriten",

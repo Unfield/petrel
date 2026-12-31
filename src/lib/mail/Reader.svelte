@@ -799,11 +799,12 @@
 								{/if}
 								{#if full.pgp}
 									{const g = $derived(full.pgp)}
-									<div class={['pgp', { bad: g.signature?.status === 'bad' || g.error }]}>
+									<div class={['pgp', { bad: g.signature?.status === 'bad' || g.signature?.status === 'other' || g.error, plain: !g.encrypted && !!g.signature && (g.signature.status !== 'good' || g.signature.learned) }]} data-testid="pgp">
 										{#if g.encrypted}<Icon name="lock" size={15} /><span>{g.decrypted ? t('m.pgp.decrypted') : g.locked ? t('m.pgp.locked') : g.error}</span>{/if}
 										{#if g.signature}
-											<Icon name={g.signature.status === 'good' ? 'seal' : 'alert'} size={15} />
-											<span>{g.signature.status === 'good' ? t('m.pgp.goodSig', { email: g.signature.email ?? '' }) : g.signature.status === 'unknown' ? t('m.pgp.unknownSig') : t('m.pgp.badSig')}</span>
+											{const s = $derived(g.signature)}
+											<Icon name={s.status === 'good' && !s.learned ? 'seal' : s.status === 'bad' || s.status === 'other' ? 'alert' : 'shield'} size={15} />
+											<span class={{ 'pgp-text': !g.encrypted }}>{s.status === 'good' ? t(s.learned ? 'm.pgp.learnedSig' : 'm.pgp.goodSig', { email: s.email ?? '' }) : s.status === 'other' ? t('m.pgp.otherSig', { email: s.email ?? '' }) : t(s.status === 'unknown' ? 'm.pgp.unknownSig' : s.status === 'part' ? 'm.pgp.partSig' : s.status === 'expired' ? 'm.pgp.expiredSig' : 'm.pgp.badSig')}</span>
 										{/if}
 										{#if g.locked}
 											<input type="password" bind:value={pass} placeholder={t('m.pgp.passphrase')} onkeydown={(e) => e.key === 'Enter' && unlock()} aria-label={t('m.pgp.passphrase')} />

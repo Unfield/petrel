@@ -206,21 +206,26 @@ func FromAutocrypt(header string) (email, public string, err error) {
 
 // Signature is what a message's signature says.
 type Signature struct {
-	// Status: good, bad, or unknown (signed by a key Petrel doesn't have).
+	// Status: good, bad, unknown (signed by a key Petrel doesn't have) or
+	// expired (the key was, or was revoked). Here good only means that the
+	// key fits: the app adds other (it isn't the sender's) and part (there
+	// is more in the message than was signed).
 	Status      string `json:"status"`
 	Fingerprint string `json:"fingerprint,omitempty"`
-	Email       string `json:"email,omitempty"`
+	// Email is whose key it is. What the key itself says doesn't count:
+	// anyone can write any address into theirs.
+	Email string `json:"email,omitempty"`
+	// Learned: the key came with a message of the sender's, so it only says
+	// that it is the same sender as then.
+	Learned bool `json:"learned,omitempty"`
 }
 
 func signature(signer *openpgp.Entity, keyID uint64, err error) *Signature {
 	switch {
 	case err == nil && signer != nil:
-		k := describe(signer)
-		s := &Signature{Status: "good", Fingerprint: k.Fingerprint}
-		if len(k.Emails) > 0 {
-			s.Email = k.Emails[0]
-		}
-		return s
+		return &Signature{Status: "good", Fingerprint: describe(signer).Fingerprint}
+	case errors.Is(err, pgperrors.ErrKeyExpired), errors.Is(err, pgperrors.ErrKeyRevoked), errors.Is(err, pgperrors.ErrSignatureExpired):
+		return &Signature{Status: "expired"}
 	case errors.Is(err, pgperrors.ErrUnknownIssuer) || (signer == nil && err == nil):
 		return &Signature{Status: "unknown", Fingerprint: fmt.Sprintf("%016X", keyID)}
 	default:
@@ -248,9 +253,14 @@ func Decrypt(data []byte, private openpgp.EntityList, keyring openpgp.EntityList
 		}
 		return nil, nil, err
 	}
-	plain, err := io.ReadAll(io.LimitReader(md.UnverifiedBody, maxSize))
-	if err != nil && md.SignatureError == nil {
+	// To the very end: the signature, and whether it was changed on its way,
+	// are only checked there.
+	plain, err := io.ReadAll(io.LimitReader(md.UnverifiedBody, maxSize+1))
+	if err != nil {
 		return nil, nil, err
+	}
+	if len(plain) > maxSize {
+		return nil, nil, errors.New("pgp: the message is too large")
 	}
 	var sig *Signature
 	if md.IsSigned {
