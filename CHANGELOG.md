@@ -10,6 +10,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Messages signed with S/MIME, as many companies and authorities send them, say whether the signature fits: signed by the sender and unchanged, changed on the way, signed by someone else, or from an issuer Petrel doesn’t know. Whether a certificate was revoked isn’t looked up.
 
+### Fixed
+
+- Changes made quickly one after the other end as the last one: a star taken off again, a label, an event moved twice or a color could end as the first one when the server was slow.
+- A setting changed just before the window closes is kept, also when it was already on its way.
+
 ## [0.54.0] - 2026-12-31
 
 ### Changed

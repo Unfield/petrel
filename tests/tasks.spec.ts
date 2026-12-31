@@ -105,9 +105,9 @@ test('a message is a task at once, and Undo takes it away again', async () => {
 			await answer(true);
 			await expect(panel().locator('li[inert]')).toHaveCount(0);
 		}
+		const gone = page.waitForResponse('**/api/cal/delete');
 		await toast.getByRole('button', { name: 'Undo' }).click();
 		await expect(mails).toHaveCount(2);
-		const gone = page.waitForResponse('**/api/cal/delete');
 		if (early) await answer(true);
 		expect((await gone).ok()).toBe(true);
 	}

@@ -100,6 +100,34 @@ async function api<T>(url: string, init?: RequestInit, again = true): Promise<T>
 /** keepalive: also goes through when the page is closing. */
 const post = <T>(url: string, body: unknown, keepalive = false) => (underway++, api<T>(url, { method: 'POST', body: JSON.stringify(body), keepalive }).finally(() => underway--));
 
+/** The last change under way to each thing. */
+const turns = new Map<string, Promise<unknown>>();
+/** Runs a change once those before it to the same things are through: two at
+ * once can arrive in the other order, and a star taken off again stays on.
+ * A page that closes doesn't wait; closing is true then. Nor does anything
+ * wait forever for an answer that never comes. */
+function inTurn<T>(things: string[], run: (closing: boolean) => Promise<T>): Promise<T> {
+	const before = new Set(things.flatMap((x) => turns.get(x) ?? []));
+	const mine = (async () => {
+		if (!before.size) return run(false);
+		underway++;
+		let hide = () => {};
+		const closes = new Promise<boolean>((done) => addEventListener('pagehide', (hide = () => done(true))));
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const enough = new Promise<boolean>((done) => (timer = setTimeout(() => done(false), 20_000)));
+		const closing = await Promise.race([Promise.allSettled(before).then(() => false), closes, enough]);
+		clearTimeout(timer);
+		removeEventListener('pagehide', hide);
+		return run(closing).finally(() => underway--);
+	})();
+	for (const x of things) turns.set(x, mine);
+	const over = () => {
+		for (const x of things) if (turns.get(x) === mine) turns.delete(x);
+	};
+	mine.then(over, over);
+	return mine;
+}
+
 /** The mail app's state: what's shown, and every action on it. */
 /** Whether I may send from a mailbox: mine, or shared with send rights. */
 export const canSend = (a: Account) => !a.shared || a.shared.send !== 'none';
@@ -1638,7 +1666,7 @@ export class MailStore {
 	async saveEvent(e: { id: string; calendar: string; title: string; start: string; end: string; allDay: boolean; location: string; description: string; repeat: string; rule?: RepeatRule; away: boolean; focus?: boolean; show?: 'busy' | 'free'; private?: boolean; tint?: string; reminder?: number; uid?: string; url?: string; files?: EventFile[]; invite?: boolean; attendees?: Person[]; occurrence?: string; scope?: SeriesScope }, undo?: () => void, /** One of several: told its id, it says nothing itself. */ each?: (id: string) => void): Promise<boolean> {
 		this.#supersede();
 		try {
-			const { id, before } = await post<{ id: string; before?: string }>('/api/cal/event', { ...e, zone: Intl.DateTimeFormat().resolvedOptions().timeZone });
+			const { id, before } = await inTurn(e.id ? ['event ' + e.id] : [], (closing) => post<{ id: string; before?: string }>('/api/cal/event', { ...e, zone: Intl.DateTimeFormat().resolvedOptions().timeZone }, closing));
 			if (each) return (each(id), true);
 			if (e.uid) this.#made = { uid: e.uid, id };
 			// A series is put back as it was, with what differs in it.
@@ -2163,14 +2191,16 @@ export class MailStore {
 			const gone = new Set(ids);
 			for (const l of this.#lists.values()) l.messages = l.messages.filter((m) => !gone.has(m.id));
 		}
-		// Mail servers take a few hundred messages at a time.
-		const moved: Record<string, string> = {};
-		for (let i = 0; i < ids.length; i += 250) {
-			const res = await post<Answer>('/api/mail/actions', { ids: ids.slice(i, i + 250), action, mailbox, ...extra });
-			answer?.(res);
-			Object.assign(moved, res?.moved);
-		}
-		return moved;
+		return inTurn(ids, async (closing) => {
+			// Mail servers take a few hundred messages at a time.
+			const moved: Record<string, string> = {};
+			for (let i = 0; i < ids.length; i += 250) {
+				const res = await post<Answer>('/api/mail/actions', { ids: ids.slice(i, i + 250), action, mailbox, ...extra }, closing);
+				answer?.(res);
+				Object.assign(moved, res?.moved);
+			}
+			return moved;
+		});
 	}
 
 	setSeen(ids: string[], seen: boolean, refresh = true) {
@@ -4390,7 +4420,10 @@ export class MailStore {
 		this.#prefsTimer = setTimeout(async () => {
 			this.#prefsDue = false;
 			try {
-				await this.#sendPrefs();
+				await inTurn(['prefs'], async () => {
+					this.#prefsGoing = true;
+					await this.#sendPrefs().finally(() => (this.#prefsGoing = false));
+				});
 			} catch (e) {
 				const status = (e as { status?: number }).status ?? 0;
 				if ((unreached(e) || status >= 500) && !this.#prefsDue) this.#prefsSoon(Math.min(Math.max(wait, 2000) * 2, 60_000));
@@ -4398,9 +4431,11 @@ export class MailStore {
 		}, wait);
 	}
 	#prefsDue = false;
-	/** The page is closing: settings just changed go now. */
+	#prefsGoing = false;
+	/** The page is closing: settings just changed go now, also those on their
+	 * way, which the browser may call off. */
 	flushPrefs() {
-		if (!this.#prefsDue) return;
+		if (!this.#prefsDue && !this.#prefsGoing) return;
 		clearTimeout(this.#prefsTimer);
 		this.#prefsDue = false;
 		this.#sendPrefs(true).catch(() => {});

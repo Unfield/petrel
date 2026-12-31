@@ -905,9 +905,11 @@ test('the card over a sender’s name fits what it holds', async () => {
 });
 
 test('a forwarded message says when it was sent and to whom', async () => {
-	await page.goto('/mail');
-	await page.locator('.row', { hasText: 'Skyline Travel' }).first().click();
-	await expect(page.locator('.msg-body').last()).toBeVisible();
+	// One of its own: other tests answer the sample messages.
+	await deliver({ From: 'Skyline Travel <bookings@skyline-travel.test>', To: 'sam@petrel.test', Subject: `Boarding times ${tag}`, Date: new Date().toUTCString(), 'Message-ID': `<boarding-${tag}@example.test>`, 'Content-Type': 'text/plain' }, 'Row 12, by the window.');
+	await page.goto(`/mail?q=${encodeURIComponent(`subject:"Boarding times ${tag}"`)}`);
+	await page.locator('.list .row', { hasText: 'Boarding times' }).first().click();
+	await expect(page.locator('.reader-head')).toBeVisible();
 	await page.keyboard.press('f');
 	const body = page.locator('.compose .c-body, .c-body').last();
 	await expect(body).toContainText('Forwarded message');

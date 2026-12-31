@@ -931,3 +931,30 @@ test('Z undoes one move after another, at once, and Back finds the place in the 
 	await expect(rows().first()).toBeVisible();
 	expect(await top()).toBe(0);
 });
+
+test('of two quick changes the last one counts, also when the first is slow', async () => {
+	await page.goto('/mail');
+	const row = page.locator('.list .row').first();
+	await expect(row).toBeVisible();
+	const star = row.locator('.r-star');
+	const was = await star.evaluate((e) => e.classList.contains('on'));
+	const on = (is: boolean) => (is ? expect(star).toHaveClass(/\bon\b/) : expect(star).not.toHaveClass(/\bon\b/));
+	const seen: string[] = [];
+	await page.route('**/api/mail/actions', async (r) => {
+		const { action } = r.request().postDataJSON() as { action: string };
+		if (!action.endsWith('flag')) return r.continue();
+		seen.push(action);
+		if (seen.length === 1) await new Promise((done) => setTimeout(done, 1500));
+		await r.continue();
+	});
+	const last = page.waitForResponse((r) => r.url().endsWith('/api/mail/actions') && r.request().postDataJSON().action === (was ? 'flag' : 'unflag'));
+	await star.click();
+	await on(!was);
+	await star.click();
+	await on(was);
+	await last;
+	expect(seen).toEqual(was ? ['unflag', 'flag'] : ['flag', 'unflag']);
+	await page.unrouteAll({ behavior: 'wait' });
+	await page.reload();
+	await on(was);
+});
