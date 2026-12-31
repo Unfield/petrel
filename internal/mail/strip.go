@@ -74,7 +74,7 @@ func Strip(raw []byte, all, want []Attachment) ([]byte, error) {
 	if len(gone) != len(want) {
 		return nil, ErrCantStrip
 	}
-	out, ok := without(raw, nil, gone)
+	out, ok := without(raw, gone)
 	if !ok {
 		return nil, ErrCantStrip
 	}
@@ -88,55 +88,101 @@ func Strip(raw []byte, all, want []Attachment) ([]byte, error) {
 	return out, nil
 }
 
-// without is an entity without the parts at these paths.
-func without(entity []byte, at []int, gone [][]int) ([]byte, bool) {
-	typ, params, body := entityHead(entity)
+// cut is a stretch of a message to leave out, and what goes in its place.
+type cut struct {
+	from, to int
+	with     string
+}
+
+// without is a message without the parts at these paths. What to leave out
+// is found first and the rest copied once: a message can have many parts
+// inside each other, with a long text in the innermost.
+func without(raw []byte, gone [][]int) ([]byte, bool) {
+	// Where the lines are that could stand between parts.
+	var dashes []int
+	if bytes.HasPrefix(raw, []byte("--")) {
+		dashes = append(dashes, 0)
+	}
+	for i := 0; ; {
+		n := bytes.Index(raw[i:], []byte("\n--"))
+		if n < 0 {
+			break
+		}
+		i += n + 1
+		dashes = append(dashes, i)
+	}
+	cuts, ok := cutsIn(raw, dashes, 0, len(raw), nil, gone)
+	if !ok {
+		return nil, false
+	}
+	out, at := make([]byte, 0, len(raw)), 0
+	for _, c := range cuts {
+		out = append(append(out, raw[at:c.from]...), c.with...)
+		at = c.to
+	}
+	return append(out, raw[at:]...), true
+}
+
+// cutsIn finds what to leave out of the entity raw[from:to], the one at this
+// path.
+func cutsIn(raw []byte, dashes []int, from, to int, at []int, gone [][]int) ([]cut, bool) {
+	typ, params, body := entityHead(raw[from:to])
+	body += from
 	boundary := params["boundary"]
 	if !strings.HasPrefix(typ, "multipart/") || boundary == "" || typ == "multipart/signed" || typ == "multipart/encrypted" {
 		// Nothing to take out in here, or nothing that can be.
-		return entity, !slices.ContainsFunc(gone, func(g []int) bool { return len(g) >= len(at) && slices.Equal(g[:len(at)], at) })
+		return nil, !slices.ContainsFunc(gone, func(g []int) bool { return len(g) >= len(at) && slices.Equal(g[:len(at)], at) })
 	}
 	// The lines between the parts: where each starts and ends.
 	var lines [][2]int
-	closed := false
-	for i := body; i < len(entity) && !closed; {
-		end := len(entity)
-		if n := bytes.IndexByte(entity[i:], '\n'); n >= 0 {
-			end = i + n + 1
+	between, closed := []byte("--"+boundary), false
+	first, _ := slices.BinarySearch(dashes, body)
+	for _, i := range dashes[first:] {
+		if i >= to || closed {
+			break
 		}
-		switch string(bytes.TrimRight(entity[i:end], " \t\r\n")) {
-		case "--" + boundary:
+		rest, ok := bytes.CutPrefix(raw[i:to], between)
+		if !ok {
+			continue
+		}
+		end := to
+		if n := bytes.IndexByte(rest, '\n'); n >= 0 {
+			end = i + len(between) + n + 1
+			rest = rest[:n]
+		}
+		switch string(bytes.TrimRight(rest, " \t\r")) {
+		case "":
 			lines = append(lines, [2]int{i, end})
-		case "--" + boundary + "--":
+		case "--":
 			lines = append(lines, [2]int{i, end})
 			closed = true
 		}
-		i = end
 	}
 	if !closed {
-		lines = append(lines, [2]int{len(entity), len(entity)})
+		lines = append(lines, [2]int{to, to})
 	}
 	if len(lines) < 2 {
-		return entity, false
+		return nil, false
 	}
-	out := slices.Clone(entity[:lines[0][0]])
+	var cuts []cut
 	kept := 0
 	for i := range lines[:len(lines)-1] {
 		path := append(slices.Clone(at), i)
 		if slices.ContainsFunc(gone, func(g []int) bool { return slices.Equal(g, path) }) {
+			cuts = append(cuts, cut{from: lines[i][0], to: lines[i+1][0]})
 			continue
 		}
-		part, ok := without(entity[lines[i][1]:lines[i+1][0]], path, gone)
+		inside, ok := cutsIn(raw, dashes, lines[i][1], lines[i+1][0], path, gone)
 		if !ok {
-			return entity, false
+			return nil, false
 		}
-		out = append(append(out, entity[lines[i][0]:lines[i][1]]...), part...)
+		cuts = append(cuts, inside...)
 		kept++
 	}
 	if kept == 0 { // a multipart has at least one part
-		out = append(out, "--"+boundary+"\r\nContent-Type: text/plain\r\n\r\n\r\n"...)
+		cuts[len(cuts)-1].with = "--" + boundary + "\r\nContent-Type: text/plain\r\n\r\n\r\n"
 	}
-	return append(out, entity[lines[len(lines)-1][0]:]...), true
+	return cuts, true
 }
 
 // entityHead reads the type of an entity, and where its body starts.

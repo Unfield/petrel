@@ -6,6 +6,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Removing attachments is quick for messages with many parts inside each other, too.
+- A message whose attachments were removed stays marked in the list as the open one, also where the mail server then starts a new conversation with it.
+
 ## [0.51.0] - 2026-12-31
 
 ### Added

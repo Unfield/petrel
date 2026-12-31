@@ -1319,6 +1319,44 @@ test('attachments are taken out of a message, and come back', async () => {
 	await page.request.post('/api/mail/actions', { headers: { origin: new URL(page.url()).origin }, data: { action: 'delete', ids: messages.filter((m: { subject: string }) => m.subject === subject).map((m: { id: string }) => m.id) } });
 });
 
+test('a message stays open without its attachment, also in a conversation of its own', async () => {
+	const subject = `Apart ${tag}`;
+	await deliver(
+		{ From: PEOPLE[0], To: 'sam@petrel.test', Subject: subject, 'Message-ID': `<apart-${tag}@office.test>`, Date: new Date().toUTCString(), 'MIME-Version': '1.0', 'Content-Type': 'multipart/mixed; boundary=p' },
+		'--p\nContent-Type: text/plain\n\nStill here.\n--p\nContent-Type: text/csv; name="one.csv"\nContent-Disposition: attachment; filename="one.csv"\n\n1;1\n--p--\n'
+	);
+	// As a server that gives the smaller copy another thread ID.
+	type M = { subject: string; hasAttachment: boolean; attachments?: unknown[]; threadId: string };
+	const other = (m: M) => m.subject === subject && !(m.attachments ? m.attachments.length : m.hasAttachment) && (m.threadId = 'apart');
+	await page.route((u) => ['/api/mail/messages', '/api/mail/message', '/api/mail/thread'].includes(u.pathname), async (route) => {
+		const response = await route.fetch();
+		const json = await response.json();
+		(json.messages ?? [json]).forEach(other);
+		await route.fulfill({ response, json });
+	});
+	await page.goto('/mail');
+	await rows().filter({ hasText: subject }).click();
+	const files = page.locator('.att .att-name');
+	const title = page.locator('.reader-inner h1');
+	await expect(files).toHaveText(['one.csv']);
+	await page.locator('.att-box').hover();
+	await page.getByTestId('strip-one').click();
+	await page.getByTestId('ask').getByRole('button', { name: 'Remove', exact: true }).click();
+	await expect(files).toHaveCount(0);
+	await page.waitForTimeout(900);
+	await expect(title).toHaveText(subject);
+	await expect(page.locator('.reader-inner .msg')).toHaveCount(1);
+	await expect(rows().filter({ hasText: subject })).toHaveCount(1);
+	await expect(rows().filter({ hasText: subject })).toHaveAttribute('aria-selected', 'true');
+	await page.locator('.toast.show:not(.news)').getByRole('button', { name: 'Undo' }).click();
+	await expect(files).toHaveText(['one.csv']);
+	await page.waitForTimeout(900);
+	await expect(title).toHaveText(subject);
+	await expect(rows().filter({ hasText: subject })).toHaveCount(1);
+	await expect(rows().filter({ hasText: subject })).toHaveAttribute('aria-selected', 'true');
+	await page.unrouteAll({ behavior: 'wait' });
+});
+
 test('files go to the provider’s picker from wherever they are shown', async () => {
 	const part = (name: string, type: string, data: string) => `--p\nContent-Type: ${type}; name="${name}"\nContent-Disposition: attachment; filename="${name}"\n\n${data}\n`;
 	const inner = `From: Tom Becker <tom@office.test>\nTo: mira@office.test\nSubject: Inside ${tag}\nMIME-Version: 1.0\nContent-Type: multipart/mixed; boundary=q\n\n--q\nContent-Type: text/plain\n\nInner text.\n--q\nContent-Type: text/csv; name="innen.csv"\nContent-Disposition: attachment; filename="innen.csv"\n\na;b\n--q\nContent-Type: application/pdf; name="innen.pdf"\nContent-Disposition: attachment; filename="innen.pdf"\n\n%PDF-1.4\n--q--\n`;

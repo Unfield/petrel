@@ -2894,6 +2894,16 @@ export class MailStore {
 		if (!files.length || this.stripping) return;
 		if (!(await ask(files.length === 1 ? t('m.st.ask', { name: files[0].name }) : t('m.st.askAll', { n: files.length }), { note: t('m.st.note'), yes: t('m.st.yes'), danger: true }))) return;
 		this.stripping = m.id;
+		// Some servers put the copy in a conversation of its own: a message
+		// that was alone in the open one stays open there. The list may have
+		// been refreshed by then, so what is open is noted now.
+		const conv = this.conversation();
+		let open = this.prefs.threads && conv?.msgs.length === 1 && conv.msgs[0].id === m.id ? conv.id : '';
+		const follow = (now: Summary) => {
+			if (!open || this.openId !== open || open === now.threadId) return;
+			this.opened = { id: now.threadId, msgs: [now], latest: now };
+			this.openId = open = now.threadId;
+		};
 		const change = this.#change([m.id], 'trash', {});
 		const drop = () => (this.#changes = this.#changes.filter((c) => c !== change));
 		try {
@@ -2901,13 +2911,19 @@ export class MailStore {
 			change.over = ++this.#clock;
 			setTimeout(drop, 60_000);
 			await this.load(res.id);
-			this.#swap(m.id, { ...m, ...this.full.get(res.id), id: res.id });
+			const full = this.full.get(res.id);
+			// What is left counts, not what the message's structure suggests.
+			const left = full?.attachments.filter((x) => !x.inline) ?? [];
+			const copy: Summary = { ...m, threadId: full?.threadId ?? m.threadId, hasAttachment: left.length > 0, files: left.map((x) => x.name), id: res.id };
+			this.#swap(m.id, copy);
+			follow(copy);
 			this.notify(t('m.st.done', { n: files.length }), async () => {
 				try {
 					const moved = await this.#act([res.original], 'move', m.mailboxId);
 					const id = moved[res.original] ?? res.original;
 					await this.load(id);
 					this.#swap(res.id, { ...m, id });
+					follow({ ...m, id });
 					await this.#act([res.id], 'delete');
 				} catch (e) {
 					this.#failed(e);

@@ -163,3 +163,82 @@ func TestJMAPCopyAs(t *testing.T) {
 		t.Errorf("refused: %q %v", now, err)
 	}
 }
+
+// nested is a mail made to be slow: multiparts inside each other, each with
+// a small file, and a long text at the bottom.
+func nested(depth, size int, line string) []byte {
+	var b bytes.Buffer
+	b.WriteString("Subject: Deep\r\n")
+	for i := range depth {
+		fmt.Fprintf(&b, "Content-Type: multipart/mixed; boundary=b%d\r\n\r\n--b%d\r\nContent-Type: text/csv; name=f%d.csv\r\nContent-Disposition: attachment\r\n\r\n1;2\r\n--b%d\r\n", i, i, i, i)
+	}
+	b.WriteString("Content-Type: text/plain\r\n\r\n")
+	b.Write(bytes.Repeat([]byte(line), size/len(line)))
+	for i := depth - 1; i >= 0; i-- {
+		fmt.Fprintf(&b, "--b%d--\r\n", i)
+	}
+	return b.Bytes()
+}
+
+// Nothing is left behind, however deep, and it doesn't take long.
+func TestStripNested(t *testing.T) {
+	for _, line := range []string{"Nothing out of the ordinary.\r\n", "\r\n", "--\r\n", "--b0x\r\n"} {
+		raw := nested(45, 8<<20, line)
+		pr, err := parse(bytes.NewReader(raw), false)
+		if err != nil || len(pr.attachments) != 45 {
+			t.Fatalf("%q: %v, %d files", line, err, len(pr.attachments))
+		}
+		start := time.Now()
+		out, ok := without(raw, func() (gone [][]int) {
+			for _, p := range pr.paths {
+				gone = append(gone, p)
+			}
+			return gone
+		}())
+		if took := time.Since(start); took > 3*time.Second {
+			t.Errorf("%q: took %v", line, took)
+		}
+		if !ok || bytes.Contains(out, []byte("text/csv")) {
+			t.Errorf("%q: files are left", line)
+		}
+		if _, err := Strip(raw, pr.attachments, pr.attachments); err != nil {
+			t.Errorf("%q: %v", line, err)
+		}
+	}
+}
+
+func BenchmarkStripNested(b *testing.B) {
+	for name, line := range map[string]string{"text": "Nothing out of the ordinary in this line of the text.\r\n", "empty": "\r\n", "dashes": "--\r\n"} {
+		b.Run(name, func(b *testing.B) { benchStrip(b, nested(45, 24<<20, line)) })
+	}
+}
+
+func benchStrip(b *testing.B, raw []byte) {
+	pr, err := parse(bytes.NewReader(raw), false)
+	if err != nil {
+		b.Fatal(err)
+	}
+	b.Run("parse", func(b *testing.B) {
+		for b.Loop() {
+			_, _ = parse(bytes.NewReader(raw), false)
+		}
+	})
+	b.Run("without", func(b *testing.B) {
+		gone := [][]int{}
+		for _, a := range pr.attachments {
+			gone = append(gone, pr.paths[a.ID])
+		}
+		for b.Loop() {
+			if _, ok := without(raw, gone); !ok {
+				b.Fatal("refused")
+			}
+		}
+	})
+	b.Run("strip", func(b *testing.B) {
+		for b.Loop() {
+			if _, err := Strip(raw, pr.attachments, pr.attachments); err != nil {
+				b.Fatal(err)
+			}
+		}
+	})
+}
