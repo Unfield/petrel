@@ -180,9 +180,9 @@
 		const n = name.trim();
 		naming = null;
 		if (!n || !id?.startsWith('cal:')) return;
-		if (id === 'cal:') return store.addCalendar(calInto, n);
+		if (id === 'cal:') return void ((await store.addCalendar(calInto, n)) || again(id, n));
 		const c = store.calendars.find((x) => 'cal:' + x.id === id);
-		if (c && c.name !== n) await store.renameCalendar(c, n);
+		if (c && c.name !== n && !(await store.renameCalendar(c, n))) again(id, n);
 	}
 	async function dropCalendar(c: (typeof store.calendars)[number]) {
 		menu = '';
@@ -200,10 +200,10 @@
 		if (await store.saveFeed({ url: name.trim() })) naming = null;
 		subscribing = false;
 	}
-	function nameFeed() {
+	async function nameFeed() {
 		const id = naming, n = name.trim();
 		naming = null;
-		if (n && id?.startsWith('feed:') && store.feeds.find((f) => f.id === id)?.name !== n) void store.saveFeed({ id, name: n });
+		if (n && id?.startsWith('feed:') && store.feeds.find((f) => f.id === id)?.name !== n && !(await store.saveFeed({ id, name: n }))) again(id, n);
 	}
 	const lastOwn = (c: CalendarInfo) => store.calendars.filter((x) => x.account === c.account && !x.shared).length < 2;
 	const count = (role: string, account: 'all' | number = store.account) => (role === 'inbox' || role === 'junk' ? store.unread(role, account) : role === 'drafts' ? draftCount(account) : 0);
@@ -470,6 +470,11 @@
 					</div>
 			</div>
 			{/if}
+		{/each}
+		{#each store.calendarsNew as c (c.key)}
+			<div class="folder-row making" aria-busy="true">
+				<button class="nav-item cal-item" disabled><span class="cbox" style:--c={c.color}></span><span class="label">{c.name}<span class="sub">{store.accountById(c.account)?.email}</span></span></button>
+			</div>
 		{/each}
 		{#if naming === 'cal:'}
 			<form class="naming new-cal" onsubmit={(e) => (e.preventDefault(), nameCalendar())} onfocusout={leaveCalendar}>

@@ -1699,7 +1699,11 @@ func TestInvitation(t *testing.T) {
 func TestOneAnswer(t *testing.T) {
 	t.Setenv("PETREL_ALLOW_PRIVATE_HOSTS", "true")
 	dav := &caltest.Server{Password: "secret", Calendars: []string{"Personal", "shared-team"}, Schedules: true}
-	srv := httptest.NewServer(dav)
+	asked := func() {}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked()
+		dav.ServeHTTP(w, r)
+	}))
 	defer srv.Close()
 	ip, sp, u := mailServer(t)
 	c := newClient(t)
@@ -1709,6 +1713,19 @@ func TestOneAnswer(t *testing.T) {
 		"host": {"127.0.0.1"}, "port": {strconv.Itoa(ip)}, "security": {"plain"}, "caldav": {srv.URL + "/dav/"},
 		"smtpHost": {"127.0.0.1"}, "smtpPort": {strconv.Itoa(sp)}, "smtpSecurity": {"plain"},
 	})
+	// The page is reloaded while its calendars are looked for: that isn't
+	// kept as there being none.
+	gone, leave := context.WithCancel(context.Background())
+	asked = leave
+	_, _ = app.Current.Mail.Calendars(gone, 1)
+	asked = func() {}
+	if gone.Err() == nil {
+		t.Fatal("the calendars were known already")
+	}
+	var cals []app.CalendarView
+	if api(t, c, "GET", "/api/cal/calendars", nil, &cals); len(cals) != 2 {
+		t.Fatalf("calendars after a reload: %+v", cals)
+	}
 	day := time.Now().UTC().AddDate(0, 0, 3).Format("20060102")
 	put := func(subject, extra string) {
 		t.Helper()

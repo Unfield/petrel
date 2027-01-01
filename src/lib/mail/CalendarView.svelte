@@ -189,7 +189,7 @@
 	const uidAt = (e: CalEvent) => e.uid + ' ' + +new Date(e.start);
 	const waiting = $derived(new Set(soon.map((s) => s.was)));
 	const shown = $derived(
-		[...(soon.length ? events.filter((e) => !waiting.has(keyOf(e))) : events), ...soon.map((s) => s.e), ...feedEvents]
+		[...store.inColor(soon.length ? events.filter((e) => !waiting.has(keyOf(e))) : events), ...soon.map((s) => s.e), ...store.inColor(feedEvents)]
 			.filter((e) => (view === 'agenda' || !isPlace(e)) && !store.hiddenCalendars.has(e.calendar) && !store.isRemoved(e) && !unwanted.includes(uidAt(e)))
 			.map((e) => ({ e, at: +new Date(e.start) }))
 			.sort((a, b) => a.at - b.at || (a.e.title < b.e.title ? -1 : a.e.title > b.e.title ? 1 : 0))
@@ -912,7 +912,7 @@
 		const words = q.split(/\s+/);
 		const now = Date.now();
 		const best = new Map<string, CalEvent>();
-		for (const e of pool) {
+		for (const e of store.inColor(pool)) {
 			if (store.hiddenCalendars.has(e.calendar) || store.isRemoved(e)) continue;
 			const text = [e.title, e.location, e.description, e.organizer?.name, e.organizer?.email, ...(e.attendees ?? []).flatMap((a) => [a.name, a.email])].filter(Boolean).join(' ').toLowerCase();
 			if (!words.every((w) => text.includes(w))) continue;

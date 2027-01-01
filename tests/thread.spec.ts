@@ -498,10 +498,13 @@ test('a link that goes elsewhere shows where, and links in spam ask', async () =
 	// An honest link asks only once the message is in spam.
 	await page.locator('.subject-line h1').click();
 	await page.keyboard.press('!');
+	// Also while the folder's list and the message are still on their way.
+	await page.route(/\/api\/mail\/(messages|thread|actions)/, async (r) => (await new Promise((d) => setTimeout(d, 1500)), r.continue().catch(() => {})));
 	await page.locator('.sidebar .nav-item', { hasText: 'Spam' }).click();
 	await row.click();
 	await body.getByText('Read more').click();
 	await expect(box).toContainText('Open a link from spam?');
+	await page.unrouteAll({ behavior: 'ignoreErrors' });
 	await page.keyboard.press('Escape');
 	await expect(box).toHaveCount(0);
 });

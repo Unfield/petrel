@@ -1474,64 +1474,109 @@ export class MailStore {
 	/** Fixes the colours calendars have now, before their order changes. */
 	#keepColors(more: Record<string, string> = {}) {
 		const looks = { ...this.prefs.calendars };
-		for (const [id, color] of [...this.calendars.filter((c) => !c.kept).map((c) => [c.id, c.color]), ...Object.entries(more)]) looks[id] = { ...looks[id], color };
+		for (const [id, color] of [...this.#calServed.filter((c) => !c.kept).map((c) => [c.id, c.color]), ...Object.entries(more)]) looks[id] = { ...looks[id], color };
 		this.setPref('calendars', looks);
 		return this.#sendPrefs();
 	}
 
-	async addCalendar(account: number, name: string) {
+	/** The calendars as the server last had them, and what is being done to
+	 * them: that shows at once, also in a list from before. */
+	#calServed: CalendarInfo[] = [];
+	#calEdits = new Map<number, (l: CalendarInfo[]) => CalendarInfo[]>();
+	#calEdit = 0;
+	/** Calendars being made: there to see, but not to use yet. */
+	calendarsNew = $state<{ key: number; account: number; name: string; color: string }[]>([]);
+	/** Calendars deleted or left: their events and tasks are gone at once. */
+	calendarsGone = new SvelteSet<string>();
+	#gotCalendars(list: CalendarInfo[]) {
+		this.#calServed = list;
+		this.calendars = [...this.#calEdits.values()].reduce((l, edit) => edit(l), list);
+		// One that is there after all, such as one made anew.
+		for (const c of this.calendars) this.calendarsGone.delete(c.id);
+	}
+	/** Changes the calendars, one after the other. It shows at once, and goes
+	 * back if the server says no. Answers whether it worked. */
+	async #calendarOp(edit: (l: CalendarInfo[]) => CalendarInfo[], run: (closing: boolean) => Promise<void>): Promise<boolean> {
+		const n = ++this.#calEdit;
+		this.#calEdits.set(n, edit);
+		this.calendars = edit(this.calendars);
 		try {
-			// Colours not chosen go by the order of the calendars: the others
-			// keep theirs, and the new one gets one that's free.
-			const used = [...this.calendars, ...this.feeds].map((c) => c.color.toLowerCase());
-			const color = CAL_COLORS.find((c) => !used.includes(c)) ?? CAL_COLORS[0];
-			const { id, kept } = await post<{ id: string; kept: boolean }>('/api/cal/calendars', { account, name, color });
-			await this.#keepColors(kept ? {} : { [id]: color });
-			await this.loadCalendars();
+			await inTurn(['calendars'], async (closing) => {
+				await run(closing);
+				// It's done, also when the new list doesn't come.
+				await this.loadCalendars().catch(() => (this.#calServed = edit(this.#calServed)));
+				this.#calEdits.delete(n);
+				this.#gotCalendars(this.#calServed);
+			});
+			return true;
 		} catch (e) {
+			this.#calEdits.delete(n);
+			this.#gotCalendars(this.#calServed);
 			this.#failed(e);
+			return false;
+		}
+	}
+	#freeColor() {
+		const used = [...this.calendars, ...this.calendarsNew, ...this.feeds].map((c) => c.color.toLowerCase());
+		return CAL_COLORS.find((c) => !used.includes(c)) ?? CAL_COLORS[0];
+	}
+
+	async addCalendar(account: number, name: string): Promise<boolean> {
+		// Colours not chosen go by the order of the calendars: the others
+		// keep theirs, and the new one gets one that's free.
+		const color = this.#freeColor();
+		const key = ++this.#calEdit;
+		this.calendarsNew = [...this.calendarsNew, { key, account, name, color }];
+		try {
+			return await this.#calendarOp((l) => l, async (closing) => {
+				const { id, kept } = await post<{ id: string; kept: boolean }>('/api/cal/calendars', { account, name, color }, closing);
+				this.calendarsGone.delete(id);
+				await this.#keepColors(kept ? {} : { [id]: color });
+			});
+		} finally {
+			this.calendarsNew = this.calendarsNew.filter((c) => c.key !== key);
 		}
 	}
 
-	async renameCalendar(c: CalendarInfo, name: string) {
-		this.calendars = this.calendars.map((x) => (x.id === c.id ? { ...x, name } : x));
-		try {
-			const { kept } = await post<{ kept: boolean }>('/api/cal/calendars', { calendar: c.id, name });
+	renameCalendar(c: CalendarInfo, name: string): Promise<boolean> {
+		return this.#calendarOp((l) => l.map((x) => (x.id === c.id ? { ...x, name } : x)), async (closing) => {
+			const { kept } = await post<{ kept: boolean }>('/api/cal/calendars', { calendar: c.id, name }, closing);
 			await this.#keepColors();
 			await this.#look(c.id, { name: kept ? '' : name });
-			await this.loadCalendars();
-		} catch (e) {
-			this.calendars = this.calendars.map((x) => (x.id === c.id && x.name === name ? { ...x, name: c.name } : x));
-			this.#failed(e);
-		}
+		});
 	}
 
 	async colorCalendar(c: CalendarInfo, color: string) {
-		this.calendars = this.calendars.map((x) => (x.id === c.id ? { ...x, color } : x));
-		try {
+		const done = await this.#calendarOp((l) => l.map((x) => (x.id === c.id ? { ...x, color } : x)), async (closing) => {
 			// On the server other apps see it too; else it is Petrel's.
-			const { kept } = await post<{ kept: boolean }>('/api/cal/calendars', { calendar: c.id, color });
+			const { kept } = await post<{ kept: boolean }>('/api/cal/calendars', { calendar: c.id, color }, closing);
 			await this.#look(c.id, { color: kept ? '' : color });
-			await this.loadCalendars();
-			this.calendarTurn++;
-		} catch (e) {
-			this.#failed(e);
-		}
+		});
+		if (done) this.calendarTurn++;
 	}
 
 	async deleteCalendar(c: CalendarInfo) {
-		try {
-			await post('/api/cal/calendars', { calendar: c.id, remove: true });
+		this.calendarsGone.add(c.id);
+		const done = await this.#calendarOp((l) => l.filter((x) => x.id !== c.id), async (closing) => {
+			await post('/api/cal/calendars', { calendar: c.id, remove: true }, closing);
 			await this.#keepColors();
 			await this.#look(c.id, null);
-			if (this.hiddenCalendars.has(c.id)) this.toggleCalendar(c.id);
-			await this.loadCalendars();
-			this.calendarTurn++;
-			void this.loadTasks();
-			this.notify(t('cal.manage.removed', { x: c.name }));
-		} catch (e) {
-			this.#failed(e);
-		}
+		});
+		if (!done) return;
+		if (this.hiddenCalendars.has(c.id)) this.toggleCalendar(c.id);
+		this.calendarTurn++;
+		void this.loadTasks();
+		this.notify(t('cal.manage.removed', { x: c.name }));
+	}
+
+	/** Events in the colours their calendars have now: the server may have
+	 * sent them before those changed. One with a colour of its own keeps it. */
+	inColor(list: CalEvent[]): CalEvent[] {
+		const colors = new Map([...this.calendars, ...this.feeds].map((c) => [c.id, c.color]));
+		return list.map((e) => {
+			const color = e.tint ? undefined : colors.get(e.calendar);
+			return color && color !== e.color ? { ...e, color } : e;
+		});
 	}
 
 	/** Shows one calendar and hides the others, or shows them all again. */
@@ -1545,22 +1590,43 @@ export class MailStore {
 	feeds = $state<Feed[]>([]);
 	feedsFailed = new SvelteSet<string>();
 
-	/** Subscribes to a calendar, changes how it looks, or leaves it. */
+	#feedsServed: Feed[] = [];
+	#feedEdits = new Map<number, (l: Feed[]) => Feed[]>();
+	#gotFeeds(list: Feed[]) {
+		this.#feedsServed = list;
+		this.feeds = [...this.#feedEdits.values()].reduce((l, edit) => edit(l), list);
+		for (const f of this.feeds) this.calendarsGone.delete(f.id);
+	}
+
+	/** Subscribes to a calendar, changes how it looks, or leaves it: the last
+	 * two show at once. */
 	async saveFeed(f: { id?: string; url?: string; name?: string; color?: string; remove?: boolean }): Promise<boolean> {
-		if (!f.id) {
-			const used = [...this.calendars, ...this.feeds].map((c) => c.color.toLowerCase());
-			f = { ...f, color: CAL_COLORS.find((c) => !used.includes(c)) ?? CAL_COLORS[0] };
+		if (!f.id) f = { ...f, color: this.#freeColor() };
+		const n = ++this.#calEdit;
+		const was = this.feeds.find((x) => x.id === f.id)?.name ?? '';
+		if (f.id) {
+			const look = { ...(f.name && { name: f.name }), ...(f.color && { color: f.color }) };
+			const edit = (l: Feed[]) => (f.remove ? l.filter((x) => x.id !== f.id) : l.map((x) => (x.id === f.id ? { ...x, ...look } : x)));
+			if (f.remove) this.calendarsGone.add(f.id);
+			this.#feedEdits.set(n, edit);
+			this.feeds = edit(this.feeds);
 		}
 		try {
-			const before = this.feeds;
-			this.feeds = await post<Feed[]>('/api/cal/feeds', f);
+			await inTurn(['feeds'], async (closing) => {
+				const before = this.#feedsServed;
+				const list = await post<Feed[]>('/api/cal/feeds', f, closing);
+				this.#feedEdits.delete(n);
+				this.#gotFeeds(list);
+				const now = f.id ? undefined : list.find((x) => !before.some((y) => y.id === x.id));
+				if (now) this.notify(t('cal.feed.added', { x: now.name }));
+			});
 			if (f.remove && this.hiddenCalendars.has(f.id!)) this.toggleCalendar(f.id!);
 			this.calendarTurn++;
-			const now = f.id ? undefined : this.feeds.find((x) => !before.some((y) => y.id === x.id));
-			if (now) this.notify(t('cal.feed.added', { x: now.name }));
-			if (f.remove) this.notify(t('cal.feed.removed', { x: before.find((x) => x.id === f.id)?.name ?? '' }));
+			if (f.remove) this.notify(t('cal.feed.removed', { x: was }));
 			return true;
 		} catch (e) {
+			this.#feedEdits.delete(n);
+			this.#gotFeeds(this.#feedsServed);
 			this.#failed(e);
 			return false;
 		}
@@ -1578,12 +1644,12 @@ export class MailStore {
 		void api<Feed[]>('/api/cal/feeds').then(
 			(f) => {
 				const first = !this.feeds.length && f.length;
-				this.feeds = f;
+				this.#gotFeeds(f);
 				if (first) this.calendarTurn++; // their events, too
 			},
 			() => {}
 		);
-		this.calendars = await api<CalendarInfo[]>('/api/cal/calendars');
+		await this.#newest('calendars', () => api<CalendarInfo[]>('/api/cal/calendars'), (l) => this.#gotCalendars(l));
 	}
 
 	/** Who one of my calendars is shared with (keel). */
@@ -1632,7 +1698,7 @@ export class MailStore {
 			// No keel Chat in the workspace: its calendars stop offering calls.
 			if ((err as { status?: number }).status === 409) {
 				const account = this.calendars.find((c) => c.id === m.calendar)?.account;
-				this.calendars = this.calendars.map((c) => (c.account === account ? { ...c, meetings: false } : c));
+				this.#gotCalendars(this.#calServed.map((c) => (c.account === account ? { ...c, meetings: false } : c)));
 			}
 			this.#failed(err);
 			return null;
@@ -1847,8 +1913,8 @@ export class MailStore {
 	}
 
 	/** Whether an event is one of those being deleted. */
-	isRemoved(e: { id: string; occurrence?: string }) {
-		return this.removing.some((r) => r.steps?.includes(e.id) || r.id === e.id && (!r.scope || !e.occurrence || !r.occurrence || +new Date(e.occurrence) === +new Date(r.occurrence) || (r.scope === 'following' && +new Date(e.occurrence) > +new Date(r.occurrence))));
+	isRemoved(e: { id: string; calendar?: string; occurrence?: string }) {
+		return this.calendarsGone.has(e.calendar ?? '') || this.removing.some((r) => r.steps?.includes(e.id) || r.id === e.id && (!r.scope || !e.occurrence || !r.occurrence || +new Date(e.occurrence) === +new Date(r.occurrence) || (r.scope === 'following' && +new Date(e.occurrence) > +new Date(r.occurrence))));
 	}
 
 
@@ -3241,12 +3307,21 @@ export class MailStore {
 		const sig = signatureOf(id, !!(c.mode || c.replyTo));
 		if (!c.draftId && !signed && sig) html = '<div><br></div>' + signatureBlock(sig) + html;
 		html = above + html;
+		const key = ++this.#seq;
+		// Typed while this was on its way: in its first line. It's there also
+		// when one went elsewhere meanwhile, and no field has the cursor.
+		const start = this.starting;
+		if (start?.typed && c.to) {
+			html = `<div>${escapeHTML(start.typed)}</div>` + html.replace(/^<div><br><\/div>/, '');
+			start.typed = '';
+			this.unsaved.add(key);
+		}
 		// A copy for myself, on new messages and answers.
 		const me = this.prefs.copyMe && !c.draftId && !signed ? id?.email.toLowerCase() : undefined;
 		if (me && ![c.to, c.cc, c.bcc].flatMap((l) => emailsOn(l ?? '')).includes(me)) c = { ...c, ...withCopy(c, this.prefs.copyMe!, me) };
 		this.composes = [
 			...this.composes.map((x) => ({ ...x, min: true, max: false })),
-			{ key: ++this.#seq, to: '', cc: '', bcc: '', subject: '', attachments: [], min: false, max: false, showCc: false, draftKey: crypto.randomUUID(), ...c, accountId, identityId: id?.id, html }
+			{ key, to: '', cc: '', bcc: '', subject: '', attachments: [], min: false, max: false, showCc: false, draftKey: crypto.randomUUID(), ...c, accountId, identityId: id?.id, html }
 		];
 	}
 
@@ -3299,7 +3374,7 @@ export class MailStore {
 			await open();
 			await tick();
 			const el = document.activeElement as HTMLElement | null;
-			if (start.typed && el?.matches('input, textarea, [contenteditable="true"]')) document.execCommand('insertText', false, start.typed);
+			if (start.typed && el?.closest('.compose') && el.matches('input, textarea, [contenteditable="true"]')) document.execCommand('insertText', false, start.typed);
 		} finally {
 			this.#opening.delete(what);
 			if (this.starting === start) this.starting = null;

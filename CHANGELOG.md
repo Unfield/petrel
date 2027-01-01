@@ -6,15 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.56.0] - 2027-01-01
+
 ### Changed
 
 - Folders are made, renamed, moved, deleted, emptied and marked as read at once, without waiting for the server. If it says no, they go back, and the name you typed is still there to change.
+- So are calendars: made, renamed, recoloured and deleted ones change at once, together with their events, and so do calendars you subscribed to.
 
 ### Fixed
 
 - A new folder no longer opens by itself when you went somewhere else while it was being made.
 - Renaming or moving a folder twice in a row works while the first change is still on its way.
 - The list stays in place when the open folder is renamed or moved.
+- What you type into an answer that is still opening is kept when you go to another message meanwhile.
+- A link in a message just moved to Spam asks before it opens, also while the folder is still loading.
+- Reloading the page while it looks for your calendars no longer leaves the calendar saying there are none for two minutes.
+- A calendar’s colour goes back to what it was when the server doesn’t take the new one.
 - Closing or reloading the page while a draft is being saved no longer leaves the draft in Drafts twice.
 - Deleting, moving, marking or saving can’t hit another message when a folder was deleted and made anew on the server meanwhile (IMAP).
 
@@ -1439,7 +1446,8 @@ The first release: a webmail client for any IMAP, JMAP or POP3 mailbox, in Engli
 - Filters, vacation replies and calendars don't work for Gmail and Outlook mailboxes: Petrel's sign-in with them covers mail only, and neither offers Sieve.
 - POP3 mailboxes have no folders, quota or server-side filters, because POP3 has none.
 
-[Unreleased]: https://github.com/Unfield/petrel/compare/v0.55.3...HEAD
+[Unreleased]: https://github.com/Unfield/petrel/compare/v0.56.0...HEAD
+[0.56.0]: https://github.com/Unfield/petrel/compare/v0.55.3...v0.56.0
 [0.55.3]: https://github.com/Unfield/petrel/compare/v0.55.2...v0.55.3
 [0.55.2]: https://github.com/Unfield/petrel/compare/v0.55.1...v0.55.2
 [0.55.1]: https://github.com/Unfield/petrel/compare/v0.55.0...v0.55.1

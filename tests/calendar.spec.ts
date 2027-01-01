@@ -389,6 +389,101 @@ test('calendars are added, coloured, renamed, shown alone and deleted', async ()
 	await expect(items.first()).toBeVisible();
 });
 
+test('calendars change at once, and go back if they can’t', async () => {
+	await page.setViewportSize({ width: 1440, height: 900 });
+	const x = `Swim ${tag}`, y = `Dive ${tag}`;
+	const row = (name: string) => page.locator('.folder-row', { has: page.locator('.cal-item', { hasText: name }) });
+	const pick = async (name: string, what: string) => {
+		await row(name).hover();
+		await row(name).getByRole('button', { name: 'More' }).click();
+		await page.locator('.fmenu .pop').getByRole(what.startsWith('Color') ? 'button' : 'menuitem', { name: what }).click();
+	};
+	const field = page.getByRole('textbox', { name: 'Calendar name' });
+	const type = async (name: string) => {
+		await field.fill(name);
+		await field.press('Enter');
+	};
+	const toast = page.locator('.toast.show:not(.news)');
+	const quick = { timeout: 700 };
+	let release = () => {};
+	let held = Promise.resolve();
+	const hold = () => (held = new Promise<void>((done) => (release = done)));
+	let refuse = false;
+	await page.route(/\/api\/cal\/(calendars|feeds)$/, async (route) => {
+		if (route.request().method() !== 'POST') return route.continue();
+		await held;
+		if (refuse) return route.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ message: 'Not today' }) });
+		await route.continue();
+	});
+	await page.goto('/mail?view=calendar');
+	await expect(row('Personal')).toBeVisible();
+	await page.keyboard.press('w');
+	// Made: there at once, for use once the server has it.
+	hold();
+	await page.getByRole('button', { name: 'Add calendar' }).click();
+	await page.getByRole('menuitem', { name: 'New calendar' }).click();
+	await type(x);
+	await expect(row(x)).toBeVisible(quick);
+	await expect(row(x).locator('.cal-item')).toBeDisabled();
+	const color = await row(x).locator('.cbox').getAttribute('style');
+	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/cal-making.png` });
+	release();
+	await expect(row(x).locator('.cal-item')).toBeEnabled();
+	await expect(row(x)).toHaveCount(1);
+	expect(await row(x).locator('.cbox').getAttribute('style')).toBe(color);
+	const cals = async () => (await (await page.request.get('/api/cal/calendars')).json()) as { id: string; name: string; color: string }[];
+	const id = (await cals()).find((c) => c.name === x)!.id;
+	const at = new Date();
+	at.setHours(12, 0, 0, 0);
+	const res = await page.request.post('/api/cal/event', { data: { calendar: id, title: `Laps ${tag}`, start: at, end: new Date(+at + 3600e3) } });
+	expect(res.ok(), await res.text()).toBe(true);
+	await page.reload();
+	await page.keyboard.press('w');
+	const ev = page.locator('.ev', { hasText: `Laps ${tag}` });
+	await expect(ev).toBeVisible();
+	const was = (await ev.getAttribute('style'))!.match(/#\w{6}/)![0];
+	// Another colour and name: its events have them at once too.
+	hold();
+	await pick(x, 'Color #e03131');
+	await expect(ev).toHaveAttribute('style', /#e03131/, quick);
+	await pick(x, 'Rename');
+	await type(y);
+	await expect(row(y)).toBeVisible(quick);
+	release();
+	await expect.poll(async () => (await cals()).find((c) => c.id === id)).toMatchObject({ name: y, color: '#e03131' });
+	expect(was).not.toBe('#e03131');
+	await expect(row(y)).toBeVisible();
+	// Refused: all is as it was, and what was typed is still there.
+	refuse = true;
+	await pick(y, `Color ${was}`);
+	await expect(toast).toContainText('Not today');
+	await expect(ev).toHaveAttribute('style', /#e03131/);
+	await expect(row(y).locator('.cbox')).toHaveAttribute('style', /#e03131/);
+	await pick(y, 'Rename');
+	await type('Never');
+	await expect(field).toHaveValue('Never');
+	await field.press('Escape');
+	await expect(row(y)).toBeVisible();
+	const drop = async () => {
+		await pick(y, 'Delete');
+		await page.getByTestId('ask').getByRole('button', { name: 'Delete' }).click();
+	};
+	hold();
+	await drop();
+	await expect(row(y)).toHaveCount(0, quick);
+	await expect(ev).toHaveCount(0, quick);
+	release();
+	await expect(row(y)).toBeVisible();
+	await expect(ev).toBeVisible();
+	refuse = false;
+	await drop();
+	await expect(toast).toContainText('deleted');
+	await expect(row(y)).toHaveCount(0);
+	await expect(ev).toHaveCount(0);
+	expect((await cals()).some((c) => c.id === id)).toBe(false);
+	await page.unroute(/\/api\/cal\/(calendars|feeds)$/);
+});
+
 test('a calendar is subscribed to by its address, only read, and left', async () => {
 	await page.setViewportSize({ width: 1440, height: 900 });
 	await page.goto('/mail?view=calendar');

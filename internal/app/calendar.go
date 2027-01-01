@@ -63,7 +63,10 @@ type calEntry struct {
 var calCache = struct {
 	sync.Mutex
 	m map[int64]calEntry
-}{m: map[int64]calEntry{}}
+	// forgotten counts how often each was: what was asked for before that is
+	// old by the time it's there.
+	forgotten map[int64]int
+}{m: map[int64]calEntry{}, forgotten: map[int64]int{}}
 
 // calCandidates are the addresses to look for an account's calendars at,
 // most likely first.
@@ -102,6 +105,7 @@ func calCandidates(ctx context.Context, s mail.Settings, email string) []string 
 func (m *MailAccounts) calClient(ctx context.Context, userID, account int64) (*cal.Client, []cal.Calendar, error) {
 	calCache.Lock()
 	e, ok := calCache.m[account]
+	turn := calCache.forgotten[account]
 	calCache.Unlock()
 	if ok && time.Since(e.at) < 10*time.Minute {
 		return e.client, e.calendars, e.err
@@ -135,7 +139,9 @@ func (m *MailAccounts) calClient(ctx context.Context, userID, account int64) (*c
 		r.SetBasicAuth(creds.Username, creds.Password)
 		return nil
 	}
-	cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	// Also when the page is gone meanwhile: that it was reloaded would be
+	// kept as the server not answering.
+	cctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 20*time.Second)
 	defer cancel()
 	e = calEntry{at: time.Now()}
 	e.client, _, e.err = cal.Connect(cctx, mail.HTTPClient(m.opts, 30*time.Second), auth, calCandidates(cctx, s.settings, s.Email))
@@ -148,7 +154,9 @@ func (m *MailAccounts) calClient(ctx context.Context, userID, account int64) (*c
 		e.at = time.Now().Add(-8 * time.Minute)
 	}
 	calCache.Lock()
-	calCache.m[account] = e
+	if calCache.forgotten[account] == turn {
+		calCache.m[account] = e
+	}
 	calCache.Unlock()
 	return e.client, e.calendars, e.err
 }
@@ -156,6 +164,7 @@ func (m *MailAccounts) calClient(ctx context.Context, userID, account int64) (*c
 func forgetCalendars(account int64) {
 	calCache.Lock()
 	delete(calCache.m, account)
+	calCache.forgotten[account]++
 	calCache.Unlock()
 }
 

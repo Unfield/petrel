@@ -259,6 +259,26 @@ test('an unfinished answer is kept as one draft, and never twice', async () => {
 	await expect(row).toHaveCount(0);
 });
 
+test('what is typed into an answer still opening is kept when one goes elsewhere', async () => {
+	let go = () => {};
+	const held = new Promise<void>((done) => (go = done));
+	await page.route(/\/api\/mail\/(message|thread|messages\/full)\?/, async (r) => (await held, r.continue().catch(() => {})));
+	await roadmap();
+	await page.locator('.reply-bar').getByRole('button', { name: 'Reply', exact: true }).click();
+	await page.keyboard.type('Typed early');
+	await page.locator('.row', { hasText: 'API rate limits' }).click();
+	const saved = page.waitForResponse((r) => r.url().endsWith('/api/mail/draft'), { timeout: 12_000 });
+	go();
+	expect((await saved).request().postDataJSON().text).toContain('Typed early');
+	await page.unrouteAll({ behavior: 'wait' });
+	await page.locator('.row', { hasText: 'Q4 roadmap' }).click();
+	await expect(body()).toContainText('Typed early');
+	await page.locator('.c-foot > .tb').last().click();
+	await expect(page.locator('.compose')).toHaveCount(0);
+	const left = async () => ((await (await page.request.get('/api/mail/messages?account=all&mailbox=drafts&limit=50')).json()).messages as { preview: string }[]).filter((m) => m.preview.includes('Typed early')).length;
+	await expect.poll(left, { timeout: 10_000 }).toBe(0);
+});
+
 test('one message can be deleted, or left unread from', async () => {
 	await roadmap();
 	await page.locator('.msg.collapsed', { hasText: 'Thanks Anna' }).click();
